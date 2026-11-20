@@ -19,7 +19,8 @@ export function checkMigrationNames(files) {
 }
 
 export function migrationFiles() {
-  return checkMigrationNames(readdirSync(dir).sort());
+  // Hidden files (macOS adds .DS_Store) are not migrations; the Supabase CLI skips them too.
+  return checkMigrationNames(readdirSync(dir).filter(f => !f.startsWith('.')).sort());
 }
 
 export async function makeDb() {
