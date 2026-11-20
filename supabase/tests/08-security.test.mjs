@@ -11,14 +11,16 @@ const book = async (uid, start, staff) =>
   (await as(db, uid, 'select create_booking($1,$2,$3) as id', [F.HAIRCUT, ry(start), staff])).rows[0].id;
 const clear = () => db.query('delete from bookings');
 const rejectsRls = (p) => assert.rejects(p, e => /row-level security/.test(e.message));
+// since 0013 a role without the table privilege is stopped before RLS is consulted
+const denied = (p) => assert.rejects(p, e => /permission denied/.test(e.message));
 
 test('direct booking insert is blocked', async () => {
   const sql = `insert into bookings (business_id, section_id, service_id, staff_id, booked_by, person_name,
       person_gender, starts_at, ends_at, busy_until, price)
     values ($1,$2,$3,$4,$5,'x','male',$6,$7,$7,1)`;
   const p = [F.BARBER, F.BARBER_SECTION, F.HAIRCUT, F.S1];
-  await rejectsRls(as(db, F.CUST_M, sql, [...p, F.CUST_M, ry('2030-01-06 09:00'), ry('2030-01-06 09:30')]));
-  await rejectsRls(as(db, F.OWNER, sql, [...p, F.OWNER, ry('2030-01-06 09:00'), ry('2030-01-06 09:30')]));
+  await denied(as(db, F.CUST_M, sql, [...p, F.CUST_M, ry('2030-01-06 09:00'), ry('2030-01-06 09:30')]));
+  await denied(as(db, F.OWNER, sql, [...p, F.OWNER, ry('2030-01-06 09:00'), ry('2030-01-06 09:30')]));
   assert.equal((await db.query('select count(*)::int n from bookings')).rows[0].n, 0);
 });
 
@@ -26,10 +28,8 @@ test('bookings cannot be updated or deleted directly', async () => {
   try {
     const id = await book(F.CUST_M, '2030-01-06 16:00', F.S1);
     for (const uid of [F.CUST_M, F.OWNER]) {
-      const u = await as(db, uid, `update bookings set status = 'completed' where id = $1`, [id]);
-      assert.equal(u.affectedRows, 0);
-      const d = await as(db, uid, 'delete from bookings where id = $1', [id]);
-      assert.equal(d.affectedRows, 0);
+      await denied(as(db, uid, `update bookings set status = 'completed' where id = $1`, [id]));
+      await denied(as(db, uid, 'delete from bookings where id = $1', [id]));
     }
     assert.equal((await db.query('select status from bookings where id = $1', [id])).rows[0].status, 'confirmed');
   } finally { await clear(); }
@@ -47,7 +47,7 @@ test('customer sees only own bookings; owner sees all; other owner none', async 
     assert.equal(await n(F.OWNER, 'select * from bookings'), 2);
     assert.equal(await n(F.OWNER2, 'select * from bookings'), 0);
     assert.equal(await n(F.ADMIN, 'select * from bookings'), 2);
-    assert.equal(await n(null, 'select * from bookings'), 0);
+    await denied(as(db, null, 'select * from bookings'));
   } finally { await clear(); }
 });
 
@@ -75,7 +75,7 @@ test('approved schedule data is public; time_off is not', async () => {
   assert.ok(await n(null, 'select * from staff_services') > 0);
   await db.query(`insert into time_off (business_id, starts_at, ends_at) values ($1,$2,$3)`,
     [F.BARBER, ry('2030-01-07 00:00'), ry('2030-01-08 00:00')]);
-  assert.equal(await n(null, 'select * from time_off'), 0);
+  await denied(as(db, null, 'select * from time_off'));
   assert.equal(await n(F.CUST_M, 'select * from time_off'), 0);
   assert.equal(await n(F.OWNER2, 'select * from time_off'), 0);
   assert.equal(await n(F.OWNER, 'select * from time_off'), 1);
@@ -85,7 +85,7 @@ test('approved schedule data is public; time_off is not', async () => {
 
 test('staff table is not public; staff_public has no phone', async () => {
   assert.equal(await n(F.CUST_M, 'select * from staff'), 0);
-  assert.equal(await n(null, 'select * from staff'), 0);
+  await denied(as(db, null, 'select * from staff'));
   assert.equal(await n(F.OWNER2, 'select * from staff where business_id = $1', [F.BARBER]), 0);
   assert.equal(await n(F.OWNER, 'select * from staff where business_id = $1', [F.BARBER]), 2);
   const r = await as(db, null, 'select * from staff_public where id = $1', [F.S1]);
@@ -217,7 +217,7 @@ test('owner cannot write rows into another business via child tables', async () 
   // the BEFORE trigger (invoker) cannot see TM, so APP:invalid fires ahead of the RLS check; either blocks it
   await assert.rejects(as(db, F.OWNER, `insert into staff_services (staff_id, service_id) values ($1,$2)`, [F.TM, F.MASSAGE_M]),
     e => /row-level security|APP:invalid/.test(e.message));
-  await rejectsRls(as(db, F.OWNER, `insert into sections (business_id, gender) values ($1,'male')`, [F.BARBER]));
+  await denied(as(db, F.OWNER, `insert into sections (business_id, gender) values ($1,'male')`, [F.BARBER]));
   assert.equal((await as(db, F.OWNER, `update shifts set end_time = '10:00' where staff_id = $1`, [F.TM])).affectedRows, 0);
   assert.equal((await as(db, F.OWNER, `delete from shifts where staff_id = $1`, [F.TM])).affectedRows, 0);
   // moving an own row into someone else's business is also refused
@@ -274,7 +274,7 @@ test('reference data is public read, admin write only', async () => {
   assert.equal(await n(null, 'select * from prayer_times'), 3);
   assert.ok(await n(null, 'select * from cities') > 0);
   await rejectsRls(as(db, F.OWNER, `insert into cities (slug, name_ar, name_en, lat, lng) values ('x','x','x',0,0)`));
-  await rejectsRls(as(db, null, `insert into categories (slug, name_ar, name_en) values ('x','x','x')`));
+  await denied(as(db, null, `insert into categories (slug, name_ar, name_en) values ('x','x','x')`));
   await rejectsRls(as(db, F.OWNER, `insert into calendar_periods (kind, starts_on, ends_on) values ('ramadan','2030-01-01','2030-01-02')`));
   assert.equal((await as(db, F.OWNER, `update cities set name_en = 'x'`)).affectedRows, 0);
   await as(db, F.ADMIN, `insert into cities (slug, name_ar, name_en, lat, lng) values ('x','x','x',0,0)`);
@@ -284,14 +284,13 @@ test('reference data is public read, admin write only', async () => {
 test('customer cannot read another profile', async () => {
   assert.equal(await n(F.CUST_M, 'select * from profiles'), 1);
   assert.equal(await n(F.CUST_M, 'select * from profiles where id = $1', [F.CUST_F]), 0);
-  assert.equal(await n(null, 'select * from profiles'), 0);
+  await denied(as(db, null, 'select * from profiles'));
   assert.equal(await n(F.ADMIN, 'select * from profiles'), 7);
   assert.equal((await as(db, F.CUST_M, `update profiles set full_name = 'h' where id = $1`, [F.CUST_F])).affectedRows, 0);
   assert.equal((await as(db, F.CUST_M, `update profiles set full_name = 'mine' where id = $1`, [F.CUST_M])).affectedRows, 1);
 });
 
 test('internal helpers are not callable; client functions are', async () => {
-  const denied = p => assert.rejects(p, e => /permission denied/.test(e.message));
   await denied(as(db, F.CUST_M, `select _slot_check($1,$2,now(),'male')`, [F.HAIRCUT, F.S1]));
   await denied(as(db, null, `select _slot_check($1,$2,now(),'male')`, [F.HAIRCUT, F.S1]));
   await denied(as(db, F.CUST_M, `select * from _free_room($1, now(), now())`, [F.SPA_M]));

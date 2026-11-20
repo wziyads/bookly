@@ -34,14 +34,17 @@ export async function makeDb() {
     );
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    -- Imitate Supabase's defaults for the role that runs migrations: client roles may use the
+    -- schemas and receive every privilege on new tables, functions and sequences. The migrations
+    -- themselves must narrow this (0011, 0013); the harness grants nothing afterwards.
+    grant usage on schema auth, public to anon, authenticated;
+    alter default privileges in schema public grant all on tables to anon, authenticated;
+    alter default privileges in schema public grant all on functions to anon, authenticated;
+    alter default privileges in schema public grant all on sequences to anon, authenticated;
   `);
   for (const f of migrationFiles()) {
     await db.exec(readFileSync(dir + f, 'utf8'));
   }
-  await db.exec(`
-    grant usage on schema auth, public to anon, authenticated;
-    grant select, insert, update, delete on all tables in schema public to anon, authenticated;
-  `);
   return db;
 }
 
