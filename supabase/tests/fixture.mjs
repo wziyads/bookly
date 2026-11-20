@@ -23,7 +23,7 @@ export async function seedFixture(db) {
   await db.query('update profiles set is_admin = true where id = $1', [ids.ADMIN]);
 
   ids.BURAYDAH = (await db.query(`select id from cities where slug = 'buraydah'`)).rows[0].id;
-  for (const d of ['2030-01-06', '2030-01-11']) {
+  for (const d of ['2030-01-06', '2030-01-07', '2030-01-11']) {
     const t = h => `${d}T${h}:00+03:00`;
     await db.query(
       `insert into prayer_times (city_id, day, fajr, dhuhr, asr, maghrib, isha) values ($1,$2,$3,$4,$5,$6,$7)`,

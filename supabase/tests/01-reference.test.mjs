@@ -45,6 +45,6 @@ test('user can set own gender and locale', async () => {
 
 test('seedFixture runs', async () => {
   const ids = await seedFixture(db);
-  assert.equal((await db.query('select count(*)::int n from prayer_times')).rows[0].n, 2);
+  assert.equal((await db.query('select count(*)::int n from prayer_times')).rows[0].n, 3);
   assert.equal((await db.query('select is_admin from profiles where id=$1', [ids.ADMIN])).rows[0].is_admin, true);
 });
