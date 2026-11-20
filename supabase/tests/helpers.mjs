@@ -5,6 +5,23 @@ import assert from 'node:assert/strict';
 
 const dir = new URL('../migrations/', import.meta.url).pathname;
 
+// The Supabase CLI applies only files named <digits>_<name>.sql and skips the rest, so the
+// harness refuses to run unless every migration has that shape and a unique numeric prefix.
+export function checkMigrationNames(files) {
+  const seen = new Set();
+  for (const f of files) {
+    if (!/^\d{4}_[a-z0-9_]+\.sql$/.test(f)) throw new Error(`bad migration file name: ${f}`);
+    const n = f.slice(0, 4);
+    if (seen.has(n)) throw new Error(`duplicate migration prefix: ${n}`);
+    seen.add(n);
+  }
+  return files;
+}
+
+export function migrationFiles() {
+  return checkMigrationNames(readdirSync(dir).sort());
+}
+
 export async function makeDb() {
   const db = new PGlite({ extensions: { btree_gist } });
   await db.exec(`
@@ -18,7 +35,7 @@ export async function makeDb() {
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   `);
-  for (const f of readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) {
+  for (const f of migrationFiles()) {
     await db.exec(readFileSync(dir + f, 'utf8'));
   }
   await db.exec(`

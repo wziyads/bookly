@@ -1,4 +1,4 @@
--- Fix round 1 for 0008_security.sql.
+-- Fix round 1 for 0010_security.sql.
 
 -- 1. Deactivated staff lose access to their assigned bookings.
 drop policy bookings_read on bookings;
