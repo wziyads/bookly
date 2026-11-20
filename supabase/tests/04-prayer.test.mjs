@@ -48,3 +48,16 @@ test('missing prayer data fails closed', async () => {
   assert.equal(await end(F.HAIRCUT, '2030-01-08 10:00'), null);
   assert.deepEqual(await end(F.MASSAGE_M, '2030-01-08 10:00'), at('2030-01-08 11:00'));
 });
+
+test('through-prayer on the last covered date returns its real end', async () => {
+  assert.deepEqual(await end(F.BRIDAL, '2030-01-11 20:30'), at('2030-01-11 23:30'));
+});
+
+test('through-prayer running past data coverage fails closed', async () => {
+  assert.equal(await end(F.BRIDAL, '2030-01-11 23:00'), null);
+});
+
+test('friday jumuah blocks a short service until 13:00', async () => {
+  assert.equal(await end(F.HAIRCUT, '2030-01-11 12:45'), null);
+  assert.deepEqual(await end(F.HAIRCUT, '2030-01-11 13:00'), at('2030-01-11 13:30'));
+});
