@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeDb, ry } from './helpers.mjs';
+import { seedFixture } from './fixture.mjs';
+
+const db = await makeDb();
+const F = await seedFixture(db);
+
+const windows = async (biz, a, b) => (await db.query(
+  `select win_start, win_end from _prayer_windows($1, $2, $3)`, [biz, ry(a), ry(b)])).rows;
+const end = async (svc, local) => (await db.query(
+  `select _booking_end($1, $2) as e`, [svc, ry(local)])).rows[0].e;
+const at = local => new Date(ry(local));
+
+test('windows', async () => {
+  const w = await windows(F.BARBER, '2030-01-06 00:00', '2030-01-07 00:00');
+  assert.equal(w.length, 5);
+  assert.deepEqual(w[1], { win_start: at('2030-01-06 12:00'), win_end: at('2030-01-06 12:30') });
+});
+
+test('jumuah is longer', async () => {
+  const w = await windows(F.BARBER, '2030-01-11 00:00', '2030-01-12 00:00');
+  assert.deepEqual(w[1], { win_start: at('2030-01-11 12:00'), win_end: at('2030-01-11 13:00') });
+});
+
+test('no windows when the business stays open', async () => {
+  assert.equal((await windows(F.SPA, '2030-01-06 00:00', '2030-01-07 00:00')).length, 0);
+});
+
+test('short service cannot overlap prayer', async () => {
+  assert.equal(await end(F.HAIRCUT, '2030-01-06 11:45'), null);
+  assert.deepEqual(await end(F.HAIRCUT, '2030-01-06 11:30'), at('2030-01-06 12:00'));
+});
+
+test('cannot start during prayer', async () => {
+  assert.equal(await end(F.BRIDAL, '2030-01-06 17:45'), null);
+});
+
+test('long service pauses for two prayers', async () => {
+  assert.deepEqual(await end(F.BRIDAL, '2030-01-06 16:00'), at('2030-01-06 20:00'));
+});
+
+test('long service with no prayer in range', async () => {
+  assert.deepEqual(await end(F.BRIDAL, '2030-01-06 13:00'), at('2030-01-06 16:30'));
+});
+
+test('missing prayer data fails closed', async () => {
+  assert.equal(await end(F.HAIRCUT, '2030-01-08 10:00'), null);
+  assert.deepEqual(await end(F.MASSAGE_M, '2030-01-08 10:00'), at('2030-01-08 11:00'));
+});
