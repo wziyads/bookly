@@ -38,7 +38,8 @@ test('bookings cannot be updated or deleted directly', async () => {
 test('customer sees only own bookings; owner sees all; other owner none', async () => {
   try {
     await book(F.CUST_M, '2030-01-06 16:00', F.S1);
-    await book(F.CUST_F === F.CUST_M ? F.CUST_M : F.CUST_M, '2030-01-06 17:00', F.S2);
+    await book(F.CUST_M, '2030-01-06 17:00', F.S2);
+    // create_booking always sets booked_by to the caller, so rewrite it as superuser to get a second customer
     await db.query(`update bookings set booked_by = $1 where starts_at = $2`, [F.CUST_F, ry('2030-01-06 17:00')]);
     assert.equal(await n(F.CUST_M, 'select * from bookings'), 1);
     assert.equal(await n(F.CUST_F, 'select * from bookings'), 1);
@@ -96,7 +97,8 @@ test('staff table is not public; staff_public has no phone', async () => {
   await rejectsOrZero(as(db, F.CUST_M, `insert into staff_public (id) values (gen_random_uuid())`));
 });
 async function rejectsOrZero(p) {
-  try { const r = await p; assert.equal(r.affectedRows ?? 0, 0); } catch { /* rejected: fine */ }
+  try { const r = await p; assert.equal(r.affectedRows ?? 0, 0); }
+  catch (e) { if (e.code === 'ERR_ASSERTION') throw e; assert.match(e.message, /row-level security|permission denied|cannot insert|not insertable/); }
 }
 
 test('staff_public excludes inactive staff and unapproved businesses', async () => {
@@ -159,7 +161,14 @@ test('phone privacy: staff see client phone only on their own bookings', async (
     assert.deepEqual((await as(db, F.STAFF_USER, 'select id from bookings')).rows.map(r => r.id), [b1]);
     // linked staff see their own staff row only, but business time_off
     assert.equal(await n(F.STAFF_USER, 'select * from staff'), 1);
-  } finally { await clear(); }
+    // deactivated staff lose booking access
+    await db.query('update staff set active = false where id = $1', [F.S1]);
+    assert.equal(await n(F.STAFF_USER, 'select * from bookings'), 0);
+    await expectCode(q(F.STAFF_USER), 'forbidden');
+  } finally {
+    await db.query('update staff set active = true, profile_id = null where id = $1', [F.S1]);
+    await clear();
+  }
 });
 
 test('outsider cannot read the calendar', async () => {
@@ -259,8 +268,10 @@ test('time_off staff must belong to the business', async () => {
 
 test('reference data is public read, admin write only', async () => {
   for (const t of ['cities', 'categories', 'calendar_periods', 'prayer_times']) {
-    assert.ok(await n(null, `select * from ${t}`) >= 0);
+    assert.equal(await n(F.CUST_M, `select * from ${t}`), (await db.query(`select count(*)::int n from ${t}`)).rows[0].n);
   }
+  assert.ok(await n(null, 'select * from categories') > 0);
+  assert.equal(await n(null, 'select * from prayer_times'), 3);
   assert.ok(await n(null, 'select * from cities') > 0);
   await rejectsRls(as(db, F.OWNER, `insert into cities (slug, name_ar, name_en, lat, lng) values ('x','x','x',0,0)`));
   await rejectsRls(as(db, null, `insert into categories (slug, name_ar, name_en) values ('x','x','x')`));
@@ -324,4 +335,20 @@ test('staff.profile_id: clients may only unlink; linking only via link_staff_acc
   assert.equal((await as(db, F.STAFF_USER, 'select link_staff_account() as c')).rows[0].c, 1);
   assert.equal(await n(F.OWNER, 'select * from staff where business_id = $1', [F.BARBER]), 2);
   assert.equal(await n(F.ADMIN, 'select * from staff where business_id = $1', [F.BARBER]), 2);
+});
+
+test('owner cannot take over a staff row by changing phone and profile_id together', async () => {
+  await db.query(`update profiles set phone = '+966544444444' where id = $1`, [F.OWNER]);
+  await expectCode(as(db, F.OWNER, `update staff set phone = '+966544444444', profile_id = $2 where id = $1`,
+    [F.S2, F.OWNER]), 'forbidden');
+  assert.equal((await db.query('select profile_id from staff where id = $1', [F.S2])).rows[0].profile_id, null);
+  await db.query(`update profiles set phone = null where id = $1`, [F.OWNER]);
+});
+
+test('functions created later are not executable by clients by default', async () => {
+  await db.exec('create function _later_fn() returns int language sql as $$ select 1 $$; create function later_fn() returns int language sql as $$ select 1 $$');
+  for (const f of ['_later_fn()', 'later_fn()']) for (const role of ['anon', 'authenticated', 'public']) {
+    assert.equal((await db.query(`select has_function_privilege($1, $2::regprocedure, 'execute') ok`, [role, f])).rows[0].ok, false, `${role} ${f}`);
+  }
+  await db.exec('drop function _later_fn(); drop function later_fn()');
 });
