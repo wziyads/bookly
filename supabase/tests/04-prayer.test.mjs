@@ -61,3 +61,20 @@ test('friday jumuah blocks a short service until 13:00', async () => {
   assert.equal(await end(F.HAIRCUT, '2030-01-11 12:45'), null);
   assert.deepEqual(await end(F.HAIRCUT, '2030-01-11 13:00'), at('2030-01-11 13:30'));
 });
+
+test('boundaries: a start exactly at a window end is allowed, exactly at its start is not', async () => {
+  assert.deepEqual(await end(F.HAIRCUT, '2030-01-06 12:30'), at('2030-01-06 13:00'));
+  assert.equal(await end(F.HAIRCUT, '2030-01-06 12:00'), null);
+  assert.equal(await end(F.BRIDAL, '2030-01-06 12:00'), null);
+});
+
+test('boundaries: a through-prayer service ending exactly at a window start gets no pause', async () => {
+  assert.deepEqual(await end(F.BRIDAL, '2030-01-06 09:00'), at('2030-01-06 12:00'));
+});
+
+test('internal prayer functions pin search_path', async () => {
+  const r = await db.query(`select p.proname, p.proconfig from pg_proc p
+    where p.proname in ('_prayer_windows', '_prayer_data_ok', '_booking_end') order by 1`);
+  assert.equal(r.rows.length, 3);
+  for (const row of r.rows) assert.deepEqual(row.proconfig, ['search_path=public'], row.proname);
+});

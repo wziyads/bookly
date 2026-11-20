@@ -221,3 +221,15 @@ test('anon can call available_slots', async () => {
   const r = await as(db, null, `select * from available_slots($1,'2030-01-06','male',$2)`, [F.HAIRCUT, F.S1]);
   assert.equal(r.rows.length, 22);
 });
+
+test('overlapping shift rows do not duplicate a staff id', async () => {
+  await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, 0, '18:00', '20:00')`, [F.S2]);
+  try {
+    const r = await slots(F.HAIRCUT, '2030-01-06', 'male');
+    const s1830 = r.find(x => x.slot_start.getTime() === at('2030-01-06 18:30').getTime());
+    assert.deepEqual(s1830.staff_ids, [F.S1, F.S2].sort());
+    for (const row of r) assert.equal(new Set(row.staff_ids).size, row.staff_ids.length);
+  } finally {
+    await db.query(`delete from shifts where staff_id = $1 and start_time = '18:00'`, [F.S2]);
+  }
+});
