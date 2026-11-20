@@ -152,3 +152,48 @@ test('walk-in by a customer is forbidden; over a booking is staff_busy', async (
     await expectCode(as(db, F.OWNER, 'select create_walk_in($1,$2,$3)', [F.HAIRCUT, F.S1, ry('2030-01-06 09:00')]), 'staff_busy');
   } finally { await clear(); }
 });
+
+test('anyone picks the least busy (S2 busy, S1 chosen)', async () => {
+  try {
+    await book(F.CUST_M, F.HAIRCUT, ry('2030-01-06 16:00'), F.S2);
+    const r = await book(F.CUST_M, F.HAIRCUT, ry('2030-01-06 16:30'));
+    assert.equal((await row(r.rows[0].id)).staff_id, F.S1);
+  } finally { await clear(); }
+});
+
+test('walk-in on a pending business is unavailable', async () => {
+  const sec = (await db.query(`select id from sections where business_id = $1 and gender = 'male'`, [F.PENDING_BIZ])).rows[0].id;
+  const st = (await db.query(`insert into staff (business_id, section_id, name, gender) values ($1,$2,'P','male') returning id`, [F.PENDING_BIZ, sec])).rows[0].id;
+  const sv = (await db.query(`insert into services (business_id, section_id, name_ar, duration_min, price) values ($1,$2,'P',30,10) returning id`, [F.PENDING_BIZ, sec])).rows[0].id;
+  try {
+    await db.query('insert into staff_services (staff_id, service_id) values ($1,$2)', [st, sv]);
+    await expectCode(as(db, F.OWNER2, 'select create_walk_in($1,$2,$3)', [sv, st, ry('2030-01-06 12:00')]), 'unavailable');
+  } finally {
+    await db.query('delete from staff_services where service_id = $1', [sv]);
+    await db.query('delete from services where id = $1', [sv]);
+    await db.query('delete from staff where id = $1', [st]);
+  }
+});
+
+test('walk-in respects same_gender_staff', async () => {
+  await db.query('alter table staff disable trigger user');
+  try {
+    await db.query(`update staff set gender = 'female' where id = $1`, [F.TM]);
+    await expectCode(as(db, F.OWNER2, 'select create_walk_in($1,$2,$3)', [F.MASSAGE_M, F.TM, ry('2030-01-06 12:00')]), 'gender_staff');
+  } finally {
+    await db.query(`update staff set gender = 'male' where id = $1`, [F.TM]);
+    await db.query('alter table staff enable trigger user');
+  }
+});
+
+test('linked staff member can walk-in only for themselves', async () => {
+  await db.query('update staff set profile_id = $1 where id = $2', [F.STAFF_USER, F.S1]);
+  try {
+    const r = await as(db, F.STAFF_USER, 'select create_walk_in($1,$2,$3) as id', [F.HAIRCUT, F.S1, ry('2030-01-06 12:00')]);
+    assert.ok(r.rows[0].id);
+    await expectCode(as(db, F.STAFF_USER, 'select create_walk_in($1,$2,$3)', [F.HAIRCUT, F.S2, ry('2030-01-06 13:00')]), 'forbidden');
+  } finally {
+    await clear();
+    await db.query('update staff set profile_id = null where id = $1', [F.S1]);
+  }
+});
