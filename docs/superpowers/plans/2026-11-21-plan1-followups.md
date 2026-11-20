@@ -4,10 +4,10 @@ Plan 1 finished on 2026-11-21 at commit `062c4ea` (128 database tests, 7 date-li
 whole-branch review left these items for later plans. Each later plan must pick up its section.
 
 Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012_search`, `0013_grants`,
-`0014_slots_fix`. The Plan 1 document still uses the older names.
+`0014_slots_fix`; `0015_booking_limit` was added afterwards. The Plan 1 document still uses the older names.
 
 ## First deploy to a real Supabase project (Plan 2, first task)
-- Run `supabase migration list` and confirm all 14 migrations apply. Check table privileges with `\dp` and
+- Run `supabase migration list` and confirm all 15 migrations apply. Check table privileges with `\dp` and
   that default privileges behave as in tests (functions get no default execute; tables need explicit grants).
 - Load `supabase/seed/calendar.sql` as a deploy step: without it, every business that closes for prayer
   shows no slots. Data ends 2028-12-31.
@@ -16,9 +16,9 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - A later `create extension` run by the migration role gets no default execute on its functions.
 
 ## Plan 2 — customer app
-- **Calendar flooding (owner decision needed):** one account can book every slot of a business. Add a cap
-  on a customer's upcoming bookings per business (suggested: 3), reject overlapping bookings for the same
-  person, and require booking start times to lie on the slot grid.
+- **Calendar flooding:** the owner chose a cap of 3 upcoming bookings per account per business. Done in
+  `0015_booking_limit` (`APP:booking_limit`; the app needs a translated message for it). Still to do:
+  reject overlapping bookings for the same person, and require booking start times to lie on the slot grid.
 - **After midnight:** slots after 00:00 belong to the previous business day, so "today" at 00:15 shows
   nothing for a shop still open. Query the previous day as well, or extend `available_slots`.
 - **My bookings:** a customer cannot resolve staff or service names once the staff member is deactivated or
