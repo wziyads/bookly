@@ -84,5 +84,17 @@ export async function seedFixture(db) {
   for (const [s, v] of [['S1', 'HAIRCUT'], ['S2', 'HAIRCUT'], ['TM', 'MASSAGE_M'], ['TF', 'MASSAGE_F'], ['ARTIST', 'BRIDAL']]) {
     await db.query('insert into staff_services (staff_id, service_id) values ($1,$2)', [ids[s], ids[v]]);
   }
+
+  const shift = async (st, wd, a, b) => {
+    await db.query('insert into shifts (staff_id, weekday, start_time, end_time) values ($1,$2,$3,$4)',
+      [ids[st], wd, a, b]);
+  };
+  await shift('S1', 0, '09:00', '12:30');
+  await shift('S1', 0, '16:00', '01:00');
+  await shift('S2', 0, '16:00', '22:00');
+  await shift('S1', 5, '09:00', '14:00');
+  await shift('TM', 0, '10:00', '18:00');
+  await shift('TF', 0, '10:00', '18:00');
+  await shift('ARTIST', 0, '13:00', '23:00');
   return ids;
 }
