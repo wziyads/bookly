@@ -84,7 +84,8 @@ test('owner completes a past walk-in; completed cannot be cancelled', async () =
     await setStatus(F.OWNER, id, 'completed');
     assert.equal((await row(id)).status, 'completed');
     await expectCode(setStatus(F.OWNER, id, 'cancelled_by_business'), 'invalid_transition');
-    await expectCode(setStatus(F.OWNER, id, 'no_show'), 'invalid_transition');
+    // since 0021 a mis-tap may be corrected (completed <-> no_show, see 19-business-calendar); repeating a status may not
+    await expectCode(setStatus(F.OWNER, id, 'completed'), 'invalid_transition');
   } finally { await clear(); }
 });
 
