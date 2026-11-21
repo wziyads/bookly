@@ -14,12 +14,12 @@ export const SAMPLE_BARBER: NewBusiness = {
 };
 
 /** A signed-in demo user who registered a sample barber (approved, with sample data). */
-export async function demoOwner(input: Partial<NewBusiness> = {}) {
-  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+export async function demoOwner(input: Partial<NewBusiness> = {}, storage = memoryStorage()) {
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage });
   await backend.verifyCode('+966500000001', '123456');
   await backend.updateProfile({ fullName: 'تجربة', gender: 'male', consentedAt: '2026-11-01T00:00:00Z' });
   const businessId = await backend.biz.registerBusiness({ ...SAMPLE_BARBER, ...input });
-  return { backend, businessId };
+  return { backend, businessId, storage };
 }
 
 /** Renders `ui` in business mode for the demo owner's sample business. */
@@ -28,4 +28,21 @@ export async function renderInBusiness(ui: ReactElement, opts: Omit<RenderOption
   await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
   const r = await renderWithProviders(ui, { ...opts, backend });
   return { ...r, businessId };
+}
+
+/**
+ * Renders `ui` in business mode as a linked staff member of the sample barber. Demo mode has one user, so the
+ * stored state is changed directly: the business gets another owner and the second staff row is linked to the user.
+ */
+export async function renderAsStaff(ui: ReactElement, opts: Omit<RenderOptions, 'backend' | 'signedIn'> = {}) {
+  const { businessId, storage } = await demoOwner();
+  const raw = JSON.parse((await storage.getItem('demo-state'))!);
+  raw.biz.businesses.find((b: { id: string }) => b.id === businessId).ownerId = '00000000-0000-4000-8000-0000000000aa';
+  const staff = raw.biz.staff.filter((s: { businessId: string }) => s.businessId === businessId)[1];
+  staff.profileId = DEMO_USER;
+  await storage.setItem('demo-state', JSON.stringify(raw));
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage });
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  const r = await renderWithProviders(ui, { ...opts, backend });
+  return { ...r, businessId, staffId: staff.id as string, staffName: staff.name as string };
 }

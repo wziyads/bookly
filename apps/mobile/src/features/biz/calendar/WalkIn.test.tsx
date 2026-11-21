@@ -1,0 +1,47 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { ar } from '@/i18n/ar';
+import { renderInBusiness } from '@/test/biz';
+import { mockRouter } from '@/test/render';
+
+import { BizGate } from '../BizGate';
+import { WalkIn } from './WalkIn';
+
+const DAY = ['2026-11-21T21:00:00.000Z', '2026-11-22T21:00:00.000Z'] as const;
+
+test('one tap adds one walk-in, now, with the first service and someone who does it', async () => {
+  const { backend, businessId } = await renderInBusiness(<BizGate><WalkIn /></BizGate>);
+  const add = await screen.findByRole('button', { name: ar.bizCal.addWalkIn });
+  const before = (await backend.biz.bookings(businessId, ...DAY)).length;
+  await act(async () => {
+    fireEvent.press(add);
+    fireEvent.press(add);
+  });
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  const after = await backend.biz.bookings(businessId, ...DAY);
+  expect(after.length).toBe(before + 1);
+  const added = after.find((b) => b.source === 'walk_in' && b.start === '2026-11-22T06:00:00.000Z')!;
+  expect(added.serviceNameAr).toBe('قص شعر');
+});
+
+test('a busy time says so and adds nothing', async () => {
+  const { backend, businessId } = await renderInBusiness(<BizGate><WalkIn /></BizGate>);
+  await screen.findByRole('button', { name: ar.bizCal.addWalkIn });
+  // the first team member has a booking at 09:30 (30 minutes after now)
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.inMinutes.replace('{{n}}', '٣٠') }));
+  const before = (await backend.biz.bookings(businessId, ...DAY)).length;
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.addWalkIn }));
+  expect(await screen.findByText(ar.bizCal.walkInBusy)).toBeTruthy();
+  expect((await backend.biz.bookings(businessId, ...DAY)).length).toBe(before);
+});
+
+test('name and phone are optional, and the phone accepts Arabic digits', async () => {
+  const { backend, businessId } = await renderInBusiness(<BizGate><WalkIn /></BizGate>);
+  await screen.findByRole('button', { name: ar.bizCal.addWalkIn });
+  await fireEvent.changeText(screen.getByLabelText(ar.bizCal.walkInName), 'ماجد');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizCal.walkInPhone), '٠٥٥١٢٣٤٥٦٧');
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.addWalkIn }));
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  const added = (await backend.biz.bookings(businessId, ...DAY)).find((b) => b.personName === 'ماجد')!;
+  expect(added.personPhone).toBe('+966551234567');
+});
