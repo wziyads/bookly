@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
 import { initI18n } from '@/i18n';
+import { AppProviders } from '@/state/AppProviders';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -34,9 +35,9 @@ export default function RootLayout() {
 
   if (!ready) return null;
   return (
-    <>
+    <AppProviders>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }} />
-    </>
+    </AppProviders>
   );
 }

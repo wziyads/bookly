@@ -1,0 +1,65 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { errorText } from '@/i18n/errorText';
+import { t } from '@/i18n';
+import { toLatinDigits } from '@/lib/digits';
+import { normalizeSaPhone } from '@/lib/phone';
+import { useBackend } from '@/state/BackendProvider';
+import { space } from '@/theme/tokens';
+import { Button, Field, Screen, Txt } from '@/theme/ui';
+
+const PREFIX = '+966';
+const DEMO_CODE = '123456';
+
+export function SignIn() {
+  const backend = useBackend();
+  const router = useRouter();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const [phone, setPhone] = useState('');
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  const send = async () => {
+    const normalized = normalizeSaPhone(phone);
+    if (!normalized) {
+      setError(errorText({ message: 'APP:invalid_phone' }));
+      return;
+    }
+    setError(undefined);
+    setBusy(true);
+    try {
+      await backend.requestCode(normalized);
+      router.push({ pathname: '/(auth)/verify', params: { phone: normalized, ...(returnTo ? { returnTo } : {}) } });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen scroll>
+      <Txt variant="title">{t('auth.title')}</Txt>
+      <Txt muted>{t('auth.subtitle')}</Txt>
+      <View style={{ direction: 'ltr', flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
+        <Txt variant="heading" style={{ paddingBottom: space.md }}>{PREFIX}</Txt>
+        <View style={{ flex: 1 }}>
+          <Field
+            label={t('auth.phone')}
+            value={phone}
+            onChangeText={(v) => setPhone(toLatinDigits(v))}
+            error={error}
+            keyboardType="number-pad"
+            textContentType="telephoneNumber"
+            autoComplete="tel"
+            style={{ writingDirection: 'ltr' }}
+          />
+        </View>
+      </View>
+      {backend.mode === 'demo' ? <Txt muted>{t('auth.demoMode', { code: DEMO_CODE })}</Txt> : null}
+      <Button label={t('auth.sendCode')} onPress={() => void send()} loading={busy} />
+    </Screen>
+  );
+}

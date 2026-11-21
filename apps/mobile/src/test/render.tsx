@@ -1,0 +1,43 @@
+import { render } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import type { Backend } from '@/data/backend';
+import type { ProfilePatch } from '@/data/types';
+import { currentLang, setLanguage, type Lang } from '@/i18n';
+import { AppProviders } from '@/state/AppProviders';
+import { QueryClient } from '@tanstack/react-query';
+
+import { mockRouter, resetRouterMock, setMockParams } from './expoRouterMock';
+
+export { mockRouter, setMockParams };
+
+export const TEST_NOW = '2026-11-22T06:00:00Z';
+const READY_PROFILE: ProfilePatch = { fullName: 'تجربة', gender: 'male', consentedAt: '2026-11-01T00:00:00Z' };
+
+const memoryStorage = () => {
+  const m = new Map<string, string>();
+  return { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => { m.set(k, v); } };
+};
+
+beforeEach(() => resetRouterMock());
+afterEach(async () => {
+  if (currentLang() !== 'ar') await setLanguage('ar');
+});
+
+export interface RenderOptions { backend?: Backend; signedIn?: boolean; profile?: ProfilePatch; lang?: Lang }
+
+/** Renders inside the app providers. With signedIn, the customer is signed in (and profiled) before first render. */
+export async function renderWithProviders(ui: ReactElement, opts: RenderOptions = {}) {
+  const backend = opts.backend ?? createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+  if (opts.lang) await setLanguage(opts.lang);
+  if (opts.signedIn) {
+    await backend.verifyCode('+966500000001', '123456');
+    await backend.updateProfile(opts.profile ?? READY_PROFILE);
+  }
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
+  const result = await render(
+    <AppProviders backend={backend} queryClient={queryClient}>{ui}</AppProviders>,
+  );
+  return Object.assign(result, { backend, queryClient });
+}
