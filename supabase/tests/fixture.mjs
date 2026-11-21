@@ -15,7 +15,9 @@ export async function seedFixture(db) {
     ['ADMIN', null, 'Admin', null],
   ];
   for (const [k, phone] of users.map(u => u.slice(0, 2))) {
-    await db.query('insert into auth.users (id, phone) values ($1, $2)', [ids[k], phone]);
+    await db.query(
+      'insert into auth.users (id, phone, phone_confirmed_at) values ($1, $2, case when $2::text is null then null else now() end)',
+      [ids[k], phone]);
   }
   for (const [k, , name, gender] of users) {
     await db.query('update profiles set full_name = $2, gender = $3 where id = $1', [ids[k], name, gender]);

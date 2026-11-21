@@ -31,6 +31,7 @@ export async function makeDb() {
     create table auth.users (
       id uuid primary key,
       phone text,
+      phone_confirmed_at timestamptz,
       raw_user_meta_data jsonb default '{}'
     );
     create function auth.uid() returns uuid language sql stable as

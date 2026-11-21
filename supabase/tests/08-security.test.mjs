@@ -124,11 +124,11 @@ test('hidden photo stays hidden', async () => {
 });
 
 test('link is by verified phone only', async () => {
-  const r = await as(db, F.CUST_M, 'select link_staff_account() as c');
-  assert.equal(r.rows[0].c, 0);
+  assert.equal(await n(F.CUST_M, 'select * from my_staff_invites()'), 0);
   await db.query(`update profiles set phone = '+966555555555' where id = $1`, [F.CUST_F]);
-  assert.equal((await as(db, F.CUST_F, 'select link_staff_account() as c')).rows[0].c, 0);
-  await expectCode(as(db, null, 'select link_staff_account()'), 'auth_required');
+  assert.equal(await n(F.CUST_F, 'select * from my_staff_invites()'), 0);
+  await expectCode(as(db, F.CUST_M, 'select answer_staff_invite($1, true)', [F.S1]), 'not_found');
+  await expectCode(as(db, null, 'select * from my_staff_invites()'), 'auth_required');
   // a user cannot edit their own phone to match
   await expectCode(as(db, F.CUST_M, `update profiles set phone = '+966500000001' where id = $1`, [F.CUST_M]), 'forbidden');
   assert.equal((await db.query('select profile_id from staff where id = $1', [F.S1])).rows[0].profile_id, null);
@@ -136,9 +136,9 @@ test('link is by verified phone only', async () => {
 
 test('phone privacy: staff see client phone only on their own bookings', async () => {
   try {
-    assert.equal((await as(db, F.STAFF_USER, 'select link_staff_account() as c')).rows[0].c, 1);
+    await as(db, F.STAFF_USER, 'select answer_staff_invite($1, true)', [F.S1]);
     assert.equal((await db.query('select profile_id from staff where id = $1', [F.S1])).rows[0].profile_id, F.STAFF_USER);
-    assert.equal((await as(db, F.STAFF_USER, 'select link_staff_account() as c')).rows[0].c, 0);
+    await expectCode(as(db, F.STAFF_USER, 'select answer_staff_invite($1, true)', [F.S1]), 'not_found');
     const b1 = await book(F.CUST_M, '2030-01-06 16:00', F.S1);
     const b2 = await book(F.CUST_M, '2030-01-06 17:00', F.S2);
     await db.query(`update bookings set person_phone = '+966511111111', notes = 'secret', person_name = 'Ali Hassan'`);
@@ -307,7 +307,8 @@ test('internal helpers are not callable; client functions are', async () => {
   }
   // client functions: anon may execute only to receive APP:auth_required (each checks auth.uid() first)
   const authOnly = ['create_booking', 'create_walk_in', 'set_booking_status', 'business_bookings',
-    'admin_set_business_status', 'link_staff_account'];
+    'admin_set_business_status', 'my_staff_invites', 'answer_staff_invite', 'leave_staff', 'set_my_photo_visible',
+    'set_staff_shifts'];
   for (const name of authOnly) {
     const rows = (await db.query(`select p.oid::regprocedure::text sig from pg_proc p where p.proname = $1`, [name])).rows;
     assert.ok(rows.length >= 1, name);
@@ -319,7 +320,7 @@ test('internal helpers are not callable; client functions are', async () => {
   }
 });
 
-test('staff.profile_id: clients may only unlink; linking only via link_staff_account', async () => {
+test('staff.profile_id: clients may only unlink; linking only via answer_staff_invite', async () => {
   const sql = 'update staff set profile_id = $2 where id = $1';
   await expectCode(as(db, F.OWNER, sql, [F.S2, F.CUST_M]), 'forbidden');
   await expectCode(as(db, F.OWNER, sql, [F.S2, F.OWNER]), 'forbidden');
@@ -328,10 +329,10 @@ test('staff.profile_id: clients may only unlink; linking only via link_staff_acc
   assert.equal((await as(db, F.CUST_M, sql, [F.S2, F.CUST_M])).affectedRows, 0);
   assert.equal((await db.query('select profile_id from staff where id = $1', [F.S2])).rows[0].profile_id, null);
   await db.query('update staff set profile_id = null where id = $1', [F.S1]);
-  assert.equal((await as(db, F.STAFF_USER, 'select link_staff_account() as c')).rows[0].c, 1);
+  await as(db, F.STAFF_USER, 'select answer_staff_invite($1, true)', [F.S1]);
   assert.equal((await as(db, F.OWNER, sql, [F.S1, null])).affectedRows, 1);
   assert.equal((await db.query('select profile_id from staff where id = $1', [F.S1])).rows[0].profile_id, null);
-  assert.equal((await as(db, F.STAFF_USER, 'select link_staff_account() as c')).rows[0].c, 1);
+  await as(db, F.STAFF_USER, 'select answer_staff_invite($1, true)', [F.S1]);
   assert.equal(await n(F.OWNER, 'select * from staff where business_id = $1', [F.BARBER]), 2);
   assert.equal(await n(F.ADMIN, 'select * from staff where business_id = $1', [F.BARBER]), 2);
 });
