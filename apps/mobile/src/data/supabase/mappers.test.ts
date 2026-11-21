@@ -107,3 +107,10 @@ describe('authError', () => {
     expect(authError({ message: 'boom' }).code).toBe('unknown');
   });
 });
+
+describe('authError network cases', () => {
+  test('status 0 and retryable fetch errors are network', () => {
+    expect(authError({ status: 0, message: 'x' }).code).toBe('network');
+    expect(authError({ name: 'AuthRetryableFetchError', message: 'x' }).code).toBe('network');
+  });
+});

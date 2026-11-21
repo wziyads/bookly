@@ -65,7 +65,7 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       const id = await backend.createBooking({ serviceId: maleService, start: first.start });
       expect(typeof id).toBe('string');
       expect((await backend.slotsOnDate(q)).some((s) => s.start === first.start)).toBe(false);
-      const upcoming = await backend.myBookings(true);
+      const upcoming = (await backend.myBookings(true)).filter((b) => b.id === id);
       expect(upcoming).toHaveLength(1);
       expect(upcoming[0]).toMatchObject({ status: 'confirmed', forSelf: true });
 
@@ -76,8 +76,8 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
 
       await backend.cancelBooking(id);
       expect((await backend.slotsOnDate(q)).some((s) => s.start === first.start)).toBe(true);
-      expect(await backend.myBookings(true)).toHaveLength(0);
-      const past = await backend.myBookings(false);
+      expect((await backend.myBookings(true)).filter((b) => b.id === id)).toHaveLength(0);
+      const past = (await backend.myBookings(false)).filter((b) => b.id === id);
       expect(past).toHaveLength(1);
       expect(past[0].status).toBe('cancelled_by_customer');
     });

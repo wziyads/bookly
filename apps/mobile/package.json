@@ -49,6 +49,7 @@
     "lint": "expo lint",
     "test": "TZ=America/New_York jest",
     "typecheck": "tsc --noEmit",
+    "test:live": "LIVE_CONTRACT=1 TZ=America/New_York jest src/data/supabase/live.contract.test.ts",
     "smoke:live": "node scripts/smoke-live.mjs"
   },
   "private": true

@@ -51,6 +51,7 @@ async function main() {
   ok('signs in as the test number');
 
   let bookingId = null;
+  let cancelFailure = null;
   try {
     must(await db.from('profiles').update({ full_name: 'Smoke Test', gender: 'male' }).eq('id', uid), 'profile update');
     const profile = must(await db.from('profiles').select('full_name, gender').eq('id', uid).single(), 'profile read');
@@ -74,11 +75,18 @@ async function main() {
   } finally {
     if (bookingId) {
       const r = await db.rpc('set_booking_status', { p_booking_id: bookingId, p_status: 'cancelled_by_customer' });
-      if (r.error) console.error(`FAILED to cancel ${bookingId}: ${r.error.message}`);
-      else ok('cancelled the booking');
+      if (r.error) cancelFailure = `FAILED to cancel ${bookingId}: ${r.error.message}`;
+      else {
+        const past = await db.rpc('my_bookings', { p_upcoming: false });
+        const row = past.data?.find((b) => b.id === bookingId);
+        if (row?.status === 'cancelled_by_customer') ok('cancelled the booking and read back cancelled_by_customer');
+        else cancelFailure = `booking ${bookingId} is not cancelled_by_customer afterwards (${row?.status ?? 'not found'})`;
+      }
     }
-    await db.auth.signOut();
+    if (cancelFailure) console.error(cancelFailure);
+    await db.auth.signOut({ scope: 'local' });
   }
+  if (cancelFailure) fail(cancelFailure);
   ok('signed out');
 }
 

@@ -2,7 +2,7 @@ import { AppError, toAppError } from '@/lib/errors';
 
 import type { Backend } from '../backend';
 import type { Profile, Session } from '../types';
-import { createSupabaseClient } from './client';
+import { createSupabaseClient, type Client } from './client';
 import {
   authError, toBusinessDetail, toBusinessSummary, toMyBooking, toProfile, toProfileRow, toSlot,
   type BusinessParts, type MyBookingRow, type ProfileRow, type SearchRow,
@@ -38,12 +38,13 @@ const toSession = (u: { id: string; phone?: string | null }): Session => ({
   phone: u.phone ? (u.phone.startsWith('+') ? u.phone : `+${u.phone}`) : '',
 });
 
-export function createSupabaseBackend(url: string, key: string): Backend {
-  const db = createSupabaseClient(url, key);
+/** `client` is for tests only: it replaces the real client. */
+export function createSupabaseBackend(url: string, key: string, client?: Client): Backend {
+  const db = client ?? createSupabaseClient(url, key);
 
   const userId = async (): Promise<string> => {
     const { data, error } = await db.auth.getSession();
-    if (error) throw toAppError(error);
+    if (error) throw authError(error);
     if (!data.session) throw new AppError('auth_required');
     return data.session.user.id;
   };
@@ -53,14 +54,18 @@ export function createSupabaseBackend(url: string, key: string): Backend {
 
     getSession: () => guard(async () => {
       const { data, error } = await db.auth.getSession();
-      if (error) throw toAppError(error);
+      if (error) {
+        // A stale or revoked stored session means signed out; only a retryable fetch failure is an error.
+        if (authError(error).code === 'network') throw new AppError('network');
+        return null;
+      }
       return data.session ? toSession(data.session.user) : null;
     }),
 
     onAuthChange(cb) {
       let last: string | null | undefined;
-      const { data } = db.auth.onAuthStateChange((event, session) => {
-        if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT') return;
+      // Synchronous on purpose: awaiting a Supabase call inside this callback can deadlock supabase-js.
+      const { data } = db.auth.onAuthStateChange((_event, session) => {
         const id = session?.user.id ?? null;
         if (id === last) return;
         last = id;
@@ -82,7 +87,7 @@ export function createSupabaseBackend(url: string, key: string): Backend {
     }, authError),
 
     signOut: () => guard(async () => {
-      const { error } = await db.auth.signOut();
+      const { error } = await db.auth.signOut({ scope: 'local' });
       if (error) throw error;
     }),
 

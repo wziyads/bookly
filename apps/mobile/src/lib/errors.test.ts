@@ -35,3 +35,8 @@ test('isSlotGone', () => {
   expect(isSlotGone('network')).toBe(false);
   expect(isSlotGone('booking_limit')).toBe(false);
 });
+test('fetch failure wordings are network', () => {
+  expect(toAppError({ message: 'TypeError: Network request failed' }).code).toBe('network');
+  expect(toAppError({ message: 'TypeError: Failed to fetch' }).code).toBe('network');
+  expect(toAppError({ message: 'TypeError: fetch failed' }).code).toBe('network');
+});

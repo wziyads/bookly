@@ -113,10 +113,10 @@ export function toProfileRow(p: ProfilePatch): Partial<Omit<ProfileRow, 'id' | '
 /** Errors from the sign-in calls: a wrong or expired code, too many requests, else the general mapping. */
 export function authError(e: unknown): AppError {
   if (e instanceof AppError) return e;
-  const o = (typeof e === 'object' && e !== null ? e : {}) as { status?: unknown; code?: unknown; message?: unknown };
+  const o = (typeof e === 'object' && e !== null ? e : {}) as { status?: unknown; code?: unknown; message?: unknown; name?: unknown };
   const message = typeof o.message === 'string' ? o.message : '';
+  if (o.status === 0 || o.name === 'AuthRetryableFetchError') return new AppError('network');
   if (o.status === 429 || o.code === 'over_sms_send_rate_limit' || o.code === 'over_request_rate_limit') return new AppError('rate_limited');
   if (o.code === 'otp_expired' || /expired or is invalid|invalid token|otp.*(expired|invalid)/i.test(message)) return new AppError('bad_code');
-  if (o.status === 401 && o.code === undefined && message === '') return new AppError('auth_required');
   return toAppError(e);
 }

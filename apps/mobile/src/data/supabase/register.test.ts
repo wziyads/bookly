@@ -5,3 +5,8 @@ test('with empty or missing settings the factory returns null (demo mode)', () =
   expect(liveFactory({ EXPO_PUBLIC_SUPABASE_URL: '', EXPO_PUBLIC_SUPABASE_KEY: '' })).toBeNull();
   expect(liveFactory({ EXPO_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', EXPO_PUBLIC_SUPABASE_KEY: '' })).toBeNull();
 });
+
+test('with both settings present the factory gives a live backend', () => {
+  const b = liveFactory({ EXPO_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', EXPO_PUBLIC_SUPABASE_KEY: 'k' });
+  expect(b?.mode).toBe('live');
+});
