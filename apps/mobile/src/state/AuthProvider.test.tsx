@@ -150,7 +150,7 @@ test('the first session lookup does not overwrite a newer auth event', async () 
   }
   await renderWithProviders(<Rec />, { backend });
   await act(async () => { await backend.verifyCode('+966500000001', '123456'); await backend.updateProfile(readyProfile); });
-  await screen.findByText('status:needsProfile').catch(() => {});
+  await screen.findByText('status:ready');
   await act(async () => { resolveFirst(null); });
   expect(screen.queryByText('status:signedOut')).toBeNull();
 });
