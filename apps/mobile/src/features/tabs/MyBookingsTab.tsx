@@ -1,21 +1,20 @@
-import { useRouter } from 'expo-router';
-
 import { t } from '@/i18n';
 import { useAuth } from '@/state/AuthProvider';
+import { useRequireAuth } from '@/state/useRequireAuth';
 import { Button, EmptyState, Loading, Screen, Txt } from '@/theme/ui';
 
 /** Placeholder: the booking list arrives with the my-bookings task. */
 export function MyBookingsTab() {
   const { status } = useAuth();
-  const router = useRouter();
+  const requireAuth = useRequireAuth();
   if (status === 'loading') return <Loading />;
   return (
     <Screen>
       <Txt variant="title">{t('bookings.title')}</Txt>
-      {status === 'signedOut' ? (
+      {status !== 'ready' ? (
         <>
           <EmptyState title={t('bookings.signInPrompt')} />
-          <Button label={t('bookings.signIn')} onPress={() => router.push('/(auth)/sign-in?returnTo=%2Fbookings')} />
+          <Button label={t('bookings.signIn')} onPress={() => requireAuth('/bookings')} />
         </>
       ) : null}
     </Screen>

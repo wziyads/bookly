@@ -41,3 +41,9 @@ test('the consent line links to the privacy text', async () => {
   await fireEvent.press(screen.getByText(ar.auth.privacyLink));
   expect(mockRouter.push).toHaveBeenCalledWith('/(auth)/privacy');
 });
+
+test('a half-finished profile is prefilled', async () => {
+  await renderWithProviders(<Onboarding />, { signedIn: true, profile: { fullName: 'سارة', gender: 'female', consentedAt: null } });
+  await waitFor(() => expect(screen.getByLabelText(ar.auth.fullName).props.value).toBe('سارة'));
+  expect(screen.getByRole('radio', { name: ar.auth.female }).props.accessibilityState.selected).toBe(true);
+});

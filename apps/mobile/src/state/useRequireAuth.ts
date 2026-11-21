@@ -22,5 +22,5 @@ export function useRequireAuth(): (returnTo: string) => boolean {
 /** A return path from route params, only if it stays inside the app. */
 export const safeReturnTo = (v: string | string[] | undefined): string => {
   const s = Array.isArray(v) ? v[0] : v;
-  return s && s.startsWith('/') && !s.startsWith('//') ? s : '/';
+  return s && s.startsWith('/') && !s.startsWith('//') && !s.includes('\\') ? s : '/';
 };

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { errorText } from '@/i18n/errorText';
 import { t } from '@/i18n';
+import { AppError } from '@/lib/errors';
 import { toLatinDigits } from '@/lib/digits';
 import { normalizeSaPhone } from '@/lib/phone';
 import { useBackend } from '@/state/BackendProvider';
@@ -24,7 +25,7 @@ export function SignIn() {
   const send = async () => {
     const normalized = normalizeSaPhone(phone);
     if (!normalized) {
-      setError(errorText({ message: 'APP:invalid_phone' }));
+      setError(errorText(new AppError('invalid_phone')));
       return;
     }
     setError(undefined);

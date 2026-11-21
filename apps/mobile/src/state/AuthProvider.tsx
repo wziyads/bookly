@@ -2,16 +2,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Profile, Session } from '@/data/types';
-import { toAppError } from '@/lib/errors';
+import { toAppError, type AppErrorCode } from '@/lib/errors';
 
 import { useBackend } from './BackendProvider';
-import { qk } from './queries';
 
 export type AuthStatus = 'loading' | 'signedOut' | 'needsProfile' | 'ready';
 export interface Auth {
   status: AuthStatus;
   session: Session | null;
   profile: Profile | null;
+  /** Set while status is 'loading' because the profile could not be fetched; refreshProfile() retries. */
+  profileError: AppErrorCode | null;
   refreshProfile(): Promise<void>;
   signOut(): Promise<void>;
 }
@@ -20,39 +21,67 @@ const Ctx = createContext<Auth | null>(null);
 
 const profileComplete = (p: Profile) => p.fullName.trim() !== '' && p.gender !== null && p.consentedAt !== null;
 
+// One value, so a session never exists without its profile state.
+interface State {
+  loaded: boolean; // the first session lookup has finished
+  session: Session | null;
+  profile: Profile | null;
+  profileState: 'loading' | 'loaded' | 'failed';
+  error: AppErrorCode | null;
+}
+const INITIAL: State = { loaded: false, session: null, profile: null, profileState: 'loading', error: null };
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const backend = useBackend();
   const qc = useQueryClient();
-  const [loaded, setLoaded] = useState(false);
-  const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [state, setState] = useState<State>(INITIAL);
+  const request = useRef(0); // every async write checks this, so a stale result is dropped
+  const user = useRef<string | null | undefined>(undefined); // undefined until the first lookup
+  const sessionRef = useRef<Session | null>(null);
   const alive = useRef(true);
 
-  const loadProfile = useCallback(async () => {
-    try {
-      const p = await backend.getProfile();
-      if (alive.current) setProfile(p);
-    } catch (e) {
-      // Without a profile the customer cannot book; treat a lost session as signed out.
-      if (alive.current && toAppError(e).code === 'auth_required') { setSession(null); setProfile(null); }
-    }
-  }, [backend]);
+  const fetchProfile = useCallback(
+    async (s: Session, id: number, quiet: boolean) => {
+      try {
+        const p = await backend.getProfile();
+        if (!alive.current || id !== request.current) return;
+        setState((prev) => ({ ...prev, session: s, profile: p, profileState: 'loaded', error: null }));
+      } catch (e) {
+        if (!alive.current || id !== request.current) return;
+        const code = toAppError(e).code;
+        if (code === 'auth_required') setState({ ...INITIAL, loaded: true });
+        else if (quiet) setState((prev) => (prev.profile ? prev : { ...prev, profileState: 'failed', error: code }));
+        else setState((prev) => ({ ...prev, profile: null, profileState: 'failed', error: code }));
+      }
+    },
+    [backend],
+  );
+
+  const apply = useCallback(
+    async (s: Session | null) => {
+      if (!alive.current) return;
+      const id = ++request.current;
+      const next = s?.userId ?? null;
+      // One customer must never see another's cached data.
+      if (user.current !== undefined && next !== user.current) qc.clear();
+      user.current = next;
+      sessionRef.current = s;
+      if (!s) {
+        setState({ ...INITIAL, loaded: true });
+        return;
+      }
+      setState({ loaded: true, session: s, profile: null, profileState: 'loading', error: null });
+      await fetchProfile(s, id, false);
+    },
+    [qc, fetchProfile],
+  );
 
   useEffect(() => {
     alive.current = true;
-    const apply = async (s: Session | null) => {
-      if (!alive.current) return;
-      setSession(s);
-      if (s) await loadProfile();
-      else {
-        setProfile(null);
-        qc.removeQueries({ queryKey: qk.myBookings });
-      }
-    };
     const off = backend.onAuthChange((s) => { void apply(s); });
-    backend.getSession().then(apply, () => apply(null)).finally(() => { if (alive.current) setLoaded(true); });
+    backend.getSession().then(apply, () => apply(null));
     return () => { alive.current = false; off(); };
-  }, [backend, loadProfile, qc]);
+  }, [backend, apply]);
 
   // Any hook that is told the customer is not signed in ends the session here.
   useEffect(() => {
@@ -68,14 +97,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { offQ(); offM(); };
   }, [backend, qc]);
 
+  const refreshProfile = useCallback(async () => {
+    const s = sessionRef.current;
+    if (!s) return;
+    const id = ++request.current;
+    await fetchProfile(s, id, true);
+  }, [fetchProfile]);
+
   const signOut = useCallback(async () => {
     await backend.signOut();
   }, [backend]);
 
   const value = useMemo<Auth>(() => {
-    const status: AuthStatus = !loaded ? 'loading' : !session ? 'signedOut' : !profile || !profileComplete(profile) ? 'needsProfile' : 'ready';
-    return { status, session, profile, refreshProfile: loadProfile, signOut };
-  }, [loaded, session, profile, loadProfile, signOut]);
+    const { loaded, session, profile, profileState, error } = state;
+    const status: AuthStatus = !loaded
+      ? 'loading'
+      : !session
+        ? 'signedOut'
+        : profileState !== 'loaded' || !profile
+          ? 'loading'
+          : profileComplete(profile)
+            ? 'ready'
+            : 'needsProfile';
+    return { status, session, profile, profileError: profileState === 'failed' ? error : null, refreshProfile, signOut };
+  }, [state, refreshProfile, signOut]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

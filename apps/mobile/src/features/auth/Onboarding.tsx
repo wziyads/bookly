@@ -1,5 +1,5 @@
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { Gender } from '@/data/types';
@@ -11,17 +11,28 @@ import { safeReturnTo } from '@/state/useRequireAuth';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Button, Field, Screen, Segmented, Txt } from '@/theme/ui';
 
+const CHECK = '\u2713';
+
 export function Onboarding() {
   const backend = useBackend();
   const router = useRouter();
   const { colors } = useTheme();
-  const { refreshProfile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [fullName, setFullName] = useState('');
   const [gender, setGender] = useState<Gender | ''>('');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+
+  // Start from what is already saved (a half-finished profile), once, unless the customer has begun typing.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (!profile || prefilled.current) return;
+    prefilled.current = true;
+    setFullName((n) => n || profile.fullName);
+    setGender((g) => g || profile.gender || '');
+  }, [profile]);
 
   const canContinue = fullName.trim() !== '' && gender !== '' && consent;
 
@@ -74,12 +85,17 @@ export function Onboarding() {
             borderWidth: 2,
             borderColor: colors.primary,
             backgroundColor: consent ? colors.primary : 'transparent',
-          }}
-        />
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          {consent ? <Txt color={colors.onPrimary}>{CHECK}</Txt> : null}
+        </View>
         <Txt style={{ flex: 1 }}>{t('auth.consent')}</Txt>
       </Pressable>
-      <Link href="/(auth)/privacy">
-        <Txt color={colors.primary}>{t('auth.privacyLink')}</Txt>
+      <Link href="/(auth)/privacy" asChild>
+        <Pressable accessibilityRole="link" style={{ minHeight: minTouch, justifyContent: 'center' }}>
+          <Txt color={colors.primary}>{t('auth.privacyLink')}</Txt>
+        </Pressable>
       </Link>
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
       <Button label={t('auth.continue')} onPress={() => void save()} disabled={!canContinue} loading={busy} />
