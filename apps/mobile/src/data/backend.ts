@@ -1,0 +1,24 @@
+import type {
+  BookingInput, BusinessDetail, BusinessSummary, Category, City, MyBooking, Profile, ProfilePatch,
+  SearchFilters, Session, Slot, SlotQuery,
+} from './types';
+
+/** The only way screens reach data. Every method rejects with AppError only. */
+export interface Backend {
+  readonly mode: 'demo' | 'live';
+  getSession(): Promise<Session | null>;
+  onAuthChange(cb: (s: Session | null) => void): () => void;
+  requestCode(phone: string): Promise<void>; // phone already normalised
+  verifyCode(phone: string, code: string): Promise<Session>; // wrong code -> 'bad_code'
+  signOut(): Promise<void>;
+  getProfile(): Promise<Profile>;
+  updateProfile(patch: ProfilePatch): Promise<Profile>;
+  listCities(): Promise<City[]>;
+  listCategories(): Promise<Category[]>;
+  searchBusinesses(f: SearchFilters): Promise<BusinessSummary[]>;
+  getBusiness(id: string): Promise<BusinessDetail>; // missing or not approved -> 'not_found'
+  slotsOnDate(q: SlotQuery): Promise<Slot[]>;
+  createBooking(input: BookingInput): Promise<string>; // booking id
+  myBookings(upcoming: boolean): Promise<MyBooking[]>;
+  cancelBooking(id: string): Promise<void>;
+}

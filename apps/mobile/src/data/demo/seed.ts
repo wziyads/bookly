@@ -1,0 +1,75 @@
+import type { BusinessDetail, Category, City } from '../types';
+
+const id = (kind: string, n: number) => `00000000-0000-4000-8000-${kind}${String(n).padStart(11, '0')}`;
+
+export const ids = {
+  buraydah: id('c', 1), unaizah: id('c', 2), arRass: id('c', 3),
+  barber: id('b', 1), spa: id('b', 2), events: id('b', 3),
+  barberSection: id('a', 1), spaMenSection: id('a', 2), spaWomenSection: id('a', 3), eventsSection: id('a', 4),
+  barberHaircut: id('d', 1), barberBeard: id('d', 2), barberFull: id('d', 3),
+  spaMen: id('d', 4), spaWomen: id('d', 5), bridal: id('d', 6),
+  barberStaff1: id('e', 1), barberStaff2: id('e', 2), spaStaffMan: id('e', 3), spaStaffWoman: id('e', 4), eventsStaff: id('e', 5),
+};
+
+export const CITIES: City[] = [
+  { id: ids.buraydah, slug: 'buraydah', nameAr: 'بريدة', nameEn: 'Buraydah' },
+  { id: ids.unaizah, slug: 'unaizah', nameAr: 'عنيزة', nameEn: 'Unaizah' },
+  { id: ids.arRass, slug: 'ar-rass', nameAr: 'الرس', nameEn: 'Ar Rass' },
+];
+
+export const CATEGORIES: Category[] = [
+  { slug: 'barber', nameAr: 'حلاق', nameEn: 'Barber' },
+  { slug: 'spa', nameAr: 'سبا', nameEn: 'Spa' },
+  { slug: 'event_service', nameAr: 'خدمات المناسبات', nameEn: 'Event services' },
+];
+
+const shifts = (): BusinessDetail['shifts'] =>
+  [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '23:00', schedule: 'regular' as const }));
+
+const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0, maxDaysAhead: 30, cancelFreeHours: 2, shifts: shifts() };
+
+export const BUSINESSES: BusinessDetail[] = [
+  {
+    ...common, id: ids.barber, nameAr: 'صالون الأناقة للرجال', nameEn: 'Al Anaqa Men Salon', categorySlug: 'barber',
+    district: 'حي الصفراء', serves: 'men', minPrice: 30, hasFemaleStaff: false,
+    description: 'صالون حلاقة رجالي بخدمة سريعة وأسعار مناسبة.', address: 'شارع الملك عبدالعزيز، بريدة',
+    phone: '+966551110001', lat: 26.3260, lng: 43.9750,
+    services: [
+      { id: ids.barberHaircut, sectionId: ids.barberSection, gender: 'male', nameAr: 'قص شعر', nameEn: 'Haircut', durationMin: 30, price: 30, sameGenderStaff: false },
+      { id: ids.barberBeard, sectionId: ids.barberSection, gender: 'male', nameAr: 'تحديد وتشذيب اللحية', nameEn: 'Beard trim', durationMin: 45, price: 45, sameGenderStaff: false },
+      { id: ids.barberFull, sectionId: ids.barberSection, gender: 'male', nameAr: 'قص شعر وحلاقة لحية', nameEn: 'Haircut and beard', durationMin: 60, price: 60, sameGenderStaff: false },
+    ],
+    staff: [
+      { id: ids.barberStaff1, sectionId: ids.barberSection, name: 'خالد العتيبي', title: 'حلاق أول', gender: 'male', photoPath: null, serviceIds: [ids.barberHaircut, ids.barberBeard, ids.barberFull] },
+      { id: ids.barberStaff2, sectionId: ids.barberSection, name: 'محمد الحربي', title: 'حلاق', gender: 'male', photoPath: null, serviceIds: [ids.barberHaircut, ids.barberBeard] },
+    ],
+  },
+  {
+    ...common, id: ids.spa, nameAr: 'سبا الواحة', nameEn: 'Al Waha Spa', categorySlug: 'spa',
+    district: 'حي النخيل', serves: 'both', minPrice: 200, hasFemaleStaff: true,
+    description: 'سبا للرجال والنساء في قسمين منفصلين، مع جلسات مساج للاسترخاء.', address: 'طريق الأمير سلطان، بريدة',
+    phone: '+966551110002', lat: 26.3380, lng: 43.9900,
+    services: [
+      { id: ids.spaMen, sectionId: ids.spaMenSection, gender: 'male', nameAr: 'مساج استرخاء للرجال', nameEn: 'Relaxation massage (men)', durationMin: 60, price: 200, sameGenderStaff: true },
+      { id: ids.spaWomen, sectionId: ids.spaWomenSection, gender: 'female', nameAr: 'مساج استرخاء للنساء', nameEn: 'Relaxation massage (women)', durationMin: 60, price: 200, sameGenderStaff: true },
+    ],
+    staff: [
+      { id: ids.spaStaffMan, sectionId: ids.spaMenSection, name: 'سعد القحطاني', title: 'أخصائي مساج', gender: 'male', photoPath: null, serviceIds: [ids.spaMen] },
+      { id: ids.spaStaffWoman, sectionId: ids.spaWomenSection, name: 'نورة الدوسري', title: 'أخصائية مساج', gender: 'female', photoPath: null, serviceIds: [ids.spaWomen] },
+    ],
+  },
+  {
+    ...common, id: ids.events, nameAr: 'لمسة عروس للمكياج', nameEn: 'Lamsat Aroos Makeup', categorySlug: 'event_service',
+    district: 'حي الإسكان', serves: 'women', minPrice: 1500, hasFemaleStaff: true,
+    description: 'مكياج عرائس وللمناسبات الخاصة على يد خبيرات.', address: 'شارع التخصصي، بريدة',
+    phone: '+966551110003', lat: 26.3100, lng: 43.9600,
+    services: [
+      { id: ids.bridal, sectionId: ids.eventsSection, gender: 'female', nameAr: 'مكياج عروس', nameEn: 'Bridal makeup', durationMin: 180, price: 1500, sameGenderStaff: false },
+    ],
+    staff: [
+      { id: ids.eventsStaff, sectionId: ids.eventsSection, name: 'ريم الشمري', title: 'خبيرة مكياج', gender: 'female', photoPath: null, serviceIds: [ids.bridal] },
+    ],
+  },
+];
+
+export const SEED = { ids, CITIES, CATEGORIES, BUSINESSES };

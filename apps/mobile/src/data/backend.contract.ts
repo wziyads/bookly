@@ -1,0 +1,82 @@
+import { riyadhDay } from '@/lib/dates';
+
+import type { Backend } from './backend';
+
+type Made = { backend: Backend; signIn(): Promise<void>; maleService: string; day: string };
+
+async function code(p: Promise<unknown>): Promise<string> {
+  try {
+    await p;
+    return 'resolved';
+  } catch (e) {
+    return (e as { code?: string }).code ?? 'raw';
+  }
+}
+
+/** Shared cases every Backend implementation must pass. Test support code: import from test files only. */
+export function backendContract(name: string, make: () => Promise<Made>): void {
+  describe(`${name} backend contract`, () => {
+    test('signed out: search works, myBookings needs a session', async () => {
+      const { backend } = await make();
+      expect((await backend.searchBusinesses({})).length).toBeGreaterThanOrEqual(1);
+      expect(await code(backend.myBookings(true))).toBe('auth_required');
+    });
+
+    test('women filter excludes men-only businesses', async () => {
+      const { backend } = await make();
+      const found = await backend.searchBusinesses({ gender: 'female' });
+      expect(found.some((b) => b.serves === 'men')).toBe(false);
+    });
+
+    test('unknown business is not_found', async () => {
+      const { backend } = await make();
+      expect(await code(backend.getBusiness('00000000-0000-0000-0000-000000000000'))).toBe('not_found');
+    });
+
+    test('slots are sorted, on the day in Riyadh, each with staff', async () => {
+      const { backend, maleService, day } = await make();
+      const slots = await backend.slotsOnDate({ serviceId: maleService, day, gender: 'male' });
+      expect(slots.length).toBeGreaterThan(0);
+      const starts = slots.map((s) => s.start);
+      expect(starts).toEqual([...starts].sort());
+      for (const s of slots) {
+        expect(riyadhDay(new Date(s.start))).toBe(day);
+        expect(s.staffIds.length).toBeGreaterThanOrEqual(1);
+      }
+    });
+
+    test('signed out createBooking is auth_required', async () => {
+      const { backend, maleService, day } = await make();
+      const [first] = await backend.slotsOnDate({ serviceId: maleService, day, gender: 'male' });
+      expect(await code(backend.createBooking({ serviceId: maleService, start: first.start }))).toBe('auth_required');
+    });
+
+    test('booking lifecycle', async () => {
+      const { backend, signIn, maleService, day } = await make();
+      await signIn();
+      const q = { serviceId: maleService, day, gender: 'male' as const };
+      const [first] = await backend.slotsOnDate(q);
+      expect(await code(backend.createBooking({ serviceId: maleService, start: first.start }))).toBe('gender_required');
+
+      await backend.updateProfile({ fullName: 'Test', gender: 'male' });
+      const id = await backend.createBooking({ serviceId: maleService, start: first.start });
+      expect(typeof id).toBe('string');
+      expect((await backend.slotsOnDate(q)).some((s) => s.start === first.start)).toBe(false);
+      const upcoming = await backend.myBookings(true);
+      expect(upcoming).toHaveLength(1);
+      expect(upcoming[0]).toMatchObject({ status: 'confirmed', forSelf: true });
+
+      expect(await code(backend.createBooking({ serviceId: maleService, start: first.start }))).toBe('person_busy');
+      expect(await code(backend.createBooking({
+        serviceId: maleService, start: first.start, guest: { name: 'Sara', gender: 'female' },
+      }))).toBe('gender_section');
+
+      await backend.cancelBooking(id);
+      expect((await backend.slotsOnDate(q)).some((s) => s.start === first.start)).toBe(true);
+      expect(await backend.myBookings(true)).toHaveLength(0);
+      const past = await backend.myBookings(false);
+      expect(past).toHaveLength(1);
+      expect(past[0].status).toBe('cancelled_by_customer');
+    });
+  });
+}

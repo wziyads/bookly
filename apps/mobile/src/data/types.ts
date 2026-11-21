@@ -1,1 +1,19 @@
+import type { Lang } from '@/i18n';
+
+export type Gender = 'male' | 'female';
+export type Serves = 'men' | 'women' | 'both';
+export type BookingStatus = 'pending_payment' | 'confirmed' | 'completed' | 'no_show' | 'cancelled_by_customer' | 'cancelled_by_business';
+export interface Session { userId: string; phone: string }
+export interface Profile { id: string; fullName: string; phone: string | null; gender: Gender | null; locale: Lang; hijriFirst: boolean; consentedAt: string | null }
+export type ProfilePatch = Partial<Pick<Profile, 'fullName' | 'gender' | 'locale' | 'hijriFirst' | 'consentedAt'>>;
+export interface City { id: string; slug: string; nameAr: string; nameEn: string }
+export interface Category { slug: string; nameAr: string; nameEn: string }
+export interface SearchFilters { category?: string; cityId?: string; gender?: Gender; femaleStaff?: boolean; maxPrice?: number; day?: string; limit?: number; offset?: number }
+export interface BusinessSummary { id: string; nameAr: string; nameEn: string; categorySlug: string; cityId: string; district: string; serves: Serves; minPrice: number | null; hasFemaleStaff: boolean }
+export interface Service { id: string; sectionId: string; gender: Gender; nameAr: string; nameEn: string; durationMin: number; price: number; sameGenderStaff: boolean }
+export interface PublicStaff { id: string; sectionId: string; name: string; title: string; gender: Gender; photoPath: string | null; serviceIds: string[] }
+export interface BusinessDetail extends BusinessSummary { description: string; address: string; phone: string | null; lat: number | null; lng: number | null; closesForPrayer: boolean; prayerMinutes: number; maxDaysAhead: number; cancelFreeHours: number; services: Service[]; staff: PublicStaff[]; shifts: { weekday: number; start: string; end: string; schedule: 'regular' | 'ramadan' }[] }
 export interface Slot { start: string; end: string; staffIds: string[] }
+export interface SlotQuery { serviceId: string; day: string; gender: Gender; staffId?: string }
+export interface BookingInput { serviceId: string; start: string; staffId?: string; guest?: { name: string; gender: Gender; phone?: string }; notes?: string }
+export interface MyBooking { id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string; cancelFreeHours: number; serviceNameAr: string; serviceNameEn: string; staffName: string; start: string; end: string; price: number; status: BookingStatus; forSelf: boolean; personName: string; lateCancel: boolean; notes: string }
