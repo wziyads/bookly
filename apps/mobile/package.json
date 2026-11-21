@@ -6,6 +6,7 @@
     "@app/core": "*",
     "@expo-google-fonts/ibm-plex-sans-arabic": "^0.4.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-vector-icons/ionicons": "^14.0.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.2",
     "expo": "~58.0.26",

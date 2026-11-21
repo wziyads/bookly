@@ -1,0 +1,42 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+
+import type { BusinessSummary } from '@/data/types';
+import { ar } from '@/i18n/ar';
+import { renderWithProviders } from '@/test/render';
+
+import { BusinessCard } from './BusinessCard';
+
+const base: BusinessSummary = { id: 'x', nameAr: 'صالون الأناقة', nameEn: 'Al Anaqa', categorySlug: 'barber', cityId: 'c', district: 'حي الصفراء', serves: 'both', minPrice: 200, hasFemaleStaff: true };
+
+test('shows the Arabic name, category, district, badge, price and female staff tag', async () => {
+  const onPress = jest.fn();
+  await renderWithProviders(<BusinessCard business={base} onPress={onPress} />);
+  expect(await screen.findByText('حلاق')).toBeTruthy();
+  expect(screen.getByText('صالون الأناقة')).toBeTruthy();
+  expect(screen.getByText('حي الصفراء')).toBeTruthy();
+  expect(screen.getByText(ar.serves.both)).toBeTruthy();
+  expect(screen.getByText(/٢٠٠ ر\.س/)).toBeTruthy();
+  expect(screen.getByText(ar.card.vat)).toBeTruthy();
+  expect(screen.getByText(ar.card.femaleStaff)).toBeTruthy();
+  await fireEvent.press(screen.getByText('صالون الأناقة'));
+  expect(onPress).toHaveBeenCalled();
+});
+
+test('in English the English name is shown, and the Arabic one when it is empty', async () => {
+  await renderWithProviders(<BusinessCard business={base} onPress={jest.fn()} />, { lang: 'en' });
+  await screen.findByText('Barber');
+  expect(screen.getByText('Al Anaqa')).toBeTruthy();
+});
+
+test('an empty English name falls back to the Arabic name', async () => {
+  await renderWithProviders(<BusinessCard business={{ ...base, nameEn: '' }} onPress={jest.fn()} />, { lang: 'en' });
+  await screen.findByText('Barber');
+  expect(screen.getByText('صالون الأناقة')).toBeTruthy();
+});
+
+test('no price, no tag when there is nothing to say', async () => {
+  await renderWithProviders(<BusinessCard business={{ ...base, minPrice: null, hasFemaleStaff: false }} onPress={jest.fn()} />);
+  await screen.findByText('حلاق');
+  expect(screen.queryByText(ar.card.vat)).toBeNull();
+  expect(screen.queryByText(ar.card.femaleStaff)).toBeNull();
+});

@@ -1,0 +1,87 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import type { BusinessSummary } from '@/data/types';
+import { AppError } from '@/lib/errors';
+import { ar } from '@/i18n/ar';
+import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
+
+import { Search } from './Search';
+
+const openFilters = async () => fireEvent.press(await screen.findByLabelText(ar.search.filters));
+
+test('typing Arabic-Indic digits as the maximum price searches with a number', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  await fireEvent.changeText(screen.getByLabelText(ar.search.maxPrice), '٢٠٠');
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ maxPrice: 200 })));
+  await fireEvent.changeText(screen.getByLabelText(ar.search.maxPrice), '٢٠x٠ ر.س');
+  expect(screen.getByLabelText(ar.search.maxPrice).props.value).toBe('٢٠٠');
+});
+
+test('the category from the route is applied', async () => {
+  setMockParams({ category: 'spa' });
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  expect(await screen.findByText('سبا الواحة')).toBeTruthy();
+  expect(screen.queryByText('صالون الأناقة للرجال')).toBeNull();
+  expect(spy).toHaveBeenCalledWith(expect.objectContaining({ category: 'spa', limit: 20, offset: 0 }));
+});
+
+test('load more appends the next page', async () => {
+  const backend = createDemoBackend();
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false });
+  const spy = jest.fn(async (f: { offset?: number; limit?: number }) =>
+    Array.from({ length: 45 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20)));
+  backend.searchBusinesses = spy;
+  await renderWithProviders(<Search />, { backend });
+  await screen.findByText('منشأة 0');
+  await fireEvent.press(screen.getByText(ar.search.loadMore));
+  expect(await screen.findByText('منشأة 39')).toBeTruthy();
+  expect(screen.getByText('منشأة 0')).toBeTruthy();
+  expect(spy).toHaveBeenCalledWith(expect.objectContaining({ offset: 20 }));
+});
+
+test('a network failure shows the error and retry searches again', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.fn().mockRejectedValue(new AppError('network'));
+  backend.searchBusinesses = spy;
+  await renderWithProviders(<Search />, { backend });
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  const calls = spy.mock.calls.length;
+  await fireEvent.press(screen.getByText(ar.common.retry));
+  await waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(calls));
+});
+
+test('a day without a gender asks for men or women instead of searching', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  const chips = screen.getAllByText(ar.search.today);
+  await fireEvent.press(chips[chips.length - 1]);
+  expect((await screen.findAllByText(ar.search.genderRequired)).length).toBeGreaterThan(0);
+  expect(spy.mock.calls.every(([f]) => f.day === undefined)).toBe(true);
+  await fireEvent.press(within(screen.getByLabelText(ar.search.filtersTitle)).getByText(ar.gender.men));
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ gender: 'male', day: '2026-11-22' })));
+});
+
+test('no matches shows the empty state, and clear filters restores the list', async () => {
+  const backend = createDemoBackend();
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  await fireEvent.changeText(screen.getByLabelText(ar.search.maxPrice), '5');
+  expect(await screen.findByText(ar.search.emptyTitle)).toBeTruthy();
+  await fireEvent.press(screen.getByText(ar.search.done));
+  await fireEvent.press(screen.getByText(ar.search.clear));
+  expect(await screen.findByText('صالون الأناقة للرجال')).toBeTruthy();
+});
+
+test('a card opens the business', async () => {
+  await renderWithProviders(<Search />);
+  await fireEvent.press(await screen.findByText('سبا الواحة'));
+  expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/business\//));
+});

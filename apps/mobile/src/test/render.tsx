@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
@@ -20,12 +21,15 @@ const memoryStorage = () => {
   return { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => { m.set(k, v); } };
 };
 
-beforeEach(() => resetRouterMock());
+beforeEach(async () => {
+  resetRouterMock();
+  await AsyncStorage.removeItem('browse');
+});
 afterEach(async () => {
   if (currentLang() !== 'ar') await setLanguage('ar');
 });
 
-export interface RenderOptions { backend?: Backend; signedIn?: boolean; profile?: ProfilePatch; lang?: Lang }
+export interface RenderOptions { backend?: Backend; signedIn?: boolean; profile?: ProfilePatch; lang?: Lang; now?: () => Date }
 
 /** Renders inside the app providers. With signedIn, the customer is signed in (and profiled) before first render. */
 export async function renderWithProviders(ui: ReactElement, opts: RenderOptions = {}) {
@@ -37,7 +41,7 @@ export async function renderWithProviders(ui: ReactElement, opts: RenderOptions 
   }
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const result = await render(
-    <AppProviders backend={backend} queryClient={queryClient}>{ui}</AppProviders>,
+    <AppProviders backend={backend} queryClient={queryClient} now={opts.now ?? (() => new Date(TEST_NOW))}>{ui}</AppProviders>,
   );
   return Object.assign(result, { backend, queryClient });
 }

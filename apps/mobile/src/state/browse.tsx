@@ -1,0 +1,72 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+import type { Gender } from '@/data/types';
+
+import { useAuth } from './AuthProvider';
+
+const KEY = 'browse';
+
+interface Saved { cityId: string | null; gender: Gender | null }
+export interface Browse {
+  cityId: string | null;
+  gender: Gender | null;
+  /** False until the saved choice has been read; screens wait for it before searching. */
+  ready: boolean;
+  setCity(id: string | null): void;
+  setGender(g: Gender | null): void;
+}
+
+const BrowseContext = createContext<Browse | null>(null);
+
+function parse(raw: string | null): Saved {
+  try {
+    const v = raw ? (JSON.parse(raw) as Partial<Saved>) : {};
+    return { cityId: typeof v.cityId === 'string' ? v.cityId : null, gender: v.gender === 'male' || v.gender === 'female' ? v.gender : null };
+  } catch {
+    return { cityId: null, gender: null };
+  }
+}
+
+/** City and men/women choice, shared by every discovery screen and saved on the device. */
+export function BrowseProvider({ children }: { children: ReactNode }) {
+  const { profile } = useAuth();
+  const [saved, setSaved] = useState<Saved>({ cityId: null, gender: null });
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(KEY)
+      .then(parse, () => parse(null))
+      .then((s) => {
+        if (!live) return;
+        // A choice made before the read finished wins over the saved one.
+        setSaved((cur) => ({ cityId: cur.cityId ?? s.cityId, gender: cur.gender ?? s.gender }));
+        setReady(true);
+      });
+    return () => { live = false; };
+  }, []);
+
+  const update = useCallback((patch: Partial<Saved>) => {
+    setSaved((cur) => {
+      const next = { ...cur, ...patch };
+      AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const setCity = useCallback((id: string | null) => update({ cityId: id }), [update]);
+  const setGender = useCallback((g: Gender | null) => update({ gender: g }), [update]);
+
+  const value = useMemo<Browse>(
+    () => ({ cityId: saved.cityId, gender: saved.gender ?? profile?.gender ?? null, ready, setCity, setGender }),
+    [saved, profile?.gender, ready, setCity, setGender],
+  );
+  return <BrowseContext.Provider value={value}>{children}</BrowseContext.Provider>;
+}
+
+export function useBrowse(): Browse {
+  const b = useContext(BrowseContext);
+  if (!b) throw new Error('useBrowse needs BrowseProvider');
+  return b;
+}

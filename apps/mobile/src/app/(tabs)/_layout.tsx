@@ -1,15 +1,16 @@
 import { Tabs } from 'expo-router';
 
 import { t } from '@/i18n';
+import { Icon } from '@/theme/Icon';
 import { useTheme } from '@/theme/tokens';
 
 export default function TabsLayout() {
   const { colors } = useTheme();
   return (
     <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarStyle: { backgroundColor: colors.surface } }}>
-      <Tabs.Screen name="index" options={{ title: t('tabs.home') }} />
-      <Tabs.Screen name="bookings" options={{ title: t('tabs.bookings') }} />
-      <Tabs.Screen name="profile" options={{ title: t('tabs.profile') }} />
+      <Tabs.Screen name="index" options={{ title: t('tabs.home'), tabBarIcon: ({ color }) => <Icon name="home" color={color} /> }} />
+      <Tabs.Screen name="bookings" options={{ title: t('tabs.bookings'), tabBarIcon: ({ color }) => <Icon name="calendar" color={color} /> }} />
+      <Tabs.Screen name="profile" options={{ title: t('tabs.profile'), tabBarIcon: ({ color }) => <Icon name="person" color={color} /> }} />
     </Tabs>
   );
 }

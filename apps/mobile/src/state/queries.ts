@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { BookingInput, SearchFilters, SlotQuery } from '@/data/types';
+import type { BookingInput, BusinessSummary, SearchFilters, SlotQuery } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useBackend } from './BackendProvider';
@@ -8,7 +8,10 @@ import { useBackend } from './BackendProvider';
 export const qk = {
   cities: ['cities'] as const,
   categories: ['categories'] as const,
+  /** Prefix of every search query. */
+  searchAll: ['search'] as const,
   search: (f: SearchFilters) => ['search', f] as const,
+  searchPages: (f: SearchFilters) => ['search', 'pages', f] as const,
   business: (id: string) => ['business', id] as const,
   /** Prefix of every slots query; invalidate this after a booking change. */
   slots: ['slots'] as const,
@@ -40,11 +43,28 @@ export function useCategories() {
   return useQuery<Awaited<ReturnType<typeof b.listCategories>>, AppError>({ queryKey: qk.categories, queryFn: () => run(() => b.listCategories()) });
 }
 
-export function useSearch(filters: SearchFilters) {
+/** Pass null while the filters are not ready to search (for example a day without a gender). */
+export function useSearch(filters: SearchFilters | null) {
   const b = useBackend();
   return useQuery<Awaited<ReturnType<typeof b.searchBusinesses>>, AppError>({
-    queryKey: qk.search(filters),
-    queryFn: () => run(() => b.searchBusinesses(filters)),
+    queryKey: filters ? qk.search(filters) : qk.searchAll,
+    queryFn: () => run(() => b.searchBusinesses(filters as SearchFilters)),
+    enabled: filters !== null,
+  });
+}
+
+export const SEARCH_PAGE_SIZE = 20;
+
+/** Accumulating pages of 20 for the Search screen; limit and offset in filters are ignored. */
+export function useSearchPages(filters: SearchFilters | null) {
+  const b = useBackend();
+  const base = filters ?? {};
+  return useInfiniteQuery<BusinessSummary[], AppError, InfiniteData<BusinessSummary[], number>, readonly unknown[], number>({
+    queryKey: qk.searchPages(base),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => run(() => b.searchBusinesses({ ...base, limit: SEARCH_PAGE_SIZE, offset: pageParam })),
+    getNextPageParam: (last, pages) => (last.length < SEARCH_PAGE_SIZE ? undefined : pages.length * SEARCH_PAGE_SIZE),
+    enabled: filters !== null,
   });
 }
 

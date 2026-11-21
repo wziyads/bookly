@@ -1,0 +1,51 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import { ar } from '@/i18n/ar';
+import { mockRouter, renderWithProviders } from '@/test/render';
+
+import { Home } from './Home';
+
+function spied() {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  return { backend, spy };
+}
+
+test('choosing women searches today for women and hides men-only businesses', async () => {
+  const { backend, spy } = spied();
+  await renderWithProviders(<Home />, { backend });
+  await fireEvent.press(await screen.findByText(ar.gender.women));
+  expect(await screen.findByText('لمسة عروس للمكياج')).toBeTruthy();
+  expect(spy).toHaveBeenCalledWith(expect.objectContaining({ gender: 'female', day: '2026-11-22', limit: 10 }));
+  expect(screen.queryByText('صالون الأناقة للرجال')).toBeNull();
+});
+
+test('without a gender the section asks for one and never searches with a day', async () => {
+  const { backend, spy } = spied();
+  await renderWithProviders(<Home />, { backend });
+  expect(await screen.findByText(ar.home.pickGender)).toBeTruthy();
+  await screen.findByText('حلاق');
+  expect(spy.mock.calls.some(([f]) => f.day !== undefined)).toBe(false);
+});
+
+test('the profile gender is the starting choice', async () => {
+  const { backend, spy } = spied();
+  await renderWithProviders(<Home />, { backend, signedIn: true });
+  expect(await screen.findByText('صالون الأناقة للرجال')).toBeTruthy();
+  expect(spy).toHaveBeenCalledWith(expect.objectContaining({ gender: 'male', day: '2026-11-22' }));
+});
+
+test('a category card opens search for that category', async () => {
+  await renderWithProviders(<Home />);
+  await fireEvent.press(await screen.findByText('سبا'));
+  expect(mockRouter.push).toHaveBeenCalledWith('/search?category=spa');
+});
+
+test('picking a city narrows the list', async () => {
+  const { backend, spy } = spied();
+  await renderWithProviders(<Home />, { backend, signedIn: true });
+  await fireEvent.press(await screen.findByText('عنيزة'));
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ cityId: expect.any(String), day: '2026-11-22' })));
+  expect(await screen.findByText(ar.home.noneToday)).toBeTruthy();
+});

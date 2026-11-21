@@ -1,0 +1,111 @@
+import type { ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
+
+import { currentLang, t } from '@/i18n';
+import { dayChips, dualDate, relativeDayKey } from '@/lib/dates';
+import { localDigits } from '@/lib/digits';
+import { localName } from '@/lib/names';
+import { useAuth } from '@/state/AuthProvider';
+import { useBrowse } from '@/state/browse';
+import { useClock } from '@/state/clock';
+import { useCategories } from '@/state/queries';
+import { radius, space, useTheme } from '@/theme/tokens';
+import { Button, Chip, Field, Txt } from '@/theme/ui';
+
+import { CityPicker } from './CityPicker';
+import { cleanDigits, type FilterState } from './filterState';
+import { GenderPicker } from './GenderPicker';
+
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      <Txt variant="small" muted>{label}</Txt>
+      {children}
+    </View>
+  );
+}
+
+/** The filter sheet. Every change applies at once; "Done" only closes it. */
+export function Filters({ visible, value, onChange, onClear, onClose }: {
+  visible: boolean;
+  value: FilterState;
+  onChange: (patch: Partial<FilterState>) => void;
+  onClear: () => void;
+  onClose: () => void;
+}) {
+  const { colors } = useTheme();
+  const lang = currentLang();
+  const now = useClock()();
+  const hijriFirst = useAuth().profile?.hijriFirst ?? true;
+  const { gender } = useBrowse();
+  const categories = useCategories().data ?? [];
+
+  const dayLabel = (d: string) => {
+    const rel = relativeDayKey(d, now);
+    return rel ? t(`search.${rel}`) : dualDate(d, lang, hijriFirst);
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('search.done')} onPress={onClose} style={{ flex: 1, backgroundColor: colors.text, opacity: 0.4 }} />
+        <View
+          accessibilityLabel={t('search.filtersTitle')}
+          style={{ maxHeight: '85%', backgroundColor: colors.bg, borderTopStartRadius: radius.lg, borderTopEndRadius: radius.lg }}>
+          <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
+            <Txt variant="title">{t('search.filtersTitle')}</Txt>
+
+            <Group label={t('search.category')}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                <Chip label={t('search.allCategories')} selected={value.category === null} onPress={() => onChange({ category: null })} />
+                {categories.map((c) => (
+                  <Chip key={c.slug} label={localName(c.nameAr, c.nameEn, lang)} selected={value.category === c.slug} onPress={() => onChange({ category: c.slug })} />
+                ))}
+              </ScrollView>
+            </Group>
+
+            <Group label={t('city.label')}>
+              <CityPicker />
+            </Group>
+
+            <Group label={t('search.forWhom')}>
+              <GenderPicker />
+              {value.day && !gender ? <Txt variant="small" color={colors.danger}>{t('search.genderRequired')}</Txt> : null}
+            </Group>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+              <Txt style={{ flex: 1 }}>{t('search.femaleStaff')}</Txt>
+              <Switch
+                accessibilityLabel={t('search.femaleStaff')}
+                value={value.femaleStaff}
+                onValueChange={(v) => onChange({ femaleStaff: v })}
+                trackColor={{ true: colors.primary, false: colors.border }}
+              />
+            </View>
+
+            <Field
+              label={t('search.maxPrice')}
+              value={localDigits(value.maxPrice, lang)}
+              onChangeText={(text) => onChange({ maxPrice: cleanDigits(text) })}
+              keyboardType="number-pad"
+            />
+
+            <Group label={t('search.day')}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                <Chip label={t('search.anyDay')} selected={value.day === null} onPress={() => onChange({ day: null })} />
+                {dayChips(now, 60).map((d) => (
+                  <Chip key={d} label={dayLabel(d)} selected={value.day === d} onPress={() => onChange({ day: d })} />
+                ))}
+              </ScrollView>
+            </Group>
+
+            <View style={{ gap: space.sm }}>
+              <Button label={t('search.done')} onPress={onClose} />
+              <Button label={t('search.clear')} onPress={onClear} variant="secondary" />
+            </View>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
