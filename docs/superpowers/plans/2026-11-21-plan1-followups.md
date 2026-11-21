@@ -6,28 +6,32 @@ whole-branch review left these items for later plans. Each later plan must pick 
 Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012_search`, `0013_grants`,
 `0014_slots_fix`; `0015_booking_limit` was added afterwards. The Plan 1 document still uses the older names.
 
-## First deploy to a real Supabase project (Plan 2, first task)
-- Run `supabase migration list` and confirm all 15 migrations apply. Check table privileges with `\dp` and
-  that default privileges behave as in tests (functions get no default execute; tables need explicit grants).
-- Load `supabase/seed/calendar.sql` as a deploy step: without it, every business that closes for prayer
-  shows no slots. Data ends 2028-12-31.
-- The test harness fails on any stray file in `supabase/migrations` (for example `.DS_Store`). Make it
-  ignore dotfiles.
-- A later `create extension` run by the migration role gets no default execute on its functions.
+## First deploy to a real Supabase project (Plan 2, first task) — mostly done
+- Done: all migrations apply on the hosted project (`supabase migration list` showed 17/17 in sync after
+  `0016` and `0017` were pushed in Plan 2).
+- Open: the `\dp` check of table privileges on the hosted project was not run. The grants are covered by
+  `supabase/tests/11-grants.test.mjs` against PGlite only.
+- Done: `supabase/seed/calendar.sql` was loaded before Plan 2 started (see the Plan 2 document's state note).
+  Data ends 2028-12-31, so it must be extended before then.
+- Done: the test harness ignores dotfiles (`supabase/tests/helpers.mjs`; `00-migrations.test.mjs` plants a
+  `.DS_Store` to prove it).
+- Open: a later `create extension` run by the migration role gets no default execute on its functions.
+- Do not run `supabase config push` with `supabase/config.toml` as a whole; only the `auth.sms` values were
+  pushed, by hand.
 
-## Plan 2 — customer app
-- **Calendar flooding:** the owner chose a cap of 3 upcoming bookings per account per business. Done in
-  `0015_booking_limit` (`APP:booking_limit`; the app needs a translated message for it). Still to do:
-  reject overlapping bookings for the same person, and require booking start times to lie on the slot grid.
-- **After midnight:** slots after 00:00 belong to the previous business day, so "today" at 00:15 shows
-  nothing for a shop still open. Query the previous day as well, or extend `available_slots`.
-- **My bookings:** a customer cannot resolve staff or service names once the staff member is deactivated or
-  the business suspended. Add a `my_bookings` function.
-- Require a non-empty name for self and guest bookings (`name_required`); bound `notes` and name lengths;
-  validate guest phone numbers.
-- Tests still owed: a two-connection race test for the booking lock and the exclusion-error mapping;
-  `slot_end` assertions; cancel boundary cases; search with inactive staff/services and combined filters.
-- `search_businesses` has no paging and lists an approved business with no services when no gender is given.
+## Plan 2 — customer app — done, with the items below left over
+- Done, `0016_booking_inputs` (tests `13-booking-inputs`): overlapping bookings for the same person are
+  refused (`person_busy`); start times must lie on the slot grid (`off_grid`; walk-ins may be off-grid);
+  `name_required`, 80-character names and 500-character notes (`too_long`); guest phone validated
+  (`invalid_phone`). Earlier: the 3-booking cap, `0015_booking_limit`; the app now translates
+  `booking_limit` (`apps/mobile/src/lib/errors.ts`).
+- Done, `0017_customer_reads` (tests `14-customer-reads`): `slots_on_date` fixes the after-midnight case and
+  search follows the calendar date; `my_bookings` resolves staff and service names after deactivation or
+  suspension; `search_businesses` has paging and no longer lists a business with no active service.
+- Done, tests owed (`15-owed`, `14-customer-reads`): `slot_end` assertions, cancel boundary cases, search with
+  inactive staff or services, combined filters.
+- Open: the two-connection race test for the booking lock and the exclusion-error mapping (needs a real
+  Postgres with two connections; PGlite has one). Moved to Plan 4.
 
 ## Plan 3 — business mode
 - **Photo consent:** the owner can currently switch a staff member's photo to public. Once a staff row is
@@ -50,3 +54,36 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - PDPL account deletion needs an anonymising function (deleting a user currently fails on foreign keys).
 - Add indexes used by the row-level-security checks (`staff(business_id)`, `staff(profile_id)`,
   `staff(phone)`, `services(business_id)`, `businesses(owner_id)`, `businesses(status, city_id)`).
+- Add the two-connection race test for the booking lock and the exclusion-error mapping (real Postgres).
+- Add a district filter to search.
+- Replace the draft privacy text (`legal.privacyDraft`) with lawyer-checked text.
+- Before the pilot: delete the `[DEMO]` rows (ids starting `de300000`) and the test sign-in numbers
+  (`+966500000101`, `+966500000102`, code `123456`) from the live project, and replace the placeholder SMS
+  provider with a real Saudi one (waits on the commercial registration and SMS sender name, spec §13).
+  Until then only the test numbers can sign in.
+
+## Customer app — checks and clean-up before release (from Plan 2)
+- On-device checks not yet run (list in `apps/mobile/README.md`): Hermes Intl and Hijri formatting on iOS and
+  Android; right-to-left switch and reload in Expo Go; maps and call links; screenshots of every screen in
+  both languages; live walk-through including a New York simulator time zone.
+- Verify the Ionicons font in a native (non-Expo-Go) build. The icon package's config plugin was removed from
+  `app.json`, so check this before any store build.
+- A native Saudi reader must review the Arabic wording before release (spec §12), especially `errors.*` and
+  the late-cancellation text. Known weak spots: `too_far` is awkward; `too_long` shows Latin digits in Arabic;
+  `person_busy` says "you" but may be about a guest.
+- Offline sign-out fails: supabase-js keeps the local session on a network error.
+- Auth edge cases: `getSession` returns null for any non-network error including 5xx and 429; a stale session
+  in `userId()` maps to `unknown` instead of `auth_required`; the AppState listener is never removed;
+  `AuthGate` unmounts the stack while the profile is in error, so navigation restarts after a retry.
+- Phone input: "+966 05…" (trunk 0 after the country code) is rejected by `normalizeSaPhone`; weekly hours with
+  start equal to end read as 24 hours.
+- Booking flow: the in-flight guard is per screen instance (the server's `person_busy` covers it); two
+  same-named guests at one start match the first row; a failed sign-out after `auth_required` leaves the
+  customer on Confirm with a message only; "today" does not roll over at midnight while a screen stays open.
+- Demo backend: it changes memory before the save succeeds; stored state is only shallowly validated.
+- Profile: an unhandled rejection after the background locale save; the locale-sync flag is not reset on
+  account switch; no test that a changed gender writes the browse gender.
+- Home: the reference-data gate also blocks "available today"; the browse choice is not cleared on sign-out;
+  the tab bar has no icons.
+- Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; the danger
+  button uses the background colour as its text colour; field errors are not linked to inputs for screen readers.
