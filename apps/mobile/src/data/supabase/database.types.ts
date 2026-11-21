@@ -1076,6 +1076,7 @@ export type Database = {
         }[]
       }
       normalize_phone: { Args: { p: string }; Returns: string }
+      photo_insertable: { Args: { p_path: string }; Returns: boolean }
       photo_readable: { Args: { p_path: string }; Returns: boolean }
       photo_writable: { Args: { p_path: string }; Returns: boolean }
       search_businesses: {
