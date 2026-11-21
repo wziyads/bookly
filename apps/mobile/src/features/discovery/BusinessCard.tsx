@@ -16,10 +16,20 @@ export function BusinessCard({ business, onPress }: { business: BusinessSummary;
   const lang = currentLang();
   const category = useCategories().data?.find((c) => c.slug === business.categorySlug);
   const name = localName(business.nameAr, business.nameEn, lang);
+  const price = business.minPrice !== null ? t('card.from', { price: formatSar(business.minPrice, lang) }) : null;
+  const sep = lang === 'ar' ? '، ' : ', ';
+  const label = [
+    name,
+    category ? localName(category.nameAr, category.nameEn, lang) : null,
+    business.district || null,
+    t(`serves.${business.serves}`),
+    business.hasFemaleStaff ? t('card.femaleStaff') : null,
+    price ? `${price}${sep}${t('card.vat')}` : null,
+  ].filter(Boolean).join(sep);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={name}
+      accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: minTouch,
@@ -50,7 +60,7 @@ export function BusinessCard({ business, onPress }: { business: BusinessSummary;
         </View>
         {business.minPrice !== null ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm }}>
-            <Txt variant="heading" color={colors.primary}>{t('card.from', { price: formatSar(business.minPrice, lang) })}</Txt>
+            <Txt variant="heading" color={colors.primary}>{price}</Txt>
             <Txt variant="small" muted>{t('card.vat')}</Txt>
           </View>
         ) : null}

@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { SearchFilters } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { localDigits } from '@/lib/digits';
 import { useBrowse } from '@/state/browse';
-import { useSearchPages } from '@/state/queries';
+import { useCategories, useSearchPages } from '@/state/queries';
 import { Icon } from '@/theme/Icon';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
@@ -16,21 +16,36 @@ import { emptyFilters, maxPriceNumber, type FilterState } from './filterState';
 import { Filters } from './Filters';
 import { GenderPicker } from './GenderPicker';
 
+const PRICE_DEBOUNCE_MS = 400;
+
 export function Search() {
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ category?: string }>();
   const { cityId, gender, ready, setCity } = useBrowse();
   const [filters, setFilters] = useState<FilterState>(() => emptyFilters(typeof params.category === 'string' ? params.category : null));
   const [sheetOpen, setSheetOpen] = useState(false);
+  const categories = useCategories();
+
+  // Search about 400 ms after the last keystroke in the price field.
+  const [price, setPrice] = useState(filters.maxPrice);
+  useEffect(() => {
+    if (filters.maxPrice === price) return;
+    const id = setTimeout(() => setPrice(filters.maxPrice), PRICE_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [filters.maxPrice, price]);
+
+  // A category from the route that does not exist is ignored; wait for the list before using one.
+  const category = filters.category !== null && categories.data && !categories.data.some((c) => c.slug === filters.category) ? null : filters.category;
+  const waitingForCategories = category !== null && categories.isPending;
 
   // The database refuses a day without a gender, so wait until one is chosen.
   const needsGender = filters.day !== null && gender === null;
-  const query: SearchFilters | null = ready && !needsGender ? {
-    category: filters.category ?? undefined,
+  const query: SearchFilters | null = ready && !needsGender && !waitingForCategories ? {
+    category: category ?? undefined,
     cityId: cityId ?? undefined,
     gender: gender ?? undefined,
     femaleStaff: filters.femaleStaff ? true : undefined,
-    maxPrice: maxPriceNumber(filters.maxPrice),
+    maxPrice: maxPriceNumber(price),
     day: filters.day ?? undefined,
   } : null;
   const search = useSearchPages(query);
@@ -38,6 +53,7 @@ export function Search() {
 
   const clear = () => {
     setFilters(emptyFilters(null));
+    setPrice('');
     setCity(null);
   };
 
@@ -50,7 +66,7 @@ export function Search() {
         </View>
       );
     }
-    if (search.isError) return <ErrorState code={search.error.code} onRetry={() => search.refetch()} />;
+    if (search.isError && rows.length === 0) return <ErrorState code={search.error.code} onRetry={() => search.refetch()} />;
     if (!search.data) return <Loading />;
     if (rows.length === 0) {
       return (
@@ -62,11 +78,12 @@ export function Search() {
     }
     return (
       <>
-        <Txt variant="small" muted>{t('search.results', { count: localDigits(String(rows.length), currentLang()) })}</Txt>
+        <Txt variant="small" muted>{t(search.hasNextPage ? 'search.resultsMore' : 'search.results', { count: localDigits(String(rows.length), currentLang()) })}</Txt>
         {rows.map((b) => (
           <BusinessCard key={b.id} business={b} onPress={() => router.push(`/business/${b.id}` as never)} />
         ))}
-        {search.hasNextPage ? (
+        {search.isFetchNextPageError ? <ErrorState code={search.error?.code ?? 'unknown'} onRetry={() => search.fetchNextPage()} /> : null}
+        {search.hasNextPage && !search.isFetchNextPageError ? (
           <Button label={t('search.loadMore')} onPress={() => search.fetchNextPage()} loading={search.isFetchingNextPage} variant="secondary" />
         ) : null}
       </>
@@ -89,7 +106,7 @@ export function Search() {
       {body()}
       <Filters
         visible={sheetOpen}
-        value={filters}
+        value={{ ...filters, category }}
         onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
         onClear={clear}
         onClose={() => setSheetOpen(false)}

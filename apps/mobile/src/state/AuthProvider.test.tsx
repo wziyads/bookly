@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { AppError } from '@/lib/errors';
 import { qk, useMyBookings } from '@/state/queries';
-import { renderWithProviders } from '@/test/render';
+import { memoryStorage, renderWithProviders } from '@/test/render';
 
 import { useAuth } from './AuthProvider';
 
@@ -142,14 +142,17 @@ test('a repeat event for the same customer keeps the loaded profile', async () =
 });
 
 test('the first session lookup does not overwrite a newer auth event', async () => {
-  const backend = createDemoBackend();
+  const backend = createDemoBackend({ storage: memoryStorage() });
+  // A customer who is already signed up, so the event below carries a complete profile.
+  await backend.verifyCode('+966500000001', '123456');
+  await backend.updateProfile(readyProfile);
   let resolveFirst: (s: null) => void = () => {};
   jest.spyOn(backend, 'getSession').mockImplementation(() => new Promise((r) => { resolveFirst = r; }));
   function Rec() {
     return <Text>{`status:${useAuth().status}`}</Text>;
   }
   await renderWithProviders(<Rec />, { backend });
-  await act(async () => { await backend.verifyCode('+966500000001', '123456'); await backend.updateProfile(readyProfile); });
+  await act(async () => { await backend.verifyCode('+966500000001', '123456'); });
   await screen.findByText('status:ready');
   await act(async () => { resolveFirst(null); });
   expect(screen.queryByText('status:signedOut')).toBeNull();

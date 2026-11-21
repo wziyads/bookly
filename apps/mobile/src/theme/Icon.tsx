@@ -3,7 +3,8 @@ import { I18nManager, type ColorValue } from 'react-native';
 
 import { useTheme } from './tokens';
 
-// The one place that maps our icon names to glyphs (Ionicons, via @react-native-vector-icons, which Expo Go bundles).
+// The one place that maps our icon names to glyphs (Ionicons via @react-native-vector-icons).
+// Expo Go supplies the font and asset loader modules; the package's JS and its font file are served by Metro.
 const glyphs = {
   home: 'home',
   calendar: 'calendar',

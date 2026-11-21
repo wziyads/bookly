@@ -45,6 +45,54 @@ test('load more appends the next page', async () => {
   expect(spy).toHaveBeenCalledWith(expect.objectContaining({ offset: 20 }));
 });
 
+test('a failed load more keeps the list and retries the same page', async () => {
+  const backend = createDemoBackend();
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false });
+  let failSecond = true;
+  const spy = jest.fn(async (f: { offset?: number; limit?: number }) => {
+    if (f.offset === 20 && failSecond) throw new AppError('network');
+    return Array.from({ length: 30 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20));
+  });
+  backend.searchBusinesses = spy;
+  await renderWithProviders(<Search />, { backend });
+  await screen.findByText('منشأة 0');
+  await fireEvent.press(screen.getByText(ar.search.loadMore));
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  expect(screen.getByText('منشأة 0')).toBeTruthy();
+  expect(screen.getByText('منشأة 19')).toBeTruthy();
+  failSecond = false;
+  await fireEvent.press(screen.getByText(ar.common.retry));
+  expect(await screen.findByText('منشأة 29')).toBeTruthy();
+  expect(spy.mock.calls.filter(([f]) => f.offset === 20).length).toBe(2);
+  expect(screen.queryByText(ar.errors.network)).toBeNull();
+});
+
+test('an unknown category from the route is ignored', async () => {
+  setMockParams({ category: 'nonsense' });
+  const backend = createDemoBackend();
+  await renderWithProviders(<Search />, { backend });
+  expect(await screen.findByText('سبا الواحة')).toBeTruthy();
+  expect(screen.getByText('صالون الأناقة للرجال')).toBeTruthy();
+});
+
+test('a price of 0 means no maximum', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  await fireEvent.changeText(screen.getByLabelText(ar.search.maxPrice), '0');
+  await new Promise((r) => setTimeout(r, 500));
+  expect(spy.mock.calls.every(([f]) => f.maxPrice === undefined)).toBe(true);
+});
+
+test('the total is not claimed while more pages exist', async () => {
+  const backend = createDemoBackend();
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false });
+  backend.searchBusinesses = async (f) => Array.from({ length: 25 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20));
+  await renderWithProviders(<Search />, { backend });
+  expect(await screen.findByText('٢٠+ نتيجة')).toBeTruthy();
+});
+
 test('a network failure shows the error and retry searches again', async () => {
   const backend = createDemoBackend();
   const spy = jest.fn().mockRejectedValue(new AppError('network'));

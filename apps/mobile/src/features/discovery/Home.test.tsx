@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
+import { AppError } from '@/lib/errors';
 import { ar } from '@/i18n/ar';
 import { mockRouter, renderWithProviders } from '@/test/render';
 
@@ -48,4 +49,17 @@ test('picking a city narrows the list', async () => {
   await fireEvent.press(await screen.findByText('عنيزة'));
   await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ cityId: expect.any(String), day: '2026-11-22' })));
   expect(await screen.findByText(ar.home.noneToday)).toBeTruthy();
+});
+
+test('a failure loading cities and categories shows the error, and retry recovers', async () => {
+  const backend = createDemoBackend();
+  const orig = backend.listCategories.bind(backend);
+  let fail = true;
+  backend.listCategories = async () => { if (fail) throw new AppError('network'); return orig(); };
+  await renderWithProviders(<Home />, { backend });
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  fail = false;
+  await fireEvent.press(screen.getByText(ar.common.retry));
+  expect((await screen.findAllByText('سبا')).length).toBeGreaterThan(0);
+  expect(screen.queryByText(ar.errors.network)).toBeNull();
 });

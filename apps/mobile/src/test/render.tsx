@@ -16,14 +16,14 @@ export { mockRouter, setMockParams };
 export const TEST_NOW = '2026-11-22T06:00:00Z';
 const READY_PROFILE: ProfilePatch = { fullName: 'تجربة', gender: 'male', consentedAt: '2026-11-01T00:00:00Z' };
 
-const memoryStorage = () => {
+export const memoryStorage = () => {
   const m = new Map<string, string>();
   return { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => { m.set(k, v); } };
 };
 
 beforeEach(async () => {
   resetRouterMock();
-  await AsyncStorage.removeItem('browse');
+  await AsyncStorage.clear();
 });
 afterEach(async () => {
   if (currentLang() !== 'ar') await setLanguage('ar');

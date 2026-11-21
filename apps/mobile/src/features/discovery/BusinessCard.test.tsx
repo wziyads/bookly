@@ -40,3 +40,10 @@ test('no price, no tag when there is nothing to say', async () => {
   expect(screen.queryByText(ar.card.vat)).toBeNull();
   expect(screen.queryByText(ar.card.femaleStaff)).toBeNull();
 });
+
+test('the accessible label carries every fact on the card', async () => {
+  await renderWithProviders(<BusinessCard business={base} onPress={jest.fn()} />);
+  await screen.findByText('حلاق');
+  const label = screen.getByRole('button').props.accessibilityLabel as string;
+  for (const part of ['صالون الأناقة', 'حلاق', 'حي الصفراء', ar.serves.both, ar.card.femaleStaff, '٢٠٠ ر.س', ar.card.vat]) expect(label).toContain(part);
+});

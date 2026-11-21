@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Gender } from '@/data/types';
 
@@ -33,6 +33,14 @@ export function BrowseProvider({ children }: { children: ReactNode }) {
   const { profile } = useAuth();
   const [saved, setSaved] = useState<Saved>({ cityId: null, gender: null });
   const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
+  const latest = useRef<Saved>(saved);
+  // Fields the customer set before the stored value finished loading; they win over it.
+  const chosen = useRef<Partial<Saved>>({});
+
+  const persist = (next: Saved) => {
+    AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+  };
 
   useEffect(() => {
     let live = true;
@@ -40,21 +48,23 @@ export function BrowseProvider({ children }: { children: ReactNode }) {
       .then(parse, () => parse(null))
       .then((s) => {
         if (!live) return;
-        // A choice made before the read finished wins over the saved one.
-        setSaved((cur) => ({ cityId: cur.cityId ?? s.cityId, gender: cur.gender ?? s.gender }));
+        const next = { ...s, ...chosen.current };
+        latest.current = next;
+        setSaved(next);
+        readyRef.current = true;
         setReady(true);
+        if (Object.keys(chosen.current).length > 0) persist(next);
       });
     return () => { live = false; };
   }, []);
 
   const update = useCallback((patch: Partial<Saved>) => {
-    setSaved((cur) => {
-      const next = { ...cur, ...patch };
-      AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
-      return next;
-    });
+    chosen.current = { ...chosen.current, ...patch };
+    const next = { ...latest.current, ...patch };
+    latest.current = next;
+    setSaved(next);
+    if (readyRef.current) persist(next);
   }, []);
-
   const setCity = useCallback((id: string | null) => update({ cityId: id }), [update]);
   const setGender = useCallback((g: Gender | null) => update({ gender: g }), [update]);
 

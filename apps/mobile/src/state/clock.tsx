@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
 type Now = () => Date;
-const realClock: Now = () => new Date();
+export const realClock: Now = () => new Date();
 const ClockContext = createContext<Now>(realClock);
 
 /** Screens read "now" only through this, so tests can run on a fixed day. */

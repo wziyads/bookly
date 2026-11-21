@@ -6,14 +6,12 @@ import type { Backend } from '@/data/backend';
 import { AuthProvider } from './AuthProvider';
 import { BackendProvider } from './BackendProvider';
 import { BrowseProvider } from './browse';
-import { ClockProvider } from './clock';
+import { ClockProvider, realClock } from './clock';
 import { shouldRetry } from './queries';
 
 const makeClient = () => new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } });
 
-const realNow = () => new Date();
-
-export function AppProviders({ backend, queryClient, now = realNow, children }: { backend?: Backend; queryClient?: QueryClient; now?: () => Date; children: ReactNode }) {
+export function AppProviders({ backend, queryClient, now = realClock, children }: { backend?: Backend; queryClient?: QueryClient; now?: () => Date; children: ReactNode }) {
   const [client] = useState(() => queryClient ?? makeClient());
   return (
     <BackendProvider backend={backend}>

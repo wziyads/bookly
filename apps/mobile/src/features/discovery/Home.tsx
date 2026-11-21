@@ -2,12 +2,13 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
+import type { Category } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { localName } from '@/lib/names';
 import { riyadhDay } from '@/lib/dates';
 import { useBrowse } from '@/state/browse';
 import { useClock } from '@/state/clock';
-import { useCategories, useSearch } from '@/state/queries';
+import { useSearch } from '@/state/queries';
 import { Icon } from '@/theme/Icon';
 import { radius, space, useTheme } from '@/theme/tokens';
 import { ErrorState, Loading, Screen, Txt } from '@/theme/ui';
@@ -15,6 +16,7 @@ import { ErrorState, Loading, Screen, Txt } from '@/theme/ui';
 import { BusinessCard } from './BusinessCard';
 import { CityPicker } from './CityPicker';
 import { GenderPicker } from './GenderPicker';
+import { useReferenceData } from './useReferenceData';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -25,13 +27,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function CategoryCards() {
+function CategoryCards({ categories }: { categories: Category[] }) {
   const { colors } = useTheme();
   const lang = currentLang();
-  const { data } = useCategories();
   return (
     <View style={{ gap: space.md }}>
-      {(data ?? []).map((c) => (
+      {categories.map((c) => (
         <Pressable
           key={c.slug}
           accessibilityRole="button"
@@ -73,17 +74,25 @@ function AvailableToday() {
 
 export function Home() {
   const { ready } = useBrowse();
-  if (!ready) return <Loading />;
+  const ref = useReferenceData();
+  if (!ready || ref.loading) return <Loading />;
+  if (ref.error) {
+    return (
+      <Screen>
+        <ErrorState code={ref.error} onRetry={ref.retry} />
+      </Screen>
+    );
+  }
   return (
     <Screen scroll>
       <View style={{ gap: space.xs, paddingTop: space.md }}>
         <Txt variant="title">{t('home.title')}</Txt>
         <Txt muted>{t('home.subtitle')}</Txt>
       </View>
-      <CityPicker />
+      <CityPicker cities={ref.cities} />
       <GenderPicker />
       <Section title={t('home.categories')}>
-        <CategoryCards />
+        <CategoryCards categories={ref.categories} />
       </Section>
       <Section title={t('home.availableToday')}>
         <AvailableToday />

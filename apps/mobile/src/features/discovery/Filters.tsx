@@ -8,13 +8,13 @@ import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
 import { useBrowse } from '@/state/browse';
 import { useClock } from '@/state/clock';
-import { useCategories } from '@/state/queries';
-import { radius, space, useTheme } from '@/theme/tokens';
-import { Button, Chip, Field, Txt } from '@/theme/ui';
+import { minTouch, radius, space, useTheme } from '@/theme/tokens';
+import { Button, Chip, ErrorState, Field, Loading, Txt } from '@/theme/ui';
 
 import { CityPicker } from './CityPicker';
 import { cleanDigits, type FilterState } from './filterState';
 import { GenderPicker } from './GenderPicker';
+import { useReferenceData } from './useReferenceData';
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -38,7 +38,8 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
   const now = useClock()();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const { gender } = useBrowse();
-  const categories = useCategories().data ?? [];
+  const ref = useReferenceData();
+  const categories = ref.categories;
 
   const dayLabel = (d: string) => {
     const rel = relativeDayKey(d, now);
@@ -50,13 +51,17 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('search.done')} onPress={onClose} style={{ flex: 1, backgroundColor: colors.text, opacity: 0.4 }} />
         <View
+          accessibilityViewIsModal
           accessibilityLabel={t('search.filtersTitle')}
           style={{ maxHeight: '85%', backgroundColor: colors.bg, borderTopStartRadius: radius.lg, borderTopEndRadius: radius.lg }}>
           <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
             <Txt variant="title">{t('search.filtersTitle')}</Txt>
 
+            {ref.loading ? <Loading /> : null}
+            {ref.error ? <ErrorState code={ref.error} onRetry={ref.retry} /> : null}
+
             <Group label={t('search.category')}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+              <ScrollView horizontal accessibilityLabel={t('search.category')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
                 <Chip label={t('search.allCategories')} selected={value.category === null} onPress={() => onChange({ category: null })} />
                 {categories.map((c) => (
                   <Chip key={c.slug} label={localName(c.nameAr, c.nameEn, lang)} selected={value.category === c.slug} onPress={() => onChange({ category: c.slug })} />
@@ -65,7 +70,7 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
             </Group>
 
             <Group label={t('city.label')}>
-              <CityPicker />
+              <CityPicker cities={ref.cities} />
             </Group>
 
             <Group label={t('search.forWhom')}>
@@ -73,7 +78,7 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
               {value.day && !gender ? <Txt variant="small" color={colors.danger}>{t('search.genderRequired')}</Txt> : null}
             </Group>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTouch }}>
               <Txt style={{ flex: 1 }}>{t('search.femaleStaff')}</Txt>
               <Switch
                 accessibilityLabel={t('search.femaleStaff')}
@@ -91,7 +96,7 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
             />
 
             <Group label={t('search.day')}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+              <ScrollView horizontal accessibilityLabel={t('search.day')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
                 <Chip label={t('search.anyDay')} selected={value.day === null} onPress={() => onChange({ day: null })} />
                 {dayChips(now, 60).map((d) => (
                   <Chip key={d} label={dayLabel(d)} selected={value.day === d} onPress={() => onChange({ day: d })} />
