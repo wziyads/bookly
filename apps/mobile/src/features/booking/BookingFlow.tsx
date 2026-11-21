@@ -90,14 +90,14 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
   const slotGender = personGender ?? service.gender;
   // Never a step the draft cannot support (for example Confirm after the slot was cleared elsewhere).
   const reach = firstIncomplete(current);
-  const view: Step = sectionProblem(personGender, service)
-    ? 'who'
-    : STEPS.indexOf(step) > STEPS.indexOf(reach) ? reach : step;
+  const capped = STEPS.indexOf(step) > STEPS.indexOf(reach);
+  // Keep the stored step in line, so finishing the capped step still needs Continue.
+  if (capped) setStep(reach);
+  const view: Step = sectionProblem(personGender, service) ? 'who' : capped ? reach : step;
 
   const staffName = draft.staffId === 'any' ? null : business.staff.find((p) => p.id === draft.staffId)?.name ?? null;
-  const person = draft.who === 'guest'
-    ? draft.guest.name.trim()
-    : profile?.fullName ? t('booking.meName', { name: profile.fullName }) : t('booking.meOnly');
+  const meLabel = profile?.fullName ? t('booking.meName', { name: profile.fullName }) : t('booking.meOnly');
+  const person = draft.who === 'guest' ? draft.guest.name.trim() : meLabel;
   const summary: SummaryData | null = current.slot
     ? { business, service, slot: current.slot, person, staff: staffName ?? t('booking.anyStaff') }
     : null;
@@ -111,7 +111,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
     setNotice(code);
     setStep('time');
   };
-  const booking = useSubmitBooking({ business, service, draft: current, summary, onDone, onSlotGone });
+  const booking = useSubmitBooking({ business, service, draft: current, summary, meLabel, onDone, onSlotGone });
 
   const go = (next: Step) => {
     booking.clearError();
@@ -161,7 +161,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
           notice={notice}
           onDay={(day) => day !== draft.day && update({ day, slot: null })}
           onSlot={(slot) => { update({ slot }); setNotice(null); }}
-          onSlotStale={() => update({ slot: null })}
+          onSlotStale={() => { update({ slot: null }); setNotice('staff_busy'); }}
           onContinue={() => go('confirm')}
         />
       ) : summary ? (

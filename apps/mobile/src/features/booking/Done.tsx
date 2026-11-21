@@ -6,6 +6,7 @@ import { Icon } from '@/theme/Icon';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Txt } from '@/theme/ui';
 
+import { Notice } from './parts';
 import { Summary, type SummaryData } from './Summary';
 
 /** Shown in place of the steps once booked, so nothing leads back to Confirm. */
@@ -20,11 +21,7 @@ export function Done({ bookingId, summary, earlier }: { bookingId: string; summa
         <Txt variant="title" heading style={{ textAlign: 'center' }}>{t('booking.doneTitle')}</Txt>
         <Txt muted style={{ textAlign: 'center' }}>{t('booking.doneHint')}</Txt>
       </View>
-      {earlier ? (
-        <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite">
-          <Txt color={colors.accent}>{t('booking.earlierBooked')}</Txt>
-        </View>
-      ) : null}
+      {earlier ? <Notice tone="info" text={t('booking.earlierBooked')} /> : null}
       <Summary data={summary} />
       {/* The booking details route arrives with the next task; the cast goes with it. */}
       <Button label={t('booking.viewBookings')} onPress={() => router.replace(`/booking/${bookingId}` as never)} />

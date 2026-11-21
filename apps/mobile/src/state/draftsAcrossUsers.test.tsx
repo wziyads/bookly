@@ -38,7 +38,7 @@ function Probe() {
 
 const seed = () => {
   setDraft('svc', { who: 'guest', guest: { name: 'سارة', gender: 'female', phone: '0501234567' }, notes: 'ملاحظة' });
-  setAttempt('svc', { start: '2026-11-22T06:30:00.000Z', end: '2026-11-22T07:00:00.000Z', person: 'سارة', staff: '' });
+  setAttempt('svc', { start: '2026-11-22T06:30:00.000Z', forSelf: false, personName: 'سارة', staffId: 'any' });
 };
 const kept = () => {
   expect(getDraft('svc').guest.name).toBe('سارة');

@@ -37,7 +37,13 @@ export function setDraft(serviceId: string, patch: Partial<Draft>): void {
  * A booking request whose answer was lost (the connection dropped), so it may exist on the server.
  * Kept beside the draft so the next Confirm checks for it first, even after leaving the screen.
  */
-export interface Attempt { start: string; end: string; person: string; staff: string }
+export interface Attempt {
+  start: string;
+  /** Who it was for: the customer, or a guest by (trimmed) name. */
+  forSelf: boolean;
+  personName: string;
+  staffId: string | 'any';
+}
 const attempts = new Map<string, Attempt>();
 
 export const getAttempt = (serviceId: string): Attempt | null => attempts.get(serviceId) ?? null;

@@ -672,3 +672,105 @@ describe('accessibility', () => {
     expect(screen.getByLabelText('٤ من ٨٠ حرفًا')).toBeTruthy();
   });
 });
+
+// ---- Review round 2 ----
+
+describe('attempts are matched to the right person', () => {
+  test('a self booking at the same time is not the guest booking that failed', async () => {
+    const r = await renderFlow();
+    await screen.findByText(ar.booking.steps.who);
+    await r.backend.createBooking({ serviceId: SERVICE, start: FIRST_START }); // already booked for me at T
+    await guest('عمر', 'male');
+    await cont();
+    await staffAny();
+    await firstSlotToday();
+    r.create.mockClear();
+    r.create.mockRejectedValueOnce(new AppError('network')); // never reached the server
+    await press(ar.booking.confirm);
+    await screen.findByText(ar.errors.network);
+    await press(ar.common.retry);
+
+    expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
+    expect(screen.queryByText(ar.booking.earlierBooked)).toBeNull();
+    expect(r.create).toHaveBeenCalledTimes(2);
+    expect(r.create).toHaveBeenLastCalledWith({ serviceId: SERVICE, start: FIRST_START, guest: { name: 'عمر', gender: 'male' } });
+    const mine = await r.backend.myBookings(true);
+    expect(mine.map((b) => (b.forSelf ? 'self' : b.personName)).sort()).toEqual(['self', 'عمر'].sort());
+  });
+
+  test('a guest booking that went through counts even after switching to me, and no self booking is made', async () => {
+    const r = await renderFlow();
+    await guest('عمر', 'male');
+    await cont();
+    await staffAny();
+    await firstSlotToday();
+    const lost = loseAnswer(r.backend, r.create);
+    await press(ar.booking.confirm);
+    await screen.findByText(ar.errors.network);
+
+    await press(ar.booking.back); // time
+    await press(ar.booking.back); // staff
+    await press(ar.booking.back); // who
+    await screen.findByText(ar.booking.steps.who);
+    await fireEvent.press(screen.getByRole('radio', { name: ar.booking.me }));
+    await cont();
+    await staffAny();
+    await firstSlotToday();
+    await press(ar.booking.confirm);
+
+    expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
+    expect(screen.getByText(ar.booking.earlierBooked)).toBeTruthy();
+    expect(screen.getByText('عمر')).toBeTruthy(); // the found booking's person, not "you"
+    expect(screen.getByText('٩:٣٠ ص – ١٠:٠٠ ص')).toBeTruthy();
+    expect(lost).toHaveBeenCalledTimes(1);
+    const mine = await r.backend.myBookings(true);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ forSelf: false, personName: 'عمر' });
+    expect(screen.getByText(mine[0].staffName)).toBeTruthy();
+  });
+
+  test('a different staff choice alone also gets the note', async () => {
+    const r = await renderFlow();
+    await toConfirm();
+    loseAnswer(r.backend, r.create);
+    await press(ar.booking.confirm);
+    await screen.findByText(ar.errors.network);
+    await press(ar.booking.back);
+    await press(ar.booking.back);
+    await screen.findByText(ar.booking.steps.staff);
+    await fireEvent.press(screen.getByRole('radio', { name: /محمد الحربي/ }));
+    await cont();
+    await firstSlotToday();
+    await press(ar.booking.confirm);
+    expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
+    expect(screen.getByText(ar.booking.earlierBooked)).toBeTruthy();
+    expect(within(screen.getAllByRole('alert')[0]).getByText(ar.booking.earlierBooked)).toBeTruthy();
+  });
+});
+
+test('a capped Time step still needs Continue after picking a slot', async () => {
+  await renderFlow();
+  await toConfirm();
+  await act(async () => { setDraft(SERVICE, { slot: null }); });
+  await screen.findByText(ar.booking.steps.time);
+  await press(FIRST_TIME);
+  expect(screen.getByText(ar.booking.steps.time)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: ar.booking.confirm })).toBeNull();
+  await cont();
+  expect(screen.getByText(ar.booking.steps.confirm)).toBeTruthy();
+});
+
+test('a refetch that removes my chosen time tells me it was taken', async () => {
+  const r = await renderFlow();
+  await whoAsMe();
+  await staffAny();
+  await screen.findByText(ar.booking.steps.time);
+  await press(ar.booking.today);
+  await fireEvent.press(await screen.findByRole('button', { name: FIRST_TIME }));
+  expect(getDraft(SERVICE).slot?.start).toBe(FIRST_START);
+  jest.spyOn(r.backend, 'slotsOnDate').mockResolvedValue([]);
+  await act(async () => { await r.queryClient.invalidateQueries({ queryKey: qk.slots }); });
+  expect(await screen.findByText(ar.errors.staff_busy)).toBeTruthy();
+  expect(getDraft(SERVICE).slot).toBeNull();
+  expect(disabled(ar.booking.continue)).toBe(true);
+});

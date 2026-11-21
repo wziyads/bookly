@@ -10,15 +10,16 @@ import { Card, Txt } from '@/theme/ui';
  * A message the customer must not miss. Android reads it through the live region; iOS has no live
  * regions, so it is announced when it appears.
  */
-export function Notice({ text, children }: { text: string; children?: ReactNode }) {
+export function Notice({ text, tone = 'danger', children }: { text: string; tone?: 'danger' | 'info'; children?: ReactNode }) {
   const { colors } = useTheme();
+  const color = tone === 'danger' ? colors.danger : colors.accent;
   useEffect(() => {
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
   }, [text]);
   return (
-    <Card style={{ borderColor: colors.danger, gap: space.md }}>
+    <Card style={{ borderColor: color, gap: space.md }}>
       <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite">
-        <Txt color={colors.danger}>{text}</Txt>
+        <Txt color={color}>{text}</Txt>
       </View>
       {children}
     </Card>
