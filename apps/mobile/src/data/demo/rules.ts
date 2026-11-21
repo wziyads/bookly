@@ -16,8 +16,9 @@ const CLOSE = 23 * 60;
 const LEAD = 30; // minutes before now a slot may start
 
 export const isActive = (s: BookingStatus) => s === 'confirmed' || s === 'pending_payment';
+/** A self booking is one person whatever the profile name was at the time; a guest is told apart by name. */
 export const personKey = (b: Pick<StoredBooking, 'userId' | 'forSelf' | 'personName'>) =>
-  `${b.userId}|${b.forSelf}|${b.personName.trim().toLowerCase()}`;
+  b.forSelf ? `${b.userId}|self` : `${b.userId}|guest|${b.personName.trim().toLowerCase()}`;
 
 /** A Riyadh wall-clock moment (Riyadh is UTC+3 all year). */
 const riyadhAt = (day: string, minutes: number) =>
