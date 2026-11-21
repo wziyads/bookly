@@ -1,10 +1,10 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import type { MyBooking } from '@/data/types';
 import { ar } from '@/i18n/ar';
-import { AppError, type AppErrorCode } from '@/lib/errors';
+import { AppError } from '@/lib/errors';
 import { makeBooking, riyadhAt, stubBookings } from '@/test/bookings';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
@@ -21,6 +21,7 @@ async function open(list: MyBooking[], opts: { signedIn?: boolean; id?: string }
 }
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const warning = (hours: string) => ar.bookings.lateCancelWarning.replace('{{hours}}', hours);
+const TWO_HOURS = 'ساعتين';
 
 test('shows everything about the booking', async () => {
   await open([makeBooking({ forSelf: false, personName: 'سارة', notes: 'بدون مكياج' })]);
@@ -111,6 +112,12 @@ describe('who may cancel', () => {
     expect(await screen.findByRole('button', { name: ar.bookings.cancel })).toBeTruthy();
   });
 
+  test('a confirmed booking whose time has begun says the time passed instead of confirmed', async () => {
+    await open([makeBooking({ start: riyadhAt(8), end: riyadhAt(9) })]);
+    expect(await screen.findByText(ar.bookings.timePassed)).toBeTruthy();
+    expect(screen.queryByText(ar.bookings.status.confirmed)).toBeNull();
+  });
+
   test.each(['completed', 'no_show', 'cancelled_by_customer', 'cancelled_by_business', 'pending_payment'] as const)('%s has no cancel button', async (status) => {
     await open([makeBooking({ status })]);
     await screen.findByText('صالون الأناقة');
@@ -137,14 +144,39 @@ describe('cancelling', () => {
   test('1 hour away with 2 free hours shows the late warning', async () => {
     await open([makeBooking({ start: riyadhAt(10), end: riyadhAt(11) })]);
     await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
-    expect(await screen.findByText(warning('٢'))).toBeTruthy();
+    expect(await screen.findByText(warning(TWO_HOURS))).toBeTruthy();
   });
 
   test('3 hours away with 2 free hours shows no warning', async () => {
     await open([makeBooking({ start: riyadhAt(12), end: riyadhAt(13) })]);
     await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
     await screen.findByText(ar.bookings.cancelTitle);
-    expect(screen.queryByText(warning('٢'))).toBeNull();
+    expect(screen.queryByText(warning(TWO_HOURS))).toBeNull();
+  });
+
+  test('exactly the free hours before the start there is no warning', async () => {
+    const start = riyadhAt(11); // two hours after 09:00
+    const backend = newBackend();
+    stubBookings(backend, [makeBooking({ start, end: riyadhAt(12) })]);
+    setMockParams({ id: 'bk-1' });
+    await renderWithProviders(<BookingDetail />, { backend, signedIn: true, now: () => new Date(Date.parse(start) - 2 * 3_600_000) });
+    await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
+    await screen.findByText(ar.bookings.cancelTitle);
+    expect(screen.queryByText(warning(TWO_HOURS))).toBeNull();
+  });
+
+  test('a minute inside the free hours there is a warning', async () => {
+    const start = riyadhAt(11);
+    const backend = newBackend();
+    stubBookings(backend, [makeBooking({ start, end: riyadhAt(12) })]);
+    setMockParams({ id: 'bk-1' });
+    await renderWithProviders(<BookingDetail />, { backend, signedIn: true, now: () => new Date(Date.parse(start) - 2 * 3_600_000 + 60_000) });
+    await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
+    expect(await screen.findByText(warning(TWO_HOURS))).toBeTruthy();
+  });
+
+  test('the warning says nothing about fees', async () => {
+    expect(ar.bookings.lateCancelWarning).not.toMatch(/رسوم/);
   });
 
   test('the warning follows the clock, not the device', async () => {
@@ -154,7 +186,7 @@ describe('cancelling', () => {
     setMockParams({ id: 'bk-1' });
     await renderWithProviders(<BookingDetail />, { backend, signedIn: true, now: () => new Date(riyadhAt(11) ) });
     await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
-    expect(await screen.findByText(warning('٢'))).toBeTruthy();
+    expect(await screen.findByText(warning(TWO_HOURS))).toBeTruthy();
   });
 
   test('confirming cancels, closes the dialog and shows the booking as cancelled', async () => {
@@ -172,23 +204,48 @@ describe('cancelling', () => {
     let finish: () => void = () => {};
     cancelBooking.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
     await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
-    await press(ar.bookings.cancelConfirm);
-    await press(ar.bookings.cancelConfirm);
+    // Both presses reach the handler before React re-renders the button as loading.
+    const b = screen.getByRole('button', { name: ar.bookings.cancelConfirm });
+    const tap = () => b.props.onClick({ nativeEvent: {}, persist() {} });
+    await act(async () => { tap(); tap(); });
     expect(cancelBooking).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: ar.bookings.cancelConfirm }).props.accessibilityState).toMatchObject({ busy: true, disabled: true });
     finish();
     await waitFor(() => expect(screen.queryByText(ar.bookings.cancelTitle)).toBeNull());
   });
 
-  test.each(['too_late', 'invalid_transition'] as AppErrorCode[])('%s shows its message, closes the dialog and refetches', async (code) => {
-    const { cancelBooking, myBookings } = await open([makeBooking()]);
-    cancelBooking.mockRejectedValueOnce(new AppError(code));
+  test('invalid_transition keeps its message after the refetch removes the cancel button', async () => {
+    const list = [makeBooking()];
+    const backend = newBackend();
+    const { cancelBooking, myBookings } = stubBookings(backend, list);
+    // The business cancelled it meanwhile: the rejection arrives, and the refetch then shows the new status.
+    cancelBooking.mockImplementationOnce(async () => { list[0].status = 'cancelled_by_business'; throw new AppError('invalid_transition'); });
+    setMockParams({ id: 'bk-1' });
+    await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
     await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
     const before = myBookings.mock.calls.length;
     await press(ar.bookings.cancelConfirm);
-    expect(await screen.findByText(ar.errors[code])).toBeTruthy();
+    expect(await screen.findByText(ar.errors.invalid_transition)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(ar.bookings.status.cancelled_by_business)).toBeTruthy());
+    expect(screen.queryByRole('button', { name: ar.bookings.cancel })).toBeNull();
+    expect(screen.getByText(ar.errors.invalid_transition)).toBeTruthy();
     expect(screen.queryByText(ar.bookings.cancelTitle)).toBeNull();
-    await waitFor(() => expect(myBookings.mock.calls.length).toBeGreaterThan(before));
+    expect(myBookings.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  test('too_late keeps its message after the refetch removes the cancel button', async () => {
+    const list = [makeBooking({ start: riyadhAt(9), end: riyadhAt(10) })];
+    const backend = newBackend();
+    const { cancelBooking } = stubBookings(backend, list);
+    // The screen's clock still says 08:59; the server says it started.
+    cancelBooking.mockImplementationOnce(async () => { list[0].start = riyadhAt(8); throw new AppError('too_late'); });
+    setMockParams({ id: 'bk-1' });
+    await renderWithProviders(<BookingDetail />, { backend, signedIn: true, now: () => new Date(Date.parse(riyadhAt(9)) - 60_000) });
+    await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
+    await press(ar.bookings.cancelConfirm);
+    expect(await screen.findByText(ar.errors.too_late)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: ar.bookings.cancel })).toBeNull());
+    expect(screen.getByText(ar.errors.too_late)).toBeTruthy();
   });
 
   test('a dropped connection keeps the dialog open and can be retried', async () => {

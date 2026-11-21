@@ -3,9 +3,8 @@ import { useRef, useState } from 'react';
 import type { MyBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
-import { localDigits } from '@/lib/digits';
+import { hoursPhrase } from '@/lib/hoursPhrase';
 import { toAppError } from '@/lib/errors';
-import { Notice } from '@/features/booking/parts';
 import { useClock } from '@/state/clock';
 import { useCancelBooking } from '@/state/queries';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
@@ -13,12 +12,11 @@ import { useTheme } from '@/theme/tokens';
 import { Button, Txt } from '@/theme/ui';
 
 /** The cancel button, its confirmation (with the late warning when due) and the outcome message. */
-export function CancelBooking({ booking, onCancelled }: { booking: MyBooking; onCancelled: () => void }) {
+export function CancelBooking({ booking, onCancelled, onNotice }: { booking: MyBooking; onCancelled: () => void; onNotice: (text: string | null) => void }) {
   const { colors } = useTheme();
   const now = useClock();
   const cancel = useCancelBooking();
   const [open, setOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null); // a failure that closed the dialog
   const [retryNote, setRetryNote] = useState<string | null>(null); // a dropped connection, dialog stays
   const busy = useRef(false);
 
@@ -38,7 +36,7 @@ export function CancelBooking({ booking, onCancelled }: { booking: MyBooking; on
         setRetryNote(errorText(e));
       } else {
         setOpen(false);
-        setNotice(errorText(e));
+        onNotice(errorText(e));
       }
     } finally {
       busy.current = false;
@@ -47,12 +45,11 @@ export function CancelBooking({ booking, onCancelled }: { booking: MyBooking; on
 
   return (
     <>
-      {notice ? <Notice text={notice} /> : null}
       <Button
         label={t('bookings.cancel')}
         variant="danger"
         onPress={() => {
-          setNotice(null);
+          onNotice(null);
           setRetryNote(null);
           setOpen(true);
         }}
@@ -69,7 +66,7 @@ export function CancelBooking({ booking, onCancelled }: { booking: MyBooking; on
         <Txt>{t('bookings.cancelBody')}</Txt>
         {late ? (
           <Txt color={colors.accent}>
-            {t('bookings.lateCancelWarning', { hours: localDigits(String(booking.cancelFreeHours), currentLang()) })}
+            {t('bookings.lateCancelWarning', { hours: hoursPhrase(booking.cancelFreeHours, currentLang()) })}
           </Txt>
         ) : null}
         {retryNote ? <Txt color={colors.danger}>{retryNote}</Txt> : null}

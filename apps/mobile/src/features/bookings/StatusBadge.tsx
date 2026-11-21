@@ -16,9 +16,9 @@ const icons: Record<BookingStatus, IconName> = {
 };
 
 /** The booking state as an icon and a word, so it never depends on colour alone. */
-export function StatusBadge({ status }: { status: BookingStatus }) {
+export function StatusBadge({ status, passed = false }: { status: BookingStatus; passed?: boolean }) {
   const { colors } = useTheme();
-  const color = status === 'confirmed' || status === 'completed' ? colors.primary : status === 'pending_payment' ? colors.accent : colors.danger;
+  const color = passed ? colors.muted : status === 'confirmed' || status === 'completed' ? colors.primary : status === 'pending_payment' ? colors.accent : colors.danger;
   return (
     <View
       style={{
@@ -32,8 +32,8 @@ export function StatusBadge({ status }: { status: BookingStatus }) {
         borderWidth: 1,
         borderColor: color,
       }}>
-      <Icon name={icons[status]} size={16} color={color} />
-      <Txt variant="small" color={color}>{t(`bookings.status.${status}`)}</Txt>
+      <Icon name={passed ? 'time' : icons[status]} size={16} color={color} />
+      <Txt variant="small" color={color}>{passed ? t('bookings.timePassed') : t(`bookings.status.${status}`)}</Txt>
     </View>
   );
 }

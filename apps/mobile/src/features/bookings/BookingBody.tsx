@@ -10,7 +10,9 @@ import { useClock } from '@/state/clock';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, Screen, Txt } from '@/theme/ui';
 
-import { useBookingWhen } from './BookingRow';
+import { Notice } from '@/features/booking/parts';
+
+import { usePassed, useBookingWhen } from './BookingRow';
 import { CancelBooking } from './CancelBooking';
 import { StatusBadge } from './StatusBadge';
 
@@ -30,9 +32,12 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
   const when = useBookingWhen(b);
   const [callFailed, setCallFailed] = useState(false);
   const [cancelled, setCancelled] = useState(false);
+  // Held here: the refetch after a failed cancel can remove the cancel button, and the message must stay.
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Right after cancelling, show the result without waiting for the lists to refetch.
   const status = cancelled && b.status === 'confirmed' ? 'cancelled_by_customer' : b.status;
+  const passed = usePassed({ ...b, status });
   const canCancel = status === 'confirmed' && now().getTime() < Date.parse(b.start);
 
   const call = () => {
@@ -44,7 +49,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
     <Screen scroll>
       <Button label={t('bookings.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/bookings'))} />
       <Txt variant="title" heading>{t('bookings.detailTitle')}</Txt>
-      <StatusBadge status={status} />
+      <StatusBadge status={status} passed={passed} />
       <Card style={{ gap: space.md }}>
         <Line label={t('bookings.business')} value={localName(b.businessNameAr, b.businessNameEn, lang)} />
         <Line label={t('bookings.service')} value={localName(b.serviceNameAr, b.serviceNameEn, lang)} />
@@ -62,7 +67,8 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
           <Txt color={colors.accent}>{t('bookings.payAtBusiness')}</Txt>
         </View>
       </Card>
-      {canCancel ? <CancelBooking booking={b} onCancelled={() => setCancelled(true)} /> : null}
+      {notice ? <Notice text={notice} /> : null}
+      {canCancel ? <CancelBooking booking={b} onCancelled={() => { setNotice(null); setCancelled(true); }} onNotice={setNotice} /> : null}
       {b.businessPhone ? <Button label={t('bookings.call')} variant="secondary" onPress={call} /> : null}
       {callFailed ? <Txt color={colors.danger}>{t('bookings.callFailed')}</Txt> : null}
       <Button label={t('bookings.bookAgain')} variant={canCancel ? 'secondary' : 'primary'} onPress={() => router.push(`/business/${b.businessId}`)} />

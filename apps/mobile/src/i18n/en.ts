@@ -76,7 +76,12 @@ export const en = {
     cancelBody: 'Your booking will be cancelled and cannot be restored.',
     cancelConfirm: 'Yes, cancel booking',
     cancelKeep: 'Keep booking',
-    lateCancelWarning: 'The appointment is less than {{hours}} hours away, so this cancellation will be recorded as late. You will not be charged.',
+    lateCancelWarning: 'The appointment is less than {{hours}} away, so this cancellation will be recorded as a late cancellation.',
+    hoursOne: '1 hour',
+    hoursTwo: '2 hours',
+    hoursFew: '{{n}} hours',
+    hoursMany: '{{n}} hours',
+    timePassed: 'Appointment time passed',
   },
   profile: {
     title: 'Profile',

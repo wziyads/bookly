@@ -6,6 +6,7 @@ import { currentLang, t } from '@/i18n';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
+import { useClock } from '@/state/clock';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Txt } from '@/theme/ui';
 
@@ -21,10 +22,17 @@ export function useBookingWhen(b: MyBooking): { date: string; time: string } {
   };
 }
 
+/** Still marked confirmed although its time has begun: nobody recorded how it went. */
+export function usePassed(b: MyBooking): boolean {
+  const now = useClock();
+  return b.status === 'confirmed' && Date.parse(b.start) <= now().getTime();
+}
+
 export function BookingRow({ booking: b }: { booking: MyBooking }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const when = useBookingWhen(b);
+  const passed = usePassed(b);
   return (
     <Pressable
       accessibilityRole="button"
@@ -45,7 +53,7 @@ export function BookingRow({ booking: b }: { booking: MyBooking }) {
       <Txt>{when.date}</Txt>
       <Txt>{when.time}</Txt>
       <View style={{ paddingTop: space.xs }}>
-        <StatusBadge status={b.status} />
+        <StatusBadge status={b.status} passed={passed} />
       </View>
     </Pressable>
   );

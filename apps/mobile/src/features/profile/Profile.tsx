@@ -31,17 +31,12 @@ export function Profile() {
 
   const changeLanguage = async (next: Lang) => {
     setError(null);
-    // Saved before switching: a direction change reloads the app.
+    // The device's choice never waits on the network; a save that fails is healed by useSyncLocale.
+    setLang(next);
     if (ready) {
-      try {
-        await backend.updateProfile({ locale: next });
-        await refreshProfile();
-      } catch (e) {
-        setError(errorText(e));
-      }
+      backend.updateProfile({ locale: next }).then(() => refreshProfile(), () => {});
     }
     await setLanguage(next);
-    setLang(next);
   };
 
   const changeDateOrder = async (hijriFirst: boolean) => {

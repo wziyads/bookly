@@ -38,7 +38,7 @@ export function ConfirmDialog({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={loading ? undefined : onCancel}>
       <View
         accessibilityViewIsModal
-        style={{ flex: 1, justifyContent: 'center', padding: space.xl, backgroundColor: 'rgba(0,0,0,0.5)' }}>
+        style={{ flex: 1, justifyContent: 'center', padding: space.xl, backgroundColor: colors.scrim }}>
         <View
           style={{
             gap: space.lg,

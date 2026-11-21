@@ -4,6 +4,7 @@ import { FlatList } from 'react-native';
 import { t } from '@/i18n';
 import { useAuth } from '@/state/AuthProvider';
 import { useMyBookings } from '@/state/queries';
+import { space } from '@/theme/tokens';
 import { EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { BookingRow } from './BookingRow';
@@ -11,7 +12,19 @@ import { SignInPrompt } from './SignInPrompt';
 
 function List() {
   const [upcoming, setUpcoming] = useState(true);
-  const query = useMyBookings(upcoming);
+  const up = useMyBookings(true);
+  const past = useMyBookings(false);
+  const query = upcoming ? up : past;
+  const [refreshing, setRefreshing] = useState(false);
+  // Pulling down refreshes both lists, so a booking that moved between them shows up in the right one.
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([up.refetch(), past.refetch()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
   return (
     <Screen>
       <Txt variant="title" heading>{t('bookings.title')}</Txt>
@@ -26,12 +39,13 @@ function List() {
         <ErrorState code={query.error.code} onRetry={() => void query.refetch()} />
       ) : (
         <FlatList
+          testID="bookings-list"
           data={query.data}
           keyExtractor={(b) => b.id}
           renderItem={({ item }) => <BookingRow booking={item} />}
-          contentContainerStyle={{ gap: 12, flexGrow: 1 }}
-          refreshing={query.isRefetching}
-          onRefresh={() => void query.refetch()}
+          contentContainerStyle={{ gap: space.md, flexGrow: 1 }}
+          refreshing={refreshing}
+          onRefresh={() => void refresh()}
           ListEmptyComponent={
             <EmptyState
               title={t(upcoming ? 'bookings.emptyUpcomingTitle' : 'bookings.emptyPastTitle')}

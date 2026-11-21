@@ -76,7 +76,12 @@ export const ar = {
     cancelBody: 'سيُلغى حجزك ولن تستطيع استعادته.',
     cancelConfirm: 'نعم، ألغِ الحجز',
     cancelKeep: 'إبقاء الحجز',
-    lateCancelWarning: 'الموعد بعد أقل من {{hours}} ساعة، وسيُسجَّل هذا الإلغاء على أنه متأخر. لا تُحتسب عليك أي رسوم.',
+    lateCancelWarning: 'الموعد بعد أقل من {{hours}}، وسيُسجَّل هذا الإلغاء على أنه إلغاء متأخر.',
+    hoursOne: 'ساعة',
+    hoursTwo: 'ساعتين',
+    hoursFew: '{{n}} ساعات',
+    hoursMany: '{{n}} ساعة',
+    timePassed: 'انتهى الموعد',
   },
   profile: {
     title: 'حسابي',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import type { Gender } from '@/data/types';
@@ -21,6 +21,9 @@ export function NameAndGender() {
   const { setGender: setBrowseGender } = useBrowse();
   const [name, setName] = useState(profile?.fullName ?? '');
   const [gender, setGender] = useState<Gender | ''>(profile?.gender ?? '');
+  // Signing out mid-save removes this form; nothing may be set after that.
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
@@ -39,13 +42,14 @@ export function NameAndGender() {
     try {
       await backend.updateProfile({ fullName, gender });
       await refreshProfile();
-      // Home follows the gender the customer says they are.
-      setBrowseGender(gender);
+      if (!mounted.current) return;
+      // Home follows the gender the customer says they are, once it has actually changed.
+      if (gender !== profile?.gender) setBrowseGender(gender);
       setMessage({ text: t('profile.saved'), ok: true });
     } catch (e) {
-      setMessage({ text: errorText(e), ok: false });
+      if (mounted.current) setMessage({ text: errorText(e), ok: false });
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 

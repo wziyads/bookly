@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
@@ -103,6 +104,16 @@ describe('language', () => {
     expect(await screen.findByText(en.profile.title)).toBeTruthy();
   });
 
+  test('a failed locale save neither shows an error nor stops the language changing', async () => {
+    const { update } = await open();
+    update.mockRejectedValueOnce(new AppError('network'));
+    await fireEvent.press(await screen.findByRole('radio', { name: ar.profile.english }));
+    await waitFor(() => expect(currentLang()).toBe('en'));
+    expect(screen.queryByText(en.errors.network)).toBeNull();
+    expect(screen.queryByText(ar.errors.network)).toBeNull();
+    expect(screen.getByRole('radio', { name: en.profile.english }).props.accessibilityState.selected).toBe(true);
+  });
+
   test('signed out there is only the language and a sign-in button', async () => {
     const { update } = await open({ signedIn: false });
     expect(await screen.findByText(ar.profile.signInPrompt)).toBeTruthy();
@@ -114,6 +125,18 @@ describe('language', () => {
     await press(en.bookings.signIn);
     expect(mockRouter.push).toHaveBeenCalledWith('/(auth)/sign-in?returnTo=%2Fprofile');
   });
+});
+
+test('saving without changing the gender leaves the browse gender alone', async () => {
+  let browse: ReturnType<typeof useBrowse> | undefined;
+  const Probe = () => { browse = useBrowse(); return null; };
+  await renderWithProviders(<><Profile /><Probe /></>, { backend: newBackend(), signedIn: true });
+  await waitFor(() => expect(browse?.ready).toBe(true));
+  await fireEvent.changeText(await screen.findByLabelText(ar.profile.name), 'سارة');
+  await press(ar.profile.save);
+  await screen.findByText(ar.profile.saved);
+  // Nothing was written as the browse choice (it falls back to the profile's own gender).
+  expect(await AsyncStorage.getItem('browse')).toBeNull();
 });
 
 describe('date order', () => {

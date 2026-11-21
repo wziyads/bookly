@@ -10,6 +10,8 @@ const light = {
   accent: '#B8742A',
   danger: '#B3261E',
   border: '#E4DDD0',
+  /** Behind a dialog. */
+  scrim: 'rgba(0, 0, 0, 0.5)',
 };
 
 const dark: typeof light = {
@@ -22,6 +24,7 @@ const dark: typeof light = {
   accent: '#E0A45C',
   danger: '#F2B8B5',
   border: '#35322A',
+  scrim: 'rgba(0, 0, 0, 0.6)',
 };
 
 export const colors = { light, dark };

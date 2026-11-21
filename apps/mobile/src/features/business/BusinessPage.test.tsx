@@ -64,7 +64,9 @@ test('header content: name, category, district, serves in words, description, ad
   setMockParams({ id: ids.spa });
   await renderWithProviders(<BusinessPage />);
   expect(await screen.findByText('سبا الواحة')).toBeTruthy();
-  expect(screen.getByText('سبا')).toBeTruthy();
+  // The category and city arrive from their own queries, after the business itself.
+  expect(await screen.findByText('سبا')).toBeTruthy();
+  expect(await screen.findByText('بريدة')).toBeTruthy();
   expect(screen.getByText(/حي النخيل/)).toBeTruthy();
   expect(screen.getByText(ar.serves.both)).toBeTruthy();
   expect(screen.getByText('سبا للرجال والنساء في قسمين منفصلين، مع جلسات مساج للاسترخاء.')).toBeTruthy();
