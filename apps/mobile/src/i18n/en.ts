@@ -472,6 +472,16 @@ export const en = {
     history: 'Visits and bookings',
     monthIncome: 'This month so far: {{count}} completed · {{total}}',
   },
+  bizInvite: {
+    title: 'Invitations',
+    body: '{{business}} added you as {{name}}. Link your account to see your calendar there.',
+    accept: 'Accept',
+    decline: 'Decline',
+    accepted: 'Linked. You can now open business mode.',
+    openBusiness: 'Open business mode',
+    myPhoto: 'Show my photo to customers',
+    myPhotoHidden: 'The business hides all staff photos, so customers will not see it for now.',
+  },
   errors: {
     auth_required: 'Please sign in first, then continue booking.',
     booking_limit: 'You already have three upcoming bookings here. Cancel one or wait until one has passed.',

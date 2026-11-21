@@ -5,6 +5,7 @@ import { currentLang, setLanguage, t, type Lang } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { SignInPrompt } from '@/features/bookings/SignInPrompt';
 import { BusinessEntry } from '@/features/biz/BusinessEntry';
+import { Invites } from '@/features/biz/staffMode/Invites';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
@@ -84,6 +85,7 @@ export function Profile() {
     <Screen scroll>
       <Txt variant="title" heading>{t('profile.title')}</Txt>
       {backend.mode === 'demo' ? <Txt variant="small" color={colors.accent}>{t('profile.demoMode')}</Txt> : null}
+      <Invites />
       <NameAndGender />
       <View style={{ gap: space.xs }}>
         <Txt variant="small" muted>{t('profile.phone')}</Txt>

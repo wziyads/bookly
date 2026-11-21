@@ -39,6 +39,14 @@ export function useMyBusinesses() {
   });
 }
 
+export function useMyInvites() {
+  const b = useBackend();
+  const { status } = useAuth();
+  return useQuery<Awaited<ReturnType<typeof b.biz.myInvites>>, AppError>({
+    queryKey: bqk.invites, queryFn: () => run(() => b.biz.myInvites()), enabled: status === 'ready',
+  });
+}
+
 export function useBizSettings(id: string) {
   const b = useBackend();
   return useQuery<Awaited<ReturnType<typeof b.biz.getSettings>>, AppError>({ queryKey: bqk.settings(id), queryFn: () => run(() => b.biz.getSettings(id)) });
@@ -110,6 +118,7 @@ export function useBizAction<A, R>(businessId: string | null, fn: (args: A) => P
       await Promise.all([
         businessId ? qc.invalidateQueries({ queryKey: bqk.all(businessId) }) : Promise.resolve(),
         qc.invalidateQueries({ queryKey: bqk.mine }),
+        qc.invalidateQueries({ queryKey: bqk.invites }),
       ]);
     },
   });

@@ -53,3 +53,18 @@ export async function businessSetup(input: Partial<NewBusiness> = {}) {
   await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
   return { backend, businessId, render: (ui: ReactElement) => renderWithProviders(ui, { backend }) };
 }
+
+/**
+ * A signed-in demo user who has been added (by phone) as staff at a business someone else owns, not yet linked.
+ * Demo mode has one user, so the stored state is changed directly.
+ */
+export async function demoInvitee() {
+  const { businessId, storage } = await demoOwner();
+  const raw = JSON.parse((await storage.getItem('demo-state'))!);
+  raw.biz.businesses.find((b: { id: string }) => b.id === businessId).ownerId = '00000000-0000-4000-8000-0000000000aa';
+  const staff = raw.biz.staff.filter((s: { businessId: string }) => s.businessId === businessId)[1];
+  Object.assign(staff, { phone: '+966500000001', profileId: null, declined: false });
+  await storage.setItem('demo-state', JSON.stringify(raw));
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage });
+  return { backend, businessId, staffId: staff.id as string, staffName: staff.name as string };
+}

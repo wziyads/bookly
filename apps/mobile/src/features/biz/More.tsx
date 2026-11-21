@@ -8,11 +8,12 @@ import { formatSar } from '@/lib/money';
 import { errorText } from '@/i18n/errorText';
 import { localName } from '@/lib/names';
 import { useBackend } from '@/state/BackendProvider';
-import { useBizAction, useBizBookings } from '@/state/bizQueries';
+import { useBizAction, useBizBookings, useBizSettings, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
 import { useMode } from '@/state/mode';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { useTheme } from '@/theme/tokens';
+import { Toggle } from '@/theme/Toggle';
 import { Button, Card, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from './BizGate';
@@ -35,6 +36,11 @@ export function More() {
   // From the 1st to the end of today: at most 31 days, within the server's limit. Owners only.
   const month = useBizBookings(business.id, isOwner ? { from: riyadhMidnight(monthStart), to: riyadhMidnight(addDays(today, 1)) } : null);
   const sum = income(month.data ?? []);
+  // A linked team member decides whether customers see their face (spec 7.2).
+  const staffRows = useBizStaff(business.id);
+  const settings = useBizSettings(business.id);
+  const me = !isOwner ? staffRows.data?.find((m) => m.id === business.staffId) : undefined;
+  const photo = useBizAction(business.id, (visible: boolean) => backend.biz.setMyPhotoVisible(business.staffId as string, visible));
 
   const toCustomer = async () => {
     await leaveBusiness();
@@ -64,6 +70,15 @@ export function More() {
           <Txt>{t('bizClients.monthIncome', { count: localDigits(String(sum.completed), lang), total: formatSar(sum.total, lang) })}</Txt>
         ) : null}
       </Card>
+      {me ? (
+        <Toggle
+          label={t('bizInvite.myPhoto')}
+          value={me.showPhoto}
+          disabled={photo.isPending}
+          onChange={(v) => { setError(null); photo.mutateAsync(v).catch((e) => setError(errorText(e))); }}
+          hint={settings.data?.hideStaffPhotos ? t('bizInvite.myPhotoHidden') : undefined}
+        />
+      ) : null}
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
       <Button label={t('biz.toCustomer')} variant="secondary" onPress={() => void toCustomer()} />
       {!isOwner && business.staffId ? (
