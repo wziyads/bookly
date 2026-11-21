@@ -1,0 +1,258 @@
+import type { ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type TextProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { t } from '@/i18n';
+import type { AppErrorCode } from '@/lib/errors';
+
+import { minTouch, radius, space, type, useTheme, type TypeName } from './tokens';
+
+export function Screen({ children, scroll = false }: { children: ReactNode; scroll?: boolean }) {
+  const { colors } = useTheme();
+  const padding = { padding: space.lg, gap: space.lg };
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      {scroll ? (
+        <ScrollView contentContainerStyle={padding} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[{ flex: 1 }, padding]}>{children}</View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+type TxtProps = TextProps & { variant?: TypeName; muted?: boolean; color?: string };
+
+export function Txt({ variant = 'body', muted, color, style, ...rest }: TxtProps) {
+  const { colors } = useTheme();
+  const base: TextStyle = { ...type[variant], color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto' };
+  return <Text {...rest} style={[base, style]} />;
+}
+
+export function Button({
+  label,
+  onPress,
+  loading = false,
+  disabled = false,
+  variant = 'primary',
+}: {
+  label: string;
+  onPress: () => void;
+  loading?: boolean;
+  disabled?: boolean;
+  variant?: 'primary' | 'secondary' | 'danger';
+}) {
+  const { colors } = useTheme();
+  const inactive = disabled || loading;
+  const look = {
+    primary: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
+    secondary: { bg: 'transparent', fg: colors.primary, border: colors.primary },
+    danger: { bg: colors.danger, fg: colors.bg, border: colors.danger },
+  }[variant];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: minTouch,
+        paddingHorizontal: space.xl,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: look.border,
+        backgroundColor: look.bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: 'row',
+        gap: space.sm,
+        opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
+      })}>
+      {loading ? <ActivityIndicator color={look.fg} /> : null}
+      <Txt variant="heading" color={look.fg}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+export function Field({
+  label,
+  value,
+  onChangeText,
+  error,
+  style,
+  ...rest
+}: TextInputProps & { label: string; value: string; onChangeText: (text: string) => void; error?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: space.xs }}>
+      <Txt variant="small" muted>
+        {label}
+      </Txt>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={colors.muted}
+        {...rest}
+        value={value}
+        onChangeText={onChangeText}
+        style={[
+          {
+            ...type.body,
+            minHeight: minTouch,
+            paddingHorizontal: space.md,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderColor: error ? colors.danger : colors.border,
+            backgroundColor: colors.surface,
+            color: colors.text,
+            textAlign: 'auto',
+          },
+          style,
+        ]}
+      />
+      {error ? (
+        <Txt variant="small" color={colors.danger}>
+          {error}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
+export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={{
+        minHeight: minTouch,
+        paddingHorizontal: space.lg,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: selected ? colors.primary : colors.border,
+        backgroundColor: selected ? colors.primary : colors.surface,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      <Txt color={selected ? colors.onPrimary : colors.text}>{label}</Txt>
+    </Pressable>
+  );
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        {
+          padding: space.lg,
+          gap: space.sm,
+          borderRadius: radius.md,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.surface,
+        },
+        style,
+      ]}>
+      {children}
+    </View>
+  );
+}
+
+export function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={{
+        flexDirection: 'row',
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+        overflow: 'hidden',
+      }}>
+      {options.map((o) => {
+        const selected = o.value === value;
+        return (
+          <Pressable
+            key={String(o.value)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(o.value)}
+            style={{
+              flex: 1,
+              minHeight: minTouch,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: selected ? colors.primary : 'transparent',
+            }}>
+            <Txt color={selected ? colors.onPrimary : colors.text}>{o.label}</Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+  return (
+    <View style={{ alignItems: 'center', gap: space.sm, padding: space.xxl }}>
+      <Txt variant="heading" style={{ textAlign: 'center' }}>
+        {title}
+      </Txt>
+      {hint ? (
+        <Txt muted style={{ textAlign: 'center' }}>
+          {hint}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
+export function ErrorState({ code, onRetry }: { code: AppErrorCode; onRetry?: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ alignItems: 'center', gap: space.lg, padding: space.xxl }}>
+      <Txt color={colors.danger} style={{ textAlign: 'center' }}>
+        {t(`errors.${code}`, { defaultValue: t('errors.unknown') })}
+      </Txt>
+      {onRetry ? <Button label={t('common.retry')} onPress={onRetry} variant="secondary" /> : null}
+    </View>
+  );
+}
+
+export function Loading() {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl }}>
+      <ActivityIndicator size="large" color={colors.primary} accessibilityLabel={t('common.loading')} />
+    </View>
+  );
+}

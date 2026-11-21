@@ -2,11 +2,17 @@
   "name": "@app/root",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*"],
-  "devDependencies": { "@electric-sql/pglite": "^0.3.0" },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  },
   "scripts": {
     "test:db": "node --test \"supabase/tests/*.test.mjs\"",
     "test:core": "npm test -w packages/core",
-    "test": "npm run test:db && npm run test:core"
+    "test": "npm run test:db && npm run test:core && npm run test:mobile",
+    "test:mobile": "npm test -w apps/mobile"
   }
 }

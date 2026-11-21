@@ -1,0 +1,52 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { reloadAppAsync } from 'expo';
+import { createInstance, type TOptions } from 'i18next';
+import { I18nManager } from 'react-native';
+
+import { ar } from './ar';
+import { en } from './en';
+
+export type Lang = 'ar' | 'en';
+
+const STORAGE_KEY = 'lang';
+
+// Initialised synchronously so t() works from the first render; Arabic until the saved choice is read.
+const i18n = createInstance();
+i18n.init({
+  lng: 'ar',
+  fallbackLng: 'ar',
+  resources: { ar: { translation: ar }, en: { translation: en } },
+  interpolation: { escapeValue: false },
+  initAsync: false,
+});
+
+export const t = (key: string, options?: Record<string, unknown>): string => i18n.t(key, (options ?? {}) as TOptions);
+
+export const currentLang = (): Lang => (i18n.language === 'en' ? 'en' : 'ar');
+
+/** Sets the layout direction for a language; returns true when it changed (the app must reload to show it). */
+function applyDirection(lang: Lang): boolean {
+  const rtl = lang === 'ar';
+  I18nManager.allowRTL(rtl);
+  I18nManager.forceRTL(rtl);
+  return I18nManager.isRTL !== rtl;
+}
+
+async function reloadIfDirectionChanged(lang: Lang) {
+  if (applyDirection(lang)) await reloadAppAsync();
+}
+
+/** Reads the saved language (Arabic when none), switches to it and makes sure the direction matches. */
+export async function initI18n(): Promise<Lang> {
+  const saved = await AsyncStorage.getItem(STORAGE_KEY);
+  const lang: Lang = saved === 'en' ? 'en' : 'ar';
+  await i18n.changeLanguage(lang);
+  await reloadIfDirectionChanged(lang);
+  return lang;
+}
+
+export async function setLanguage(lang: Lang): Promise<void> {
+  await AsyncStorage.setItem(STORAGE_KEY, lang);
+  await i18n.changeLanguage(lang);
+  await reloadIfDirectionChanged(lang);
+}
