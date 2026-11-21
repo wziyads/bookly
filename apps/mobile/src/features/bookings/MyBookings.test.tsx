@@ -1,0 +1,129 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+
+import { ar } from '@/i18n/ar';
+import { AppError } from '@/lib/errors';
+import { qk } from '@/state/queries';
+import { makeBooking, riyadhAt, stubBookings } from '@/test/bookings';
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
+
+import { MyBookings } from './MyBookings';
+
+const MyBookingsTab = MyBookings;
+
+test('signed out shows the sign-in prompt, which leads to sign-in', async () => {
+  await renderWithProviders(<MyBookingsTab />);
+  expect(await screen.findByText(ar.bookings.signInPrompt)).toBeTruthy();
+  await fireEvent.press(screen.getByText(ar.bookings.signIn));
+  expect(mockRouter.push).toHaveBeenCalledWith('/(auth)/sign-in?returnTo=%2Fbookings');
+});
+
+test('a customer who still needs a profile gets the prompt, not a blank screen', async () => {
+  await renderWithProviders(<MyBookingsTab />, { signedIn: true, profile: { fullName: '', gender: null, consentedAt: null } });
+  expect(await screen.findByText(ar.bookings.signInPrompt)).toBeTruthy();
+  await fireEvent.press(screen.getByText(ar.bookings.signIn));
+  expect(mockRouter.push).toHaveBeenCalledWith('/(auth)/onboarding?returnTo=%2Fbookings');
+});
+
+test('a ready customer does not see the prompt', async () => {
+  await renderWithProviders(<MyBookingsTab />, { signedIn: true });
+  expect(await screen.findByText(ar.bookings.title)).toBeTruthy();
+  expect(screen.queryByText(ar.bookings.signInPrompt)).toBeNull();
+});
+
+const newBackend = () => createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+
+test('signed out, my bookings is never requested', async () => {
+  const backend = newBackend();
+  const { myBookings } = stubBookings(backend, []);
+  await renderWithProviders(<MyBookings />, { backend });
+  expect(await screen.findByText(ar.bookings.signInPrompt)).toBeTruthy();
+  expect(myBookings).not.toHaveBeenCalled();
+});
+
+test('a row shows business, service, guest, both calendars, the time range and the status', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [makeBooking({ forSelf: false, personName: 'سارة' })]);
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  expect(await screen.findByText('صالون الأناقة')).toBeTruthy();
+  expect(screen.getByText('قص شعر')).toBeTruthy();
+  expect(screen.getByText('لـ سارة')).toBeTruthy();
+  expect(screen.getByText('١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦')).toBeTruthy();
+  expect(screen.getByText('١:٠٠ م – ٢:٠٠ م')).toBeTruthy();
+  expect(screen.getByText(ar.bookings.status.confirmed)).toBeTruthy();
+});
+
+test('a booking for myself does not say who it is for', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [makeBooking()]);
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  await screen.findByText('صالون الأناقة');
+  expect(screen.queryByText(/^لـ /)).toBeNull();
+});
+
+test('English shows English names', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [makeBooking()]);
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true, lang: 'en' });
+  expect(await screen.findByText('Elegance Salon')).toBeTruthy();
+  expect(screen.getByText('Haircut')).toBeTruthy();
+});
+
+test('upcoming soonest first, past newest first', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [
+    makeBooking({ id: 'late', businessNameAr: 'متأخر', start: riyadhAt(18), end: riyadhAt(19) }),
+    makeBooking({ id: 'soon', businessNameAr: 'قريب', start: riyadhAt(12), end: riyadhAt(13) }),
+    makeBooking({ id: 'old1', businessNameAr: 'قديم١', status: 'completed', start: riyadhAt(10, '2026-11-10'), end: riyadhAt(11, '2026-11-10') }),
+    makeBooking({ id: 'old2', businessNameAr: 'قديم٢', status: 'completed', start: riyadhAt(10, '2026-11-15'), end: riyadhAt(11, '2026-11-15') }),
+  ]);
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  await screen.findByText('قريب');
+  const order = () => screen.getAllByText(/^(قريب|متأخر|قديم.)$/).map((n) => n.props.children);
+  expect(order()).toEqual(['قريب', 'متأخر']);
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bookings.past }));
+  await screen.findByText('قديم٢');
+  expect(order()).toEqual(['قديم٢', 'قديم١']);
+});
+
+test('each list has an empty state', async () => {
+  const backend = newBackend();
+  stubBookings(backend, []);
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  expect(await screen.findByText(ar.bookings.emptyUpcomingTitle)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bookings.past }));
+  expect(await screen.findByText(ar.bookings.emptyPastTitle)).toBeTruthy();
+});
+
+test('a failed load offers a retry', async () => {
+  const backend = newBackend();
+  const { myBookings } = stubBookings(backend, [makeBooking()]);
+  myBookings.mockRejectedValueOnce(new AppError('network'));
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: ar.common.retry }));
+  expect(await screen.findByText('صالون الأناقة')).toBeTruthy();
+});
+
+test('pressing a row opens the booking', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [makeBooking()]);
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  await fireEvent.press(await screen.findByText('صالون الأناقة'));
+  expect(mockRouter.push).toHaveBeenCalledWith('/booking/bk-1');
+});
+
+test('a cancelled booking moves from upcoming to past with the cancelled badge', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [makeBooking()]);
+  const { queryClient } = await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  expect(await screen.findByText('صالون الأناقة')).toBeTruthy();
+  await act(async () => {
+    await backend.cancelBooking('bk-1');
+    await queryClient.invalidateQueries({ queryKey: qk.myBookings });
+  });
+  expect(await screen.findByText(ar.bookings.emptyUpcomingTitle)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bookings.past }));
+  expect(await screen.findByText('صالون الأناقة')).toBeTruthy();
+  expect(screen.getByText(ar.bookings.status.cancelled_by_customer)).toBeTruthy();
+});

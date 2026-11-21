@@ -1,1 +1,1 @@
-export { ProfileTab as default } from '@/features/tabs/ProfileTab';
+export { Profile as default } from '@/features/profile/Profile';

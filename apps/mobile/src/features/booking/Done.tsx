@@ -23,8 +23,7 @@ export function Done({ bookingId, summary, earlier }: { bookingId: string; summa
       </View>
       {earlier ? <Notice tone="info" text={t('booking.earlierBooked')} /> : null}
       <Summary data={summary} />
-      {/* The booking details route arrives with the next task; the cast goes with it. */}
-      <Button label={t('booking.viewBookings')} onPress={() => router.replace(`/booking/${bookingId}` as never)} />
+      <Button label={t('booking.viewBookings')} onPress={() => router.replace(`/booking/${bookingId}`)} />
       <Button label={t('booking.backHome')} variant="secondary" onPress={() => router.replace('/')} />
     </View>
   );

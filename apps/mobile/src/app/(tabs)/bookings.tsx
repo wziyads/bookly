@@ -1,1 +1,1 @@
-export { MyBookingsTab as default } from '@/features/tabs/MyBookingsTab';
+export { MyBookings as default } from '@/features/bookings/MyBookings';

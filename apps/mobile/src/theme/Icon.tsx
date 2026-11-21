@@ -19,6 +19,10 @@ const glyphs = {
   map: 'map',
   time: 'time',
   alert: 'alert-circle',
+  'check-circle': 'checkmark-circle',
+  'close-circle': 'close-circle',
+  hourglass: 'hourglass',
+  'eye-off': 'eye-off',
 } as const;
 
 export type IconName = keyof typeof glyphs;

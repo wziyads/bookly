@@ -1,0 +1,120 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { currentLang, setLanguage, t, type Lang } from '@/i18n';
+import { errorText } from '@/i18n/errorText';
+import { SignInPrompt } from '@/features/bookings/SignInPrompt';
+import { useAuth } from '@/state/AuthProvider';
+import { useBackend } from '@/state/BackendProvider';
+import { ConfirmDialog } from '@/theme/ConfirmDialog';
+import { space, useTheme } from '@/theme/tokens';
+import { Button, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+
+import { NameAndGender } from './NameAndGender';
+
+const LANGS: { value: Lang; label: string }[] = [
+  { value: 'ar', label: 'profile.arabic' },
+  { value: 'en', label: 'profile.english' },
+];
+
+export function Profile() {
+  const { colors } = useTheme();
+  const backend = useBackend();
+  const { status, profile, refreshProfile, signOut } = useAuth();
+  const [lang, setLang] = useState<Lang>(currentLang());
+  const [error, setError] = useState<string | null>(null);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  if (status === 'loading') return <Loading />;
+  const ready = status === 'ready' && profile !== null;
+
+  const changeLanguage = async (next: Lang) => {
+    setError(null);
+    // Saved before switching: a direction change reloads the app.
+    if (ready) {
+      try {
+        await backend.updateProfile({ locale: next });
+        await refreshProfile();
+      } catch (e) {
+        setError(errorText(e));
+      }
+    }
+    await setLanguage(next);
+    setLang(next);
+  };
+
+  const changeDateOrder = async (hijriFirst: boolean) => {
+    setError(null);
+    try {
+      await backend.updateProfile({ hijriFirst });
+      await refreshProfile();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  const doSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setSigningOut(false);
+      setConfirmOut(false);
+    }
+  };
+
+  const languagePicker = (
+    <View style={{ gap: space.xs }}>
+      <Txt variant="small" muted>{t('profile.language')}</Txt>
+      <Segmented<Lang>
+        label={t('profile.language')}
+        options={LANGS.map((l) => ({ value: l.value, label: t(l.label) }))}
+        value={lang}
+        onChange={(v) => void changeLanguage(v)}
+      />
+    </View>
+  );
+
+  if (!ready) {
+    return (
+      <SignInPrompt returnTo="/profile" title={t('profile.title')} prompt={t('profile.signInPrompt')} extra={languagePicker} />
+    );
+  }
+
+  return (
+    <Screen scroll>
+      <Txt variant="title" heading>{t('profile.title')}</Txt>
+      {backend.mode === 'demo' ? <Txt variant="small" color={colors.accent}>{t('profile.demoMode')}</Txt> : null}
+      <NameAndGender />
+      <View style={{ gap: space.xs }}>
+        <Txt variant="small" muted>{t('profile.phone')}</Txt>
+        <Txt style={{ writingDirection: 'ltr' }}>{profile.phone ?? ''}</Txt>
+      </View>
+      {languagePicker}
+      <View style={{ gap: space.xs }}>
+        <Txt variant="small" muted>{t('profile.dateOrder')}</Txt>
+        <Segmented<'hijri' | 'gregorian'>
+          label={t('profile.dateOrder')}
+          options={[{ value: 'hijri', label: t('profile.hijriFirst') }, { value: 'gregorian', label: t('profile.gregorianFirst') }]}
+          value={profile.hijriFirst ? 'hijri' : 'gregorian'}
+          onChange={(v) => void changeDateOrder(v === 'hijri')}
+        />
+      </View>
+      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      <Button label={t('profile.signOut')} variant="secondary" onPress={() => setConfirmOut(true)} />
+      <ConfirmDialog
+        visible={confirmOut}
+        title={t('profile.signOutTitle')}
+        confirmLabel={t('profile.signOutConfirm')}
+        cancelLabel={t('profile.signOutKeep')}
+        loading={signingOut}
+        onConfirm={() => void doSignOut()}
+        onCancel={() => setConfirmOut(false)}>
+        <Txt>{t('profile.signOutBody')}</Txt>
+      </ConfirmDialog>
+    </Screen>
+  );
+}

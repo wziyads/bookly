@@ -1,0 +1,71 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Linking, View } from 'react-native';
+
+import type { MyBooking } from '@/data/types';
+import { currentLang, t } from '@/i18n';
+import { formatSar } from '@/lib/money';
+import { localName } from '@/lib/names';
+import { useClock } from '@/state/clock';
+import { space, useTheme } from '@/theme/tokens';
+import { Button, Card, Screen, Txt } from '@/theme/ui';
+
+import { useBookingWhen } from './BookingRow';
+import { CancelBooking } from './CancelBooking';
+import { StatusBadge } from './StatusBadge';
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ gap: space.xs }}>
+      <Txt variant="small" muted>{label}</Txt>
+      <Txt>{value}</Txt>
+    </View>
+  );
+}
+
+export function BookingBody({ booking: b }: { booking: MyBooking }) {
+  const { colors } = useTheme();
+  const lang = currentLang();
+  const now = useClock();
+  const when = useBookingWhen(b);
+  const [callFailed, setCallFailed] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
+
+  // Right after cancelling, show the result without waiting for the lists to refetch.
+  const status = cancelled && b.status === 'confirmed' ? 'cancelled_by_customer' : b.status;
+  const canCancel = status === 'confirmed' && now().getTime() < Date.parse(b.start);
+
+  const call = () => {
+    setCallFailed(false);
+    Linking.openURL(`tel:${b.businessPhone}`).catch(() => setCallFailed(true));
+  };
+
+  return (
+    <Screen scroll>
+      <Button label={t('bookings.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/bookings'))} />
+      <Txt variant="title" heading>{t('bookings.detailTitle')}</Txt>
+      <StatusBadge status={status} />
+      <Card style={{ gap: space.md }}>
+        <Line label={t('bookings.business')} value={localName(b.businessNameAr, b.businessNameEn, lang)} />
+        <Line label={t('bookings.service')} value={localName(b.serviceNameAr, b.serviceNameEn, lang)} />
+        <Line label={t('bookings.person')} value={b.personName} />
+        {b.staffName ? <Line label={t('bookings.staff')} value={b.staffName} /> : null}
+        <Line label={t('bookings.date')} value={when.date} />
+        <Line label={t('bookings.time')} value={when.time} />
+        {b.notes ? <Line label={t('bookings.notes')} value={b.notes} /> : null}
+        <View style={{ gap: space.xs }}>
+          <Txt variant="small" muted>{t('bookings.price')}</Txt>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm }}>
+            <Txt variant="heading">{formatSar(b.price, lang)}</Txt>
+            <Txt variant="small" muted>{t('bookings.vat')}</Txt>
+          </View>
+          <Txt color={colors.accent}>{t('bookings.payAtBusiness')}</Txt>
+        </View>
+      </Card>
+      {canCancel ? <CancelBooking booking={b} onCancelled={() => setCancelled(true)} /> : null}
+      {b.businessPhone ? <Button label={t('bookings.call')} variant="secondary" onPress={call} /> : null}
+      {callFailed ? <Txt color={colors.danger}>{t('bookings.callFailed')}</Txt> : null}
+      <Button label={t('bookings.bookAgain')} variant={canCancel ? 'secondary' : 'primary'} onPress={() => router.push(`/business/${b.businessId}`)} />
+    </Screen>
+  );
+}

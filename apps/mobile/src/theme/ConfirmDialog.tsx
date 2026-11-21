@@ -1,0 +1,61 @@
+import { useEffect, type ReactNode } from 'react';
+import { AccessibilityInfo, Modal, Platform, View } from 'react-native';
+
+import { radius, space, useTheme } from './tokens';
+import { Button, Txt } from './ui';
+
+/**
+ * An in-app confirmation. The confirm button is the destructive one when `destructive`; keeping things as
+ * they are is always the plain secondary button. While `loading` neither button can be pressed.
+ */
+export function ConfirmDialog({
+  visible,
+  title,
+  children,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  onCancel,
+  loading = false,
+  destructive = false,
+}: {
+  visible: boolean;
+  title: string;
+  children?: ReactNode;
+  confirmLabel: string;
+  cancelLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  loading?: boolean;
+  destructive?: boolean;
+}) {
+  const { colors } = useTheme();
+  useEffect(() => {
+    // Android moves focus into a Modal by itself; iOS needs the title announced.
+    if (visible && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(title);
+  }, [visible, title]);
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={loading ? undefined : onCancel}>
+      <View
+        accessibilityViewIsModal
+        style={{ flex: 1, justifyContent: 'center', padding: space.xl, backgroundColor: 'rgba(0,0,0,0.5)' }}>
+        <View
+          style={{
+            gap: space.lg,
+            padding: space.xl,
+            borderRadius: radius.lg,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+          }}>
+          <Txt variant="heading" heading>{title}</Txt>
+          {children}
+          <View style={{ gap: space.md }}>
+            <Button label={confirmLabel} variant={destructive ? 'danger' : 'primary'} onPress={onConfirm} loading={loading} />
+            <Button label={cancelLabel} variant="secondary" onPress={onCancel} disabled={loading} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
