@@ -19,7 +19,7 @@ export function toAppError(e: unknown): AppError {
   const message = typeof e === 'object' && e !== null && 'message' in e ? String((e as { message: unknown }).message) : '';
   const m = /APP:([a-z_]+)/.exec(message);
   if (m) return new AppError(isCode(m[1]) ? m[1] : 'unknown');
-  if (/network request failed|failed to fetch|fetch failed|load failed/i.test(message)) return new AppError('network');
+  if (/network request failed|network request timed out|failed to fetch|fetch failed|load failed/i.test(message)) return new AppError('network');
   return new AppError('unknown');
 }
 

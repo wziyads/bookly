@@ -8,9 +8,12 @@ test('finds the code in the message', () => {
   expect(toAppError({ message: 'P0001: APP:prayer', code: 'P0001' }).code).toBe('prayer');
 });
 test('network failures', () => {
-  for (const m of ['Network request failed', 'Failed to fetch', 'fetch failed', 'Load failed']) {
+  for (const m of ['Network request failed', 'Network request timed out', 'Failed to fetch', 'fetch failed', 'Load failed']) {
     expect(toAppError(new TypeError(m)).code).toBe('network');
   }
+});
+test('a PostgREST-style timeout message is a network failure', () => {
+  expect(toAppError({ message: 'TypeError: Network request timed out' }).code).toBe('network');
 });
 test('a plain TypeError is not a network failure', () => {
   expect(toAppError(new TypeError('x is not a function')).code).toBe('unknown');

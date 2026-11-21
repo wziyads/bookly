@@ -5,17 +5,20 @@ type FormatterFactory = (locale: string, options: Intl.DateTimeFormatOptions) =>
 const defaultFactory: FormatterFactory = (locale, options) => new Intl.DateTimeFormat(locale, options);
 let factory: FormatterFactory = defaultFactory;
 let supported: boolean | null = null;
+let numeric: Intl.DateTimeFormat | null = null;
 
 /** Test seam: replace how formatters are built (and forget the cached support check). Call with no argument to restore. */
 export function _setFormatterFactoryForTests(f?: FormatterFactory): void {
   factory = f ?? defaultFactory;
   supported = null;
+  numeric = null;
 }
 
 // Built when first needed, never at import: an engine without the calendar must not crash the app at start.
-const numericFormatter = () => factory('en-u-ca-islamic-umalqura-nu-latn', {
+// Built once, on first use.
+const numericFormatter = () => (numeric ??= factory('en-u-ca-islamic-umalqura-nu-latn', {
   timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric',
-});
+}));
 
 function noonUtc(isoDay: string): Date {
   return new Date(`${isoDay}T12:00:00Z`);
@@ -49,8 +52,17 @@ export function hijriParts(isoDay: string): HijriParts {
 export function formatDualDate(isoDay: string, locale: 'ar' | 'en', hijriFirst: boolean): string {
   const tag = locale === 'ar' ? 'ar-SA' : 'en-GB';
   const opts = { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' } as const;
-  const greg = factory(`${tag}-u-ca-gregory`, opts).format(noonUtc(isoDay));
+  let greg: string;
+  try {
+    greg = factory(`${tag}-u-ca-gregory`, opts).format(noonUtc(isoDay));
+  } catch {
+    return isoDay; // never throw from a display helper
+  }
   if (!hijriSupported()) return greg;
-  const hijri = factory(`${tag}-u-ca-islamic-umalqura`, opts).format(noonUtc(isoDay));
-  return hijriFirst ? `${hijri} · ${greg}` : `${greg} · ${hijri}`;
+  try {
+    const hijri = factory(`${tag}-u-ca-islamic-umalqura`, opts).format(noonUtc(isoDay));
+    return hijriFirst ? `${hijri} · ${greg}` : `${greg} · ${hijri}`;
+  } catch {
+    return greg;
+  }
 }

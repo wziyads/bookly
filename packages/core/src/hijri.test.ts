@@ -62,6 +62,16 @@ describe('an engine without the Umm al-Qura calendar', () => {
     });
     expect(formatDualDate('2026-02-18', 'ar', true)).toMatch(/[؀-ۿ]/);
   });
+  it('falls back to the Gregorian date when only the display formatter throws after the probe passed', () => {
+    _setFormatterFactoryForTests((locale, options) => {
+      if (locale.includes('islamic') && !locale.includes('nu-latn')) throw new RangeError('display failed');
+      return new Intl.DateTimeFormat(locale, options);
+    });
+    expect(hijriSupported()).toBe(true);
+    const s = formatDualDate('2026-02-18', 'en', true);
+    expect(s).not.toContain('·');
+    expect(s).toContain('2026');
+  });
   it('hijriParts says why it cannot answer', () => {
     _setFormatterFactoryForTests(gregorianOnly);
     expect(() => hijriParts('2026-02-18')).toThrow(/not supported/);
@@ -69,7 +79,7 @@ describe('an engine without the Umm al-Qura calendar', () => {
   it('the support check is cached', () => {
     let calls = 0;
     _setFormatterFactoryForTests((l, o) => { calls++; return new Intl.DateTimeFormat(l, o); });
-    hijriSupported(); hijriSupported();
+    hijriSupported(); hijriSupported(); hijriParts('2026-02-18');
     expect(calls).toBe(1);
   });
 });
