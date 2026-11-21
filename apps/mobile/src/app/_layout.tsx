@@ -10,9 +10,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
 import { AuthGate } from '@/features/auth/AuthGate';
-import { initI18n } from '@/i18n';
+import { initI18n, useLang } from '@/i18n';
 import '@/data/supabase/register';
 import { AppProviders } from '@/state/AppProviders';
+
+// Without this the router's fallback start screen is the first route by name, which is the code screen.
+export const unstable_settings = { anchor: '(tabs)' };
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -23,6 +26,9 @@ export default function RootLayout() {
     IBMPlexSansArabic_700Bold,
   });
   const [langReady, setLangReady] = useState(false);
+  // Screens already on the stack (the tab bar included) read their text once; remount them when the language
+  // changes without an app reload, which happens when the layout direction did not need to change.
+  const lang = useLang();
 
   useEffect(() => {
     initI18n()
@@ -40,7 +46,7 @@ export default function RootLayout() {
     <AppProviders>
       <StatusBar style="auto" />
       <AuthGate>
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack key={lang} screenOptions={{ headerShown: false }} />
       </AuthGate>
     </AppProviders>
   );

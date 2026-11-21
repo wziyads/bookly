@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useCallback } from 'react';
 
 import { useAuth } from './AuthProvider';
@@ -25,7 +25,7 @@ export function useRequireAuth(): (returnTo: string, opts?: { replace?: boolean 
 }
 
 /** A return path from route params, only if it stays inside the app. */
-export const safeReturnTo = (v: string | string[] | undefined): string => {
+export const safeReturnTo = (v: string | string[] | undefined): Href => {
   const s = Array.isArray(v) ? v[0] : v;
-  return s && s.startsWith('/') && !s.startsWith('//') && !s.includes('\\') ? s : '/';
+  return s && s.startsWith('/') && !s.startsWith('//') && !s.includes('\\') ? (s as Href) : '/';
 };

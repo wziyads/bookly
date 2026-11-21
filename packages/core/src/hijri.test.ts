@@ -33,6 +33,24 @@ describe('hijriSupported', () => {
   });
 });
 
+describe('an engine that adds commas (the iPhone one)', () => {
+  afterEach(() => _setFormatterFactoryForTests());
+  it('shows the same text as every other engine', () => {
+    const plainAr = formatDualDate('2026-11-22', 'ar', true);
+    const plainEn = formatDualDate('2026-11-22', 'en', false);
+    expect(plainAr).toBe('١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦');
+    expect(plainEn).toBe('22 November 2026 · 12 Jumada II 1448 AH');
+    _setFormatterFactoryForTests((locale, options) => {
+      const real = new Intl.DateTimeFormat(locale, options);
+      if (options.month !== 'long') return real;
+      const comma = locale.startsWith('ar') ? '،' : ',';
+      return { format: (d: Date) => real.format(d).replace(/ (?=[\d٠-٩]{4})/, `${comma} `) } as Intl.DateTimeFormat;
+    });
+    expect(formatDualDate('2026-11-22', 'ar', true)).toBe(plainAr);
+    expect(formatDualDate('2026-11-22', 'en', false)).toBe(plainEn);
+  });
+});
+
 describe('an engine without the Umm al-Qura calendar', () => {
   afterEach(() => _setFormatterFactoryForTests());
   const gregorianOnly = (locale: string, options: Intl.DateTimeFormatOptions) =>

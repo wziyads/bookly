@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reloadAppAsync } from 'expo';
 import { createInstance, type TOptions } from 'i18next';
+import { useSyncExternalStore } from 'react';
 import { I18nManager } from 'react-native';
 
 import { ar } from './ar';
@@ -25,6 +26,13 @@ i18n.init({
 export const t = (key: string, options?: Record<string, unknown>): string => i18n.t(key, (options ?? {}) as TOptions);
 
 export const currentLang = (): Lang => (i18n.language === 'en' ? 'en' : 'ar');
+
+const onLangChange = (cb: () => void) => {
+  i18n.on('languageChanged', cb);
+  return () => i18n.off('languageChanged', cb);
+};
+/** The current language, re-rendering the caller when it changes. */
+export const useLang = (): Lang => useSyncExternalStore(onLangChange, currentLang, currentLang);
 
 /** Sets the layout direction for a language; returns true when it changed (the app must reload to show it). */
 function applyDirection(lang: Lang): boolean {

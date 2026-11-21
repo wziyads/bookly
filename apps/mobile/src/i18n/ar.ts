@@ -27,6 +27,7 @@ export const ar = {
     tomorrow: 'غدًا',
     done: 'تم',
     results: '{{count}} نتيجة',
+    resultsOne: 'نتيجة واحدة',
     resultsMore: '{{count}}+ نتيجة',
     loadMore: 'عرض المزيد',
     emptyTitle: 'لا توجد نتائج',

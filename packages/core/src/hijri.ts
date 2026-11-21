@@ -48,19 +48,23 @@ export function hijriParts(isoDay: string): HijriParts {
   return rawParts(isoDay);
 }
 
+// Engines disagree on separators: the iPhone's puts a comma before the year ("١٢ جمادى الآخرة، ١٤٤٨ هـ"),
+// Node's does not. Drop them so every device shows the same text.
+const tidy = (s: string) => s.replace(/[،,]/g, '').replace(/\s+/g, ' ').trim();
+
 /** Hijri and Gregorian together; the Gregorian date alone when the engine cannot do Hijri. */
 export function formatDualDate(isoDay: string, locale: 'ar' | 'en', hijriFirst: boolean): string {
   const tag = locale === 'ar' ? 'ar-SA' : 'en-GB';
   const opts = { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' } as const;
   let greg: string;
   try {
-    greg = factory(`${tag}-u-ca-gregory`, opts).format(noonUtc(isoDay));
+    greg = tidy(factory(`${tag}-u-ca-gregory`, opts).format(noonUtc(isoDay)));
   } catch {
     return isoDay; // never throw from a display helper
   }
   if (!hijriSupported()) return greg;
   try {
-    const hijri = factory(`${tag}-u-ca-islamic-umalqura`, opts).format(noonUtc(isoDay));
+    const hijri = tidy(factory(`${tag}-u-ca-islamic-umalqura`, opts).format(noonUtc(isoDay)));
     return hijriFirst ? `${hijri} · ${greg}` : `${greg} · ${hijri}`;
   } catch {
     return greg;

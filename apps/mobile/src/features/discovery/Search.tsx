@@ -78,7 +78,7 @@ export function Search() {
     }
     return (
       <>
-        <Txt variant="small" muted>{t(search.hasNextPage ? 'search.resultsMore' : 'search.results', { count: localDigits(String(rows.length), currentLang()) })}</Txt>
+        <Txt variant="small" muted>{t(search.hasNextPage ? 'search.resultsMore' : rows.length === 1 ? 'search.resultsOne' : 'search.results', { count: localDigits(String(rows.length), currentLang()) })}</Txt>
         {rows.map((b) => (
           <BusinessCard key={b.id} business={b} onPress={() => router.push(`/business/${b.id}`)} />
         ))}

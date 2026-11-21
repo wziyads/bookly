@@ -98,3 +98,17 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - The Plan 2 document (`docs/superpowers/plans/2026-11-21-bookly-wave1a-plan2-customer-app.md`) contains the
   project's publishable key in its state note. The key is public by design, but rotate it or remove the line
   if the repo is ever made public.
+
+## From the device walk-through (2026-11-21)
+
+Fixed on the branch: the app opened on the code screen instead of Home; Arabic dates had extra commas on the
+iPhone engine; screens kept the old language when it changed without a reload; "1 results".
+
+Still open:
+
+- Not checked on a device: Android (no emulator), a development build (right-to-left switching and cold-start
+  links can only be confirmed there, Expo Go overrides both), and the New York time-zone check (needs the Mac's
+  own time zone changed; the test suite already runs in New York time).
+- Search and sign-in have no visible back button on iPhone (swipe back works).
+- A business's district and description exist in one language only, so English shows them in Arabic.
+- The demo-code hint on sign-in shows `123456` in Latin digits in Arabic.

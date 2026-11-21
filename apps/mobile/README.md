@@ -125,3 +125,15 @@ is a table-based Umm al-Qura conversion in `@app/core` behind the same two funct
 The database lives in `supabase/migrations` (`0001` to `0017`). Migrations `0016_booking_inputs` and
 `0017_customer_reads` were added for this app. Open items for later plans are in
 `docs/superpowers/plans/2026-11-21-plan1-followups.md`.
+
+## Checked on a device (iPhone simulator, iOS 27.2, Expo Go)
+
+- Dual dates on the phone's engine: `١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦` and `22 November 2026 · 12 Jumada II 1448 AH`.
+- Demo mode in Arabic and English, and live mode with a test number: search, book, view, cancel.
+
+Expo Go notes:
+
+- Expo Go takes the layout direction from `app.json`, not from the app's language choice. To see Arabic
+  right to left in Expo Go, set `forcesRTL` to `true` in the `expo-localization` plugin entry while you test,
+  and do not commit it. A real build switches direction itself when the language changes.
+- A link that cold-starts the app in Expo Go opens Home, not the linked screen. Links work once the app is open.

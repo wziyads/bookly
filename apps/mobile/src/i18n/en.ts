@@ -27,6 +27,7 @@ export const en = {
     tomorrow: 'Tomorrow',
     done: 'Done',
     results: '{{count}} results',
+    resultsOne: '1 result',
     resultsMore: '{{count}}+ results',
     loadMore: 'Load more',
     emptyTitle: 'No results',
