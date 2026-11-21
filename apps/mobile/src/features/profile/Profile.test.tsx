@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { SEED } from '@/data/demo/seed';
@@ -7,6 +7,7 @@ import { ar } from '@/i18n/ar';
 import { en } from '@/i18n/en';
 import { currentLang } from '@/i18n';
 import { AppError } from '@/lib/errors';
+import { qk } from '@/state/queries';
 import { useBrowse } from '@/state/browse';
 import { makeBooking, stubBookings } from '@/test/bookings';
 import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
@@ -185,15 +186,22 @@ describe('changing gender with upcoming bookings', () => {
     const slots = await backend.slotsOnDate({ serviceId: SEED.ids.barberHaircut, day: '2026-11-22', gender: 'male' });
     if (opts.self) await backend.createBooking({ serviceId: SEED.ids.barberHaircut, start: slots[0].start });
     if (opts.guest) await backend.createBooking({ serviceId: SEED.ids.barberHaircut, start: slots[4].start, guest: { name: 'علي', gender: 'male' } });
-    await renderWithProviders(<Profile />, { backend, signedIn: true });
+    const { queryClient } = await renderWithProviders(<Profile />, { backend, signedIn: true });
     const update = jest.spyOn(backend, 'updateProfile');
     await screen.findByLabelText(ar.profile.name);
-    return { backend, update };
+    // Wait until the upcoming list is loaded and applied, so Save cannot race it.
+    const count = (opts.self ? 1 : 0) + (opts.guest ? 1 : 0);
+    await waitFor(() => {
+      const state = queryClient.getQueryState(qk.myBookingsList(true));
+      expect(state?.status).toBe('success');
+      expect((state?.data as unknown[]).length).toBe(count);
+    });
+    await act(async () => {});
+    return { backend, update, queryClient };
   }
 
   test('a self booking and a gender change ask first, with the count', async () => {
     const { update } = await withBookings({ self: true });
-    await new Promise((r) => setTimeout(r, 20)); // the upcoming list loads
     await radio(ar.auth.female);
     await press(ar.profile.save);
     expect(await screen.findByText(ar.profile.genderChangeTitle)).toBeTruthy();
@@ -203,7 +211,6 @@ describe('changing gender with upcoming bookings', () => {
 
   test('confirming saves the new gender', async () => {
     const { update } = await withBookings({ self: true });
-    await new Promise((r) => setTimeout(r, 20));
     await radio(ar.auth.female);
     await press(ar.profile.save);
     await press(ar.profile.genderChangeConfirm);
@@ -213,18 +220,29 @@ describe('changing gender with upcoming bookings', () => {
 
   test('keeping saves nothing and puts the choice back', async () => {
     const { update } = await withBookings({ self: true });
-    await new Promise((r) => setTimeout(r, 20));
+    await fireEvent.changeText(screen.getByLabelText(ar.profile.name), 'سارة');
     await radio(ar.auth.female);
     await press(ar.profile.save);
     await press(ar.profile.genderChangeKeep);
     await waitFor(() => expect(screen.queryByText(ar.profile.genderChangeTitle)).toBeNull());
     expect(update).not.toHaveBeenCalled();
     expect(screen.getByRole('radio', { name: ar.auth.male }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByLabelText(ar.profile.name).props.value).toBe('سارة');
+  });
+
+  test('confirming twice in one tick saves once', async () => {
+    const { update } = await withBookings({ self: true });
+    await radio(ar.auth.female);
+    await press(ar.profile.save);
+    const b = await screen.findByRole('button', { name: ar.profile.genderChangeConfirm });
+    const tap = () => b.props.onClick({ nativeEvent: {}, persist() {} });
+    await act(async () => { tap(); tap(); });
+    expect(await screen.findByText(ar.profile.saved)).toBeTruthy();
+    expect(update).toHaveBeenCalledTimes(1);
   });
 
   test('only a guest booking upcoming: no dialog, saved', async () => {
     const { update } = await withBookings({ guest: true });
-    await new Promise((r) => setTimeout(r, 20));
     await radio(ar.auth.female);
     await press(ar.profile.save);
     expect(await screen.findByText(ar.profile.saved)).toBeTruthy();
@@ -234,7 +252,6 @@ describe('changing gender with upcoming bookings', () => {
 
   test('no bookings: no dialog, saved', async () => {
     await withBookings({});
-    await new Promise((r) => setTimeout(r, 20));
     await radio(ar.auth.female);
     await press(ar.profile.save);
     expect(await screen.findByText(ar.profile.saved)).toBeTruthy();
@@ -243,7 +260,6 @@ describe('changing gender with upcoming bookings', () => {
 
   test('a name-only change with a self booking never asks', async () => {
     await withBookings({ self: true });
-    await new Promise((r) => setTimeout(r, 20));
     await fireEvent.changeText(screen.getByLabelText(ar.profile.name), 'سارة');
     await press(ar.profile.save);
     expect(await screen.findByText(ar.profile.saved)).toBeTruthy();
@@ -252,8 +268,10 @@ describe('changing gender with upcoming bookings', () => {
 
   test('a failed bookings list does not block saving', async () => {
     const backend = newBackend();
-    await renderWithProviders(<Profile />, { backend, signedIn: true });
+    const { queryClient } = await renderWithProviders(<Profile />, { backend, signedIn: true });
     jest.spyOn(backend, 'myBookings').mockRejectedValue(new AppError('network'));
+    await act(async () => { await queryClient.invalidateQueries({ queryKey: qk.myBookings }); });
+    await waitFor(() => expect(queryClient.getQueryState(qk.myBookingsList(true))?.status).toBe('error'));
     await radio(ar.auth.female);
     await press(ar.profile.save);
     expect(await screen.findByText(ar.profile.saved)).toBeTruthy();

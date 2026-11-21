@@ -24,6 +24,7 @@ export function NameAndGender() {
   // Only a loaded list can warn; loading or failed never blocks saving.
   const selfUpcoming = (useMyBookings(true).data ?? []).filter((b) => b.forSelf).length;
   const [confirming, setConfirming] = useState(false);
+  const saving = useRef(false); // set at once, so two presses in one tick save once
   const [name, setName] = useState(profile?.fullName ?? '');
   const [gender, setGender] = useState<Gender | ''>(profile?.gender ?? '');
   // Signing out mid-save removes this form; nothing may be set after that.
@@ -49,19 +50,22 @@ export function NameAndGender() {
     await commit(fullName, gender);
   };
 
-  const commit = async (fullName: string, gender: Gender) => {
+  const commit = async (fullName: string, newGender: Gender) => {
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     setMessage(null);
     try {
-      await backend.updateProfile({ fullName, gender });
+      await backend.updateProfile({ fullName, gender: newGender });
       await refreshProfile();
       if (!mounted.current) return;
       // Home follows the gender the customer says they are, once it has actually changed.
-      if (gender !== profile?.gender) setBrowseGender(gender);
+      if (newGender !== profile?.gender) setBrowseGender(newGender);
       setMessage({ text: t('profile.saved'), ok: true });
     } catch (e) {
       if (mounted.current) setMessage({ text: errorText(e), ok: false });
     } finally {
+      saving.current = false;
       if (mounted.current) setBusy(false);
     }
   };
@@ -97,6 +101,7 @@ export function NameAndGender() {
           setConfirming(false);
           if (gender !== '') void commit(name.trim(), gender);
         }}
+        loading={busy}
         onCancel={() => {
           setConfirming(false);
           setGender(profile?.gender ?? '');
