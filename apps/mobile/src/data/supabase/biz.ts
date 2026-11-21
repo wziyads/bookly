@@ -1,0 +1,278 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { AppError } from '@/lib/errors';
+
+import type { BusinessBackend } from '../bizBackend';
+import type { Client } from './client';
+import {
+  pgError, SERVICE_COLS, SETTINGS_COLS, STAFF_COLS, toBizBooking, toBizClient, toBizRoom, toBizService, toBizStaff, toInvite,
+  toMyBusiness, toOverride, toServiceRow, toSettings, toSettingsRow, toShiftRow, toTimeOff,
+  type BizBookingRow, type ClientRow, type InviteRow, type MyBusinessRow, type ServiceRow, type SettingsRow, type StaffRow,
+} from './bizMappers';
+
+interface Reply { data: unknown; error: unknown; status?: number }
+
+/** Unwraps a PostgREST reply; any failure becomes an AppError (401 means no session). */
+function ok<T>(r: Reply): T {
+  if (r.error) {
+    if (r.status === 401) throw new AppError('auth_required');
+    throw pgError(r.error);
+  }
+  return r.data as T;
+}
+/** An update or delete that matched no row: the row is gone or not the caller's. */
+function one<T>(rows: T[]): T {
+  if (rows.length === 0) throw new AppError('not_found');
+  return rows[0];
+}
+
+/**
+ * The live business backend. It uses the untyped client: rows are described by the interfaces in bizMappers
+ * (checked by bizMappers.test.ts) rather than by generated types.
+ */
+export function createSupabaseBusinessBackend(client: Client, userId: () => Promise<string>): BusinessBackend {
+  const db = client as unknown as SupabaseClient;
+  const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
+    await userId(); // signed out → auth_required, before the server answers with a permission error
+    return ok<T>(await db.rpc(fn, args));
+  };
+  const sectionGender = async (sectionId: string): Promise<string> => {
+    const row = ok<{ gender: string } | null>(await db.from('sections').select('gender').eq('id', sectionId).maybeSingle());
+    if (!row) throw new AppError('invalid');
+    return row.gender;
+  };
+  const replaceLinks = async (table: 'staff_services', key: 'service_id' | 'staff_id', id: string, rows: Record<string, string>[]) => {
+    ok(await db.from(table).delete().eq(key, id));
+    if (rows.length) ok(await db.from(table).insert(rows));
+  };
+  const getService = async (id: string) => toBizService(one(ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('id', id))));
+  const getStaff = async (id: string) => toBizStaff(one(ok<StaffRow[]>(await db.from('staff').select(STAFF_COLS).eq('id', id))));
+
+  const api: BusinessBackend = {
+    async myBusinesses() {
+      return (await rpc<MyBusinessRow[]>('my_businesses', {})).map(toMyBusiness);
+    },
+
+    async registerBusiness(input) {
+      const uid = await userId();
+      const nameAr = (input.nameAr ?? '').trim();
+      if (!nameAr) throw new AppError('name_required');
+      if (nameAr.length > 80 || (input.nameEn ?? '').trim().length > 80) throw new AppError('too_long');
+      const row = ok<{ id: string }>(await db.from('businesses').insert({
+        owner_id: uid, category_slug: input.categorySlug, name_ar: nameAr, name_en: (input.nameEn ?? '').trim(),
+        city_id: input.cityId, cr_number: input.crNumber, serves: input.serves, district: (input.district ?? '').trim(),
+        address: (input.address ?? '').trim(), phone: (input.phone ?? '').trim() || null,
+      }).select('id').single());
+      return row.id;
+    },
+
+    async getSettings(id) {
+      await userId();
+      const [biz, sections] = await Promise.all([
+        db.from('businesses').select(SETTINGS_COLS).eq('id', id).maybeSingle(),
+        db.from('sections').select('id, gender').eq('business_id', id).order('gender', { ascending: false }),
+      ]);
+      const row = ok<SettingsRow | null>(biz);
+      if (!row) throw new AppError('not_found');
+      return toSettings(row, ok<{ id: string; gender: string }[]>(sections));
+    },
+
+    async updateSettings(id, patch) {
+      await userId();
+      const values = toSettingsRow(patch);
+      if (Object.keys(values).length) one(ok<{ id: string }[]>(await db.from('businesses').update(values).eq('id', id).select('id')));
+      return api.getSettings(id);
+    },
+
+    async listServices(id) {
+      await userId();
+      return ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('business_id', id).order('name_ar')).map(toBizService);
+    },
+
+    async saveService(businessId, input) {
+      await userId();
+      let id = input.id;
+      if (id) {
+        one(ok<{ id: string }[]>(await db.from('services').update(toServiceRow(input)).eq('id', id).eq('business_id', businessId).select('id')));
+      } else {
+        id = ok<{ id: string }>(await db.from('services')
+          .insert({ ...toServiceRow(input), business_id: businessId, section_id: input.sectionId }).select('id').single()).id;
+      }
+      await replaceLinks('staff_services', 'service_id', id, [...new Set(input.staffIds)].map((s) => ({ staff_id: s, service_id: id as string })));
+      return getService(id);
+    },
+
+    async setServiceActive(serviceId, active) {
+      await userId();
+      one(ok<{ id: string }[]>(await db.from('services').update({ active }).eq('id', serviceId).select('id')));
+    },
+
+    async deleteService(serviceId) {
+      await userId();
+      one(ok<{ id: string }[]>(await db.from('services').delete().eq('id', serviceId).select('id')));
+    },
+
+    async listStaff(id) {
+      await userId();
+      return ok<StaffRow[]>(await db.from('staff').select(STAFF_COLS).eq('business_id', id).order('name')).map(toBizStaff);
+    },
+
+    async saveStaff(businessId, input) {
+      await userId();
+      const values = { name: (input.name ?? '').trim(), title: (input.title ?? '').trim(), phone: (input.phone ?? '').trim() || null, show_photo: input.showPhoto };
+      if (!values.name) throw new AppError('name_required');
+      if (values.name.length > 80) throw new AppError('too_long');
+      let id = input.id;
+      if (id) {
+        one(ok<{ id: string }[]>(await db.from('staff').update(values).eq('id', id).eq('business_id', businessId).select('id')));
+      } else {
+        const gender = await sectionGender(input.sectionId);
+        id = ok<{ id: string }>(await db.from('staff')
+          .insert({ ...values, business_id: businessId, section_id: input.sectionId, gender }).select('id').single()).id;
+      }
+      await replaceLinks('staff_services', 'staff_id', id, [...new Set(input.serviceIds)].map((s) => ({ staff_id: id as string, service_id: s })));
+      return getStaff(id);
+    },
+
+    async setStaffActive(staffId, active) {
+      await userId();
+      one(ok<{ id: string }[]>(await db.from('staff').update({ active }).eq('id', staffId).select('id')));
+    },
+
+    async deleteStaff(staffId) {
+      await userId();
+      one(ok<{ id: string }[]>(await db.from('staff').delete().eq('id', staffId).select('id')));
+    },
+
+    async listRooms(id) {
+      await userId();
+      return ok<{ id: string; section_id: string; name: string; active: boolean }[]>(
+        await db.from('rooms').select('id, section_id, name, active').eq('business_id', id).order('name')).map(toBizRoom);
+    },
+
+    async saveRoom(businessId, input) {
+      await userId();
+      const name = (input.name ?? '').trim();
+      if (!name) throw new AppError('name_required');
+      if (name.length > 80) throw new AppError('too_long');
+      const rows = input.id
+        ? ok<{ id: string; section_id: string; name: string; active: boolean }[]>(await db.from('rooms').update({ name })
+          .eq('id', input.id).eq('business_id', businessId).select('id, section_id, name, active'))
+        : [ok<{ id: string; section_id: string; name: string; active: boolean }>(await db.from('rooms')
+          .insert({ name, business_id: businessId, section_id: input.sectionId }).select('id, section_id, name, active').single())];
+      return toBizRoom(one(rows));
+    },
+
+    async setRoomActive(roomId, active) {
+      await userId();
+      one(ok<{ id: string }[]>(await db.from('rooms').update({ active }).eq('id', roomId).select('id')));
+    },
+
+    async deleteRoom(roomId) {
+      await userId();
+      one(ok<{ id: string }[]>(await db.from('rooms').delete().eq('id', roomId).select('id')));
+    },
+
+    async listShifts(id) {
+      await userId();
+      return ok<Parameters<typeof toShiftRow>[0][]>(await db.from('shifts')
+        .select('staff_id, schedule, weekday, start_time, end_time, staff!inner(business_id)')
+        .eq('staff.business_id', id).order('weekday').order('start_time')).map(toShiftRow);
+    },
+
+    async setShifts(staffId, schedule, rows) {
+      await rpc('set_staff_shifts', { p_staff_id: staffId, p_schedule: schedule, p_shifts: rows.map((r) => ({ weekday: r.weekday, start: r.start, end: r.end })) });
+    },
+
+    async listOverrides(id, fromDay, toDay) {
+      await userId();
+      return ok<Parameters<typeof toOverride>[0][]>(await db.from('shift_overrides')
+        .select('id, staff_id, day, start_time, end_time, staff!inner(business_id)')
+        .eq('staff.business_id', id).gte('day', fromDay).lte('day', toDay).order('day').order('start_time')).map(toOverride);
+    },
+
+    async addOverride(o) {
+      await userId();
+      ok(await db.from('shift_overrides').insert({ staff_id: o.staffId, day: o.day, start_time: o.start, end_time: o.end }));
+    },
+
+    async deleteOverride(id) {
+      await userId();
+      one(ok<{ id: string }[]>(await db.from('shift_overrides').delete().eq('id', id).select('id')));
+    },
+
+    async listTimeOff(id, from, to) {
+      await userId();
+      return ok<Parameters<typeof toTimeOff>[0][]>(await db.from('time_off').select('id, staff_id, starts_at, ends_at, reason')
+        .eq('business_id', id).lt('starts_at', to).gt('ends_at', from).order('starts_at')).map(toTimeOff);
+    },
+
+    async addTimeOff(businessId, t) {
+      await userId();
+      ok(await db.from('time_off').insert({ business_id: businessId, staff_id: t.staffId, starts_at: t.startsAt, ends_at: t.endsAt, reason: t.reason ?? '' }));
+    },
+
+    async deleteTimeOff(id) {
+      await userId();
+      one(ok<{ id: string }[]>(await db.from('time_off').delete().eq('id', id).select('id')));
+    },
+
+    async bookings(id, from, to, opts = {}) {
+      const rows = await rpc<BizBookingRow[]>('business_bookings', {
+        p_business_id: id, p_from: from, p_to: to, p_staff_id: opts.staffId ?? null, p_include_cancelled: opts.includeCancelled ?? false,
+      });
+      return rows.map(toBizBooking);
+    },
+
+    async addWalkIn(input) {
+      const id = await rpc<unknown>('create_walk_in', {
+        p_service_id: input.serviceId, p_staff_id: input.staffId, ...(input.start ? { p_start: input.start } : {}),
+        p_person_name: input.name ?? '', p_person_phone: (input.phone ?? '').trim() || null,
+      });
+      if (typeof id !== 'string') throw new AppError('unknown');
+      return id;
+    },
+
+    async setStatus(bookingId, status) {
+      await rpc('set_booking_status', { p_booking_id: bookingId, p_status: status });
+    },
+
+    async clients(id, search, offset = 0) {
+      return (await rpc<ClientRow[]>('business_clients', { p_business_id: id, p_search: search ?? null, p_limit: 50, p_offset: offset }))
+        .map(toBizClient);
+    },
+
+    async clientHistory(id, phone) {
+      return (await rpc<BizBookingRow[]>('client_history', { p_business_id: id, p_phone: phone })).map(toBizBooking);
+    },
+
+    async setClientNote(id, phone, note) {
+      await rpc('set_client_note', { p_business_id: id, p_phone: phone, p_note: note });
+    },
+
+    async myInvites() {
+      return (await rpc<InviteRow[]>('my_staff_invites', {})).map(toInvite);
+    },
+
+    async answerInvite(staffId, accept) {
+      await rpc('answer_staff_invite', { p_staff_id: staffId, p_accept: accept });
+    },
+
+    async leaveStaff(staffId) {
+      await rpc('leave_staff', { p_staff_id: staffId });
+    },
+
+    async setMyPhotoVisible(staffId, visible) {
+      await rpc('set_my_photo_visible', { p_staff_id: staffId, p_visible: visible });
+    },
+  };
+
+  // Whatever a method throws, callers only ever see an AppError.
+  const guarded = {} as Record<string, unknown>;
+  for (const [k, f] of Object.entries(api)) {
+    guarded[k] = async (...args: unknown[]) => {
+      try { return await (f as (...a: unknown[]) => Promise<unknown>)(...args); } catch (e) { throw pgError(e); }
+    };
+  }
+  return guarded as unknown as BusinessBackend;
+}

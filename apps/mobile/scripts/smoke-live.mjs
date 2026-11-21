@@ -42,6 +42,10 @@ async function main() {
   if (!anon.error?.message.includes('APP:auth_required')) fail(`signed-out create_booking: ${anon.error?.message ?? 'no error'}`);
   ok('signed-out create_booking gives APP:auth_required');
 
+  const anonBiz = await db.rpc('my_businesses');
+  if (!anonBiz.error?.message.includes('APP:auth_required')) fail(`signed-out my_businesses: ${anonBiz.error?.message ?? 'no error'}`);
+  ok('signed-out my_businesses gives APP:auth_required');
+
   let sent = await db.auth.signInWithOtp({ phone: PHONE });
   if (sent.error) { await sleep(2000); sent = await db.auth.signInWithOtp({ phone: PHONE }); }
   if (sent.error) fail(`signInWithOtp: ${sent.error.message}`);

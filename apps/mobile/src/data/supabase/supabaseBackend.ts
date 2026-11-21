@@ -2,6 +2,7 @@ import { AppError, toAppError } from '@/lib/errors';
 
 import type { Backend } from '../backend';
 import type { Profile, Session } from '../types';
+import { createSupabaseBusinessBackend } from './biz';
 import { createSupabaseClient, type Client } from './client';
 import {
   authError, toBusinessDetail, toBusinessSummary, toMyBooking, toProfile, toProfileRow, toSlot,
@@ -49,12 +50,9 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     return data.session.user.id;
   };
 
-  // Plan 3 Task 6 replaces this with the live business backend.
-  const bizPending = new Proxy({}, { get: () => async () => { throw new AppError('unavailable'); } }) as Backend['biz'];
-
   const api: Backend = {
     mode: 'live',
-    biz: bizPending,
+    biz: createSupabaseBusinessBackend(db, userId),
 
     getSession: () => guard(async () => {
       const { data, error } = await db.auth.getSession();
