@@ -183,6 +183,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
       rows.sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
       return rows.map(toMine);
     },
+    async photoUrls(paths) { return Object.fromEntries(paths.map((p) => [p, p])); },
     async cancelBooking(id) {
       const { st, session: { userId } } = await need();
       const b = st.bookings.find((x) => x.id === id && x.userId === userId);

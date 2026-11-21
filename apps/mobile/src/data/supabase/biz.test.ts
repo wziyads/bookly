@@ -38,3 +38,16 @@ test('a business name is required before anything is sent', async () => {
   expect(await codeOf(b.biz.registerBusiness({ nameAr: ' ', nameEn: '', categorySlug: 'barber', cityId: 'c', serves: 'men', crNumber: '1010123456', district: '', address: '', phone: '' })))
     .toBe('name_required');
 });
+
+test('photo urls keep only the paths the server signed', async () => {
+  const createSignedUrls = jest.fn().mockResolvedValue({
+    data: [{ path: 'business/b/1.jpg', signedUrl: 'https://x/1', error: null }, { path: 'staff/s/p.jpg', signedUrl: '', error: 'Object not found' }],
+    error: null,
+  });
+  const c = client({ user: { id: 'u' } });
+  (c as unknown as { storage: unknown }).storage = { from: () => ({ createSignedUrls }) };
+  const b = createSupabaseBackend('http://x', 'k', c);
+  expect(await b.photoUrls(['business/b/1.jpg', 'staff/s/p.jpg'])).toEqual({ 'business/b/1.jpg': 'https://x/1' });
+  expect(createSignedUrls).toHaveBeenCalledWith(['business/b/1.jpg', 'staff/s/p.jpg'], 3600);
+  expect(await b.photoUrls([])).toEqual({});
+});

@@ -24,4 +24,6 @@ export interface Backend {
   createBooking(input: BookingInput): Promise<string>; // booking id
   myBookings(upcoming: boolean): Promise<MyBooking[]>;
   cancelBooking(id: string): Promise<void>;
+  /** Viewable URLs for photo paths (signed, short-lived in live mode); a path that cannot be read is left out. */
+  photoUrls(paths: string[]): Promise<Record<string, string>>;
 }

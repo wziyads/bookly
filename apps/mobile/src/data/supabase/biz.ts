@@ -12,6 +12,9 @@ import {
 
 interface Reply { data: unknown; error: unknown; status?: number }
 
+/** A unique file name; Hermes has no crypto.randomUUID. */
+const fileName = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.jpg`;
+
 /** Unwraps a PostgREST reply; any failure becomes an AppError (401 means no session). */
 function ok<T>(r: Reply): T {
   if (r.error) {
@@ -46,6 +49,12 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
     if (rows.length) ok(await db.from(table).insert(rows));
   };
   const getService = async (id: string) => toBizService(one(ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('id', id))));
+  /** Uploads a local JPEG to the private photos bucket. */
+  const upload = async (path: string, localUri: string) => {
+    const body = await (await fetch(localUri)).arrayBuffer();
+    const { error } = await db.storage.from('photos').upload(path, body, { contentType: 'image/jpeg', upsert: false });
+    if (error) throw error;
+  };
   const getStaff = async (id: string) => toBizStaff(one(ok<StaffRow[]>(await db.from('staff').select(STAFF_COLS).eq('id', id))));
 
   const api: BusinessBackend = {
@@ -264,6 +273,43 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
 
     async setMyPhotoVisible(staffId, visible) {
       await rpc('set_my_photo_visible', { p_staff_id: staffId, p_visible: visible });
+    },
+
+    async listPhotos(id) {
+      await userId();
+      return ok<{ id: string; path: string }[]>(await db.from('business_photos').select('id, path').eq('business_id', id).order('sort_order').order('created_at'));
+    },
+
+    async addPhoto(id, localUri) {
+      await userId();
+      const count = ok<{ id: string }[]>(await db.from('business_photos').select('id').eq('business_id', id)).length;
+      if (count >= 6) throw new AppError('too_many_photos');
+      const path = `business/${id}/${fileName()}`;
+      await upload(path, localUri);
+      try {
+        return ok<{ id: string; path: string }>(await db.from('business_photos').insert({ business_id: id, path, sort_order: count }).select('id, path').single());
+      } catch (e) {
+        await db.storage.from('photos').remove([path]); // best effort: no row, no file
+        throw e;
+      }
+    },
+
+    async deletePhoto(photoId) {
+      await userId();
+      const row = one(ok<{ path: string }[]>(await db.from('business_photos').delete().eq('id', photoId).select('path')));
+      await db.storage.from('photos').remove([row.path]); // best effort; the row is what the app shows
+    },
+
+    async setStaffPhoto(staffId, localUri) {
+      await userId();
+      const before = one(ok<{ photo_path: string | null }[]>(await db.from('staff').select('photo_path').eq('id', staffId))).photo_path;
+      let path: string | null = null;
+      if (localUri) {
+        path = `staff/${staffId}/${fileName()}`;
+        await upload(path, localUri);
+      }
+      one(ok<{ id: string }[]>(await db.from('staff').update({ photo_path: path }).eq('id', staffId).select('id')));
+      if (before && before !== path) await db.storage.from('photos').remove([before]);
     },
   };
 

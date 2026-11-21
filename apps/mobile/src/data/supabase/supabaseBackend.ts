@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
 import { AppError, toAppError } from '@/lib/errors';
 
 import type { Backend } from '../backend';
@@ -129,13 +131,14 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     }),
 
     getBusiness: (id) => guard(async () => {
-      const [business, sections, services, staff, staffServices] = await Promise.all([
+      const [business, sections, services, staff, staffServices, photos] = await Promise.all([
         db.from('businesses').select(BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
         db.from('sections').select('id, gender').eq('business_id', id),
         db.from('services').select('id, section_id, name_ar, name_en, duration_min, price, same_gender_staff')
           .eq('business_id', id).eq('active', true).order('price'),
         db.from('staff_public').select('id, section_id, name, title, gender, photo_path').eq('business_id', id),
         db.from('staff_services').select('staff_id, service_id, services!inner(business_id)').eq('services.business_id', id),
+        (db as unknown as SupabaseClient).from('business_photos').select('path, sort_order').eq('business_id', id),
       ]);
       const biz = ok(business);
       if (!biz) throw new AppError('not_found');
@@ -149,6 +152,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         staff: staffRows,
         staffServices: ok(staffServices).map((r) => ({ staff_id: r.staff_id, service_id: r.service_id })),
         shifts,
+        photos: ok(photos as Reply<{ path: string; sort_order: number }[]>),
       });
     }),
 
@@ -177,6 +181,14 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     myBookings: (upcoming) => guard(async () => {
       const rows = ok(await db.rpc('my_bookings', { p_upcoming: upcoming }));
       return (rows as MyBookingRow[]).map(toMyBooking);
+    }),
+
+    photoUrls: (paths) => guard(async () => {
+      if (paths.length === 0) return {};
+      const { data, error } = await db.storage.from('photos').createSignedUrls(paths, 3600);
+      if (error) throw error;
+      // A path the caller may not read (a hidden staff photo) comes back with an error and is left out.
+      return Object.fromEntries((data ?? []).filter((r) => r.path && r.signedUrl && !r.error).map((r) => [r.path as string, r.signedUrl as string]));
     }),
 
     cancelBooking: (id) => guard(async () => {

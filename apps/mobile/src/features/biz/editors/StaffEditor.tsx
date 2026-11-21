@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 
 import type { BizService, BizSettings, BizStaff } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
@@ -10,6 +10,7 @@ import { localName, NAME_MAX } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
+import { usePhotoUrls } from '@/state/queries';
 import { useClock } from '@/state/clock';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
@@ -18,6 +19,7 @@ import { Button, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/u
 import { useBiz } from '../BizGate';
 import { countAffected } from '../calendar/attention';
 import { Badge } from '../calendar/BizStatusBadge';
+import { pickImage } from '../photos/pickImage';
 import { AffectedNotice } from './AffectedNotice';
 import { EditorActions } from './EditorActions';
 import { SectionPicker } from './SectionPicker';
@@ -57,6 +59,18 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
   const save = useBizAction(business.id, (input: Parameters<typeof backend.biz.saveStaff>[1]) => backend.biz.saveStaff(business.id, input));
   const remove = useBizAction(business.id, (staffId: string) => backend.biz.deleteStaff(staffId));
   const setActive = useBizAction(business.id, (v: { staffId: string; active: boolean }) => backend.biz.setStaffActive(v.staffId, v.active));
+  const setPhoto = useBizAction(business.id, (uri: string | null) => backend.biz.setStaffPhoto(existing!.id, uri));
+  const photoUrl = usePhotoUrls(existing?.photoPath ? [existing.photoPath] : []).data?.[existing?.photoPath ?? ''];
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const changePhoto = async (remove: boolean) => {
+    setPhotoError(null);
+    try {
+      const uri = remove ? null : await pickImage();
+      if (remove || uri) await setPhoto.mutateAsync(uri);
+    } catch (e) {
+      setPhotoError(errorText(e));
+    }
+  };
 
   const gender = settings.sections.find((s) => s.id === sectionId)?.gender ?? 'male';
   const sectionServices = services.filter((s) => s.sectionId === sectionId && (s.active || serviceIds.includes(s.id)));
@@ -103,6 +117,18 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
             onPress={() => setServiceIds(serviceIds.includes(s.id) ? serviceIds.filter((x) => x !== s.id) : [...serviceIds, s.id])} />
         ))}
       </View>
+      {existing ? (
+        <View style={{ gap: space.sm }}>
+          <Txt variant="small" muted>{t('bizPhotos.staffPhoto')}</Txt>
+          {photoUrl ? <Image accessibilityIgnoresInvertColors source={{ uri: photoUrl }} style={{ width: 96, height: 96, borderRadius: 48 }} /> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            <Button label={existing.photoPath ? t('bizPhotos.staffReplace') : t('bizPhotos.staffAdd')} variant="secondary" loading={setPhoto.isPending} onPress={() => void changePhoto(false)} />
+            {existing.photoPath ? <Button label={t('bizPhotos.staffRemove')} variant="secondary" disabled={setPhoto.isPending} onPress={() => void changePhoto(true)} /> : null}
+          </View>
+          <Txt variant="small" muted>{t('bizPhotos.staffHint')}</Txt>
+          {photoError ? <Txt color={colors.danger}>{photoError}</Txt> : null}
+        </View>
+      ) : null}
       <Toggle
         label={t('bizEd.showPhoto')}
         value={photoLocked ? false : showPhoto}

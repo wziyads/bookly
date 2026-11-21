@@ -39,6 +39,21 @@ export async function makeDb() {
     -- Imitate Supabase's defaults for the role that runs migrations: client roles may use the
     -- schemas and receive every privilege on new tables, functions and sequences. The migrations
     -- themselves must narrow this (0011, 0013); the harness grants nothing afterwards.
+    -- Stand-in for Supabase Storage: just enough for migrations to create a bucket and storage.objects policies.
+    create schema storage;
+    create table storage.buckets (id text primary key, name text not null, public boolean not null default false);
+    create table storage.objects (
+      id uuid primary key default gen_random_uuid(),
+      bucket_id text references storage.buckets(id),
+      name text not null,
+      owner uuid
+    );
+    alter table storage.objects enable row level security;
+    create function storage.foldername(name text) returns text[] language sql immutable as
+      $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+    grant usage on schema storage to anon, authenticated;
+    grant select, insert, update, delete on storage.objects to anon, authenticated;
+    grant select on storage.buckets to anon, authenticated;
     grant usage on schema auth, public to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant all on functions to anon, authenticated;

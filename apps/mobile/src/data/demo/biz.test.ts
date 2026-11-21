@@ -151,3 +151,30 @@ describe('demo business backend', () => {
     expect(await code(backend.biz.saveStaff(businessId, { ...staff, showPhoto: true }))).toBe('photo_consent');
   });
 });
+
+describe('demo photos', () => {
+  test('up to six business photos, then too_many_photos; delete frees a place', async () => {
+    const { backend, businessId } = await owner();
+    for (let i = 1; i <= 6; i++) await backend.biz.addPhoto(businessId, `file:///p${i}.jpg`);
+    expect(await code(backend.biz.addPhoto(businessId, 'file:///p7.jpg'))).toBe('too_many_photos');
+    const photos = await backend.biz.listPhotos(businessId);
+    expect(photos.map((p) => p.path)).toEqual([1, 2, 3, 4, 5, 6].map((i) => `file:///p${i}.jpg`));
+    await backend.biz.deletePhoto(photos[0].id);
+    expect(await backend.biz.listPhotos(businessId)).toHaveLength(5);
+  });
+
+  test('a staff photo is set and removed by the owner; photo urls are the stored paths in demo', async () => {
+    const { backend, businessId } = await owner();
+    const [m] = await backend.biz.listStaff(businessId);
+    await backend.biz.setStaffPhoto(m.id, 'file:///face.jpg');
+    expect((await backend.biz.listStaff(businessId))[0].photoPath).toBe('file:///face.jpg');
+    expect(await backend.photoUrls(['file:///face.jpg'])).toEqual({ 'file:///face.jpg': 'file:///face.jpg' });
+    await backend.biz.setStaffPhoto(m.id, null);
+    expect((await backend.biz.listStaff(businessId))[0].photoPath).toBeNull();
+  });
+
+  test('seed businesses have no photos', async () => {
+    const { backend } = await owner();
+    expect((await backend.getBusiness(SEED.ids.barber)).photos).toEqual([]);
+  });
+});

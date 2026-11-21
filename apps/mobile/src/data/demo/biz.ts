@@ -32,9 +32,10 @@ type Off = TimeOff & { businessId: string };
 export interface BizState {
   businesses: Biz[]; services: Svc[]; staff: Stf[]; rooms: Rm[]; shifts: ShiftRow[]; overrides: ShiftOverride[];
   timeOff: Off[]; bookings: StoredBizBooking[]; notes: { businessId: string; phone: string; note: string }[]; seq: number;
+  photos?: { id: string; businessId: string; path: string; sortOrder: number }[];
 }
 export const emptyBiz = (): BizState => ({
-  businesses: [], services: [], staff: [], rooms: [], shifts: [], overrides: [], timeOff: [], bookings: [], notes: [], seq: 0,
+  businesses: [], services: [], staff: [], rooms: [], shifts: [], overrides: [], timeOff: [], bookings: [], notes: [], seq: 0, photos: [],
 });
 
 interface Host { biz?: BizState }
@@ -571,6 +572,40 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const { st, b, uid } = await open();
       const m = b.staff.find((s) => s.id === staffId && s.profileId === uid) ?? fail('not_found');
       m.showPhoto = visible;
+      await ctx.save(st);
+    },
+
+    // Demo keeps the local image uri as the path; photoUrls returns it unchanged.
+    async listPhotos(id) {
+      const { b, uid } = await open();
+      member(b, id, uid);
+      return (b.photos ?? []).filter((p) => p.businessId === id).sort((p, q) => p.sortOrder - q.sortOrder)
+        .map((p) => ({ id: p.id, path: p.path }));
+    },
+
+    async addPhoto(id, localUri) {
+      const { st, b, uid } = await open();
+      owned(b, id, uid);
+      b.photos ??= [];
+      const mine = b.photos.filter((p) => p.businessId === id);
+      if (mine.length >= 6) fail('too_many_photos');
+      const photo = { id: newId(b)('p'), businessId: id, path: localUri, sortOrder: mine.length };
+      b.photos.push(photo);
+      await ctx.save(st);
+      return { id: photo.id, path: photo.path };
+    },
+
+    async deletePhoto(photoId) {
+      const { st, b, uid } = await open();
+      const p = (b.photos ?? []).find((x) => x.id === photoId) ?? fail('not_found');
+      owned(b, p.businessId, uid);
+      b.photos = (b.photos ?? []).filter((x) => x.id !== photoId);
+      await ctx.save(st);
+    },
+
+    async setStaffPhoto(staffId, localUri) {
+      const { st, b, uid } = await open();
+      staffOf(b, staffId, uid).photoPath = localUri;
       await ctx.save(st);
     },
   };

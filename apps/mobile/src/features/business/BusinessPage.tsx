@@ -9,12 +9,13 @@ import { mapsUrl } from '@/lib/maps';
 import { useOpenLink } from '@/lib/useOpenLink';
 import { ServesBadge } from '@/features/discovery/ServesBadge';
 import { useBrowse } from '@/state/browse';
-import { useBusiness, useCategories, useCities } from '@/state/queries';
+import { useBusiness, useCategories, useCities, usePhotoUrls } from '@/state/queries';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { HoursTable } from './HoursTable';
 import { ServiceList } from './ServiceList';
+import { PhotoStrip } from './PhotoStrip';
 import { StaffList } from './StaffList';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -44,12 +45,17 @@ function Details({ business }: { business: BusinessDetail }) {
   const services = business.services.filter((s) => s.gender === section);
   const staff = business.staff.filter((p) => p.sectionGender === section);
 
+  // One signed-url call for the business photos and every public staff photo.
+  const photoPaths = [...(business.photos ?? []), ...business.staff.flatMap((p) => (p.photoPath ? [p.photoPath] : []))];
+  const urls = usePhotoUrls(photoPaths).data ?? {};
+
   const book = (serviceId: string) =>
     router.push({ pathname: '/book/[serviceId]', params: { serviceId, businessId: business.id } });
 
   return (
     <Screen scroll>
       <Button label={t('business.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <PhotoStrip photos={business.photos ?? []} urls={urls} />
       <View style={{ gap: space.sm }}>
         <Txt variant="title" heading>{name}</Txt>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
@@ -77,7 +83,7 @@ function Details({ business }: { business: BusinessDetail }) {
 
       {section === null ? null : (
         <Section title={t('business.staff')}>
-          <StaffList staff={staff} />
+          <StaffList staff={staff} photoUrls={urls} />
         </Section>
       )}
 

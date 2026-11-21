@@ -85,6 +85,7 @@ export function Manage() {
         ))}
         <Row title={t('bizHours.manageClosures')} inactive={false} onPress={() => router.push('/biz/closures' as Href)} />
         <Row title={t('bizHours.manageSettings')} inactive={false} onPress={() => router.push('/biz/settings' as Href)} />
+        <Row title={t('bizPhotos.manage')} inactive={false} onPress={() => router.push('/biz/photos' as Href)} />
       </View>
       {showRooms ? (
         <Section title={t('bizEd.rooms')} onAdd={() => go('/biz/room/[id]', 'new')}>

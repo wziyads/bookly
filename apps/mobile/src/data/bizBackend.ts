@@ -1,7 +1,7 @@
 import type {
   BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness,
   NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput,
-  StaffInvite, TimeOff, WalkInInput,
+  StaffInvite, TimeOff, WalkInInput, BizPhoto,
 } from './bizTypes';
 
 /** Business mode's data. Every method rejects with AppError only. Times are ISO strings, days YYYY-MM-DD. */
@@ -47,4 +47,10 @@ export interface BusinessBackend {
   answerInvite(staffId: string, accept: boolean): Promise<void>;
   leaveStaff(staffId: string): Promise<void>;
   setMyPhotoVisible(staffId: string, visible: boolean): Promise<void>;
+
+  listPhotos(businessId: string): Promise<BizPhoto[]>;
+  addPhoto(businessId: string, localUri: string): Promise<BizPhoto>; // 'too_many_photos' after 6
+  deletePhoto(photoId: string): Promise<void>;
+  /** Sets (from a local image) or removes the staff member's photo; whether customers see it is show_photo's job. */
+  setStaffPhoto(staffId: string, localUri: string | null): Promise<void>;
 }

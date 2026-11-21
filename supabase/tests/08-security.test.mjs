@@ -113,10 +113,11 @@ test('staff_public excludes inactive staff and unapproved businesses', async () 
 
 test('hidden photo stays hidden', async () => {
   const photo = async () => (await as(db, null, 'select photo_path from staff_public where id = $1', [F.ARTIST])).rows[0].photo_path;
-  await db.query(`update staff set photo_path = 'a.jpg' where id = $1`, [F.ARTIST]);
+  const path = `staff/${F.ARTIST}/a.jpg`; // since 0023 a photo path must sit under its staff member
+  await db.query('update staff set photo_path = $2 where id = $1', [F.ARTIST, path]);
   assert.equal(await photo(), null);
   await db.query('update staff set show_photo = true where id = $1', [F.ARTIST]);
-  assert.equal(await photo(), 'a.jpg');
+  assert.equal(await photo(), path);
   await db.query('update businesses set hide_staff_photos = true where id = $1', [F.SALON]);
   assert.equal(await photo(), null);
   await db.query('update businesses set hide_staff_photos = false where id = $1', [F.SALON]);

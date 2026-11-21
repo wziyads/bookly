@@ -54,4 +54,5 @@ export interface WalkInInput { serviceId: string; staffId: string; start?: strin
 export type BizStatus = 'completed' | 'no_show' | 'cancelled_by_business';
 
 export interface BizClient { phone: string; name: string; visits: number; noShows: number; upcoming: number; lastVisit: string | null; note: string }
+export interface BizPhoto { id: string; path: string }
 export interface StaffInvite { staffId: string; businessId: string; businessNameAr: string; businessNameEn: string; staffName: string }
