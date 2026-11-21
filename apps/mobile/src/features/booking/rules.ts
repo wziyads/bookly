@@ -1,11 +1,11 @@
 import type { Gender, Service } from '@/data/types';
 import type { AppErrorCode } from '@/lib/errors';
+import { NAME_MAX } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 import type { Draft } from '@/state/draft';
 
 export type Step = 'who' | 'staff' | 'time' | 'confirm';
 export const STEPS: Step[] = ['who', 'staff', 'time', 'confirm'];
-export const NAME_MAX = 80;
 export const NOTES_MAX = 500;
 
 /** What is wrong with the guest fields, per field. */

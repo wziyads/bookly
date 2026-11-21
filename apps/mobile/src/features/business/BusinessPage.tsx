@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Linking, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
 
 import type { BusinessDetail, Gender } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { localName } from '@/lib/names';
 import { mapsUrl } from '@/lib/maps';
+import { useOpenLink } from '@/lib/useOpenLink';
 import { ServesBadge } from '@/features/discovery/ServesBadge';
 import { useBrowse } from '@/state/browse';
 import { useBusiness, useCategories, useCities } from '@/state/queries';
@@ -32,7 +33,7 @@ function Details({ business }: { business: BusinessDetail }) {
   const lang = currentLang();
   const { colors } = useTheme();
   const { gender, setGender } = useBrowse();
-  const [linkFailed, setLinkFailed] = useState(false);
+  const { open, failed: linkFailed } = useOpenLink();
   const category = useCategories().data?.find((c) => c.slug === business.categorySlug);
   const city = useCities().data?.find((c) => c.id === business.cityId);
   const name = localName(business.nameAr, business.nameEn, lang);
@@ -42,10 +43,6 @@ function Details({ business }: { business: BusinessDetail }) {
   const section: Gender | null = genders.length === 1 ? genders[0] : gender !== null && genders.includes(gender) ? gender : null;
   const services = business.services.filter((s) => s.gender === section);
   const staff = business.staff.filter((p) => p.sectionGender === section);
-  const open = (url: string) => {
-    setLinkFailed(false);
-    Linking.openURL(url).catch(() => setLinkFailed(true));
-  };
 
   const book = (serviceId: string) =>
     router.push({ pathname: '/book/[serviceId]', params: { serviceId, businessId: business.id } });

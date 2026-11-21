@@ -2,8 +2,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { errorText } from '@/i18n/errorText';
-import { t } from '@/i18n';
-import { toLatinDigits } from '@/lib/digits';
+import { currentLang, t } from '@/i18n';
+import { localDigits, ltrIsolate, toLatinDigits } from '@/lib/digits';
+import { profileComplete } from '@/lib/profile';
 import { useBackend } from '@/state/BackendProvider';
 import { safeReturnTo } from '@/state/useRequireAuth';
 import { Button, Field, Screen, Txt } from '@/theme/ui';
@@ -43,8 +44,7 @@ export function Verify() {
     // Signed in. A profile that fails to load is the auth provider's state to report, not an error here.
     try {
       const profile = await backend.getProfile();
-      const complete = profile.fullName.trim() !== '' && profile.gender !== null && profile.consentedAt !== null;
-      if (!complete) {
+      if (!profileComplete(profile)) {
         router.replace({ pathname: '/(auth)/onboarding', params: returnTo ? { returnTo } : {} });
         return;
       }
@@ -73,7 +73,7 @@ export function Verify() {
   return (
     <Screen scroll>
       <Txt variant="title">{t('auth.verifyTitle')}</Txt>
-      <Txt muted>{t('auth.verifySubtitle', { phone })}</Txt>
+      <Txt muted>{t('auth.verifySubtitle', { phone: ltrIsolate(phone) })}</Txt>
       <Field
         label={t('auth.code')}
         value={code}
@@ -87,7 +87,7 @@ export function Verify() {
       />
       <Button label={t('auth.confirm')} onPress={() => void confirm()} loading={busy} />
       <Button label={t('auth.resend')} onPress={() => void resend()} disabled={waiting || resending} variant="secondary" />
-      {wait > 0 ? <Txt muted>{t('auth.resendIn', { seconds: wait })}</Txt> : null}
+      {wait > 0 ? <Txt muted>{t('auth.resendIn', { seconds: localDigits(String(wait), currentLang()) })}</Txt> : null}
     </Screen>
   );
 }

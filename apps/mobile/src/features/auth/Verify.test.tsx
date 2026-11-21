@@ -36,6 +36,12 @@ test('a new customer goes on to onboarding, a returning one to where they were g
   expect(JSON.stringify(mockRouter.replace.mock.calls[0][0])).toContain('onboarding');
 });
 
+test('the phone number is isolated and the countdown uses Arabic digits', async () => {
+  await renderWithProviders(<Verify />);
+  expect(screen.getByText(ar.auth.verifySubtitle.replace('{{phone}}', '\u2066+966501234567\u2069'))).toBeTruthy();
+  expect(screen.getByText(ar.auth.resendIn.replace('{{seconds}}', '٣٠'))).toBeTruthy();
+});
+
 test('resend is available only after 30 seconds', async () => {
   jest.useFakeTimers();
   let unmount = () => {};

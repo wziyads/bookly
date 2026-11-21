@@ -192,7 +192,7 @@ export const en = {
     timeRange: '{{start}} – {{end}}',
     vat: 'VAT included',
     payAtBusiness: 'Pay at the business',
-    cancelRule: 'Free cancellation up to {{n}} hours before the appointment',
+    cancelRule: 'Free cancellation up to {{hours}} before the appointment',
     notes: 'Notes for the business (optional)',
     confirm: 'Confirm booking',
     doneTitle: 'Your booking is confirmed',

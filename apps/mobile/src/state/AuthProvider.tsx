@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import type { Profile, Session } from '@/data/types';
 import { toAppError, type AppErrorCode } from '@/lib/errors';
+import { profileComplete } from '@/lib/profile';
 
 import { useBackend } from './BackendProvider';
 import { clearAllDrafts } from './draft';
@@ -19,8 +20,6 @@ export interface Auth {
 }
 
 const Ctx = createContext<Auth | null>(null);
-
-const profileComplete = (p: Profile) => p.fullName.trim() !== '' && p.gender !== null && p.consentedAt !== null;
 
 // One value, so a session never exists without its profile state.
 interface State {

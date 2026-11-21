@@ -33,6 +33,13 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - Open: the two-connection race test for the booking lock and the exclusion-error mapping (needs a real
   Postgres with two connections; PGlite has one). Moved to Plan 4.
 
+## Items for later plans (from the Plan 2 final review)
+- `search_businesses` with a day is expensive: add an early-exit helper and a cache for "available today".
+- `my_bookings` is capped at 50 rows and the app has no paging.
+- A customer can change gender in Profile while upcoming bookings keep the old gender (owner decision pending).
+- Migration `0018_person_lock.sql` (per-account lock; self bookings match regardless of the stored name) must be
+  pushed to the live project (owner approval needed), and a two-connection race test added for the per-account lock.
+
 ## Plan 3 — business mode
 - **Photo consent:** the owner can currently switch a staff member's photo to public. Once a staff row is
   linked, only that staff member may turn `show_photo` on (the owner may always turn it off). Keep the
@@ -69,7 +76,7 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - Verify the Ionicons font in a native (non-Expo-Go) build. The icon package's config plugin was removed from
   `app.json`, so check this before any store build.
 - A native Saudi reader must review the Arabic wording before release (spec §12), especially `errors.*` and
-  the late-cancellation text. Known weak spots: `too_far` is awkward; `too_long` shows Latin digits in Arabic;
+  the late-cancellation text. Known weak spots: `too_far` is awkward;
   `person_busy` says "you" but may be about a guest.
 - Offline sign-out fails: supabase-js keeps the local session on a network error.
 - Auth edge cases: `getSession` returns null for any non-network error including 5xx and 429; a stale session
@@ -81,10 +88,9 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   same-named guests at one start match the first row; a failed sign-out after `auth_required` leaves the
   customer on Confirm with a message only; "today" does not roll over at midnight while a screen stays open.
 - Demo backend: it changes memory before the save succeeds; stored state is only shallowly validated.
-- Profile: an unhandled rejection after the background locale save; the locale-sync flag is not reset on
+- Profile: the locale-sync flag is not reset on
   account switch; no test that a changed gender writes the browse gender.
-- Home: the reference-data gate also blocks "available today"; the browse choice is not cleared on sign-out;
-  the tab bar has no icons.
+- Home: the reference-data gate also blocks "available today"; the browse choice is not cleared on sign-out.
 - Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; the danger
   button uses the background colour as its text colour; field errors are not linked to inputs for screen readers.
 - The Plan 2 document (`docs/superpowers/plans/2026-11-21-bookly-wave1a-plan2-customer-app.md`) contains the

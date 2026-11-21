@@ -101,7 +101,12 @@ function useBookingMutation<V, R>(fn: (v: V) => Promise<R>) {
     mutationFn: (v) => run(() => fn(v)),
     // Also after a failure: a taken slot means the cached slot list is stale.
     onSettled: async () => {
-      await Promise.all([qc.invalidateQueries({ queryKey: qk.slots }), qc.invalidateQueries({ queryKey: qk.myBookings })]);
+      // Search too: "available today" depends on the slots this change just took or freed.
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: qk.slots }),
+        qc.invalidateQueries({ queryKey: qk.myBookings }),
+        qc.invalidateQueries({ queryKey: qk.searchAll }),
+      ]);
     },
   });
 }

@@ -34,7 +34,7 @@ export function Profile() {
     // The device's choice never waits on the network; a save that fails is healed by useSyncLocale.
     setLang(next);
     if (ready) {
-      backend.updateProfile({ locale: next }).then(() => refreshProfile(), () => {});
+      backend.updateProfile({ locale: next }).then(() => refreshProfile()).catch(() => {});
     }
     await setLanguage(next);
   };

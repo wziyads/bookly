@@ -102,6 +102,7 @@ export function useSubmitBooking({ business, service, draft, summary, meLabel, o
         if (found) {
           void qc.invalidateQueries({ queryKey: qk.slots });
           void qc.invalidateQueries({ queryKey: qk.myBookings });
+          void qc.invalidateQueries({ queryKey: qk.searchAll });
           const now = whoOf(input, draft.staffId);
           // Tell the customer when what was booked is not what the screen now holds.
           const earlier = Date.parse(attempt.start) !== Date.parse(now.start)

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -25,7 +26,11 @@ export function Screen({ children, scroll = false }: { children: ReactNode; scro
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       {scroll ? (
-        <ScrollView contentContainerStyle={padding} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={padding}
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       ) : (

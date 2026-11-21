@@ -4,14 +4,13 @@ import { View } from 'react-native';
 import type { Gender } from '@/data/types';
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { NAME_MAX } from '@/lib/names';
 import { Counter } from '@/features/booking/parts';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { useBrowse } from '@/state/browse';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Field, Segmented, Txt } from '@/theme/ui';
-
-export const NAME_MAX = 80;
 
 /** The editable part of the profile. Same rules as onboarding: a name (at most 80 characters) and a gender. */
 export function NameAndGender() {

@@ -432,7 +432,7 @@ describe('confirm step', () => {
     expect(screen.getByText('٣٠ ر.س')).toBeTruthy();
     expect(screen.getByText(ar.booking.vat)).toBeTruthy();
     expect(screen.getByText(ar.booking.payAtBusiness)).toBeTruthy();
-    expect(screen.getByText('إلغاء مجاني حتى ٢ ساعة قبل الموعد')).toBeTruthy();
+    expect(screen.getByText('إلغاء مجاني حتى ساعتين قبل الموعد')).toBeTruthy();
   });
 
   test('notes are limited to 500, counted, and sent trimmed', async () => {

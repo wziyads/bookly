@@ -4,3 +4,6 @@ import type { Lang } from '@/i18n';
 export function localName(ar: string, en: string, lang: Lang): string {
   return lang === 'en' && en.trim() !== '' ? en : ar;
 }
+
+/** The longest name the database accepts, in characters. */
+export const NAME_MAX = 80;

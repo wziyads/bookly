@@ -3,13 +3,14 @@ import { View } from 'react-native';
 
 import type { Gender, Service } from '@/data/types';
 import { t } from '@/i18n';
+import { NAME_MAX } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
 import type { Draft } from '@/state/draft';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, Field, Segmented, Txt } from '@/theme/ui';
 
 import { Counter, Notice } from './parts';
-import { guestErrors, NAME_MAX, sectionProblem } from './rules';
+import { guestErrors, sectionProblem } from './rules';
 
 /** Step 1: who the booking is for. A guest needs a name and a gender; the phone is optional. */
 export function PersonStep({ draft, update, service, personGender, onContinue }: {

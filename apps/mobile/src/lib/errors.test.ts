@@ -8,7 +8,12 @@ test('finds the code in the message', () => {
   expect(toAppError({ message: 'P0001: APP:prayer', code: 'P0001' }).code).toBe('prayer');
 });
 test('network failures', () => {
-  expect(toAppError(new TypeError('Network request failed')).code).toBe('network');
+  for (const m of ['Network request failed', 'Failed to fetch', 'fetch failed', 'Load failed']) {
+    expect(toAppError(new TypeError(m)).code).toBe('network');
+  }
+});
+test('a plain TypeError is not a network failure', () => {
+  expect(toAppError(new TypeError('x is not a function')).code).toBe('unknown');
 });
 test('unknown codes and odd values', () => {
   expect(toAppError(new Error('APP:not_a_code')).code).toBe('unknown');

@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { MyBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
+import { useOpenLink } from '@/lib/useOpenLink';
 import { useClock } from '@/state/clock';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, Screen, Txt } from '@/theme/ui';
@@ -30,7 +31,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
   const lang = currentLang();
   const now = useClock();
   const when = useBookingWhen(b);
-  const [callFailed, setCallFailed] = useState(false);
+  const { open: openLink, failed: callFailed } = useOpenLink();
   const [cancelled, setCancelled] = useState(false);
   // Held here: the refetch after a failed cancel can remove the cancel button, and the message must stay.
   const [notice, setNotice] = useState<string | null>(null);
@@ -40,10 +41,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
   const passed = usePassed({ ...b, status });
   const canCancel = status === 'confirmed' && now().getTime() < Date.parse(b.start);
 
-  const call = () => {
-    setCallFailed(false);
-    Linking.openURL(`tel:${b.businessPhone}`).catch(() => setCallFailed(true));
-  };
+  const call = () => openLink(`tel:${b.businessPhone}`);
 
   return (
     <Screen scroll>

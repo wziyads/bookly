@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { BusinessDetail, Service, Slot } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
-import { localDigits } from '@/lib/digits';
+import { hoursPhrase } from '@/lib/hoursPhrase';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
@@ -47,7 +47,7 @@ export function Summary({ data }: { data: SummaryData }) {
           <Txt variant="small" muted>{t('booking.vat')}</Txt>
         </View>
         <Txt color={colors.accent}>{t('booking.payAtBusiness')}</Txt>
-        <Txt variant="small" muted>{t('booking.cancelRule', { n: localDigits(String(business.cancelFreeHours), lang) })}</Txt>
+        <Txt variant="small" muted>{t('booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
       </View>
     </Card>
   );

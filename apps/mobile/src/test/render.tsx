@@ -8,11 +8,20 @@ import type { ProfilePatch } from '@/data/types';
 import { currentLang, setLanguage, type Lang } from '@/i18n';
 import { AppProviders } from '@/state/AppProviders';
 import { resetDraftsForTests } from '@/state/draft';
-import { QueryClient } from '@tanstack/react-query';
+import { notifyManager, QueryClient } from '@tanstack/react-query';
+import { act } from 'react';
 
 import { mockRouter, resetRouterMock, setMockParams } from './expoRouterMock';
 
 export { mockRouter, setMockParams };
+
+// React Query tells components about late results from a timer. Wrapping that in act keeps a query that
+// resolves after a test's last assertion (cities, categories) from logging "not wrapped in act".
+// Outside a running test (the flag is off) there is nothing to wrap.
+notifyManager.setNotifyFunction((callback) => {
+  if ((globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT) act(callback);
+  else callback();
+});
 
 export const TEST_NOW = '2026-11-22T06:00:00Z';
 const READY_PROFILE: ProfilePatch = { fullName: 'تجربة', gender: 'male', consentedAt: '2026-11-01T00:00:00Z' };
