@@ -11,7 +11,7 @@ const count = async (sql, p) => (await db.query(sql, p)).rows[0].n;
 test('new business is always pending', async () => {
   const r = await as(db, F.OWNER,
     `insert into businesses (owner_id, category_slug, name_ar, city_id, cr_number, serves, status)
-     values ($1, 'barber', 'x', $2, '123', 'men', 'approved') returning status, owner_id`,
+     values ($1, 'barber', 'x', $2, '1010123456', 'men', 'approved') returning status, owner_id`,
     [F.OWNER2, F.BURAYDAH]);
   assert.equal(r.rows[0].status, 'pending');
   assert.equal(r.rows[0].owner_id, F.OWNER);
