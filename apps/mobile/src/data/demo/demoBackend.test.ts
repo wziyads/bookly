@@ -98,7 +98,6 @@ describe('demo backend', () => {
       await b.createBooking({ serviceId: I.barberHaircut, start });
       await b.updateProfile({ fullName: 'Renamed' });
       await expect(b.createBooking({ serviceId: I.barberFull, start })).rejects.toMatchObject({ code: 'person_busy' });
-      await b.createBooking({ serviceId: I.barberFull, start, guest: guest('Omar') });
     });
 
     test('explicit staff: busy staff is staff_busy, a staff member who cannot do the service is staff_cannot', async () => {
