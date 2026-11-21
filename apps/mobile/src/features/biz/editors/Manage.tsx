@@ -78,6 +78,14 @@ export function Manage() {
             onPress={() => go('/biz/staff/[id]', m.id)} />
         ))}
       </Section>
+      <View style={{ gap: space.sm }}>
+        <Txt variant="heading">{t('bizHours.title')}</Txt>
+        {(staff.data ?? []).filter((m) => m.active).map((m) => (
+          <Row key={m.id} title={t('bizHours.hoursOf', { name: m.name })} inactive={false} onPress={() => router.push({ pathname: '/biz/hours/[staffId]', params: { staffId: m.id } } as Href)} />
+        ))}
+        <Row title={t('bizHours.manageClosures')} inactive={false} onPress={() => router.push('/biz/closures' as Href)} />
+        <Row title={t('bizHours.manageSettings')} inactive={false} onPress={() => router.push('/biz/settings' as Href)} />
+      </View>
       {showRooms ? (
         <Section title={t('bizEd.rooms')} onAdd={() => go('/biz/room/[id]', 'new')}>
           {(rooms.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}

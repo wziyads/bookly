@@ -17,6 +17,8 @@ export const bqk = {
   rooms: (id: string) => ['biz', id, 'rooms'] as const,
   shifts: (id: string) => ['biz', id, 'shifts'] as const,
   bookings: (id: string, from: string, to: string, opts: BookingsOptions = {}) => ['biz', id, 'bookings', from, to, opts] as const,
+  timeOff: (id: string, from: string, to: string) => ['biz', id, 'timeOff', from, to] as const,
+  overrides: (id: string, from: string, to: string) => ['biz', id, 'overrides', from, to] as const,
 };
 
 async function run<T>(f: () => Promise<T>): Promise<T> {
@@ -58,6 +60,16 @@ export function useBizRooms(id: string) {
 export function useBizShifts(id: string) {
   const b = useBackend();
   return useQuery<Awaited<ReturnType<typeof b.biz.listShifts>>, AppError>({ queryKey: bqk.shifts(id), queryFn: () => run(() => b.biz.listShifts(id)) });
+}
+
+export function useBizTimeOff(id: string, from: string, to: string) {
+  const b = useBackend();
+  return useQuery<Awaited<ReturnType<typeof b.biz.listTimeOff>>, AppError>({ queryKey: bqk.timeOff(id, from, to), queryFn: () => run(() => b.biz.listTimeOff(id, from, to)) });
+}
+
+export function useBizOverrides(id: string, fromDay: string, toDay: string) {
+  const b = useBackend();
+  return useQuery<Awaited<ReturnType<typeof b.biz.listOverrides>>, AppError>({ queryKey: bqk.overrides(id, fromDay, toDay), queryFn: () => run(() => b.biz.listOverrides(id, fromDay, toDay)) });
 }
 
 /** Pass null for `range` until the screen knows which days it shows. */

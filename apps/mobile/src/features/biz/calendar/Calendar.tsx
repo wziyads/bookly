@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import type { BizBooking } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
-import { addDays, dualDate, relativeDayKey, riyadhDay, riyadhWeekday } from '@/lib/dates';
+import { addDays, dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { formatSar } from '@/lib/money';
 import { useAuth } from '@/state/AuthProvider';
@@ -16,6 +16,7 @@ import { Button, Chip, EmptyState, ErrorState, Loading, Screen, Segmented, Txt }
 import { useBiz } from '../BizGate';
 import { StatusBanner } from '../StatusBanner';
 import { BizBookingCard } from './BizBookingCard';
+import { dayChipLabel } from './dayLabel';
 import { income } from './income';
 import { daysRange } from './range';
 
@@ -48,12 +49,7 @@ export function Calendar() {
   const money = (n: number) => formatSar(n, lang);
   const count = (n: number) => localDigits(String(n), lang);
 
-  const chipLabel = (d: string) => {
-    const rel = relativeDayKey(d, now);
-    if (rel) return t(`booking.${rel}`);
-    const weekday = t(`business.weekday.${riyadhWeekday(new Date(`${d}T12:00:00Z`))}`);
-    return t('booking.dayChip', { weekday, day: localDigits(String(Number(d.slice(8))), lang) });
-  };
+  const chipLabel = (d: string) => dayChipLabel(d, now);
   const open = (b: BizBooking) =>
     router.push({ pathname: '/biz/booking/[id]', params: { id: b.id, day: riyadhDay(new Date(b.start)) } });
   const cards = (rows: BizBooking[]) => rows.map((b) => (
