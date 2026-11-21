@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import type { Gender } from '@/data/types';
-import { t } from '@/i18n';
+import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { genderChangeHave } from '@/lib/genderChange';
 import { NAME_MAX } from '@/lib/names';
 import { Counter } from '@/features/booking/parts';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { useBrowse } from '@/state/browse';
+import { useMyBookings } from '@/state/queries';
+import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Field, Segmented, Txt } from '@/theme/ui';
 
@@ -18,6 +21,9 @@ export function NameAndGender() {
   const backend = useBackend();
   const { profile, refreshProfile } = useAuth();
   const { setGender: setBrowseGender } = useBrowse();
+  // Only a loaded list can warn; loading or failed never blocks saving.
+  const selfUpcoming = (useMyBookings(true).data ?? []).filter((b) => b.forSelf).length;
+  const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(profile?.fullName ?? '');
   const [gender, setGender] = useState<Gender | ''>(profile?.gender ?? '');
   // Signing out mid-save removes this form; nothing may be set after that.
@@ -36,6 +42,14 @@ export function NameAndGender() {
     if (fullName === '') return setMessage({ text: t('errors.name_required'), ok: false });
     if (fullName.length > NAME_MAX) return setMessage({ text: t('profile.nameTooLong'), ok: false });
     if (gender === '') return setMessage({ text: t('errors.gender_required'), ok: false });
+    if (gender !== profile?.gender && selfUpcoming > 0) {
+      setConfirming(true);
+      return;
+    }
+    await commit(fullName, gender);
+  };
+
+  const commit = async (fullName: string, gender: Gender) => {
     setBusy(true);
     setMessage(null);
     try {
@@ -74,6 +88,22 @@ export function NameAndGender() {
         </View>
       ) : null}
       <Button label={t('profile.save')} onPress={() => void save()} loading={busy} />
+      <ConfirmDialog
+        visible={confirming}
+        title={t('profile.genderChangeTitle')}
+        confirmLabel={t('profile.genderChangeConfirm')}
+        cancelLabel={t('profile.genderChangeKeep')}
+        onConfirm={() => {
+          setConfirming(false);
+          if (gender !== '') void commit(name.trim(), gender);
+        }}
+        onCancel={() => {
+          setConfirming(false);
+          setGender(profile?.gender ?? '');
+        }}>
+        <Txt>{genderChangeHave(selfUpcoming, currentLang())}</Txt>
+        <Txt>{t('profile.genderChangeBody')}</Txt>
+      </ConfirmDialog>
     </View>
   );
 }

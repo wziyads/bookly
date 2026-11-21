@@ -36,9 +36,10 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 ## Items for later plans (from the Plan 2 final review)
 - `search_businesses` with a day is expensive: add an early-exit helper and a cache for "available today".
 - `my_bookings` is capped at 50 rows and the app has no paging.
-- A customer can change gender in Profile while upcoming bookings keep the old gender (owner decision pending).
-- Migration `0018_person_lock.sql` (per-account lock; self bookings match regardless of the stored name) must be
-  pushed to the live project (owner approval needed), and a two-connection race test added for the per-account lock.
+- ~~A customer can change gender in Profile while upcoming bookings keep the old gender.~~ Decided (owner,
+  2026-11-21): allowed, with a warning first when the customer has upcoming bookings for themself. Done.
+- ~~Migration `0018_person_lock.sql` must be pushed to the live project.~~ Done: pushed 2026-11-21, 18/18 in sync.
+  Still owed: a two-connection race test for the per-account lock.
 
 ## Plan 3 — business mode
 - **Photo consent:** the owner can currently switch a staff member's photo to public. Once a staff row is
@@ -67,7 +68,8 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - Before the pilot: delete the `[DEMO]` rows (ids starting `de300000`) and the test sign-in numbers
   (`+966500000101`, `+966500000102`, code `123456`) from the live project, and replace the placeholder SMS
   provider with a real Saudi one (waits on the commercial registration and SMS sender name, spec §13).
-  Until then only the test numbers can sign in.
+  Until then only the test numbers can sign in. Owner decision (2026-11-21): the two test sign-in numbers stay
+  on until the pilot.
 
 ## Customer app — checks and clean-up before release (from Plan 2)
 - On-device checks not yet run (list in `apps/mobile/README.md`): Hermes Intl and Hijri formatting on iOS and
