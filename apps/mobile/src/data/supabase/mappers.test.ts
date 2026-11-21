@@ -47,9 +47,28 @@ describe('toBusinessDetail', () => {
       minPrice: 45.5, hasFemaleStaff: false, description: 'وصف', address: 'عنوان', phone: '+966551110001',
       lat: 26.3, lng: 43.9, closesForPrayer: true, prayerMinutes: 30, maxDaysAhead: 60, cancelFreeHours: 2,
       services: [{ id: SVC, sectionId: SEC, gender: 'male', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, price: 45.5, sameGenderStaff: false }],
-      staff: [{ id: STF, sectionId: SEC, name: 'خالد', title: 'حلاق', gender: 'male', photoPath: null, serviceIds: [SVC] }],
+      staff: [{ id: STF, sectionId: SEC, name: 'خالد', title: 'حلاق', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [SVC] }],
       shifts: [{ weekday: 0, start: '09:00', end: '23:00', schedule: 'regular' }],
     });
+  });
+  test('staff carry the gender of their section even when their own differs', () => {
+    const r = toBusinessDetail({
+      ...parts,
+      sections: [{ id: SEC, gender: 'female' as const }],
+      staff: [{ ...parts.staff[0], gender: 'male' as const }],
+    });
+    expect(r.staff[0]).toMatchObject({ gender: 'male', sectionGender: 'female' });
+  });
+  test('services and staff whose section is missing are dropped', () => {
+    const r = toBusinessDetail({
+      ...parts,
+      services: [...parts.services, { ...parts.services[0], id: 'orphan', section_id: 'nope' }],
+      staff: [...parts.staff, { ...parts.staff[0], id: 'orphan-staff', section_id: 'nope' }],
+      shifts: [...parts.shifts, { staff_id: 'orphan-staff', weekday: 1, start_time: '10:00:00', end_time: '12:00:00', schedule: 'regular' as const }],
+    });
+    expect(r.services.map((s) => s.id)).toEqual([SVC]);
+    expect(r.staff.map((s) => s.id)).toEqual([STF]);
+    expect(r.shifts).toHaveLength(1);
   });
   test('no services gives null minPrice', () => {
     expect(toBusinessDetail({ ...parts, services: [], staffServices: [] }).minPrice).toBeNull();

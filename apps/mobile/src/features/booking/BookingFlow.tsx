@@ -146,6 +146,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
         <StaffStep
           business={business}
           service={service}
+          personGender={personGender}
           staffId={draft.staffId}
           onChange={(staffId) => staffId !== draft.staffId && update({ staffId, slot: null })}
           onContinue={() => go('time')}

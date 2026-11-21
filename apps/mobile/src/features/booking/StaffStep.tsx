@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import type { BusinessDetail, Service } from '@/data/types';
+import type { BusinessDetail, Gender, Service } from '@/data/types';
 import { t } from '@/i18n';
 import { Icon } from '@/theme/Icon';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
@@ -34,14 +34,17 @@ function Option({ title, hint, selected, onPress }: { title: string; hint: strin
 }
 
 /** Step 2: any available team member (the default) or one who does this service. */
-export function StaffStep({ business, service, staffId, onChange, onContinue }: {
+export function StaffStep({ business, service, personGender, staffId, onChange, onContinue }: {
   business: BusinessDetail;
   service: Service;
+  /** The gender of the person served, when known. */
+  personGender?: Gender | null;
   staffId: string | 'any';
   onChange: (staffId: string | 'any') => void;
   onContinue: () => void;
 }) {
-  const staff = business.staff.filter((p) => p.serviceIds.includes(service.id));
+  const staff = business.staff.filter((p) => p.serviceIds.includes(service.id)
+    && (!service.sameGenderStaff || !personGender || p.gender === personGender));
   return (
     <View style={{ gap: space.lg }}>
       <View style={{ gap: space.md }} accessibilityRole="radiogroup" accessibilityLabel={t('booking.steps.staff')}>

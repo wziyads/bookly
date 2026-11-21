@@ -45,6 +45,19 @@ test('women section: no men service or male staff; switching to men shows them',
   expect(screen.queryByText(WOMAN)).toBeNull();
 });
 
+test('staff are listed under the section they work in, not by their own gender', async () => {
+  setMockParams({ id: ids.spa });
+  const backend = backendWith(ids.spa, (b) => ({
+    ...b,
+    staff: [...b.staff, { id: 'w-in-men', sectionId: ids.spaMenSection, sectionGender: 'male', name: 'هند السبيعي', title: 'مدلكة', gender: 'female', photoPath: null, serviceIds: [] }],
+  }));
+  await renderWithProviders(<BusinessPage />, { backend });
+  await fireEvent.press(await screen.findByRole('radio', { name: ar.gender.men }));
+  expect(screen.getByText('هند السبيعي')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: ar.gender.women }));
+  expect(screen.queryByText('هند السبيعي')).toBeNull();
+});
+
 test('the section starts from the browse gender', async () => {
   setMockParams({ id: ids.spa });
   await renderWithProviders(<BusinessPage />, { signedIn: true, profile: { fullName: 'سارة', gender: 'female', consentedAt: '2026-11-01T00:00:00Z' } });

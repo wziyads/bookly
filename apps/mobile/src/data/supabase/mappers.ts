@@ -37,15 +37,23 @@ export interface BusinessParts {
 export function toBusinessDetail(p: BusinessParts): BusinessDetail {
   const b = p.business;
   const sectionGender = new Map(p.sections.map((s) => [s.id, s.gender]));
-  const services = p.services.map((s) => ({
-    id: s.id, sectionId: s.section_id, gender: sectionGender.get(s.section_id) ?? ('male' as Gender),
-    nameAr: s.name_ar, nameEn: s.name_en, durationMin: s.duration_min, price: num(s.price), sameGenderStaff: s.same_gender_staff,
-  }));
-  const staff = p.staff.map((m) => ({
-    id: m.id, sectionId: m.section_id, name: m.name, title: m.title, gender: m.gender, photoPath: m.photo_path,
-    serviceIds: p.staffServices.filter((x) => x.staff_id === m.id).map((x) => x.service_id),
-  }));
-  const staffIds = new Set(p.staff.map((m) => m.id));
+  // A service or staff member whose section is unknown is dropped rather than guessed.
+  const services = p.services.flatMap((s) => {
+    const gender = sectionGender.get(s.section_id);
+    return gender === undefined ? [] : [{
+      id: s.id, sectionId: s.section_id, gender,
+      nameAr: s.name_ar, nameEn: s.name_en, durationMin: s.duration_min, price: num(s.price), sameGenderStaff: s.same_gender_staff,
+    }];
+  });
+  const staff = p.staff.flatMap((m) => {
+    const section = sectionGender.get(m.section_id);
+    return section === undefined ? [] : [{
+      id: m.id, sectionId: m.section_id, name: m.name, title: m.title, gender: m.gender, sectionGender: section,
+      photoPath: m.photo_path,
+      serviceIds: p.staffServices.filter((x) => x.staff_id === m.id).map((x) => x.service_id),
+    }];
+  });
+  const staffIds = new Set(staff.map((m) => m.id));
   const seen = new Set<string>();
   const shifts: BusinessDetail['shifts'] = [];
   for (const s of p.shifts) {

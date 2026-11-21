@@ -41,7 +41,7 @@ function Details({ business }: { business: BusinessDetail }) {
   // A business serving both asks for a section; the choice is the saved browse gender.
   const section: Gender | null = genders.length === 1 ? genders[0] : gender !== null && genders.includes(gender) ? gender : null;
   const services = business.services.filter((s) => s.gender === section);
-  const staff = business.staff.filter((p) => p.gender === section);
+  const staff = business.staff.filter((p) => p.sectionGender === section);
   const open = (url: string) => {
     setLinkFailed(false);
     Linking.openURL(url).catch(() => setLinkFailed(true));

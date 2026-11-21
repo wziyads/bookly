@@ -365,6 +365,20 @@ describe('staff step', () => {
     expect(screen.queryByRole('radio', { name: /محمد الحربي/ })).toBeNull();
   });
 
+  test('a same-gender service lists only staff of the gender being served', async () => {
+    await renderFlow({
+      params: { serviceId: ids.spaMen, businessId: ids.spa },
+      patch: (b) => ({
+        ...b,
+        staff: [...b.staff, { id: 'extra-woman', sectionId: ids.spaMenSection, sectionGender: 'male', name: 'هند السبيعي', title: 'مدلكة', gender: 'female', photoPath: null, serviceIds: [ids.spaMen] }],
+      }),
+    });
+    await whoAsMe();
+    await screen.findByText(ar.booking.steps.staff);
+    expect(screen.getByRole('radio', { name: /سعد القحطاني/ })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /هند السبيعي/ })).toBeNull();
+  });
+
   test('a specific staff member filters the slot query and is sent', async () => {
     const { slots, create } = await renderFlow();
     await whoAsMe();
