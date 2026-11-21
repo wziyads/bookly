@@ -26,6 +26,7 @@ export const en = {
     female: 'Female',
     consent: 'I agree to the privacy policy and to my data being used to complete bookings',
     privacyLink: 'Read the privacy policy',
+    signOut: 'Sign out',
     continue: 'Continue',
   },
   common: { retry: 'Try again', loading: 'Loading' },

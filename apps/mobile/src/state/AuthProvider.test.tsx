@@ -119,3 +119,38 @@ test('signing out drops cached data', async () => {
   await waitFor(() => expect(screen.getByText('status:signedOut')).toBeTruthy());
   expect(queryClient.getQueryData(qk.myBookingsList(true))).toBeUndefined();
 });
+
+test('a repeat event for the same customer keeps the loaded profile', async () => {
+  const backend = createDemoBackend();
+  let fire: (s: Awaited<ReturnType<typeof backend.getSession>>) => void = () => {};
+  const orig = backend.onAuthChange.bind(backend);
+  jest.spyOn(backend, 'onAuthChange').mockImplementation((cb) => { fire = cb; return orig(cb); });
+  const seen: string[] = [];
+  function Rec() {
+    const { status } = useAuth();
+    seen.push(status);
+    return <Text>{`status:${status}`}</Text>;
+  }
+  await renderWithProviders(<Rec />, { backend, signedIn: true });
+  await screen.findByText('status:ready');
+  const session = (await backend.getSession())!;
+  const from = seen.length;
+  await act(async () => { fire(session); });
+  await act(async () => { await Promise.resolve(); });
+  expect(seen.slice(from).every((x) => x === 'ready')).toBe(true);
+  expect(screen.getByText('status:ready')).toBeTruthy();
+});
+
+test('the first session lookup does not overwrite a newer auth event', async () => {
+  const backend = createDemoBackend();
+  let resolveFirst: (s: null) => void = () => {};
+  jest.spyOn(backend, 'getSession').mockImplementation(() => new Promise((r) => { resolveFirst = r; }));
+  function Rec() {
+    return <Text>{`status:${useAuth().status}`}</Text>;
+  }
+  await renderWithProviders(<Rec />, { backend });
+  await act(async () => { await backend.verifyCode('+966500000001', '123456'); await backend.updateProfile(readyProfile); });
+  await screen.findByText('status:needsProfile').catch(() => {});
+  await act(async () => { resolveFirst(null); });
+  expect(screen.queryByText('status:signedOut')).toBeNull();
+});

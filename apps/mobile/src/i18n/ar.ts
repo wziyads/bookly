@@ -26,6 +26,7 @@ export const ar = {
     female: 'أنثى',
     consent: 'أوافق على سياسة الخصوصية وعلى استخدام بياناتي لإتمام الحجز',
     privacyLink: 'اقرأ سياسة الخصوصية',
+    signOut: 'تسجيل الخروج',
     continue: 'متابعة',
   },
   common: { retry: 'إعادة المحاولة', loading: 'جارٍ التحميل' },

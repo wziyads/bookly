@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
+import { AppError } from '@/lib/errors';
 import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
 
 import { Verify } from './Verify';
@@ -52,4 +53,35 @@ test('resend is available only after 30 seconds', async () => {
     await unmount(); // clear the interval on the fake clock before the real one returns
     jest.useRealTimers();
   }
+});
+
+test('resend cannot be pressed again while one is in flight', async () => {
+  jest.useFakeTimers();
+  let unmount = () => {};
+  try {
+    const backend = createDemoBackend();
+    let done: () => void = () => {};
+    const spy = jest.spyOn(backend, 'requestCode').mockImplementation(() => new Promise<void>((r) => { done = r; }));
+    const view = await renderWithProviders(<Verify />, { backend });
+    unmount = view.unmount;
+    await act(async () => { jest.advanceTimersByTime(30_000); });
+    await fireEvent.press(screen.getByLabelText(ar.auth.resend));
+    expect(screen.getByLabelText(ar.auth.resend).props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(screen.getByLabelText(ar.auth.resend));
+    expect(spy).toHaveBeenCalledTimes(1);
+    await act(async () => { done(); });
+  } finally {
+    await unmount();
+    jest.useRealTimers();
+  }
+});
+
+test('a profile that fails to load after a good code shows no error here', async () => {
+  const backend = createDemoBackend();
+  jest.spyOn(backend, 'getProfile').mockRejectedValue(new AppError('network'));
+  await renderWithProviders(<Verify />, { backend });
+  await fireEvent.changeText(screen.getByLabelText(ar.auth.code), '123456');
+  await fireEvent.press(screen.getByText(ar.auth.confirm));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+  expect(screen.queryByText(ar.errors.network)).toBeNull();
 });

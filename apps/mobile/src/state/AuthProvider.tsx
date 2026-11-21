@@ -38,6 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const request = useRef(0); // every async write checks this, so a stale result is dropped
   const user = useRef<string | null | undefined>(undefined); // undefined until the first lookup
   const sessionRef = useRef<Session | null>(null);
+  const loadedFor = useRef<string | null>(null); // user whose profile is currently held
+  const eventSeen = useRef(false); // an auth event has been applied, so the initial lookup is stale
   const alive = useRef(true);
 
   const fetchProfile = useCallback(
@@ -45,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const p = await backend.getProfile();
         if (!alive.current || id !== request.current) return;
+        loadedFor.current = s.userId;
         setState((prev) => ({ ...prev, session: s, profile: p, profileState: 'loaded', error: null }));
       } catch (e) {
         if (!alive.current || id !== request.current) return;
@@ -67,9 +70,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user.current = next;
       sessionRef.current = s;
       if (!s) {
+        loadedFor.current = null;
         setState({ ...INITIAL, loaded: true });
         return;
       }
+      // Same customer again (a token refresh): keep the loaded profile and refresh it quietly.
+      if (loadedFor.current === s.userId) {
+        setState((prev) => ({ ...prev, session: s }));
+        await fetchProfile(s, id, true);
+        return;
+      }
+      loadedFor.current = null;
       setState({ loaded: true, session: s, profile: null, profileState: 'loading', error: null });
       await fetchProfile(s, id, false);
     },
@@ -78,8 +89,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     alive.current = true;
-    const off = backend.onAuthChange((s) => { void apply(s); });
-    backend.getSession().then(apply, () => apply(null));
+    eventSeen.current = false;
+    const off = backend.onAuthChange((s) => { eventSeen.current = true; void apply(s); });
+    // The first lookup must not overwrite a newer auth event.
+    backend.getSession().then(
+      (s) => { if (!eventSeen.current) return apply(s); },
+      () => { if (!eventSeen.current) return apply(null); },
+    );
     return () => { alive.current = false; off(); };
   }, [backend, apply]);
 

@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
+import { AuthGate } from '@/features/auth/AuthGate';
 import { initI18n } from '@/i18n';
 import { AppProviders } from '@/state/AppProviders';
 
@@ -37,7 +38,9 @@ export default function RootLayout() {
   return (
     <AppProviders>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <AuthGate>
+        <Stack screenOptions={{ headerShown: false }} />
+      </AuthGate>
     </AppProviders>
   );
 }
