@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -6,22 +7,24 @@ import type { BizBooking } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
 import { addDays, dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
+import { toAppError } from '@/lib/errors';
 import { formatSar } from '@/lib/money';
 import { useAuth } from '@/state/AuthProvider';
-import { useBizBookings, useBizSettings, useBizStaff } from '@/state/bizQueries';
+import { useBackend } from '@/state/BackendProvider';
+import { bqk, useBizBookings, useBizSettings, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
 import { radius, space, useTheme } from '@/theme/tokens';
 import { Button, Chip, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { StatusBanner } from '../StatusBanner';
+import { bookingsAhead } from './attention';
 import { BizBookingCard } from './BizBookingCard';
 import { dayChipLabel } from './dayLabel';
 import { income } from './income';
 import { daysRange } from './range';
 
 const PAST_DAYS = 7;
-const ATTENTION_DAYS = 31; // the server's largest range
 
 export function Calendar() {
   const router = useRouter();
@@ -43,9 +46,17 @@ export function Calendar() {
   const attention = attentionChoice ?? params.attention === '1';
 
   const staffId = isOwner ? filter : business.staffId;
-  const range = attention ? daysRange(today, ATTENTION_DAYS) : daysRange(day, view === 'day' ? 1 : 7);
-  const list = useBizBookings(business.id, range, staffId ? { staffId } : {});
-  const ahead = Math.min(settings.data?.maxDaysAhead ?? 30, 60);
+  const backend = useBackend();
+  const ahead = Math.min(settings.data?.maxDaysAhead ?? 60, 365);
+  const opts = staffId ? { staffId } : {};
+  const dayList = useBizBookings(business.id, attention ? null : daysRange(day, view === 'day' ? 1 : 7), opts);
+  // "Needs attention" looks across the whole booking window, in pieces the server accepts.
+  const flaggedList = useQuery({
+    queryKey: [...bqk.all(business.id), 'attention', today, ahead, opts],
+    queryFn: () => bookingsAhead(backend, business.id, now, ahead, opts),
+    enabled: attention && settings.isSuccess,
+  });
+  const list = attention ? flaggedList : dayList;
   // Today first, so it is always in view; the past week is one tap away (corrections are allowed for 7 days).
   const days = showPast
     ? Array.from({ length: PAST_DAYS + 1 }, (_, i) => addDays(today, i - PAST_DAYS))
@@ -62,7 +73,7 @@ export function Calendar() {
 
   const body = () => {
     if (list.isPending) return <Loading />;
-    if (list.isError) return <ErrorState code={list.error.code} onRetry={() => void list.refetch()} />;
+    if (list.isError) return <ErrorState code={toAppError(list.error).code} onRetry={() => void list.refetch()} />;
     const rows = list.data;
     if (attention) {
       const flagged = rows.filter((b) => b.conflict);

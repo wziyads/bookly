@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react-nativ
 
 import { ar } from '@/i18n/ar';
 import { formatSar } from '@/lib/money';
-import { renderAsStaff, renderInBusiness } from '@/test/biz';
+import { businessSetup, renderAsStaff, renderInBusiness } from '@/test/biz';
 import { mockRouter } from '@/test/render';
 
 import { BizGate } from '../BizGate';
@@ -91,4 +91,27 @@ test('one booking on a day reads in the singular', async () => {
   await fireEvent.press(screen.getByRole('radio', { name: ar.bizCal.week }));
   const tomorrow = await screen.findByTestId('week-2026-11-23');
   expect(within(tomorrow).getByText(ar.bizCal.bookingsOne)).toBeTruthy();
+});
+
+test('needs attention reaches past 31 days, across the whole booking window', async () => {
+  const { backend, businessId, render } = await businessSetup();
+  const real = backend.biz.bookings.bind(backend.biz);
+  const [sample] = await backend.biz.bookings(businessId, ...RANGE);
+  const far = { ...sample, id: 'far-away', start: '2027-01-01T07:00:00.000Z', end: '2027-01-01T07:30:00.000Z', busyUntil: '2027-01-01T07:30:00.000Z', status: 'confirmed' as const, source: 'app' as const, conflict: true };
+  jest.spyOn(backend.biz, 'bookings').mockImplementation(async (id, from, to, opts) => {
+    const rows = await real(id, from, to, opts);
+    return Date.parse(far.start) >= Date.parse(from) && Date.parse(far.start) < Date.parse(to) ? [...rows, far] : rows;
+  });
+  await render(<BizGate><Calendar /></BizGate>);
+  await screen.findAllByTestId(/^booking-/);
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.attention }));
+  expect(await screen.findByTestId('booking-far-away')).toBeTruthy();
+});
+
+test('day chips reach the end of the booking window', async () => {
+  const { backend, businessId, render } = await businessSetup();
+  await backend.biz.updateSettings(businessId, { maxDaysAhead: 90 });
+  await render(<BizGate><Calendar /></BizGate>);
+  await screen.findAllByTestId(/^booking-/);
+  expect(screen.getByTestId('day-2027-02-20')).toBeTruthy();
 });

@@ -41,7 +41,8 @@ export async function makeDb() {
     -- themselves must narrow this (0011, 0013); the harness grants nothing afterwards.
     -- Stand-in for Supabase Storage: just enough for migrations to create a bucket and storage.objects policies.
     create schema storage;
-    create table storage.buckets (id text primary key, name text not null, public boolean not null default false);
+    create table storage.buckets (id text primary key, name text not null, public boolean not null default false,
+      file_size_limit bigint, allowed_mime_types text[]);
     create table storage.objects (
       id uuid primary key default gen_random_uuid(),
       bucket_id text references storage.buckets(id),

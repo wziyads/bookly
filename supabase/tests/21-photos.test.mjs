@@ -45,10 +45,12 @@ test('storage: owners write only under their own business or staff; anyone reads
     await rls(putObject(F.CUST_M, `business/${F.BARBER}/b.jpg`));
     await putObject(F.OWNER, `staff/${F.S1}/p.jpg`);
     await rls(putObject(F.OWNER, `staff/${F.TM}/p.jpg`));
+    // since 0024 a business file is public only while a business_photos row points at it
+    await db.query('insert into business_photos (business_id, path) values ($1, $2)', [F.BARBER, `business/${F.BARBER}/a.jpg`]);
     assert.equal(await seeObject(null, `business/${F.BARBER}/a.jpg`), 1);
     await db.query(`insert into storage.objects (bucket_id, name) values ('photos', $1)`, [`business/${F.PENDING_BIZ}/a.jpg`]);
     assert.equal(await seeObject(null, `business/${F.PENDING_BIZ}/a.jpg`), 0);
-  } finally { await db.query('delete from storage.objects'); }
+  } finally { await db.query('delete from business_photos'); await db.query('delete from storage.objects'); }
 });
 
 test('a staff photo is readable by customers only when it is that staff member\'s public photo', async () => {
