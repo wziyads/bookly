@@ -7,8 +7,8 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 `0014_slots_fix`; `0015_booking_limit` was added afterwards. The Plan 1 document still uses the older names.
 
 ## First deploy to a real Supabase project (Plan 2, first task) — mostly done
-- Done: all migrations apply on the hosted project (`supabase migration list` showed 17/17 in sync after
-  `0016` and `0017` were pushed in Plan 2).
+- Done: all migrations apply on the hosted project (`supabase migration list` showed 17/17 in sync on 2026-11-21,
+  after `0016` and `0017` were pushed in Plan 2).
 - Open: the `\dp` check of table privileges on the hosted project was not run. The grants are covered by
   `supabase/tests/11-grants.test.mjs` against PGlite only.
 - Done: `supabase/seed/calendar.sql` was loaded before Plan 2 started (see the Plan 2 document's state note).
@@ -87,3 +87,6 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   the tab bar has no icons.
 - Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; the danger
   button uses the background colour as its text colour; field errors are not linked to inputs for screen readers.
+- The Plan 2 document (`docs/superpowers/plans/2026-11-21-bookly-wave1a-plan2-customer-app.md`) contains the
+  project's publishable key in its state note. The key is public by design, but rotate it or remove the line
+  if the repo is ever made public.

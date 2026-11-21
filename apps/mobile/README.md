@@ -67,8 +67,13 @@ In `apps/mobile`:
 | `npx tsc --noEmit` (or `npm run typecheck`) | type check |
 | `npx expo lint` (or `npm run lint`) | lint, including the no-hard-coded-string rule |
 | `npx expo export --platform ios` | confirm the app bundles |
-| `npm run smoke:live -w apps/mobile` (root) | live smoke check as `+966500000101` |
-| `npm run test:live -w apps/mobile` (root) | live contract test as `+966500000102` |
+
+Also from the repo root, the live scripts:
+
+| Command | What it does |
+|---|---|
+| `npm run smoke:live -w apps/mobile` | live smoke check as `+966500000101` |
+| `npm run test:live -w apps/mobile` | live contract test as `+966500000102` |
 
 The two live scripts need `.env.local`. They write only the test user's own profile and bookings on the demo
 business, and they cancel what they book. They are not part of `npm test`.
@@ -80,8 +85,8 @@ These need a simulator or emulator. None has been run yet. Record the result nex
 ### 1. Hermes date check (iOS simulator and Android emulator)
 
 Hermes may format dates differently from Node, which the unit tests use. Temporarily add a line to the Profile
-screen that shows `dualDate('2026-11-22', 'ar', true)` and `dualDate('2026-11-22', 'en', false)` from
-`@app/core`. It must show exactly:
+screen that shows `dualDate('2026-11-22', 'ar', true)` and `dualDate('2026-11-22', 'en', false)` (import
+`dualDate` from `@/lib/dates`). It must show exactly:
 
 - `١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦`
 - `22 November 2026 · 12 Jumada II 1448 AH`
