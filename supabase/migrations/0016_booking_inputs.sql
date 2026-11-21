@@ -84,9 +84,9 @@ begin
   end if;
 
   if p_staff_id is not null then
-    if not _on_grid(p_staff_id, p_start, v_interval) then raise exception 'APP:off_grid'; end if;
     v_code := _slot_check(p_service_id, p_staff_id, p_start, v_gender);
     if v_code is not null then raise exception 'APP:%', v_code; end if;
+    if not _on_grid(p_staff_id, p_start, v_interval) then raise exception 'APP:off_grid'; end if;
     v_staff := p_staff_id;
   else
     for v_cand in
@@ -99,15 +99,13 @@ begin
        where ss.service_id = p_service_id and st.active
        order by n, ss.staff_id
     loop
-      if not _on_grid(v_cand.staff_id, p_start, v_interval) then
-        v_codes := v_codes || 'off_grid'::text;
-        continue;
-      end if;
       v_code := _slot_check(p_service_id, v_cand.staff_id, p_start, v_gender);
+      if v_code is null and not _on_grid(v_cand.staff_id, p_start, v_interval) then v_code := 'off_grid'; end if;
       if v_code is null then v_staff := v_cand.staff_id; exit; end if;
       v_codes := v_codes || v_code;
     end loop;
     if v_staff is null then
+      if 'off_grid' = any(v_codes) then raise exception 'APP:off_grid'; end if;
       if cardinality(v_codes) > 0 and (select count(distinct c) from unnest(v_codes) c) = 1 then
         raise exception 'APP:%', v_codes[1];
       end if;

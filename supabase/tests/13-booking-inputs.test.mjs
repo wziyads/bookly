@@ -38,6 +38,10 @@ test('a start off the slot grid is refused', async () => {
   } finally { await clear(); }
 });
 
+test('a chosen staff member who is not on shift reports not_on_shift', async () => {
+  await expectCode(book(F.CUST_M, F.HAIRCUT, ry('2030-01-06 09:00'), F.S2, null, null, null, ''), 'not_on_shift');
+});
+
 test('one person cannot hold two overlapping bookings', async () => {
   try {
     const self = await book(F.CUST_M, F.HAIRCUT, ry('2030-01-06 10:00'), null, null, null, null, '');
