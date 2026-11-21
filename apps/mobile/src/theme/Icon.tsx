@@ -12,6 +12,7 @@ const glyphs = {
   search: 'search',
   filter: 'options',
   'chevron-forward': 'chevron-forward',
+  'chevron-back': 'chevron-back',
   check: 'checkmark',
   close: 'close',
   call: 'call',
@@ -23,9 +24,11 @@ const glyphs = {
 export type IconName = keyof typeof glyphs;
 export const iconNames = Object.keys(glyphs) as IconName[];
 
-/** The glyph for a name; the forward chevron flips to point left in right-to-left layouts. */
+/** The glyph for a name; the chevrons flip in right-to-left layouts so they follow the reading direction. */
 export function glyphFor(name: IconName, rtl: boolean): string {
-  return name === 'chevron-forward' && rtl ? 'chevron-back' : glyphs[name];
+  if (rtl && name === 'chevron-forward') return 'chevron-back';
+  if (rtl && name === 'chevron-back') return 'chevron-forward';
+  return glyphs[name];
 }
 
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: ColorValue }) {

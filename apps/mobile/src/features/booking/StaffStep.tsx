@@ -1,0 +1,56 @@
+import { Pressable, View } from 'react-native';
+
+import type { BusinessDetail, Service } from '@/data/types';
+import { t } from '@/i18n';
+import { Icon } from '@/theme/Icon';
+import { minTouch, radius, space, useTheme } from '@/theme/tokens';
+import { Button, Txt } from '@/theme/ui';
+
+function Option({ title, hint, selected, onPress }: { title: string; hint: string; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={{
+        minHeight: minTouch,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        padding: space.lg,
+        borderRadius: radius.md,
+        borderWidth: selected ? 2 : 1,
+        borderColor: selected ? colors.primary : colors.border,
+        backgroundColor: colors.surface,
+      }}>
+      <View style={{ flex: 1, gap: space.xs }}>
+        <Txt variant="heading">{title}</Txt>
+        {hint ? <Txt variant="small" muted>{hint}</Txt> : null}
+      </View>
+      {selected ? <Icon name="check" color={colors.primary} /> : null}
+    </Pressable>
+  );
+}
+
+/** Step 2: any available team member (the default) or one who does this service. */
+export function StaffStep({ business, service, staffId, onChange, onContinue }: {
+  business: BusinessDetail;
+  service: Service;
+  staffId: string | 'any';
+  onChange: (staffId: string | 'any') => void;
+  onContinue: () => void;
+}) {
+  const staff = business.staff.filter((p) => p.serviceIds.includes(service.id));
+  return (
+    <View style={{ gap: space.lg }}>
+      <View style={{ gap: space.md }} accessibilityRole="radiogroup" accessibilityLabel={t('booking.steps.staff')}>
+        <Option title={t('booking.anyStaff')} hint={t('booking.anyStaffHint')} selected={staffId === 'any'} onPress={() => onChange('any')} />
+        {staff.map((p) => (
+          <Option key={p.id} title={p.name} hint={p.title} selected={staffId === p.id} onPress={() => onChange(p.id)} />
+        ))}
+      </View>
+      <Button label={t('booking.continue')} onPress={onContinue} />
+    </View>
+  );
+}

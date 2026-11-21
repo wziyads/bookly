@@ -7,6 +7,7 @@ import type { Backend } from '@/data/backend';
 import type { ProfilePatch } from '@/data/types';
 import { currentLang, setLanguage, type Lang } from '@/i18n';
 import { AppProviders } from '@/state/AppProviders';
+import { resetDraftsForTests } from '@/state/draft';
 import { QueryClient } from '@tanstack/react-query';
 
 import { mockRouter, resetRouterMock, setMockParams } from './expoRouterMock';
@@ -23,6 +24,7 @@ export const memoryStorage = () => {
 
 beforeEach(async () => {
   resetRouterMock();
+  resetDraftsForTests();
   await AsyncStorage.clear();
 });
 afterEach(async () => {

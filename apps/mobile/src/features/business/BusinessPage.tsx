@@ -48,8 +48,7 @@ function Details({ business }: { business: BusinessDetail }) {
   };
 
   const book = (serviceId: string) =>
-    // The booking route arrives with the next task, which removes this cast.
-    router.push({ pathname: '/book/[serviceId]', params: { serviceId, businessId: business.id } } as never);
+    router.push({ pathname: '/book/[serviceId]', params: { serviceId, businessId: business.id } });
 
   return (
     <Screen scroll>
