@@ -3,3 +3,26 @@ export const APP_ERROR_CODES = ['auth_required','booking_limit','forbidden','gen
   'not_on_shift','off_grid','person_busy','prayer','staff_busy','staff_cannot','time_off','too_early',
   'too_far','too_late','too_long','too_soon','unavailable','bad_code','rate_limited','network','unknown'] as const;
 export type AppErrorCode = typeof APP_ERROR_CODES[number];
+
+export class AppError extends Error {
+  constructor(public code: AppErrorCode) {
+    super(`APP:${code}`);
+    this.name = 'AppError';
+  }
+}
+
+const isCode = (s: string): s is AppErrorCode => (APP_ERROR_CODES as readonly string[]).includes(s);
+
+/** Turns anything thrown into an AppError. Raw server text never reaches the user. */
+export function toAppError(e: unknown): AppError {
+  if (e instanceof AppError) return e;
+  const message = typeof e === 'object' && e !== null && 'message' in e ? String((e as { message: unknown }).message) : '';
+  const m = /APP:([a-z_]+)/.exec(message);
+  if (m) return new AppError(isCode(m[1]) ? m[1] : 'unknown');
+  if (e instanceof TypeError || /network request failed|failed to fetch/i.test(message)) return new AppError('network');
+  return new AppError('unknown');
+}
+
+const SLOT_GONE: readonly AppErrorCode[] = ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer'];
+/** The chosen time can no longer be booked; the screen should send the customer back to pick another. */
+export const isSlotGone = (code: AppErrorCode): boolean => SLOT_GONE.includes(code);

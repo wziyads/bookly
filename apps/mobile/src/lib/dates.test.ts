@@ -1,0 +1,40 @@
+import { addDays, dayChips, dualDate, formatTime, relativeDayKey, riyadhDay } from './dates';
+
+const now = new Date('2026-11-21T21:30:00Z'); // 00:30 on 22 Nov in Riyadh
+
+test('tests run outside Riyadh time', () => {
+  expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('America/New_York');
+});
+test('riyadhDay', () => {
+  expect(riyadhDay(now)).toBe('2026-11-22');
+  expect(riyadhDay(new Date('2026-11-21T20:59:59Z'))).toBe('2026-11-21');
+  expect(riyadhDay(new Date('2026-11-21T21:00:00Z'))).toBe('2026-11-22');
+});
+test('dayChips', () => {
+  expect(dayChips(now, 60)).toHaveLength(14);
+  expect(dayChips(now, 2)).toEqual(['2026-11-22', '2026-11-23', '2026-11-24']);
+  expect(dayChips(now, 0)).toEqual(['2026-11-22']);
+  expect(dayChips(now, 13)).toHaveLength(14);
+});
+test('addDays', () => {
+  expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  expect(addDays('2027-01-01', -1)).toBe('2026-12-31');
+  expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+});
+test('formatTime', () => {
+  expect(formatTime('2026-11-22T14:30:00Z', 'en')).toBe('5:30 PM');
+  expect(formatTime('2026-11-22T14:30:00Z', 'ar')).toBe('٥:٣٠ م');
+  expect(formatTime('2026-11-22T06:05:00+03:00', 'ar')).toBe('٦:٠٥ ص');
+  expect(formatTime('2026-11-22T00:00:00+03:00', 'en')).toBe('12:00 AM');
+  expect(formatTime('2026-11-22T12:00:00+03:00', 'en')).toBe('12:00 PM');
+});
+test('dualDate', () => {
+  expect(dualDate('2026-11-22', 'en', false)).toBe('22 November 2026 · 12 Jumada II 1448 AH');
+  expect(dualDate('2026-11-22', 'ar', true)).toBe('١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦');
+});
+test('relativeDayKey', () => {
+  expect(relativeDayKey('2026-11-22', now)).toBe('today');
+  expect(relativeDayKey('2026-11-23', now)).toBe('tomorrow');
+  expect(relativeDayKey('2026-11-21', now)).toBeNull();
+  expect(relativeDayKey('2026-11-24', now)).toBeNull();
+});

@@ -1,0 +1,37 @@
+import { ar } from '@/i18n/ar';
+import { en } from '@/i18n/en';
+
+import { APP_ERROR_CODES, AppError, isSlotGone, toAppError } from './errors';
+
+test('finds the code in the message', () => {
+  expect(toAppError(new Error('APP:staff_busy')).code).toBe('staff_busy');
+  expect(toAppError({ message: 'P0001: APP:prayer', code: 'P0001' }).code).toBe('prayer');
+});
+test('network failures', () => {
+  expect(toAppError(new TypeError('Network request failed')).code).toBe('network');
+});
+test('unknown codes and odd values', () => {
+  expect(toAppError(new Error('APP:not_a_code')).code).toBe('unknown');
+  expect(toAppError(null).code).toBe('unknown');
+  expect(toAppError('boom').code).toBe('unknown');
+  expect(toAppError(new Error('something else')).code).toBe('unknown');
+});
+test('an AppError passes through', () => {
+  const e = new AppError('forbidden');
+  expect(toAppError(e)).toBe(e);
+});
+test('every code has an Arabic and an English message', () => {
+  for (const c of APP_ERROR_CODES) {
+    expect(ar.errors[c]).toBeTruthy();
+    expect(en.errors[c]).toBeTruthy();
+  }
+});
+test('no message names the product', () => {
+  for (const c of APP_ERROR_CODES) expect(`${ar.errors[c]}${en.errors[c]}`).not.toMatch(/bookly/i);
+});
+test('isSlotGone', () => {
+  for (const c of ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer'] as const)
+    expect(isSlotGone(c)).toBe(true);
+  expect(isSlotGone('network')).toBe(false);
+  expect(isSlotGone('booking_limit')).toBe(false);
+});

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
+import type { AppErrorCode } from '@/lib/errors';
 
 import { Button, ErrorState } from './ui';
 
@@ -17,6 +18,6 @@ test('ErrorState shows the translated message for its code', async () => {
 });
 
 test('ErrorState falls back to the unknown message for a code without a string', async () => {
-  await render(<ErrorState code="forbidden" />);
+  await render(<ErrorState code={'not_a_code' as AppErrorCode} />);
   expect(screen.getByText(ar.errors.unknown)).toBeTruthy();
 });
