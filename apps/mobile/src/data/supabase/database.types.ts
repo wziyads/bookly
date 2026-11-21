@@ -161,6 +161,38 @@ export type Database = {
           },
         ]
       }
+      business_photos: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          path: string
+          sort_order: number
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          path: string
+          sort_order?: number
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          path?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_photos_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       businesses: {
         Row: {
           address: string
@@ -844,6 +876,10 @@ export type Database = {
         Args: { p_interval_min: number; p_staff_id: string; p_start: string }
         Returns: boolean
       }
+      _photo_path_id: {
+        Args: { p_kind: string; p_path: string }
+        Returns: string
+      }
       _prayer_data_ok: {
         Args: { p_business_id: string; p_from: string; p_to: string }
         Returns: boolean
@@ -1040,6 +1076,8 @@ export type Database = {
         }[]
       }
       normalize_phone: { Args: { p: string }; Returns: string }
+      photo_readable: { Args: { p_path: string }; Returns: boolean }
+      photo_writable: { Args: { p_path: string }; Returns: boolean }
       search_businesses: {
         Args: {
           p_category?: string
