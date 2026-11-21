@@ -266,7 +266,7 @@ otp_expiry = 3600
 [auth.sms]
 # Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.
 # To block new signups only, set enable_signup = false under [auth] instead.
-enabled = false
+enabled = true
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
 # Template for sending OTP to users
@@ -276,8 +276,12 @@ max_frequency = "5s"
 
 # Use pre-defined map of phone number to OTP for testing.
 # Keys are the phone number with country code and without the + prefix.
-# [auth.sms.test_otp]
-# 14152127777 = "123456"
+# Development sign-in numbers with a fixed code; no SMS is sent for them. Remove before the pilot.
+# Do not run `supabase config push` from this file: it declares local-development defaults for many
+# unrelated settings. The hosted project was given only these auth.sms values (2026-11-21).
+[auth.sms.test_otp]
+966500000101 = "123456"
+966500000102 = "123456"
 
 # Configure logged in session timeouts.
 # [auth.sessions]
@@ -297,10 +301,12 @@ max_frequency = "5s"
 # uri = "pg-functions://<database>/<schema>/<hook_name>"
 
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
+# Placeholder provider: the hosted project needs one selected for phone sign-in to be on.
+# Only the test numbers above work until a real Saudi SMS provider is configured.
 [auth.sms.twilio]
-enabled = false
-account_sid = ""
-message_service_sid = ""
+enabled = true
+account_sid = "placeholder"
+message_service_sid = "placeholder"
 # DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
 auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 
