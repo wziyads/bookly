@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { Gender, Service } from '@/data/types';
-import { currentLang, t } from '@/i18n';
-import { localDigits } from '@/lib/digits';
+import { t } from '@/i18n';
 import { useAuth } from '@/state/AuthProvider';
 import type { Draft } from '@/state/draft';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, Field, Segmented, Txt } from '@/theme/ui';
 
+import { Counter, Notice } from './parts';
 import { guestErrors, NAME_MAX, sectionProblem } from './rules';
 
 /** Step 1: who the booking is for. A guest needs a name and a gender; the phone is optional. */
@@ -20,7 +20,6 @@ export function PersonStep({ draft, update, service, personGender, onContinue }:
   onContinue: () => void;
 }) {
   const { colors } = useTheme();
-  const lang = currentLang();
   const { status, profile } = useAuth();
   const [tried, setTried] = useState(false);
   const [phoneTouched, setPhoneTouched] = useState(false);
@@ -58,9 +57,7 @@ export function PersonStep({ draft, update, service, personGender, onContinue }:
             autoComplete="name"
             error={tried && errors.name ? t(`errors.${errors.name}`) : undefined}
           />
-          <Txt variant="small" muted>
-            {t('booking.counter', { count: localDigits(String(draft.guest.name.length), lang), max: localDigits(String(NAME_MAX), lang) })}
-          </Txt>
+          <Counter count={draft.guest.name.length} max={NAME_MAX} />
           <Txt variant="small" muted>{t('booking.guestGender')}</Txt>
           <Segmented<Gender | ''>
             label={t('booking.guestGender')}
@@ -83,7 +80,7 @@ export function PersonStep({ draft, update, service, personGender, onContinue }:
         </Card>
       )}
 
-      {blocked ? <Txt color={colors.danger}>{t(`errors.${blocked}`)}</Txt> : null}
+      {blocked ? <Notice text={t(`errors.${blocked}`)} /> : null}
       <Button label={t('booking.continue')} onPress={next} disabled={blocked !== null} />
     </View>
   );

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import type { AppErrorCode } from '@/lib/errors';
@@ -9,11 +10,13 @@ import { groupSlots } from '@/lib/slots';
 import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
 import { useSlots } from '@/state/queries';
-import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Chip, EmptyState, ErrorState, Loading, Txt } from '@/theme/ui';
+import { space } from '@/theme/tokens';
+import { Button, Chip, EmptyState, ErrorState, Loading, Txt } from '@/theme/ui';
+
+import { Notice } from './parts';
 
 /** Step 3: a day chip, then a time from that day's free slots. */
-export function TimeStep({ business, service, gender, staffId, day, slot, notice, onDay, onSlot, onContinue }: {
+export function TimeStep({ business, service, gender, staffId, day, slot, notice, onDay, onSlot, onSlotStale, onContinue }: {
   business: BusinessDetail;
   service: Service;
   gender: Gender;
@@ -23,13 +26,21 @@ export function TimeStep({ business, service, gender, staffId, day, slot, notice
   notice: AppErrorCode | null;
   onDay: (day: string) => void;
   onSlot: (slot: Slot) => void;
+  /** The chosen slot is not among the loaded free slots any more. */
+  onSlotStale: () => void;
   onContinue: () => void;
 }) {
-  const { colors } = useTheme();
   const lang = currentLang();
   const now = useClock()();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const slots = useSlots(day ? { serviceId: service.id, day, gender, ...(staffId === 'any' ? null : { staffId }) } : null);
+
+  // Only a slot from the list as loaded now can be kept or continued with.
+  const listed = slot !== null && slots.data !== undefined && slots.data.some((s) => s.start === slot.start);
+  const stale = slot !== null && slots.data !== undefined && !listed;
+  useEffect(() => {
+    if (stale) onSlotStale();
+  }, [stale, onSlotStale]);
 
   const label = (d: string) => {
     const rel = relativeDayKey(d, now);
@@ -40,11 +51,7 @@ export function TimeStep({ business, service, gender, staffId, day, slot, notice
 
   return (
     <View style={{ gap: space.lg }}>
-      {notice ? (
-        <Card style={{ borderColor: colors.danger }}>
-          <Txt color={colors.danger}>{t(`errors.${notice}`)}</Txt>
-        </Card>
-      ) : null}
+      {notice ? <Notice text={t(`errors.${notice}`)} /> : null}
 
       <ScrollView horizontal accessibilityLabel={t('booking.days')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
         {dayChips(now, business.maxDaysAhead).map((d) => (
@@ -78,7 +85,7 @@ export function TimeStep({ business, service, gender, staffId, day, slot, notice
         </>
       )}
 
-      <Button label={t('booking.continue')} onPress={onContinue} disabled={slot === null} />
+      <Button label={t('booking.continue')} onPress={onContinue} disabled={!listed} />
     </View>
   );
 }

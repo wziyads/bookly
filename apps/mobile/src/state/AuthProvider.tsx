@@ -5,6 +5,7 @@ import type { Profile, Session } from '@/data/types';
 import { toAppError, type AppErrorCode } from '@/lib/errors';
 
 import { useBackend } from './BackendProvider';
+import { clearAllDrafts } from './draft';
 
 export type AuthStatus = 'loading' | 'signedOut' | 'needsProfile' | 'ready';
 export interface Auth {
@@ -41,6 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadedFor = useRef<string | null>(null); // user whose profile is currently held
   const eventSeen = useRef(false); // an auth event has been applied, so the initial lookup is stale
   const alive = useRef(true);
+  // The last customer who was signed in; kept while signed out so an expired session that returns keeps its drafts.
+  const lastUser = useRef<string | null>(null);
 
   const fetchProfile = useCallback(
     async (s: Session, id: number, quiet: boolean) => {
@@ -68,6 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // One customer must never see another's cached data.
       if (user.current !== undefined && next !== user.current) qc.clear();
       user.current = next;
+      // Booking drafts hold names, phones and notes: never show them to a different customer.
+      if (next !== null) {
+        if (lastUser.current !== null && lastUser.current !== next) clearAllDrafts();
+        lastUser.current = next;
+      }
       sessionRef.current = s;
       if (!s) {
         loadedFor.current = null;
@@ -121,6 +129,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [fetchProfile]);
 
   const signOut = useCallback(async () => {
+    // An explicit sign-out hands the phone to whoever is next.
+    clearAllDrafts();
+    lastUser.current = null;
     await backend.signOut();
   }, [backend]);
 

@@ -5,7 +5,8 @@ import { SEED } from '@/data/demo/seed';
 import type { BusinessDetail, ProfilePatch } from '@/data/types';
 import { ar } from '@/i18n/ar';
 import { AppError, type AppErrorCode } from '@/lib/errors';
-import { getDraft, setDraft } from '@/state/draft';
+import { clearDraft, getAttempt, getDraft, setDraft } from '@/state/draft';
+import { qk } from '@/state/queries';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { BookingFlow } from './BookingFlow';
@@ -102,18 +103,18 @@ test('a double tap creates one booking', async () => {
   expect(create).toHaveBeenCalledTimes(1);
 });
 
-test('a taken slot sends me back to pick a time with my choices kept', async () => {
+test.each<AppErrorCode>(['staff_busy', 'no_room'])('a taken slot (%s) sends me back to pick a time with my choices kept', async (code) => {
   const { create, slots } = await renderFlow();
   await whoAsMe();
   await screen.findByText(ar.booking.steps.staff);
   await fireEvent.press(screen.getByRole('radio', { name: /محمد الحربي/ }));
   await cont();
   await firstSlotToday();
-  create.mockRejectedValueOnce(new AppError('staff_busy'));
+  create.mockRejectedValueOnce(new AppError(code));
   const before = slots.mock.calls.length;
   await press(ar.booking.confirm);
 
-  expect(await screen.findByText(ar.errors.staff_busy)).toBeTruthy();
+  expect(await screen.findByText(ar.errors[code])).toBeTruthy();
   expect(screen.getByText(ar.booking.steps.time)).toBeTruthy();
   expect(button(ar.booking.today).props.accessibilityState.selected).toBe(true);
   await waitFor(() => expect(slots.mock.calls.length).toBeGreaterThan(before));
@@ -126,9 +127,40 @@ test('an expired session returns me to confirm after sign-in', async () => {
   await toConfirm();
   create.mockRejectedValueOnce(new AppError('auth_required'));
   await press(ar.booking.confirm);
-  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(SIGN_IN));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith(SIGN_IN));
+  expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  expect(create).toHaveBeenCalledTimes(1);
   expect(getDraft(SERVICE).day).toBe('2026-11-22');
   expect(getDraft(SERVICE).slot?.start).toBe(FIRST_START);
+});
+
+test('the sign-in detour end to end: walk signed out, sign in, come back to Confirm, book once', async () => {
+  const backend = newBackend();
+  const create = jest.spyOn(backend, 'createBooking');
+  setMockParams({ serviceId: SERVICE, businessId: BUSINESS });
+  const first = await renderWithProviders(<BookingFlow />, { backend });
+  await whoAsMe();
+  await screen.findByText(ar.booking.steps.staff);
+  await fireEvent.press(screen.getByRole('radio', { name: /محمد الحربي/ }));
+  await cont();
+  await firstSlotToday();
+  await fireEvent.changeText(screen.getByLabelText(ar.booking.notes), 'بدون ماكينة');
+  await press(ar.booking.confirm);
+  expect(mockRouter.replace).toHaveBeenCalledWith(SIGN_IN);
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  await first.unmount();
+
+  // Sign-in replaces itself with the return path; the flow mounts again, signed in and ready.
+  setMockParams({ serviceId: SERVICE, businessId: BUSINESS, step: 'confirm' });
+  await renderWithProviders(<BookingFlow />, { backend, signedIn: true });
+  expect(await screen.findByText(ar.booking.steps.confirm)).toBeTruthy();
+  expect(screen.getByText('محمد الحربي')).toBeTruthy();
+  expect(screen.getByLabelText(ar.booking.notes).props.value).toBe('بدون ماكينة');
+  await press(ar.booking.confirm);
+  expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(create).toHaveBeenCalledWith({ serviceId: SERVICE, start: FIRST_START, staffId: ids.barberStaff2, notes: 'بدون ماكينة' });
 });
 
 test("booking for a woman on a men's service is stopped at the first step", async () => {
@@ -185,8 +217,10 @@ test('a signed-out customer reaches confirm and is sent to sign in', async () =>
   await toConfirm();
   expect(slots).toHaveBeenCalledWith({ serviceId: SERVICE, day: '2026-11-22', gender: 'male' });
   await press(ar.booking.confirm);
-  expect(mockRouter.push).toHaveBeenCalledWith(SIGN_IN);
-  expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  // Replaced, so no stale copy of this screen waits under sign-in.
+  expect(mockRouter.replace).toHaveBeenCalledWith(SIGN_IN);
+  expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+  expect(mockRouter.push).not.toHaveBeenCalled();
   expect(create).not.toHaveBeenCalled();
   expect(getDraft(SERVICE).slot?.start).toBe(FIRST_START);
 });
@@ -450,5 +484,191 @@ describe('navigation', () => {
     expect(screen.queryByRole('button', { name: ar.booking.confirm })).toBeNull();
     await press(ar.booking.viewBookings);
     expect(mockRouter.replace).toHaveBeenCalledWith(expect.stringMatching(/^\/booking\/10000000-0000-4000-8000-\d{12}$/));
+  });
+});
+
+// ---- Review round 1 ----
+
+/** createBooking makes the booking but the answer is lost; later calls behave normally. */
+function loseAnswer(backend: ReturnType<typeof newBackend>, create: jest.SpyInstance) {
+  create.mockRestore();
+  const real = backend.createBooking.bind(backend);
+  return jest.spyOn(backend, 'createBooking').mockImplementationOnce(async (input) => {
+    await real(input);
+    throw new AppError('network');
+  });
+}
+
+describe('never an empty step', () => {
+  test('Confirm whose slot was cleared elsewhere shows the Time step', async () => {
+    await renderFlow();
+    await toConfirm();
+    await act(async () => { setDraft(SERVICE, { slot: null }); });
+    expect(screen.getByText(ar.booking.steps.time)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: ar.booking.confirm })).toBeNull();
+  });
+
+  test('Confirm whose draft was cleared by another screen does not stay blank', async () => {
+    await renderFlow();
+    await toConfirm();
+    await act(async () => { clearDraft(SERVICE); });
+    expect(screen.getByText(ar.booking.steps.time)).toBeTruthy();
+    expect(screen.getByText(ar.booking.pickDay)).toBeTruthy();
+  });
+});
+
+describe('unconfirmed attempts', () => {
+  test('nothing was booked: the next press checks, finds nothing, and books', async () => {
+    const { create, backend } = await renderFlow();
+    const myBookings = jest.spyOn(backend, 'myBookings');
+    await toConfirm();
+    create.mockRejectedValueOnce(new AppError('network'));
+    await press(ar.booking.confirm);
+    await screen.findByText(ar.errors.network);
+    expect(getAttempt(SERVICE)).toMatchObject({ start: FIRST_START });
+    // Leaving Confirm clears the message but not the record.
+    await press(ar.booking.back);
+    await cont();
+    await screen.findByText(ar.booking.steps.confirm);
+    expect(screen.queryByText(ar.errors.network)).toBeNull();
+    await press(ar.booking.confirm);
+    expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
+    expect(myBookings).toHaveBeenCalledWith(true);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(getAttempt(SERVICE)).toBeNull();
+  });
+
+  test('went back, changed the slot, returned: the earlier booking counts and the new time is not booked', async () => {
+    const r = await renderFlow();
+    await toConfirm();
+    const lost = loseAnswer(r.backend, r.create);
+    await press(ar.booking.confirm);
+    await screen.findByText(ar.errors.network);
+    await press(ar.booking.back);
+    await fireEvent.press(await screen.findByRole('button', { name: '١٠:٠٠ ص' }));
+    await cont();
+    await screen.findByText(ar.booking.steps.confirm);
+    expect(screen.getByText('١٠:٠٠ ص – ١٠:٣٠ ص')).toBeTruthy();
+    await press(ar.booking.confirm);
+
+    expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
+    expect(screen.getByText(ar.booking.earlierBooked)).toBeTruthy();
+    expect(screen.getByText('٩:٣٠ ص – ١٠:٠٠ ص')).toBeTruthy();
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(await r.backend.myBookings(true)).toHaveLength(1);
+    expect(getAttempt(SERVICE)).toBeNull();
+    expect(getDraft(SERVICE).slot).toBeNull();
+    expect(r.queryClient.getQueryState(qk.myBookingsList(true))?.isInvalidated).toBe(true);
+  });
+
+  test('the same slot: the retry finds it and says nothing about another time', async () => {
+    const r = await renderFlow();
+    await toConfirm();
+    loseAnswer(r.backend, r.create);
+    await press(ar.booking.confirm);
+    await screen.findByText(ar.errors.network);
+    await press(ar.common.retry);
+    expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
+    expect(screen.queryByText(ar.booking.earlierBooked)).toBeNull();
+  });
+
+  test('the check itself fails: the record is kept and the retry is offered again', async () => {
+    const r = await renderFlow();
+    await toConfirm();
+    r.create.mockRejectedValueOnce(new AppError('network'));
+    await press(ar.booking.confirm);
+    await screen.findByText(ar.errors.network);
+    const myBookings = jest.spyOn(r.backend, 'myBookings').mockRejectedValueOnce(new AppError('network'));
+    await press(ar.common.retry);
+    expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+    expect(r.create).toHaveBeenCalledTimes(1);
+    expect(getAttempt(SERVICE)).not.toBeNull();
+    await press(ar.common.retry);
+    expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
+    expect(myBookings).toHaveBeenCalledTimes(2);
+    expect(r.create).toHaveBeenCalledTimes(2);
+  });
+
+  test('the record survives leaving the screen', async () => {
+    const r = await renderFlow();
+    await toConfirm();
+    const lost = loseAnswer(r.backend, r.create);
+    await press(ar.booking.confirm);
+    await screen.findByText(ar.errors.network);
+    await r.unmount();
+    setMockParams({ serviceId: SERVICE, businessId: BUSINESS, step: 'confirm' });
+    await renderWithProviders(<BookingFlow />, { backend: r.backend, signedIn: true });
+    await screen.findByText(ar.booking.steps.confirm);
+    await press(ar.booking.confirm);
+    expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
+    expect(lost).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('stale drafts', () => {
+  test('a saved day no longer offered is dropped with its slot', async () => {
+    setDraft(SERVICE, { day: '2026-11-20', slot: { start: '2026-11-20T06:30:00.000Z', end: '2026-11-20T07:00:00.000Z', staffIds: [] } });
+    await renderFlow({ params: { serviceId: SERVICE, businessId: BUSINESS, step: 'confirm' } });
+    expect(await screen.findByText(ar.booking.steps.time)).toBeTruthy();
+    expect(screen.getByText(ar.booking.pickDay)).toBeTruthy();
+    expect(getDraft(SERVICE)).toMatchObject({ day: null, slot: null });
+  });
+
+  test('a saved slot missing from the loaded list is dropped and Continue waits for a listed one', async () => {
+    setDraft(SERVICE, { day: '2026-11-22', slot: { start: '2026-11-22T05:00:00.000Z', end: '2026-11-22T05:30:00.000Z', staffIds: [] } });
+    await renderFlow();
+    await whoAsMe();
+    await staffAny();
+    await screen.findByText(ar.booking.steps.time);
+    await screen.findByRole('button', { name: FIRST_TIME });
+    await waitFor(() => expect(getDraft(SERVICE).slot).toBeNull());
+    expect(disabled(ar.booking.continue)).toBe(true);
+    await press(FIRST_TIME);
+    expect(disabled(ar.booking.continue)).toBe(false);
+  });
+});
+
+test('Confirm while the session is still being read shows the button as busy', async () => {
+  completeDraft();
+  const backend = newBackend();
+  let release: () => void = () => {};
+  const original = backend.getProfile.bind(backend);
+  jest.spyOn(backend, 'getProfile').mockImplementation(() => new Promise((resolve, reject) => {
+    release = () => { original().then(resolve, reject); };
+  }));
+  const create = jest.spyOn(backend, 'createBooking');
+  setMockParams({ serviceId: SERVICE, businessId: BUSINESS, step: 'confirm' });
+  await renderWithProviders(<BookingFlow />, { backend, signedIn: true });
+  await screen.findByText(ar.booking.steps.confirm);
+  await press(ar.booking.confirm);
+  expect(button(ar.booking.confirm).props.accessibilityState.busy).toBe(true);
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  expect(mockRouter.replace).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+  await act(async () => { release(); });
+  await waitFor(() => expect(button(ar.booking.confirm).props.accessibilityState.busy).toBe(false));
+});
+
+describe('accessibility', () => {
+  test('errors announce themselves as alerts', async () => {
+    const { create } = await renderFlow();
+    await toConfirm();
+    create.mockRejectedValueOnce(new AppError('person_busy'));
+    await press(ar.booking.confirm);
+    expect(within(await screen.findByRole('alert')).getByText(ar.errors.person_busy)).toBeTruthy();
+  });
+
+  test('the gender block on Who is an alert', async () => {
+    await renderFlow();
+    await guest('سارة', 'female');
+    expect(within(screen.getByRole('alert')).getByText(ar.errors.gender_section)).toBeTruthy();
+  });
+
+  test('counters are read out in words', async () => {
+    await renderFlow();
+    await screen.findByText(ar.booking.steps.who);
+    await fireEvent.press(screen.getByRole('radio', { name: ar.booking.guest }));
+    await fireEvent.changeText(screen.getByLabelText(ar.booking.guestName), 'سارة');
+    expect(screen.getByLabelText('٤ من ٨٠ حرفًا')).toBeTruthy();
   });
 });

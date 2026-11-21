@@ -1,6 +1,7 @@
 import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { BookingInput, BusinessSummary, SearchFilters, SlotQuery } from '@/data/types';
+import type { Backend } from '@/data/backend';
+import type { BookingInput, BusinessSummary, MyBooking, SearchFilters, SlotQuery } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useBackend } from './BackendProvider';
@@ -83,17 +84,20 @@ export function useSlots(query: SlotQuery | null) {
   });
 }
 
+/** The my-bookings query, shared by the hook and by callers that fetch it imperatively. */
+export const myBookingsQuery = (b: Backend, upcoming: boolean) => ({
+  queryKey: qk.myBookingsList(upcoming),
+  queryFn: () => run(() => b.myBookings(upcoming)),
+});
+
 export function useMyBookings(upcoming: boolean) {
   const b = useBackend();
-  return useQuery<Awaited<ReturnType<typeof b.myBookings>>, AppError>({
-    queryKey: qk.myBookingsList(upcoming),
-    queryFn: () => run(() => b.myBookings(upcoming)),
-  });
+  return useQuery<MyBooking[], AppError>(myBookingsQuery(b, upcoming));
 }
 
-function useBookingMutation<V>(fn: (v: V) => Promise<unknown>) {
+function useBookingMutation<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
-  return useMutation<unknown, AppError, V>({
+  return useMutation<R, AppError, V>({
     mutationFn: (v) => run(() => fn(v)),
     // Also after a failure: a taken slot means the cached slot list is stale.
     onSettled: async () => {
@@ -105,11 +109,10 @@ function useBookingMutation<V>(fn: (v: V) => Promise<unknown>) {
 /** Resolves to the new booking id. */
 export function useCreateBooking() {
   const b = useBackend();
-  const m = useBookingMutation<BookingInput>((input) => b.createBooking(input));
-  return m as typeof m & { mutateAsync: (v: BookingInput) => Promise<string> };
+  return useBookingMutation<BookingInput, string>((input) => b.createBooking(input));
 }
 
 export function useCancelBooking() {
   const b = useBackend();
-  return useBookingMutation<string>((id) => b.cancelBooking(id));
+  return useBookingMutation<string, void>((id) => b.cancelBooking(id));
 }

@@ -3,16 +3,21 @@ import { useCallback } from 'react';
 
 import { useAuth } from './AuthProvider';
 
-/** The returned function sends a customer who is not ready to sign in (or onboarding) and returns false. */
-export function useRequireAuth(): (returnTo: string) => boolean {
+/**
+ * The returned function sends a customer who is not ready to sign in (or onboarding) and returns false.
+ * With `replace`, the current screen is replaced instead of being kept underneath.
+ */
+export function useRequireAuth(): (returnTo: string, opts?: { replace?: boolean }) => boolean {
   const { status } = useAuth();
   const router = useRouter();
   return useCallback(
-    (returnTo: string) => {
+    (returnTo: string, opts?: { replace?: boolean }) => {
       if (status === 'ready') return true;
       if (status === 'loading') return false;
       const page = status === 'signedOut' ? 'sign-in' : 'onboarding';
-      router.push(`/(auth)/${page}?returnTo=${encodeURIComponent(returnTo)}`);
+      const href = `/(auth)/${page}?returnTo=${encodeURIComponent(returnTo)}` as const;
+      if (opts?.replace) router.replace(href);
+      else router.push(href);
       return false;
     },
     [status, router],

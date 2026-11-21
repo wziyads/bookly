@@ -33,14 +33,31 @@ export function setDraft(serviceId: string, patch: Partial<Draft>): void {
   emit();
 }
 
+/**
+ * A booking request whose answer was lost (the connection dropped), so it may exist on the server.
+ * Kept beside the draft so the next Confirm checks for it first, even after leaving the screen.
+ */
+export interface Attempt { start: string; end: string; person: string; staff: string }
+const attempts = new Map<string, Attempt>();
+
+export const getAttempt = (serviceId: string): Attempt | null => attempts.get(serviceId) ?? null;
+export const setAttempt = (serviceId: string, a: Attempt): void => { attempts.set(serviceId, a); };
+export const clearAttempt = (serviceId: string): void => { attempts.delete(serviceId); };
+
+/** Clears one service's draft and its unconfirmed attempt (after a booking succeeded). */
 export function clearDraft(serviceId: string): void {
+  attempts.delete(serviceId);
   if (drafts.delete(serviceId)) emit();
 }
 
-export function resetDraftsForTests(): void {
+/** Forgets every draft and attempt: another customer must never see them (sign-out, a different user). */
+export function clearAllDrafts(): void {
+  attempts.clear();
   drafts.clear();
   emit();
 }
+
+export const resetDraftsForTests = clearAllDrafts;
 
 /** The draft for a service and an updater that merges a change into it. */
 export function useDraft(serviceId: string): [Draft, (patch: Partial<Draft>) => void] {

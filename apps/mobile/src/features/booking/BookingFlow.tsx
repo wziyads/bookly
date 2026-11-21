@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { BusinessDetail, Service } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { dayChips } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import type { AppErrorCode } from '@/lib/errors';
 import { useAuth } from '@/state/AuthProvider';
+import { useClock } from '@/state/clock';
 import { clearDraft, useDraft } from '@/state/draft';
 import { useBusiness } from '@/state/queries';
 import { Icon } from '@/theme/Icon';
@@ -20,7 +22,7 @@ import { firstIncomplete, sectionProblem, STEPS, type Step } from './rules';
 import { StaffStep } from './StaffStep';
 import type { SummaryData } from './Summary';
 import { TimeStep } from './TimeStep';
-import { useSubmitBooking } from './useSubmitBooking';
+import { useSubmitBooking, type OnDone } from './useSubmitBooking';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -68,25 +70,40 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
   const [draft, update] = useDraft(service.id);
   const [step, setStep] = useState<Step>(() => (openOnConfirm ? firstIncomplete(draft) : 'who'));
   const [notice, setNotice] = useState<AppErrorCode | null>(null);
-  const [done, setDone] = useState<{ id: string; summary: SummaryData } | null>(null);
+  const [done, setDone] = useState<{ id: string; summary: SummaryData; earlier: boolean } | null>(null);
+  const now = useClock()();
+
+  // A saved day that is no longer offered (the draft outlived the day) is dropped with its slot.
+  const chips = dayChips(now, business.maxDaysAhead);
+  const first = chips[0];
+  const last = chips[chips.length - 1];
+  const stale = draft.day !== null && (draft.day < first || draft.day > last);
+  useEffect(() => {
+    if (stale) update({ day: null, slot: null });
+  }, [stale, update]);
+  const current: typeof draft = stale ? { ...draft, day: null, slot: null } : draft;
 
   // The person served decides the section: the profile for "me" (once known), the chosen gender for a guest.
   const profileGender = status === 'ready' ? profile?.gender ?? null : null;
   const personGender = draft.who === 'guest' ? draft.guest.gender : profileGender;
   // Until a signed-out customer's gender is known, browse the service's own section; checked after sign-in.
   const slotGender = personGender ?? service.gender;
-  const view: Step = sectionProblem(personGender, service) ? 'who' : step;
+  // Never a step the draft cannot support (for example Confirm after the slot was cleared elsewhere).
+  const reach = firstIncomplete(current);
+  const view: Step = sectionProblem(personGender, service)
+    ? 'who'
+    : STEPS.indexOf(step) > STEPS.indexOf(reach) ? reach : step;
 
   const staffName = draft.staffId === 'any' ? null : business.staff.find((p) => p.id === draft.staffId)?.name ?? null;
   const person = draft.who === 'guest'
     ? draft.guest.name.trim()
     : profile?.fullName ? t('booking.meName', { name: profile.fullName }) : t('booking.meOnly');
-  const summary: SummaryData | null = draft.slot
-    ? { business, service, slot: draft.slot, person, staff: staffName ?? t('booking.anyStaff') }
+  const summary: SummaryData | null = current.slot
+    ? { business, service, slot: current.slot, person, staff: staffName ?? t('booking.anyStaff') }
     : null;
 
-  const onDone = (id: string) => {
-    if (summary) setDone({ id, summary });
+  const onDone: OnDone = (id, doneSummary, earlier) => {
+    setDone({ id, summary: doneSummary, earlier });
     clearDraft(service.id);
   };
   const onSlotGone = (code: AppErrorCode) => {
@@ -94,7 +111,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
     setNotice(code);
     setStep('time');
   };
-  const booking = useSubmitBooking({ business, service, draft, onDone, onSlotGone });
+  const booking = useSubmitBooking({ business, service, draft: current, summary, onDone, onSlotGone });
 
   const go = (next: Step) => {
     booking.clearError();
@@ -109,7 +126,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
   if (done) {
     return (
       <Screen scroll>
-        <Done bookingId={done.id} summary={done.summary} />
+        <Done bookingId={done.id} summary={done.summary} earlier={done.earlier} />
       </Screen>
     );
   }
@@ -139,11 +156,12 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
           service={service}
           gender={slotGender}
           staffId={draft.staffId}
-          day={draft.day}
-          slot={draft.slot}
+          day={current.day}
+          slot={current.slot}
           notice={notice}
           onDay={(day) => day !== draft.day && update({ day, slot: null })}
           onSlot={(slot) => { update({ slot }); setNotice(null); }}
+          onSlotStale={() => update({ slot: null })}
           onContinue={() => go('confirm')}
         />
       ) : summary ? (
