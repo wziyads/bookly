@@ -1,0 +1,1122 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+  public: {
+    Tables: {
+      bookings: {
+        Row: {
+          booked_by: string | null
+          business_id: string
+          busy_until: string
+          cancelled_at: string | null
+          created_at: string
+          ends_at: string
+          for_self: boolean
+          id: string
+          late_cancel: boolean
+          notes: string
+          person_gender: Database["public"]["Enums"]["gender"]
+          person_name: string
+          person_phone: string | null
+          price: number
+          room_id: string | null
+          section_id: string
+          service_id: string
+          source: Database["public"]["Enums"]["booking_source"]
+          staff_id: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+        }
+        Insert: {
+          booked_by?: string | null
+          business_id: string
+          busy_until: string
+          cancelled_at?: string | null
+          created_at?: string
+          ends_at: string
+          for_self?: boolean
+          id?: string
+          late_cancel?: boolean
+          notes?: string
+          person_gender: Database["public"]["Enums"]["gender"]
+          person_name: string
+          person_phone?: string | null
+          price: number
+          room_id?: string | null
+          section_id: string
+          service_id: string
+          source?: Database["public"]["Enums"]["booking_source"]
+          staff_id: string
+          starts_at: string
+          status?: Database["public"]["Enums"]["booking_status"]
+        }
+        Update: {
+          booked_by?: string | null
+          business_id?: string
+          busy_until?: string
+          cancelled_at?: string | null
+          created_at?: string
+          ends_at?: string
+          for_self?: boolean
+          id?: string
+          late_cancel?: boolean
+          notes?: string
+          person_gender?: Database["public"]["Enums"]["gender"]
+          person_name?: string
+          person_phone?: string | null
+          price?: number
+          room_id?: string | null
+          section_id?: string
+          service_id?: string
+          source?: Database["public"]["Enums"]["booking_source"]
+          staff_id?: string
+          starts_at?: string
+          status?: Database["public"]["Enums"]["booking_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_booked_by_fkey"
+            columns: ["booked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_section_id_business_id_fkey"
+            columns: ["section_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "sections"
+            referencedColumns: ["id", "business_id"]
+          },
+          {
+            foreignKeyName: "bookings_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      businesses: {
+        Row: {
+          address: string
+          cancel_free_hours: number
+          category_slug: string
+          city_id: string
+          closes_for_prayer: boolean
+          cr_number: string
+          created_at: string
+          description: string
+          district: string
+          hide_staff_photos: boolean
+          id: string
+          jumuah_minutes: number
+          lat: number | null
+          lng: number | null
+          max_days_ahead: number
+          min_notice_min: number
+          name_ar: string
+          name_en: string
+          owner_id: string
+          phone: string | null
+          prayer_minutes: number
+          serves: Database["public"]["Enums"]["serves"]
+          slot_interval_min: number
+          status: Database["public"]["Enums"]["business_status"]
+        }
+        Insert: {
+          address?: string
+          cancel_free_hours?: number
+          category_slug: string
+          city_id: string
+          closes_for_prayer?: boolean
+          cr_number: string
+          created_at?: string
+          description?: string
+          district?: string
+          hide_staff_photos?: boolean
+          id?: string
+          jumuah_minutes?: number
+          lat?: number | null
+          lng?: number | null
+          max_days_ahead?: number
+          min_notice_min?: number
+          name_ar: string
+          name_en?: string
+          owner_id: string
+          phone?: string | null
+          prayer_minutes?: number
+          serves: Database["public"]["Enums"]["serves"]
+          slot_interval_min?: number
+          status?: Database["public"]["Enums"]["business_status"]
+        }
+        Update: {
+          address?: string
+          cancel_free_hours?: number
+          category_slug?: string
+          city_id?: string
+          closes_for_prayer?: boolean
+          cr_number?: string
+          created_at?: string
+          description?: string
+          district?: string
+          hide_staff_photos?: boolean
+          id?: string
+          jumuah_minutes?: number
+          lat?: number | null
+          lng?: number | null
+          max_days_ahead?: number
+          min_notice_min?: number
+          name_ar?: string
+          name_en?: string
+          owner_id?: string
+          phone?: string | null
+          prayer_minutes?: number
+          serves?: Database["public"]["Enums"]["serves"]
+          slot_interval_min?: number
+          status?: Database["public"]["Enums"]["business_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "businesses_category_slug_fkey"
+            columns: ["category_slug"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "businesses_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_periods: {
+        Row: {
+          ends_on: string
+          id: string
+          kind: Database["public"]["Enums"]["period_kind"]
+          starts_on: string
+        }
+        Insert: {
+          ends_on: string
+          id?: string
+          kind: Database["public"]["Enums"]["period_kind"]
+          starts_on: string
+        }
+        Update: {
+          ends_on?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["period_kind"]
+          starts_on?: string
+        }
+        Relationships: []
+      }
+      categories: {
+        Row: {
+          name_ar: string
+          name_en: string
+          slug: string
+          sort_order: number
+        }
+        Insert: {
+          name_ar: string
+          name_en: string
+          slug: string
+          sort_order?: number
+        }
+        Update: {
+          name_ar?: string
+          name_en?: string
+          slug?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      cities: {
+        Row: {
+          id: string
+          lat: number
+          lng: number
+          name_ar: string
+          name_en: string
+          slug: string
+        }
+        Insert: {
+          id?: string
+          lat: number
+          lng: number
+          name_ar: string
+          name_en: string
+          slug: string
+        }
+        Update: {
+          id?: string
+          lat?: number
+          lng?: number
+          name_ar?: string
+          name_en?: string
+          slug?: string
+        }
+        Relationships: []
+      }
+      prayer_times: {
+        Row: {
+          asr: string
+          city_id: string
+          day: string
+          dhuhr: string
+          fajr: string
+          isha: string
+          maghrib: string
+        }
+        Insert: {
+          asr: string
+          city_id: string
+          day: string
+          dhuhr: string
+          fajr: string
+          isha: string
+          maghrib: string
+        }
+        Update: {
+          asr?: string
+          city_id?: string
+          day?: string
+          dhuhr?: string
+          fajr?: string
+          isha?: string
+          maghrib?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prayer_times_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          consented_at: string | null
+          created_at: string
+          full_name: string
+          gender: Database["public"]["Enums"]["gender"] | null
+          hijri_first: boolean
+          id: string
+          is_admin: boolean
+          locale: string
+          phone: string | null
+        }
+        Insert: {
+          consented_at?: string | null
+          created_at?: string
+          full_name?: string
+          gender?: Database["public"]["Enums"]["gender"] | null
+          hijri_first?: boolean
+          id: string
+          is_admin?: boolean
+          locale?: string
+          phone?: string | null
+        }
+        Update: {
+          consented_at?: string | null
+          created_at?: string
+          full_name?: string
+          gender?: Database["public"]["Enums"]["gender"] | null
+          hijri_first?: boolean
+          id?: string
+          is_admin?: boolean
+          locale?: string
+          phone?: string | null
+        }
+        Relationships: []
+      }
+      rooms: {
+        Row: {
+          active: boolean
+          business_id: string
+          id: string
+          name: string
+          section_id: string
+        }
+        Insert: {
+          active?: boolean
+          business_id: string
+          id?: string
+          name: string
+          section_id: string
+        }
+        Update: {
+          active?: boolean
+          business_id?: string
+          id?: string
+          name?: string
+          section_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rooms_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rooms_section_id_business_id_fkey"
+            columns: ["section_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "sections"
+            referencedColumns: ["id", "business_id"]
+          },
+        ]
+      }
+      sections: {
+        Row: {
+          business_id: string
+          gender: Database["public"]["Enums"]["gender"]
+          id: string
+        }
+        Insert: {
+          business_id: string
+          gender: Database["public"]["Enums"]["gender"]
+          id?: string
+        }
+        Update: {
+          business_id?: string
+          gender?: Database["public"]["Enums"]["gender"]
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sections_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      services: {
+        Row: {
+          active: boolean
+          buffer_min: number
+          business_id: string
+          duration_min: number
+          id: string
+          name_ar: string
+          name_en: string
+          needs_room: boolean
+          price: number
+          same_gender_staff: boolean
+          section_id: string
+          through_prayer: boolean
+        }
+        Insert: {
+          active?: boolean
+          buffer_min?: number
+          business_id: string
+          duration_min: number
+          id?: string
+          name_ar: string
+          name_en?: string
+          needs_room?: boolean
+          price: number
+          same_gender_staff?: boolean
+          section_id: string
+          through_prayer?: boolean
+        }
+        Update: {
+          active?: boolean
+          buffer_min?: number
+          business_id?: string
+          duration_min?: number
+          id?: string
+          name_ar?: string
+          name_en?: string
+          needs_room?: boolean
+          price?: number
+          same_gender_staff?: boolean
+          section_id?: string
+          through_prayer?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "services_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "services_section_id_business_id_fkey"
+            columns: ["section_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "sections"
+            referencedColumns: ["id", "business_id"]
+          },
+        ]
+      }
+      shift_overrides: {
+        Row: {
+          day: string
+          end_time: string
+          id: string
+          staff_id: string
+          start_time: string
+        }
+        Insert: {
+          day: string
+          end_time: string
+          id?: string
+          staff_id: string
+          start_time: string
+        }
+        Update: {
+          day?: string
+          end_time?: string
+          id?: string
+          staff_id?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_overrides_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_overrides_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shifts: {
+        Row: {
+          end_time: string
+          id: string
+          schedule: Database["public"]["Enums"]["schedule_kind"]
+          staff_id: string
+          start_time: string
+          weekday: number
+        }
+        Insert: {
+          end_time: string
+          id?: string
+          schedule?: Database["public"]["Enums"]["schedule_kind"]
+          staff_id: string
+          start_time: string
+          weekday: number
+        }
+        Update: {
+          end_time?: string
+          id?: string
+          schedule?: Database["public"]["Enums"]["schedule_kind"]
+          staff_id?: string
+          start_time?: string
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shifts_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shifts_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff: {
+        Row: {
+          active: boolean
+          business_id: string
+          gender: Database["public"]["Enums"]["gender"]
+          id: string
+          name: string
+          phone: string | null
+          photo_path: string | null
+          profile_id: string | null
+          section_id: string
+          show_photo: boolean
+          title: string
+        }
+        Insert: {
+          active?: boolean
+          business_id: string
+          gender: Database["public"]["Enums"]["gender"]
+          id?: string
+          name: string
+          phone?: string | null
+          photo_path?: string | null
+          profile_id?: string | null
+          section_id: string
+          show_photo?: boolean
+          title?: string
+        }
+        Update: {
+          active?: boolean
+          business_id?: string
+          gender?: Database["public"]["Enums"]["gender"]
+          id?: string
+          name?: string
+          phone?: string | null
+          photo_path?: string | null
+          profile_id?: string | null
+          section_id?: string
+          show_photo?: boolean
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_section_id_business_id_fkey"
+            columns: ["section_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "sections"
+            referencedColumns: ["id", "business_id"]
+          },
+        ]
+      }
+      staff_services: {
+        Row: {
+          service_id: string
+          staff_id: string
+        }
+        Insert: {
+          service_id: string
+          staff_id: string
+        }
+        Update: {
+          service_id?: string
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_services_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_services_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_services_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      time_off: {
+        Row: {
+          business_id: string
+          ends_at: string
+          id: string
+          reason: string
+          staff_id: string | null
+          starts_at: string
+        }
+        Insert: {
+          business_id: string
+          ends_at: string
+          id?: string
+          reason?: string
+          staff_id?: string | null
+          starts_at: string
+        }
+        Update: {
+          business_id?: string
+          ends_at?: string
+          id?: string
+          reason?: string
+          staff_id?: string | null
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "time_off_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_off_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_off_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      staff_public: {
+        Row: {
+          business_id: string | null
+          gender: Database["public"]["Enums"]["gender"] | null
+          id: string | null
+          name: string | null
+          photo_path: string | null
+          section_id: string | null
+          title: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_section_id_business_id_fkey"
+            columns: ["section_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "sections"
+            referencedColumns: ["id", "business_id"]
+          },
+        ]
+      }
+    }
+    Functions: {
+      _booking_end: {
+        Args: { p_service_id: string; p_start: string }
+        Returns: string
+      }
+      _free_room: {
+        Args: { p_busy_until: string; p_section_id: string; p_start: string }
+        Returns: string
+      }
+      _on_grid: {
+        Args: { p_interval_min: number; p_staff_id: string; p_start: string }
+        Returns: boolean
+      }
+      _prayer_data_ok: {
+        Args: { p_business_id: string; p_from: string; p_to: string }
+        Returns: boolean
+      }
+      _prayer_windows: {
+        Args: { p_business_id: string; p_from: string; p_to: string }
+        Returns: {
+          win_end: string
+          win_start: string
+        }[]
+      }
+      _slot_check: {
+        Args: {
+          p_person_gender: Database["public"]["Enums"]["gender"]
+          p_service_id: string
+          p_staff_id: string
+          p_start: string
+        }
+        Returns: string
+      }
+      _staff_shifts: {
+        Args: { p_day: string; p_staff_id: string }
+        Returns: {
+          shift_end: string
+          shift_start: string
+        }[]
+      }
+      admin_set_business_status: {
+        Args: {
+          p_business_id: string
+          p_status: Database["public"]["Enums"]["business_status"]
+        }
+        Returns: undefined
+      }
+      available_slots: {
+        Args: {
+          p_day: string
+          p_person_gender: Database["public"]["Enums"]["gender"]
+          p_service_id: string
+          p_staff_id?: string
+        }
+        Returns: {
+          slot_end: string
+          slot_start: string
+          staff_ids: string[]
+        }[]
+      }
+      business_bookings: {
+        Args: { p_business_id: string; p_from: string; p_to: string }
+        Returns: {
+          ends_at: string
+          id: string
+          notes: string
+          person_first_name: string
+          person_gender: Database["public"]["Enums"]["gender"]
+          person_name: string
+          person_phone: string
+          room_id: string
+          service_id: string
+          source: Database["public"]["Enums"]["booking_source"]
+          staff_id: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+        }[]
+      }
+      create_booking: {
+        Args: {
+          p_notes?: string
+          p_person_gender?: Database["public"]["Enums"]["gender"]
+          p_person_name?: string
+          p_person_phone?: string
+          p_service_id: string
+          p_staff_id?: string
+          p_start: string
+        }
+        Returns: string
+      }
+      create_walk_in: {
+        Args: {
+          p_person_name?: string
+          p_service_id: string
+          p_staff_id: string
+          p_start?: string
+        }
+        Returns: string
+      }
+      is_admin: { Args: never; Returns: boolean }
+      is_business_owner: { Args: { p_business_id: string }; Returns: boolean }
+      is_business_staff: { Args: { p_business_id: string }; Returns: boolean }
+      is_business_visible: { Args: { p_business_id: string }; Returns: boolean }
+      link_staff_account: { Args: never; Returns: number }
+      my_bookings: {
+        Args: { p_limit?: number; p_offset?: number; p_upcoming?: boolean }
+        Returns: {
+          business_id: string
+          business_name_ar: string
+          business_name_en: string
+          business_phone: string
+          cancel_free_hours: number
+          district: string
+          ends_at: string
+          for_self: boolean
+          id: string
+          late_cancel: boolean
+          notes: string
+          person_name: string
+          price: number
+          service_name_ar: string
+          service_name_en: string
+          staff_name: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+        }[]
+      }
+      normalize_phone: { Args: { p: string }; Returns: string }
+      search_businesses: {
+        Args: {
+          p_category?: string
+          p_city_id?: string
+          p_day?: string
+          p_female_staff?: boolean
+          p_limit?: number
+          p_max_price?: number
+          p_offset?: number
+          p_person_gender?: Database["public"]["Enums"]["gender"]
+        }
+        Returns: {
+          business_id: string
+          category_slug: string
+          city_id: string
+          district: string
+          has_female_staff: boolean
+          min_price: number
+          name_ar: string
+          name_en: string
+          serves: Database["public"]["Enums"]["serves"]
+        }[]
+      }
+      set_booking_status: {
+        Args: {
+          p_booking_id: string
+          p_status: Database["public"]["Enums"]["booking_status"]
+        }
+        Returns: undefined
+      }
+      slots_on_date: {
+        Args: {
+          p_date: string
+          p_person_gender: Database["public"]["Enums"]["gender"]
+          p_service_id: string
+          p_staff_id?: string
+        }
+        Returns: {
+          slot_end: string
+          slot_start: string
+          staff_ids: string[]
+        }[]
+      }
+      staff_business_id: { Args: { p_staff_id: string }; Returns: string }
+    }
+    Enums: {
+      booking_source: "app" | "walk_in"
+      booking_status:
+        | "pending_payment"
+        | "confirmed"
+        | "completed"
+        | "no_show"
+        | "cancelled_by_customer"
+        | "cancelled_by_business"
+      business_status: "pending" | "approved" | "rejected" | "suspended"
+      gender: "male" | "female"
+      period_kind: "ramadan" | "eid_fitr" | "eid_adha"
+      schedule_kind: "regular" | "ramadan"
+      serves: "men" | "women" | "both"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {
+      booking_source: ["app", "walk_in"],
+      booking_status: [
+        "pending_payment",
+        "confirmed",
+        "completed",
+        "no_show",
+        "cancelled_by_customer",
+        "cancelled_by_business",
+      ],
+      business_status: ["pending", "approved", "rejected", "suspended"],
+      gender: ["male", "female"],
+      period_kind: ["ramadan", "eid_fitr", "eid_adha"],
+      schedule_kind: ["regular", "ramadan"],
+      serves: ["men", "women", "both"],
+    },
+  },
+} as const

@@ -1,0 +1,109 @@
+import {
+  authError, toBusinessDetail, toBusinessSummary, toMyBooking, toProfile, toProfileRow, toSlot,
+} from './mappers';
+
+const BIZ = '00000000-0000-4000-8000-b00000000001';
+const SEC = '00000000-0000-4000-8000-a00000000001';
+const SVC = '00000000-0000-4000-8000-d00000000001';
+const STF = '00000000-0000-4000-8000-e00000000001';
+
+describe('toBusinessSummary', () => {
+  test('maps a search_businesses row, numeric string to number', () => {
+    expect(toBusinessSummary({
+      business_id: BIZ, name_ar: 'ص', name_en: 'S', category_slug: 'barber', city_id: 'c1', district: 'د',
+      serves: 'men', min_price: '30.00', has_female_staff: false,
+    })).toEqual({
+      id: BIZ, nameAr: 'ص', nameEn: 'S', categorySlug: 'barber', cityId: 'c1', district: 'د',
+      serves: 'men', minPrice: 30, hasFemaleStaff: false,
+    });
+  });
+  test('keeps a null min_price as null', () => {
+    expect(toBusinessSummary({
+      business_id: BIZ, name_ar: 'ص', name_en: '', category_slug: 'spa', city_id: 'c1', district: '',
+      serves: 'both', min_price: null, has_female_staff: true,
+    }).minPrice).toBeNull();
+  });
+});
+
+describe('toBusinessDetail', () => {
+  const parts = {
+    business: {
+      id: BIZ, name_ar: 'ص', name_en: 'S', category_slug: 'barber', city_id: 'c1', district: 'د', serves: 'men' as const,
+      description: 'وصف', address: 'عنوان', phone: '+966551110001', lat: 26.3, lng: 43.9,
+      closes_for_prayer: true, prayer_minutes: 30, max_days_ahead: 60, cancel_free_hours: 2,
+    },
+    sections: [{ id: SEC, gender: 'male' as const }],
+    services: [{ id: SVC, section_id: SEC, name_ar: 'قص', name_en: 'Cut', duration_min: 30, price: '45.50', same_gender_staff: false }],
+    staff: [{ id: STF, section_id: SEC, name: 'خالد', title: 'حلاق', gender: 'male' as const, photo_path: null }],
+    staffServices: [{ staff_id: STF, service_id: SVC }],
+    shifts: [
+      { staff_id: STF, weekday: 0, start_time: '09:00:00', end_time: '23:00:00', schedule: 'regular' as const },
+      { staff_id: 'other', weekday: 0, start_time: '09:00:00', end_time: '23:00:00', schedule: 'regular' as const },
+    ],
+  };
+  test('maps all parts, takes service gender from its section, dedupes shifts', () => {
+    expect(toBusinessDetail(parts)).toEqual({
+      id: BIZ, nameAr: 'ص', nameEn: 'S', categorySlug: 'barber', cityId: 'c1', district: 'د', serves: 'men',
+      minPrice: 45.5, hasFemaleStaff: false, description: 'وصف', address: 'عنوان', phone: '+966551110001',
+      lat: 26.3, lng: 43.9, closesForPrayer: true, prayerMinutes: 30, maxDaysAhead: 60, cancelFreeHours: 2,
+      services: [{ id: SVC, sectionId: SEC, gender: 'male', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, price: 45.5, sameGenderStaff: false }],
+      staff: [{ id: STF, sectionId: SEC, name: 'خالد', title: 'حلاق', gender: 'male', photoPath: null, serviceIds: [SVC] }],
+      shifts: [{ weekday: 0, start: '09:00', end: '23:00', schedule: 'regular' }],
+    });
+  });
+  test('no services gives null minPrice', () => {
+    expect(toBusinessDetail({ ...parts, services: [], staffServices: [] }).minPrice).toBeNull();
+  });
+});
+
+test('toSlot', () => {
+  expect(toSlot({ slot_start: '2026-11-22T09:00:00+00:00', slot_end: '2026-11-22T09:30:00+00:00', staff_ids: [STF] }))
+    .toEqual({ start: '2026-11-22T09:00:00.000Z', end: '2026-11-22T09:30:00.000Z', staffIds: [STF] });
+});
+
+test('toMyBooking', () => {
+  expect(toMyBooking({
+    id: 'k1', business_id: BIZ, business_name_ar: 'ص', business_name_en: 'S', business_phone: null, district: 'د',
+    cancel_free_hours: 2, service_name_ar: 'قص', service_name_en: 'Cut', staff_name: 'خالد',
+    starts_at: '2026-11-22T09:00:00+00:00', ends_at: '2026-11-22T09:30:00+00:00', price: '45.00',
+    status: 'confirmed', for_self: true, person_name: 'سارة', late_cancel: false, notes: '',
+  })).toEqual({
+    id: 'k1', businessId: BIZ, businessNameAr: 'ص', businessNameEn: 'S', businessPhone: null, district: 'د',
+    cancelFreeHours: 2, serviceNameAr: 'قص', serviceNameEn: 'Cut', staffName: 'خالد',
+    start: '2026-11-22T09:00:00.000Z', end: '2026-11-22T09:30:00.000Z', price: 45, status: 'confirmed',
+    forSelf: true, personName: 'سارة', lateCancel: false, notes: '',
+  });
+});
+
+describe('profile mappers', () => {
+  test('toProfile', () => {
+    expect(toProfile({
+      id: 'u1', full_name: 'سارة', phone: '+966500000101', gender: 'female', locale: 'en', hijri_first: false,
+      consented_at: '2026-11-21T10:00:00+00:00',
+    })).toEqual({
+      id: 'u1', fullName: 'سارة', phone: '+966500000101', gender: 'female', locale: 'en', hijriFirst: false,
+      consentedAt: '2026-11-21T10:00:00.000Z',
+    });
+  });
+  test('toProfile falls back to ar for an unknown locale and keeps nulls', () => {
+    expect(toProfile({ id: 'u1', full_name: '', phone: null, gender: null, locale: 'xx', hijri_first: true, consented_at: null }))
+      .toMatchObject({ locale: 'ar', phone: null, gender: null, consentedAt: null });
+  });
+  test('toProfileRow maps only the given fields and never phone', () => {
+    expect(toProfileRow({ fullName: 'A', gender: 'male', locale: 'ar', hijriFirst: true, consentedAt: '2026-11-21T10:00:00.000Z' }))
+      .toEqual({ full_name: 'A', gender: 'male', locale: 'ar', hijri_first: true, consented_at: '2026-11-21T10:00:00.000Z' });
+    expect(toProfileRow({ gender: 'female' })).toEqual({ gender: 'female' });
+  });
+});
+
+describe('authError', () => {
+  test('429 is rate_limited', () => expect(authError({ status: 429 }).code).toBe('rate_limited'));
+  test('expired or invalid code is bad_code', () => {
+    expect(authError({ message: 'Token has expired or is invalid' }).code).toBe('bad_code');
+    expect(authError({ code: 'otp_expired' }).code).toBe('bad_code');
+  });
+  test('a failed fetch is network, anything else unknown', () => {
+    expect(authError(new TypeError('Network request failed')).code).toBe('network');
+    expect(authError({ message: 'boom' }).code).toBe('unknown');
+  });
+});

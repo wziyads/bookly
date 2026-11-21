@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 
 import { AuthGate } from '@/features/auth/AuthGate';
 import { initI18n } from '@/i18n';
+import '@/data/supabase/register';
 import { AppProviders } from '@/state/AppProviders';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});

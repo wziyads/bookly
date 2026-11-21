@@ -1,0 +1,180 @@
+import { AppError, toAppError } from '@/lib/errors';
+
+import type { Backend } from '../backend';
+import type { Profile, Session } from '../types';
+import { createSupabaseClient } from './client';
+import {
+  authError, toBusinessDetail, toBusinessSummary, toMyBooking, toProfile, toProfileRow, toSlot,
+  type BusinessParts, type MyBookingRow, type ProfileRow, type SearchRow,
+} from './mappers';
+
+const PROFILE_COLS = 'id, full_name, phone, gender, locale, hijri_first, consented_at';
+const BUSINESS_COLS = 'id, name_ar, name_en, category_slug, city_id, district, serves, description, address, phone, lat, lng, closes_for_prayer, prayer_minutes, max_days_ahead, cancel_free_hours';
+const isDay = (d: unknown): d is string =>
+  typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+
+interface Reply<T> { data: T | null; error: { message?: string } | null; status?: number }
+
+/** Unwraps a PostgREST reply; any failure becomes an AppError (401 means no session). */
+function ok<T>(r: Reply<T>): T {
+  if (r.error) {
+    if (r.status === 401) throw new AppError('auth_required');
+    throw toAppError(r.error);
+  }
+  return r.data as T;
+}
+
+/** Runs a Backend method body so that only AppError ever escapes. */
+async function guard<T>(fn: () => Promise<T>, map: (e: unknown) => AppError = toAppError): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw map(e);
+  }
+}
+
+const toSession = (u: { id: string; phone?: string | null }): Session => ({
+  userId: u.id,
+  phone: u.phone ? (u.phone.startsWith('+') ? u.phone : `+${u.phone}`) : '',
+});
+
+export function createSupabaseBackend(url: string, key: string): Backend {
+  const db = createSupabaseClient(url, key);
+
+  const userId = async (): Promise<string> => {
+    const { data, error } = await db.auth.getSession();
+    if (error) throw toAppError(error);
+    if (!data.session) throw new AppError('auth_required');
+    return data.session.user.id;
+  };
+
+  const api: Backend = {
+    mode: 'live',
+
+    getSession: () => guard(async () => {
+      const { data, error } = await db.auth.getSession();
+      if (error) throw toAppError(error);
+      return data.session ? toSession(data.session.user) : null;
+    }),
+
+    onAuthChange(cb) {
+      let last: string | null | undefined;
+      const { data } = db.auth.onAuthStateChange((event, session) => {
+        if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT') return;
+        const id = session?.user.id ?? null;
+        if (id === last) return;
+        last = id;
+        try { cb(session ? toSession(session.user) : null); } catch { /* a listener must not break auth */ }
+      });
+      return () => data.subscription.unsubscribe();
+    },
+
+    requestCode: (phone) => guard(async () => {
+      const { error } = await db.auth.signInWithOtp({ phone });
+      if (error) throw error;
+    }, authError),
+
+    verifyCode: (phone, code) => guard(async () => {
+      const { data, error } = await db.auth.verifyOtp({ phone, token: code, type: 'sms' });
+      if (error) throw error;
+      if (!data.user) throw new AppError('unknown');
+      return toSession(data.user);
+    }, authError),
+
+    signOut: () => guard(async () => {
+      const { error } = await db.auth.signOut();
+      if (error) throw error;
+    }),
+
+    getProfile: () => guard(async (): Promise<Profile> => {
+      const id = await userId();
+      const row = ok(await db.from('profiles').select(PROFILE_COLS).eq('id', id).maybeSingle());
+      if (!row) throw new AppError('not_found');
+      return toProfile(row as ProfileRow);
+    }),
+
+    updateProfile: (patch) => guard(async (): Promise<Profile> => {
+      const id = await userId();
+      const values = toProfileRow(patch);
+      if (Object.keys(values).length === 0) return api.getProfile();
+      const row = ok(await db.from('profiles').update(values).eq('id', id).select(PROFILE_COLS).maybeSingle());
+      if (!row) throw new AppError('unknown');
+      return toProfile(row as ProfileRow);
+    }),
+
+    listCities: () => guard(async () => {
+      const rows = ok(await db.from('cities').select('id, slug, name_ar, name_en').order('name_en'));
+      return rows.map((r) => ({ id: r.id, slug: r.slug, nameAr: r.name_ar, nameEn: r.name_en }));
+    }),
+
+    listCategories: () => guard(async () => {
+      const rows = ok(await db.from('categories').select('slug, name_ar, name_en').order('sort_order'));
+      return rows.map((r) => ({ slug: r.slug, nameAr: r.name_ar, nameEn: r.name_en }));
+    }),
+
+    searchBusinesses: (f) => guard(async () => {
+      if (f.day !== undefined && !isDay(f.day)) throw new AppError('invalid');
+      const rows = ok(await db.rpc('search_businesses', {
+        p_category: f.category, p_city_id: f.cityId, p_person_gender: f.gender, p_female_staff: f.femaleStaff,
+        p_max_price: f.maxPrice, p_day: f.day, p_limit: f.limit, p_offset: f.offset,
+      }));
+      return (rows as SearchRow[]).map(toBusinessSummary);
+    }),
+
+    getBusiness: (id) => guard(async () => {
+      const [business, sections, services, staff, staffServices] = await Promise.all([
+        db.from('businesses').select(BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
+        db.from('sections').select('id, gender').eq('business_id', id),
+        db.from('services').select('id, section_id, name_ar, name_en, duration_min, price, same_gender_staff')
+          .eq('business_id', id).eq('active', true).order('price'),
+        db.from('staff_public').select('id, section_id, name, title, gender, photo_path').eq('business_id', id),
+        db.from('staff_services').select('staff_id, service_id, services!inner(business_id)').eq('services.business_id', id),
+      ]);
+      const biz = ok(business);
+      if (!biz) throw new AppError('not_found');
+      const staffRows = ok(staff) as unknown as BusinessParts['staff'];
+      const shifts = staffRows.length === 0 ? [] : ok(await db.from('shifts')
+        .select('staff_id, weekday, start_time, end_time, schedule').in('staff_id', staffRows.map((s) => s.id)));
+      return toBusinessDetail({
+        business: biz as BusinessParts['business'],
+        sections: ok(sections),
+        services: ok(services),
+        staff: staffRows,
+        staffServices: ok(staffServices).map((r) => ({ staff_id: r.staff_id, service_id: r.service_id })),
+        shifts,
+      });
+    }),
+
+    slotsOnDate: (q) => guard(async () => {
+      if (!isDay(q.day)) throw new AppError('invalid');
+      const rows = ok(await db.rpc('slots_on_date', {
+        p_service_id: q.serviceId, p_date: q.day, p_person_gender: q.gender, p_staff_id: q.staffId,
+      }));
+      return rows.map(toSlot);
+    }),
+
+    createBooking: (input) => guard(async () => {
+      const id = ok(await db.rpc('create_booking', {
+        p_service_id: input.serviceId,
+        p_start: input.start,
+        p_staff_id: input.staffId,
+        p_person_name: input.guest?.name, // omitted for a self booking: the database default (null) uses the profile
+        p_person_phone: input.guest?.phone,
+        p_person_gender: input.guest?.gender,
+        p_notes: input.notes ?? '',
+      }));
+      if (typeof id !== 'string') throw new AppError('unknown');
+      return id;
+    }),
+
+    myBookings: (upcoming) => guard(async () => {
+      const rows = ok(await db.rpc('my_bookings', { p_upcoming: upcoming }));
+      return (rows as MyBookingRow[]).map(toMyBooking);
+    }),
+
+    cancelBooking: (id) => guard(async () => {
+      ok(await db.rpc('set_booking_status', { p_booking_id: id, p_status: 'cancelled_by_customer' }));
+    }),
+  };
+  return api;
+}
