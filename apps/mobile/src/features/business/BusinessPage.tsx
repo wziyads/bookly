@@ -8,8 +8,8 @@ import { localName } from '@/lib/names';
 import { mapsUrl } from '@/lib/maps';
 import { ServesBadge } from '@/features/discovery/ServesBadge';
 import { useBrowse } from '@/state/browse';
-import { useBusiness, useCategories } from '@/state/queries';
-import { space } from '@/theme/tokens';
+import { useBusiness, useCategories, useCities } from '@/state/queries';
+import { space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { HoursTable } from './HoursTable';
@@ -19,7 +19,7 @@ import { StaffList } from './StaffList';
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={{ gap: space.md }}>
-      <Txt variant="heading">{title}</Txt>
+      <Txt variant="heading" heading>{title}</Txt>
       {children}
     </View>
   );
@@ -30,16 +30,22 @@ const sectionsOf = (serves: BusinessDetail['serves']): Gender[] =>
 
 function Details({ business }: { business: BusinessDetail }) {
   const lang = currentLang();
-  const { gender } = useBrowse();
-  const [picked, setPicked] = useState<Gender | null>(null);
+  const { colors } = useTheme();
+  const { gender, setGender } = useBrowse();
+  const [linkFailed, setLinkFailed] = useState(false);
   const category = useCategories().data?.find((c) => c.slug === business.categorySlug);
+  const city = useCities().data?.find((c) => c.id === business.cityId);
   const name = localName(business.nameAr, business.nameEn, lang);
 
   const genders = sectionsOf(business.serves);
-  const section = [picked, gender].find((g): g is Gender => g !== null && genders.includes(g)) ?? genders[0];
+  // A business serving both asks for a section; the choice is the saved browse gender.
+  const section: Gender | null = genders.length === 1 ? genders[0] : gender !== null && genders.includes(gender) ? gender : null;
   const services = business.services.filter((s) => s.gender === section);
-  const sectionIds = new Set(services.map((s) => s.sectionId));
-  const staff = business.staff.filter((p) => sectionIds.has(p.sectionId));
+  const staff = business.staff.filter((p) => p.gender === section);
+  const open = (url: string) => {
+    setLinkFailed(false);
+    Linking.openURL(url).catch(() => setLinkFailed(true));
+  };
 
   const book = (serviceId: string) =>
     // The booking route arrives with the next task, which removes this cast.
@@ -47,13 +53,15 @@ function Details({ business }: { business: BusinessDetail }) {
 
   return (
     <Screen scroll>
-      <Button label={t('business.back')} variant="secondary" onPress={() => router.back()} />
+      <Button label={t('business.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <View style={{ gap: space.sm }}>
-        <Txt variant="title">{name}</Txt>
+        <Txt variant="title" heading>{name}</Txt>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {category ? <Txt muted>{localName(category.nameAr, category.nameEn, lang)}</Txt> : null}
           {category && business.district ? <Txt muted>{t('card.separator')}</Txt> : null}
           {business.district ? <Txt muted>{business.district}</Txt> : null}
+          {business.district && city ? <Txt muted>{t('card.separator')}</Txt> : null}
+          {city ? <Txt muted>{localName(city.nameAr, city.nameEn, lang)}</Txt> : null}
         </View>
         <ServesBadge serves={business.serves} />
       </View>
@@ -61,18 +69,21 @@ function Details({ business }: { business: BusinessDetail }) {
 
       <Section title={t('business.services')}>
         {genders.length > 1 ? (
-          <Segmented<Gender>
+          <Segmented<Gender | ''>
+            label={t('business.section')}
             options={[{ value: 'male', label: t('gender.men') }, { value: 'female', label: t('gender.women') }]}
-            value={section}
-            onChange={setPicked}
+            value={section ?? ''}
+            onChange={(g) => g !== '' && setGender(g)}
           />
         ) : null}
-        <ServiceList services={services} onBook={book} />
+        {section === null ? <Txt muted>{t('business.pickSection')}</Txt> : <ServiceList services={services} onBook={book} />}
       </Section>
 
-      <Section title={t('business.staff')}>
-        <StaffList staff={staff} />
-      </Section>
+      {section === null ? null : (
+        <Section title={t('business.staff')}>
+          <StaffList staff={staff} />
+        </Section>
+      )}
 
       <Section title={t('business.hours')}>
         <HoursTable business={business} />
@@ -84,12 +95,13 @@ function Details({ business }: { business: BusinessDetail }) {
           <Button
             label={t('business.openMaps')}
             variant="secondary"
-            onPress={() => Linking.openURL(mapsUrl(business.lat as number, business.lng as number, name)).catch(() => {})}
+            onPress={() => open(mapsUrl(business.lat as number, business.lng as number, name))}
           />
         ) : null}
         {business.phone ? (
-          <Button label={t('business.call')} onPress={() => Linking.openURL(`tel:${business.phone}`).catch(() => {})} />
+          <Button label={t('business.call')} onPress={() => open(`tel:${business.phone}`)} />
         ) : null}
+        {linkFailed ? <Txt color={colors.danger}>{t('business.linkFailed')}</Txt> : null}
       </Section>
     </Screen>
   );

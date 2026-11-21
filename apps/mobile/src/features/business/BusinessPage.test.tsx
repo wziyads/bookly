@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
@@ -70,7 +71,7 @@ test('header content: name, category, district, serves in words, description, ad
   expect(screen.getByText('طريق الأمير سلطان، بريدة')).toBeTruthy();
 });
 
-test('service row: duration, price with VAT label, same-gender note, and no other contact numbers', async () => {
+test('service row: duration, price with VAT label and same-gender note', async () => {
   setMockParams({ id: ids.spa });
   await renderWithProviders(<BusinessPage />);
   await fireEvent.press(await screen.findByRole('radio', { name: ar.gender.women }));
@@ -213,4 +214,84 @@ test('other failures show a translated error with retry', async () => {
   await fireEvent.press(screen.getByRole('button', { name: ar.common.retry }));
   expect(await screen.findByText('صالون الأناقة للرجال')).toBeTruthy();
   expect(spy).toHaveBeenCalledTimes(2);
+});
+
+const FEMALE = { fullName: 'سارة', gender: 'female' as const, consentedAt: '2026-11-01T00:00:00Z' };
+
+test('header shows the city name after the district', async () => {
+  setMockParams({ id: ids.spa });
+  const backend = backendWith(ids.spa, (b) => ({ ...b, address: 'عنوان بلا اسم المدينة' }));
+  await renderWithProviders(<BusinessPage />, { backend });
+  expect(await screen.findByText('بريدة')).toBeTruthy();
+});
+
+test('a section with staff but no services still lists its staff', async () => {
+  setMockParams({ id: ids.spa });
+  const backend = backendWith(ids.spa, (b) => ({ ...b, services: b.services.filter((s) => s.gender === 'male') }));
+  await renderWithProviders(<BusinessPage />, { backend, signedIn: true, profile: FEMALE });
+  expect(await screen.findByText(ar.business.noServices)).toBeTruthy();
+  expect(screen.getByText(WOMAN)).toBeTruthy();
+  expect(screen.queryByText(MAN)).toBeNull();
+});
+
+test('serving both with no browse gender asks for a section, shows nothing, and picking saves the choice', async () => {
+  setMockParams({ id: ids.spa });
+  await renderWithProviders(<BusinessPage />);
+  expect(await screen.findByText(ar.business.pickSection)).toBeTruthy();
+  expect(screen.getAllByRole('radio').every((r) => r.props.accessibilityState?.selected !== true)).toBe(true);
+  expect(screen.queryByText(MEN_SERVICE)).toBeNull();
+  expect(screen.queryByText(WOMEN_SERVICE)).toBeNull();
+  expect(screen.queryByText(MAN)).toBeNull();
+  expect(screen.queryByText(WOMAN)).toBeNull();
+  expect(screen.getByLabelText(ar.business.section)).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('radio', { name: ar.gender.women }));
+  expect(screen.getByText(WOMEN_SERVICE)).toBeTruthy();
+  expect(screen.queryByText(MEN_SERVICE)).toBeNull();
+  expect(screen.queryByText(ar.business.pickSection)).toBeNull();
+  const saved = JSON.parse((await AsyncStorage.getItem('browse')) ?? '{}');
+  expect(saved.gender).toBe('female');
+});
+
+test('Back goes back when it can, otherwise to Home', async () => {
+  setMockParams({ id: ids.barber });
+  await renderWithProviders(<BusinessPage />);
+  await fireEvent.press(await screen.findByRole('button', { name: ar.business.back }));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  mockRouter.canGoBack.mockReturnValue(false);
+  await fireEvent.press(screen.getByRole('button', { name: ar.business.back }));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  expect(mockRouter.replace).toHaveBeenCalledWith('/');
+});
+
+test('a link that cannot be opened shows a translated message', async () => {
+  setMockParams({ id: ids.barber });
+  jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no app'));
+  await renderWithProviders(<BusinessPage />);
+  expect(screen.queryByText(ar.business.linkFailed)).toBeNull();
+  await fireEvent.press(await screen.findByRole('button', { name: ar.business.call }));
+  expect(await screen.findByText(ar.business.linkFailed)).toBeTruthy();
+});
+
+test('only the business phone is shown as a number: no tel-style text on screen', async () => {
+  setMockParams({ id: ids.spa });
+  await renderWithProviders(<BusinessPage />);
+  await screen.findByText('سبا الواحة');
+  expect(screen.queryByText(/\+?966|05\d{8}/)).toBeNull();
+});
+
+test('names and section titles are headings', async () => {
+  setMockParams({ id: ids.barber });
+  await renderWithProviders(<BusinessPage />);
+  expect(await screen.findByRole('header', { name: 'صالون الأناقة للرجال' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: ar.business.hours })).toBeTruthy();
+});
+
+test('a range ending exactly at midnight is marked as past midnight', async () => {
+  setMockParams({ id: ids.barber });
+  const backend = backendWith(ids.barber, (b) => ({ ...b, shifts: everyDay('18:00', '00:00') }));
+  await renderWithProviders(<BusinessPage />, { backend });
+  const row = await screen.findByTestId('hours-row-2');
+  expect(within(row).getByText('٦:٠٠ م – ١٢:٠٠ ص')).toBeTruthy();
+  expect(within(row).getByText(ar.business.pastMidnight)).toBeTruthy();
 });

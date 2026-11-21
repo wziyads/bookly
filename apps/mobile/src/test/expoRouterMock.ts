@@ -2,7 +2,7 @@
 import { cloneElement, createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { Pressable, Text } from 'react-native';
 
-export const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+export const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 
 let params: Record<string, string> = {};
 export const setMockParams = (p: Record<string, string>) => { params = p; };
@@ -10,6 +10,8 @@ export const resetRouterMock = () => {
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
   mockRouter.back.mockReset();
+  mockRouter.canGoBack.mockReset();
+  mockRouter.canGoBack.mockReturnValue(true);
   params = {};
 };
 

@@ -35,12 +35,12 @@ export function Screen({ children, scroll = false }: { children: ReactNode; scro
   );
 }
 
-type TxtProps = TextProps & { variant?: TypeName; muted?: boolean; color?: string };
+type TxtProps = TextProps & { variant?: TypeName; muted?: boolean; color?: string; heading?: boolean };
 
-export function Txt({ variant = 'body', muted, color, style, ...rest }: TxtProps) {
+export function Txt({ variant = 'body', muted, color, heading, style, ...rest }: TxtProps) {
   const { colors } = useTheme();
   const base: TextStyle = { ...type[variant], color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto' };
-  return <Text {...rest} style={[base, style]} />;
+  return <Text {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]} />;
 }
 
 export function Button({
@@ -181,15 +181,18 @@ export function Segmented<T extends string | number>({
   options,
   value,
   onChange,
+  label,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  label?: string;
 }) {
   const { colors } = useTheme();
   return (
     <View
       accessibilityRole="radiogroup"
+      accessibilityLabel={label}
       style={{
         flexDirection: 'row',
         borderRadius: radius.md,

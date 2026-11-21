@@ -48,4 +48,3 @@ export function StaffList({ staff }: { staff: PublicStaff[] }) {
     </View>
   );
 }
-
