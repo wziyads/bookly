@@ -1,0 +1,91 @@
+import { useRouter, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { currentLang, t } from '@/i18n';
+import { formatSar } from '@/lib/money';
+import { localName } from '@/lib/names';
+import { useBizRooms, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
+import { minTouch, radius, space, useTheme } from '@/theme/tokens';
+import { Button, Loading, Screen, Txt } from '@/theme/ui';
+
+import { useBiz } from '../BizGate';
+import { Badge } from '../calendar/BizStatusBadge';
+import { StatusBanner } from '../StatusBanner';
+import { sectionLabel } from './SectionPicker';
+
+function Section({ title, onAdd, children }: { title: string; onAdd: () => void; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Txt variant="heading">{title}</Txt>
+        <Button label={t('bizEd.add')} variant="secondary" onPress={onAdd} />
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function Row({ title, detail, inactive, onPress }: { title: string; detail?: string; inactive: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={{ minHeight: minTouch, padding: space.md, gap: space.xs, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+      <Txt>{title}</Txt>
+      {detail ? <Txt variant="small" muted>{detail}</Txt> : null}
+      {inactive ? <Badge icon="eye-off" label={t('bizEd.inactive')} color={colors.muted} /> : null}
+    </Pressable>
+  );
+}
+
+/** The owner's list of what the business offers: services, team and rooms, each opening its editor. */
+export function Manage() {
+  const router = useRouter();
+  const lang = currentLang();
+  const { business } = useBiz();
+  const settings = useBizSettings(business.id);
+  const services = useBizServices(business.id);
+  const staff = useBizStaff(business.id);
+  const rooms = useBizRooms(business.id);
+  if (settings.isPending || services.isPending || staff.isPending || rooms.isPending) return <Loading />;
+  const both = (settings.data?.sections.length ?? 0) > 1;
+  const sectionOf = (id: string) => {
+    const s = settings.data?.sections.find((x) => x.id === id);
+    return both && s ? sectionLabel(s.gender) : undefined;
+  };
+  const showRooms = settings.data?.categorySlug === 'spa' || both || (rooms.data?.length ?? 0) > 0 || (services.data ?? []).some((s) => s.needsRoom);
+  const go = (pathname: '/biz/service/[id]' | '/biz/staff/[id]' | '/biz/room/[id]', id: string) => router.push({ pathname, params: { id } } as Href);
+
+  return (
+    <Screen scroll>
+      <Txt variant="title" heading>{t('biz.tabs.manage')}</Txt>
+      <StatusBanner status={business.status} />
+      <Section title={t('bizEd.services')} onAdd={() => go('/biz/service/[id]', 'new')}>
+        {(services.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
+        {(services.data ?? []).map((s) => (
+          <Row key={s.id} title={localName(s.nameAr, s.nameEn, lang)} inactive={!s.active}
+            detail={[formatSar(s.price, lang), sectionOf(s.sectionId)].filter(Boolean).join(' · ')}
+            onPress={() => go('/biz/service/[id]', s.id)} />
+        ))}
+      </Section>
+      <Section title={t('bizEd.staff')} onAdd={() => go('/biz/staff/[id]', 'new')}>
+        {(staff.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
+        {(staff.data ?? []).map((m) => (
+          <Row key={m.id} title={m.name} inactive={!m.active} detail={[m.title, sectionOf(m.sectionId)].filter(Boolean).join(' · ')}
+            onPress={() => go('/biz/staff/[id]', m.id)} />
+        ))}
+      </Section>
+      {showRooms ? (
+        <Section title={t('bizEd.rooms')} onAdd={() => go('/biz/room/[id]', 'new')}>
+          {(rooms.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
+          {(rooms.data ?? []).map((r) => (
+            <Row key={r.id} title={r.name} inactive={!r.active} detail={sectionOf(r.sectionId)} onPress={() => go('/biz/room/[id]', r.id)} />
+          ))}
+        </Section>
+      ) : null}
+    </Screen>
+  );
+}

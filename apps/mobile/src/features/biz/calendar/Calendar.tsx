@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -35,7 +35,10 @@ export function Calendar() {
   const [view, setView] = useState<'day' | 'week'>('day');
   const [day, setDay] = useState(today);
   const [filter, setFilter] = useState<string | null>(null);
-  const [attention, setAttention] = useState(false);
+  // Editors link here with ?attention=1 after a change leaves bookings uncovered; a tap on the chip takes over.
+  const params = useLocalSearchParams<{ attention?: string }>();
+  const [attentionChoice, setAttention] = useState<boolean | null>(null);
+  const attention = attentionChoice ?? params.attention === '1';
 
   const staffId = isOwner ? filter : business.staffId;
   const range = attention ? daysRange(today, ATTENTION_DAYS) : daysRange(day, view === 'day' ? 1 : 7);

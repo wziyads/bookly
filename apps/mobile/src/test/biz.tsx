@@ -46,3 +46,10 @@ export async function renderAsStaff(ui: ReactElement, opts: Omit<RenderOptions, 
   const r = await renderWithProviders(ui, { ...opts, backend });
   return { ...r, businessId, staffId: staff.id as string, staffName: staff.name as string };
 }
+
+/** The sample business, ready to render later: read ids from the backend first, then render. */
+export async function businessSetup(input: Partial<NewBusiness> = {}) {
+  const { backend, businessId } = await demoOwner(input);
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  return { backend, businessId, render: (ui: ReactElement) => renderWithProviders(ui, { backend }) };
+}

@@ -1,0 +1,127 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import { View } from 'react-native';
+
+import type { BizService, BizSettings, BizStaff } from '@/data/bizTypes';
+import { currentLang, t } from '@/i18n';
+import { errorText } from '@/i18n/errorText';
+import { toAppError } from '@/lib/errors';
+import { localName, NAME_MAX } from '@/lib/names';
+import { normalizeSaPhone } from '@/lib/phone';
+import { useBackend } from '@/state/BackendProvider';
+import { useBizAction, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
+import { useClock } from '@/state/clock';
+import { space, useTheme } from '@/theme/tokens';
+import { Toggle } from '@/theme/Toggle';
+import { Button, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+
+import { useBiz } from '../BizGate';
+import { countAffected } from '../calendar/attention';
+import { Badge } from '../calendar/BizStatusBadge';
+import { AffectedNotice } from './AffectedNotice';
+import { EditorActions } from './EditorActions';
+import { SectionPicker } from './SectionPicker';
+
+const localPhone = (p: string | null) => (p && /^\+9665\d{8}$/.test(p) ? `0${p.slice(4)}` : p ?? '');
+
+export function StaffEditor() {
+  const { business } = useBiz();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const settings = useBizSettings(business.id);
+  const services = useBizServices(business.id);
+  const staff = useBizStaff(business.id);
+  if (settings.isPending || services.isPending || staff.isPending) return <Loading />;
+  const failed = settings.error ?? services.error ?? staff.error;
+  if (failed) return <ErrorState code={failed.code} onRetry={() => { void settings.refetch(); void services.refetch(); void staff.refetch(); }} />;
+  const existing = id === 'new' ? null : staff.data!.find((m) => m.id === id) ?? null;
+  if (id !== 'new' && !existing) return <ErrorState code="not_found" />;
+  return <StaffForm key={existing?.id ?? 'new'} settings={settings.data!} services={services.data!} existing={existing} />;
+}
+
+function StaffForm({ settings, services, existing }: { settings: BizSettings; services: BizService[]; existing: BizStaff | null }) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const backend = useBackend();
+  const clock = useClock();
+  const lang = currentLang();
+  const { business } = useBiz();
+  const [sectionId, setSectionId] = useState(existing?.sectionId ?? settings.sections[0]?.id ?? '');
+  const [name, setName] = useState(existing?.name ?? '');
+  const [title, setTitle] = useState(existing?.title ?? '');
+  const [phone, setPhone] = useState(localPhone(existing?.phone ?? null));
+  const [serviceIds, setServiceIds] = useState<string[]>(existing?.serviceIds ?? []);
+  const [showPhoto, setShowPhoto] = useState(existing?.showPhoto ?? false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [affected, setAffected] = useState<number | null>(null);
+  const saving = useRef(false);
+  const save = useBizAction(business.id, (input: Parameters<typeof backend.biz.saveStaff>[1]) => backend.biz.saveStaff(business.id, input));
+  const remove = useBizAction(business.id, (staffId: string) => backend.biz.deleteStaff(staffId));
+  const setActive = useBizAction(business.id, (v: { staffId: string; active: boolean }) => backend.biz.setStaffActive(v.staffId, v.active));
+
+  const gender = settings.sections.find((s) => s.id === sectionId)?.gender ?? 'male';
+  const sectionServices = services.filter((s) => s.sectionId === sectionId && (s.active || serviceIds.includes(s.id)));
+  // Once linked, only the person may turn their photo on; the owner may always turn it off.
+  const photoLocked = existing !== null && existing.linked && !existing.showPhoto;
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/manage'));
+
+  const submit = async () => {
+    if (saving.current) return;
+    const e: Record<string, string> = {};
+    if (!name.trim()) e.name = t('errors.name_required');
+    if (phone.trim() && !normalizeSaPhone(phone)) e.phone = t('errors.invalid_phone');
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    saving.current = true;
+    try {
+      await save.mutateAsync({
+        id: existing?.id, sectionId, name: name.trim(), title: title.trim(), phone: phone.trim() ? normalizeSaPhone(phone) : null,
+        showPhoto: photoLocked ? false : showPhoto, serviceIds: serviceIds.filter((s) => sectionServices.some((x) => x.id === s)),
+      });
+      back();
+    } catch (err) {
+      const code = toAppError(err).code;
+      setErrors(code === 'invalid_phone' ? { phone: errorText(err) } : { form: errorText(err) });
+      saving.current = false;
+    }
+  };
+
+  return (
+    <Screen scroll>
+      <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
+      <Txt variant="title" heading>{existing ? t('bizEd.editStaff') : t('bizEd.newStaff')}</Txt>
+      {existing?.linked ? <Badge icon="check-circle" label={t('bizEd.linked')} color={colors.primary} /> : null}
+      <SectionPicker sections={settings.sections} value={sectionId} onChange={(v) => { setSectionId(v); setServiceIds([]); }} fixed={existing !== null} />
+      <Txt muted>{t('bizEd.staffGender', { gender: gender === 'male' ? t('bizEd.male') : t('bizEd.female') })}</Txt>
+      <Field label={t('bizEd.staffName')} value={name} onChangeText={setName} maxLength={NAME_MAX} error={errors.name} />
+      <Field label={t('bizEd.staffTitle')} value={title} onChangeText={setTitle} maxLength={NAME_MAX} />
+      <Field label={t('bizEd.staffPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} error={errors.phone} />
+      <Txt variant="small" muted>{t('bizEd.staffPhoneHint')}</Txt>
+      <Txt variant="small" muted>{t('bizEd.staffServices')}</Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {sectionServices.map((s) => (
+          <Chip key={s.id} label={localName(s.nameAr, s.nameEn, lang)} selected={serviceIds.includes(s.id)}
+            onPress={() => setServiceIds(serviceIds.includes(s.id) ? serviceIds.filter((x) => x !== s.id) : [...serviceIds, s.id])} />
+        ))}
+      </View>
+      <Toggle
+        label={t('bizEd.showPhoto')}
+        value={photoLocked ? false : showPhoto}
+        onChange={setShowPhoto}
+        disabled={photoLocked}
+        hint={existing?.linked ? t('bizEd.photoOnlyThem', { name: existing.name }) : undefined}
+      />
+      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
+      <AffectedNotice count={affected} />
+      {existing ? (
+        <EditorActions
+          active={existing.active}
+          remove={() => remove.mutateAsync(existing.id)}
+          setActive={(active) => setActive.mutateAsync({ staffId: existing.id, active })}
+          onRemoved={back}
+          onDeactivated={async () => setAffected(await countAffected(backend, business.id, clock()))}
+        />
+      ) : null}
+    </Screen>
+  );
+}
