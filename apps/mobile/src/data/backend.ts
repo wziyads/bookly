@@ -1,3 +1,4 @@
+import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, BusinessSummary, Category, City, MyBooking, Profile, ProfilePatch,
   SearchFilters, Session, Slot, SlotQuery,
@@ -6,6 +7,8 @@ import type {
 /** The only way screens reach data. Every method rejects with AppError only. */
 export interface Backend {
   readonly mode: 'demo' | 'live';
+  /** Business mode (owners and linked staff). */
+  readonly biz: BusinessBackend;
   getSession(): Promise<Session | null>;
   onAuthChange(cb: (s: Session | null) => void): () => void;
   requestCode(phone: string): Promise<void>; // phone already normalised

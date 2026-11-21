@@ -1,0 +1,50 @@
+import type {
+  BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness,
+  NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput,
+  StaffInvite, TimeOff, WalkInInput,
+} from './bizTypes';
+
+/** Business mode's data. Every method rejects with AppError only. Times are ISO strings, days YYYY-MM-DD. */
+export interface BusinessBackend {
+  myBusinesses(): Promise<MyBusiness[]>;
+  registerBusiness(input: NewBusiness): Promise<string>;
+  getSettings(businessId: string): Promise<BizSettings>;
+  updateSettings(businessId: string, patch: SettingsPatch): Promise<BizSettings>;
+
+  listServices(businessId: string): Promise<BizService[]>;
+  saveService(businessId: string, input: ServiceInput): Promise<BizService>;
+  setServiceActive(serviceId: string, active: boolean): Promise<void>;
+  deleteService(serviceId: string): Promise<void>; // 'in_use' once booked
+
+  listStaff(businessId: string): Promise<BizStaff[]>;
+  saveStaff(businessId: string, input: StaffInput): Promise<BizStaff>; // gender follows the section
+  setStaffActive(staffId: string, active: boolean): Promise<void>;
+  deleteStaff(staffId: string): Promise<void>;
+
+  listRooms(businessId: string): Promise<BizRoom[]>;
+  saveRoom(businessId: string, input: RoomInput): Promise<BizRoom>;
+  setRoomActive(roomId: string, active: boolean): Promise<void>;
+  deleteRoom(roomId: string): Promise<void>;
+
+  listShifts(businessId: string): Promise<ShiftRow[]>;
+  setShifts(staffId: string, schedule: Schedule, rows: ShiftTimes[]): Promise<void>;
+  listOverrides(businessId: string, fromDay: string, toDay: string): Promise<ShiftOverride[]>;
+  addOverride(o: Omit<ShiftOverride, 'id'>): Promise<void>;
+  deleteOverride(id: string): Promise<void>;
+  listTimeOff(businessId: string, from: string, to: string): Promise<TimeOff[]>;
+  addTimeOff(businessId: string, t: Omit<TimeOff, 'id'>): Promise<void>;
+  deleteTimeOff(id: string): Promise<void>;
+
+  bookings(businessId: string, from: string, to: string, opts?: BookingsOptions): Promise<BizBooking[]>;
+  addWalkIn(input: WalkInInput): Promise<string>;
+  setStatus(bookingId: string, status: BizStatus): Promise<void>;
+
+  clients(businessId: string, search?: string, offset?: number): Promise<BizClient[]>;
+  clientHistory(businessId: string, phone: string): Promise<BizBooking[]>;
+  setClientNote(businessId: string, phone: string, note: string): Promise<void>;
+
+  myInvites(): Promise<StaffInvite[]>;
+  answerInvite(staffId: string, accept: boolean): Promise<void>;
+  leaveStaff(staffId: string): Promise<void>;
+  setMyPhotoVisible(staffId: string, visible: boolean): Promise<void>;
+}

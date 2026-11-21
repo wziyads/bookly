@@ -49,8 +49,12 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     return data.session.user.id;
   };
 
+  // Plan 3 Task 6 replaces this with the live business backend.
+  const bizPending = new Proxy({}, { get: () => async () => { throw new AppError('unavailable'); } }) as Backend['biz'];
+
   const api: Backend = {
     mode: 'live',
+    biz: bizPending,
 
     getSession: () => guard(async () => {
       const { data, error } = await db.auth.getSession();

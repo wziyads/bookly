@@ -243,5 +243,10 @@ export const en = {
     rate_limited: 'Too many attempts. Please wait a moment and try again.',
     network: 'Could not reach the network. Check your connection and try again.',
     unknown: 'Something went wrong. Please try again.',
+    bad_cr: 'The commercial registration number must be 10 digits.',
+    in_use: 'This has bookings, so it cannot be deleted. Deactivate it instead.',
+    photo_consent: 'Only the staff member can make their own photo public.',
+    shift_overlap: 'Two shifts on the same day overlap. Change the times so they do not.',
+    too_many_photos: 'You can add up to 6 photos. Delete one first.',
   },
 };
