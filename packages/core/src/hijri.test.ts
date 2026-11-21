@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { formatDualDate, hijriParts } from './hijri';
+import { afterEach, describe, expect, it } from 'vitest';
+import { _setFormatterFactoryForTests, formatDualDate, hijriParts, hijriSupported } from './hijri';
 
 describe('hijriParts', () => {
   it('maps known Gregorian days to Umm al-Qura dates', () => {
@@ -24,5 +24,52 @@ describe('formatDualDate', () => {
   });
   it('uses Arabic letters for ar', () => {
     expect(formatDualDate('2026-02-18', 'ar', true)).toMatch(/[؀-ۿ]/);
+  });
+});
+
+describe('hijriSupported', () => {
+  it('is true on this engine', () => {
+    expect(hijriSupported()).toBe(true);
+  });
+});
+
+describe('an engine without the Umm al-Qura calendar', () => {
+  afterEach(() => _setFormatterFactoryForTests());
+  const gregorianOnly = (locale: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale.replace(/-u-ca-islamic-umalqura/, '-u-ca-gregory').replace('-ca-islamic-umalqura', '-ca-gregory'), options);
+
+  it('is detected when the calendar is ignored', () => {
+    _setFormatterFactoryForTests(gregorianOnly);
+    expect(hijriSupported()).toBe(false);
+  });
+  it('is detected when building a formatter throws', () => {
+    _setFormatterFactoryForTests(() => { throw new RangeError('bad calendar'); });
+    expect(hijriSupported()).toBe(false);
+  });
+  it('shows the Gregorian date once, in both orders, and never throws', () => {
+    _setFormatterFactoryForTests(gregorianOnly);
+    for (const first of [true, false]) {
+      const s = formatDualDate('2026-02-18', 'en', first);
+      expect(s).not.toContain('·');
+      expect(s).toContain('2026');
+      expect(s).not.toContain('1447');
+    }
+  });
+  it('still returns a date when every formatter throws on the Hijri locale', () => {
+    _setFormatterFactoryForTests((locale, options) => {
+      if (locale.includes('islamic')) throw new RangeError('no calendar');
+      return new Intl.DateTimeFormat(locale, options);
+    });
+    expect(formatDualDate('2026-02-18', 'ar', true)).toMatch(/[؀-ۿ]/);
+  });
+  it('hijriParts says why it cannot answer', () => {
+    _setFormatterFactoryForTests(gregorianOnly);
+    expect(() => hijriParts('2026-02-18')).toThrow(/not supported/);
+  });
+  it('the support check is cached', () => {
+    let calls = 0;
+    _setFormatterFactoryForTests((l, o) => { calls++; return new Intl.DateTimeFormat(l, o); });
+    hijriSupported(); hijriSupported();
+    expect(calls).toBe(1);
   });
 });

@@ -7,12 +7,14 @@ import { toArabicDigits } from './digits';
 export const RIYADH = 'Asia/Riyadh';
 
 // en-US with explicit numeric parts: Latin digits and no direction marks on any engine.
-const partsFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: RIYADH, year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
+// Built on first use, not at import, so an engine problem cannot crash the app at start.
+let partsFormat: Intl.DateTimeFormat | undefined;
 
 function riyadhParts(at: Date) {
+  partsFormat ??= new Intl.DateTimeFormat('en-US', {
+    timeZone: RIYADH, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
   const p: Record<string, string> = {};
   for (const x of partsFormat.formatToParts(at)) p[x.type] = x.value;
   return { year: p.year, month: p.month, day: p.day, hour: Number(p.hour) % 24, minute: p.minute };
