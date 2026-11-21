@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { AppError } from '@/lib/errors';
+import { AppError, toAppError } from '@/lib/errors';
 import { normalizeSaPhone } from '@/lib/phone';
 
 import type { Backend } from '../backend';
@@ -11,6 +11,11 @@ import {
   endOf, eligibleStaff, findService, leastBusy, overlaps, personKey, slotsFor, startProblem, type StoredBooking,
 } from './rules';
 import { BUSINESSES, CATEGORIES, CITIES } from './seed';
+
+const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+const isDay = (d: unknown): d is string =>
+  typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+const validDay = (d: unknown) => { if (!isDay(d)) throw new AppError('invalid'); };
 
 const KEY = 'demo-state';
 const CODE = '123456';
@@ -45,7 +50,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
   const setSession = async (st: State, s: Session | null) => {
     st.session = s;
     await save(st);
-    listeners.forEach((cb) => cb(s));
+    listeners.forEach((cb) => { try { cb(s); } catch { /* a listener must not break auth */ } });
   };
   const need = async (): Promise<{ st: State; session: Session }> => {
     const st = await load();
@@ -70,7 +75,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
     };
   };
 
-  return {
+  const api: Backend = {
     mode: 'demo',
     getSession: async () => (await load()).session,
     onAuthChange(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
@@ -91,23 +96,33 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
       await save(st);
       return st.profile;
     },
-    listCities: async () => CITIES,
-    listCategories: async () => CATEGORIES,
+    listCities: async () => copy(CITIES),
+    listCategories: async () => copy(CATEGORIES),
     async searchBusinesses(f: SearchFilters) {
-      const rows = BUSINESSES.filter((b) => (!f.category || b.categorySlug === f.category)
+      let open: Set<string> | null = null;
+      if (f.day !== undefined) {
+        validDay(f.day);
+        if (!f.gender) throw new AppError('gender_required');
+        const { bookings } = await load();
+        const day = f.day;
+        const gender = f.gender;
+        open = new Set(BUSINESSES.filter((b) => b.services.some((sv) => sv.gender === gender
+          && slotsFor({ serviceId: sv.id, day, gender }, bookings, now()).length > 0)).map((b) => b.id));
+      }
+      const rows = BUSINESSES.filter((b) => (!open || open.has(b.id)) && (!f.category || b.categorySlug === f.category)
         && (!f.cityId || b.cityId === f.cityId)
         && (!f.gender || b.serves === 'both' || b.serves === (f.gender === 'male' ? 'men' : 'women'))
         && (!f.femaleStaff || b.hasFemaleStaff)
         && (f.maxPrice === undefined || (b.minPrice !== null && b.minPrice <= f.maxPrice)));
       const offset = f.offset ?? 0;
-      return rows.slice(offset, offset + (f.limit ?? 20)).map(summary);
+      return copy(rows.slice(offset, offset + (f.limit ?? 20)).map(summary));
     },
     async getBusiness(id) {
       const b = BUSINESSES.find((x) => x.id === id);
       if (!b) throw new AppError('not_found');
-      return b;
+      return copy(b);
     },
-    async slotsOnDate(q) { return slotsFor(q, (await load()).bookings, now()); },
+    async slotsOnDate(q) { validDay(q.day); return slotsFor(q, (await load()).bookings, now()); },
     async createBooking(input: BookingInput) {
       const { st, session: { userId } } = await need();
       const profile = profileOf(st);
@@ -143,7 +158,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
       const staff = leastBusy(input.staffId ? doers.filter((m) => m.id === input.staffId) : doers, startMs, endMs, st.bookings);
       if (!staff) throw new AppError('staff_busy');
 
-      const id = `00000000-0000-4000-8000-b${String(st.bookings.length + 1).padStart(11, '0')}`;
+      const id = `10000000-0000-4000-8000-${String(st.bookings.length + 1).padStart(12, '0')}`;
       st.bookings.push({
         id, userId, businessId: business.id, serviceId: service.id, staffId: staff.id,
         start: new Date(startMs).toISOString(), end: endOf(startMs, service), status: 'confirmed',
@@ -170,4 +185,14 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
       await save(st);
     },
   };
+
+  // Whatever a method throws, callers only ever see an AppError.
+  const guarded: Record<string, unknown> = { ...api };
+  for (const [k, f] of Object.entries(api)) {
+    if (typeof f !== 'function' || k === 'onAuthChange') continue;
+    guarded[k] = async (...args: unknown[]) => {
+      try { return await (f as (...a: unknown[]) => Promise<unknown>)(...args); } catch (e) { throw toAppError(e); }
+    };
+  }
+  return guarded as unknown as Backend;
 }
