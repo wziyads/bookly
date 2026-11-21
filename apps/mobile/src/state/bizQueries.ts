@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
-import type { BookingsOptions } from '@/data/bizTypes';
+import type { BizClient, BookingsOptions } from '@/data/bizTypes';
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useAuth } from './AuthProvider';
@@ -19,6 +19,8 @@ export const bqk = {
   bookings: (id: string, from: string, to: string, opts: BookingsOptions = {}) => ['biz', id, 'bookings', from, to, opts] as const,
   timeOff: (id: string, from: string, to: string) => ['biz', id, 'timeOff', from, to] as const,
   overrides: (id: string, from: string, to: string) => ['biz', id, 'overrides', from, to] as const,
+  clients: (id: string, search: string) => ['biz', id, 'clients', search] as const,
+  history: (id: string, phone: string) => ['biz', id, 'history', phone] as const,
 };
 
 async function run<T>(f: () => Promise<T>): Promise<T> {
@@ -70,6 +72,23 @@ export function useBizTimeOff(id: string, from: string, to: string) {
 export function useBizOverrides(id: string, fromDay: string, toDay: string) {
   const b = useBackend();
   return useQuery<Awaited<ReturnType<typeof b.biz.listOverrides>>, AppError>({ queryKey: bqk.overrides(id, fromDay, toDay), queryFn: () => run(() => b.biz.listOverrides(id, fromDay, toDay)) });
+}
+
+/** Pages of 50 clients; only owners may ask. */
+export function useBizClients(id: string, search: string, enabled: boolean) {
+  const b = useBackend();
+  return useInfiniteQuery<BizClient[], AppError, InfiniteData<BizClient[], number>, readonly unknown[], number>({
+    queryKey: bqk.clients(id, search),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => run(() => b.biz.clients(id, search || undefined, pageParam)),
+    getNextPageParam: (last, pages) => (last.length < 50 ? undefined : pages.length * 50),
+    enabled,
+  });
+}
+
+export function useClientHistory(id: string, phone: string) {
+  const b = useBackend();
+  return useQuery<Awaited<ReturnType<typeof b.biz.clientHistory>>, AppError>({ queryKey: bqk.history(id, phone), queryFn: () => run(() => b.biz.clientHistory(id, phone)) });
 }
 
 /** Pass null for `range` until the screen knows which days it shows. */
