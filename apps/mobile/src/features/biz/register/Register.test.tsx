@@ -1,0 +1,85 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import { ar } from '@/i18n/ar';
+import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
+
+import { Register } from './Register';
+
+const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+
+async function open() {
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+  const r = await renderWithProviders(<Register />, { backend, signedIn: true });
+  await screen.findByRole('button', { name: 'حلاق' });
+  return { ...r, backend, register: jest.spyOn(backend.biz, 'registerBusiness') };
+}
+async function fill(cr = '١٠١٠ ١٢٣ ٤٥٦') {
+  await fireEvent.changeText(screen.getByLabelText(ar.biz.reg.nameAr), 'صالون الأمل');
+  await press('حلاق');
+  await press('بريدة');
+  await press(ar.biz.reg.servesMen);
+  await fireEvent.changeText(screen.getByLabelText(ar.biz.reg.cr), cr);
+}
+
+test('registers with Arabic digits and spaces in the CR, then opens business mode', async () => {
+  const { backend, register } = await open();
+  await fill();
+  await press(ar.biz.reg.submit);
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/calendar'));
+  expect(register).toHaveBeenCalledWith(expect.objectContaining({ nameAr: 'صالون الأمل', crNumber: '1010123456', serves: 'men', categorySlug: 'barber' }));
+  const [mine] = await backend.biz.myBusinesses();
+  expect((await backend.biz.listServices(mine.id)).map((s) => s.nameEn)).toEqual(['Haircut', 'Beard trim', 'Haircut and beard', 'Kids haircut']);
+  expect(JSON.parse((await AsyncStorage.getItem('mode'))!).businessId).toBe(mine.id);
+});
+
+test('a short CR is refused under its field before anything is sent', async () => {
+  const { register } = await open();
+  await fill('123');
+  await press(ar.biz.reg.submit);
+  expect(await screen.findByText(ar.errors.bad_cr)).toBeTruthy();
+  expect(register).not.toHaveBeenCalled();
+});
+
+test('the Arabic name, category, city and who you serve are required', async () => {
+  const { register } = await open();
+  await press(ar.biz.reg.submit);
+  expect(await screen.findByText(ar.errors.name_required)).toBeTruthy();
+  expect(screen.getByText(ar.biz.reg.categoryRequired)).toBeTruthy();
+  expect(screen.getByText(ar.biz.reg.cityRequired)).toBeTruthy();
+  expect(screen.getByText(ar.biz.reg.servesRequired)).toBeTruthy();
+  expect(register).not.toHaveBeenCalled();
+});
+
+test('a bad phone is shown under the phone field', async () => {
+  await open();
+  await fill();
+  await fireEvent.changeText(screen.getByLabelText(ar.biz.reg.phone), '12');
+  await press(ar.biz.reg.submit);
+  expect(await screen.findByText(ar.errors.invalid_phone)).toBeTruthy();
+});
+
+test('a new barber with no services gets the common ones in the men\'s section', async () => {
+  const { backend } = await open();
+  jest.spyOn(backend.biz, 'listServices').mockResolvedValueOnce([]);
+  const save = jest.spyOn(backend.biz, 'saveService');
+  await fill();
+  await press(ar.biz.reg.submit);
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/calendar'));
+  expect(save).toHaveBeenCalledTimes(4);
+  const [mine] = await backend.biz.myBusinesses();
+  const men = (await backend.biz.getSettings(mine.id)).sections.find((s) => s.gender === 'male')!.id;
+  expect(save.mock.calls.every(([, input]) => input.sectionId === men && input.staffIds.length === 0)).toBe(true);
+});
+
+test('turning the presets off adds no services', async () => {
+  const { backend } = await open();
+  jest.spyOn(backend.biz, 'listServices').mockResolvedValueOnce([]);
+  const save = jest.spyOn(backend.biz, 'saveService');
+  await fill();
+  await fireEvent(screen.getByRole('switch', { name: ar.biz.reg.presets }), 'valueChange', false);
+  await press(ar.biz.reg.submit);
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/calendar'));
+  expect(save).not.toHaveBeenCalled();
+});

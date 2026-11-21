@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { currentLang, setLanguage, t, type Lang } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { SignInPrompt } from '@/features/bookings/SignInPrompt';
+import { BusinessEntry } from '@/features/biz/BusinessEntry';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
@@ -98,6 +99,7 @@ export function Profile() {
           onChange={(v) => void changeDateOrder(v === 'hijri')}
         />
       </View>
+      <BusinessEntry />
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
       <Button label={t('profile.signOut')} variant="secondary" onPress={() => setConfirmOut(true)} />
       <ConfirmDialog

@@ -1,0 +1,85 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import type { BookingsOptions } from '@/data/bizTypes';
+import { toAppError, type AppError } from '@/lib/errors';
+
+import { useAuth } from './AuthProvider';
+import { useBackend } from './BackendProvider';
+
+/** Query keys for business mode. Everything about one business starts with ['biz', id]. */
+export const bqk = {
+  mine: ['bizMine'] as const,
+  invites: ['bizInvites'] as const,
+  all: (id: string) => ['biz', id] as const,
+  settings: (id: string) => ['biz', id, 'settings'] as const,
+  services: (id: string) => ['biz', id, 'services'] as const,
+  staff: (id: string) => ['biz', id, 'staff'] as const,
+  rooms: (id: string) => ['biz', id, 'rooms'] as const,
+  shifts: (id: string) => ['biz', id, 'shifts'] as const,
+  bookings: (id: string, from: string, to: string, opts: BookingsOptions = {}) => ['biz', id, 'bookings', from, to, opts] as const,
+};
+
+async function run<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch (e) {
+    throw toAppError(e);
+  }
+}
+
+export function useMyBusinesses() {
+  const b = useBackend();
+  const { status } = useAuth();
+  return useQuery<Awaited<ReturnType<typeof b.biz.myBusinesses>>, AppError>({
+    queryKey: bqk.mine, queryFn: () => run(() => b.biz.myBusinesses()), enabled: status === 'ready',
+  });
+}
+
+export function useBizSettings(id: string) {
+  const b = useBackend();
+  return useQuery<Awaited<ReturnType<typeof b.biz.getSettings>>, AppError>({ queryKey: bqk.settings(id), queryFn: () => run(() => b.biz.getSettings(id)) });
+}
+
+export function useBizServices(id: string) {
+  const b = useBackend();
+  return useQuery<Awaited<ReturnType<typeof b.biz.listServices>>, AppError>({ queryKey: bqk.services(id), queryFn: () => run(() => b.biz.listServices(id)) });
+}
+
+export function useBizStaff(id: string) {
+  const b = useBackend();
+  return useQuery<Awaited<ReturnType<typeof b.biz.listStaff>>, AppError>({ queryKey: bqk.staff(id), queryFn: () => run(() => b.biz.listStaff(id)) });
+}
+
+export function useBizRooms(id: string) {
+  const b = useBackend();
+  return useQuery<Awaited<ReturnType<typeof b.biz.listRooms>>, AppError>({ queryKey: bqk.rooms(id), queryFn: () => run(() => b.biz.listRooms(id)) });
+}
+
+export function useBizShifts(id: string) {
+  const b = useBackend();
+  return useQuery<Awaited<ReturnType<typeof b.biz.listShifts>>, AppError>({ queryKey: bqk.shifts(id), queryFn: () => run(() => b.biz.listShifts(id)) });
+}
+
+/** Pass null for `range` until the screen knows which days it shows. */
+export function useBizBookings(id: string, range: { from: string; to: string } | null, opts: BookingsOptions = {}) {
+  const b = useBackend();
+  return useQuery<Awaited<ReturnType<typeof b.biz.bookings>>, AppError>({
+    queryKey: range ? bqk.bookings(id, range.from, range.to, opts) : [...bqk.all(id), 'bookings'],
+    queryFn: () => run(() => b.biz.bookings(id, range!.from, range!.to, opts)),
+    enabled: range !== null,
+  });
+}
+
+/** A write for one business; on success everything cached for that business (and the business list) is refreshed. */
+export function useBizAction<A, R>(businessId: string | null, fn: (args: A) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation<R, AppError, A>({
+    mutationFn: (args) => run(() => fn(args)),
+    onSuccess: async () => {
+      await Promise.all([
+        businessId ? qc.invalidateQueries({ queryKey: bqk.all(businessId) }) : Promise.resolve(),
+        qc.invalidateQueries({ queryKey: bqk.mine }),
+      ]);
+    },
+  });
+}

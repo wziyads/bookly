@@ -23,6 +23,10 @@ const glyphs = {
   'close-circle': 'close-circle',
   hourglass: 'hourglass',
   'eye-off': 'eye-off',
+  people: 'people',
+  briefcase: 'briefcase',
+  more: 'ellipsis-horizontal',
+  add: 'add-circle',
 } as const;
 
 export type IconName = keyof typeof glyphs;
