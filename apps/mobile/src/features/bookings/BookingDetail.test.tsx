@@ -69,9 +69,21 @@ test('no call button when the business has no phone', async () => {
 
 describe('looking the booking up', () => {
   test('is loading first, then found', async () => {
-    await open([makeBooking()]);
+    const backend = newBackend();
+    const { myBookings } = stubBookings(backend, [makeBooking()]);
+    // Hold both list requests until the test lets them go.
+    const real = myBookings.getMockImplementation()!;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    myBookings.mockImplementation(async (upcoming) => { await gate; return real(upcoming); });
+    setMockParams({ id: 'bk-1' });
+    await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+    await waitFor(() => expect(myBookings).toHaveBeenCalledTimes(2));
     expect(screen.getByLabelText(ar.common.loading)).toBeTruthy();
+    expect(screen.queryByText('صالون الأناقة')).toBeNull();
+    await act(async () => { release(); });
     expect(await screen.findByText('صالون الأناقة')).toBeTruthy();
+    expect(screen.queryByLabelText(ar.common.loading)).toBeNull();
   });
 
   test('a past booking is found too', async () => {
