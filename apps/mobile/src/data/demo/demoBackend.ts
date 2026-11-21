@@ -18,7 +18,7 @@ const USER_ID = '00000000-0000-4000-8000-f00000000001';
 const BOOKING_LIMIT = 3;
 
 interface Storage { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> }
-interface State { profile: Profile | null; bookings: StoredBooking[] }
+interface State { session: Session | null; profile: Profile | null; bookings: StoredBooking[] }
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
   id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district,
@@ -28,23 +28,30 @@ const summary = (b: BusinessDetail): BusinessSummary => ({
 export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } = {}): Backend {
   const now = opts.now ?? (() => new Date());
   const storage = opts.storage ?? AsyncStorage;
-  let session: Session | null = null;
   let loaded: Promise<State> | null = null;
   const listeners = new Set<(s: Session | null) => void>();
 
   const load = (): Promise<State> => (loaded ??= storage.getItem(KEY).then((raw) => {
     try {
       const p = raw ? (JSON.parse(raw) as Partial<State>) : {};
-      return { profile: p.profile ?? null, bookings: p.bookings ?? [] };
+      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [] };
     } catch {
-      return { profile: null, bookings: [] };
+      return { session: null, profile: null, bookings: [] };
     }
-  }, () => ({ profile: null, bookings: [] })));
+  }, () => ({ session: null, profile: null, bookings: [] })));
   const save = async (s: State) => {
     try { await storage.setItem(KEY, JSON.stringify(s)); } catch { throw new AppError('unknown'); }
   };
-  const setSession = (s: Session | null) => { session = s; listeners.forEach((cb) => cb(s)); };
-  const need = (): Session => { if (!session) throw new AppError('auth_required'); return session; };
+  const setSession = async (st: State, s: Session | null) => {
+    st.session = s;
+    await save(st);
+    listeners.forEach((cb) => cb(s));
+  };
+  const need = async (): Promise<{ st: State; session: Session }> => {
+    const st = await load();
+    if (!st.session) throw new AppError('auth_required');
+    return { st, session: st.session };
+  };
   const profileOf = (st: State): Profile => {
     if (!st.profile) throw new AppError('auth_required');
     return st.profile;
@@ -65,23 +72,21 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
 
   return {
     mode: 'demo',
-    getSession: async () => session,
+    getSession: async () => (await load()).session,
     onAuthChange(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
     async requestCode() {},
     async verifyCode(phone, code) {
       if (code !== CODE) throw new AppError('bad_code');
       const st = await load();
       st.profile = { id: USER_ID, fullName: '', gender: null, locale: 'ar', hijriFirst: true, consentedAt: null, ...st.profile, phone };
-      await save(st);
       const s = { userId: USER_ID, phone };
-      setSession(s);
+      await setSession(st, s);
       return s;
     },
-    async signOut() { setSession(null); },
-    async getProfile() { need(); return profileOf(await load()); },
+    async signOut() { await setSession(await load(), null); },
+    async getProfile() { return profileOf((await need()).st); },
     async updateProfile(patch) {
-      need();
-      const st = await load();
+      const { st } = await need();
       st.profile = { ...profileOf(st), ...patch };
       await save(st);
       return st.profile;
@@ -104,16 +109,13 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
     },
     async slotsOnDate(q) { return slotsFor(q, (await load()).bookings, now()); },
     async createBooking(input: BookingInput) {
-      const { userId } = need();
-      const st = await load();
+      const { st, session: { userId } } = await need();
       const profile = profileOf(st);
       const found = findService(input.serviceId);
       if (!found) throw new AppError('unavailable');
       const { business, service } = found;
       const forSelf = !input.guest;
       const personGender = input.guest ? input.guest.gender : profile.gender;
-      // A signed-in profile without a gender cannot book for itself, whatever else is missing.
-      if (!personGender) throw new AppError('gender_required');
       const personName = (input.guest ? input.guest.name : profile.fullName).trim();
       if (!personName) throw new AppError('name_required');
       if (input.guest?.phone && !normalizeSaPhone(input.guest.phone)) throw new AppError('invalid_phone');
@@ -130,6 +132,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
       const key = personKey({ userId, forSelf, personName });
       if (mine.some((b) => personKey(b) === key && overlaps(b, startMs, endMs))) throw new AppError('person_busy');
 
+      if (!personGender) throw new AppError('gender_required');
       if (personGender !== service.gender) throw new AppError('gender_section');
       const doers = eligibleStaff(business, service, personGender);
       if (input.staffId) {
@@ -150,16 +153,15 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
       return id;
     },
     async myBookings(upcoming) {
-      const { userId } = need();
+      const { st, session: { userId } } = await need();
       const t = now().getTime();
-      const rows = (await load()).bookings.filter((b) => b.userId === userId
+      const rows = st.bookings.filter((b) => b.userId === userId
         && (upcoming === (b.status === 'confirmed' && Date.parse(b.start) >= t)));
       rows.sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
       return rows.map(toMine);
     },
     async cancelBooking(id) {
-      const { userId } = need();
-      const st = await load();
+      const { st, session: { userId } } = await need();
       const b = st.bookings.find((x) => x.id === id && x.userId === userId);
       if (!b) throw new AppError('not_found');
       if (b.status !== 'confirmed') throw new AppError('invalid_transition');

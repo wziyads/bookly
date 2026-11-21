@@ -56,9 +56,12 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       await signIn();
       const q = { serviceId: maleService, day, gender: 'male' as const };
       const [first] = await backend.slotsOnDate(q);
-      expect(await code(backend.createBooking({ serviceId: maleService, start: first.start }))).toBe('gender_required');
+      const book = () => backend.createBooking({ serviceId: maleService, start: first.start });
+      expect(await code(book())).toBe('name_required');
+      await backend.updateProfile({ fullName: 'Test' });
+      expect(await code(book())).toBe('gender_required');
 
-      await backend.updateProfile({ fullName: 'Test', gender: 'male' });
+      await backend.updateProfile({ gender: 'male' });
       const id = await backend.createBooking({ serviceId: maleService, start: first.start });
       expect(typeof id).toBe('string');
       expect((await backend.slotsOnDate(q)).some((s) => s.start === first.start)).toBe(false);

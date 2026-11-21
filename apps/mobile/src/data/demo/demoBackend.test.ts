@@ -41,15 +41,17 @@ describe('demo backend', () => {
     await expect(b.createBooking({ serviceId: MALE, start: slots[6].start })).rejects.toMatchObject({ code: 'booking_limit' });
   });
 
-  test('state survives a second backend over the same storage', async () => {
+  test('session, profile and bookings survive a second backend over the same storage', async () => {
     const storage = memoryStorage();
     const a = fresh(storage);
-    await a.verifyCode(PHONE, '123456');
+    const session = await a.verifyCode(PHONE, '123456');
     await a.updateProfile({ fullName: 'Test', gender: 'male' });
     const [first] = await a.slotsOnDate({ serviceId: MALE, day: DAY, gender: 'male' });
     await a.createBooking({ serviceId: MALE, start: first.start });
     const b = fresh(storage);
-    await b.verifyCode(PHONE, '123456');
+    expect(await b.getSession()).toEqual(session);
     expect(await b.myBookings(true)).toHaveLength(1);
+    await b.signOut();
+    expect(await fresh(storage).getSession()).toBeNull();
   });
 });
