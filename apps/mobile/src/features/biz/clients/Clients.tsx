@@ -53,10 +53,10 @@ export function Clients() {
               <Txt variant="heading">{c.name}</Txt>
               <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{c.phone}</Txt>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-                <Txt variant="small">{t('bizClients.visits', { count: count(c.visits) })}</Txt>
+                <Txt variant="small">{c.visits === 1 ? t('bizClients.visitsOne') : t('bizClients.visits', { count: count(c.visits) })}</Txt>
                 {c.upcoming ? <Txt variant="small">{t('bizClients.upcoming', { count: count(c.upcoming) })}</Txt> : null}
                 {c.noShows ? (
-                  <Txt variant="small" color={c.noShows >= 2 ? colors.danger : colors.muted}>{t('bizClients.noShows', { count: count(c.noShows) })}</Txt>
+                  <Txt variant="small" color={c.noShows >= 2 ? colors.danger : colors.muted}>{c.noShows === 1 ? t('bizClients.noShowsOne') : t('bizClients.noShows', { count: count(c.noShows) })}</Txt>
                 ) : null}
               </View>
               {c.lastVisit ? <Txt variant="small" muted>{t('bizClients.lastVisit', { date: dualDate(riyadhDay(new Date(c.lastVisit)), lang, hijriFirst) })}</Txt> : null}

@@ -68,3 +68,27 @@ test('a team member sees only their own bookings, with no staff filter and no in
   expect(screen.queryByRole('button', { name: staffName })).toBeNull();
   expect(screen.queryByText(/المكتملة/)).toBeNull();
 });
+
+test('day chips start at today; earlier days are one tap away', async () => {
+  await renderInBusiness(<BizGate><Calendar /></BizGate>);
+  await screen.findAllByTestId(/^booking-/);
+  const chips = screen.getAllByTestId(/^day-/).map((c) => c.props.testID);
+  expect(chips[0]).toBe('day-2026-11-22');
+  expect(chips).not.toContain('day-2026-11-15');
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.earlier }));
+  const past = screen.getAllByTestId(/^day-/).map((c) => c.props.testID);
+  expect(past[0]).toBe('day-2026-11-15');
+  expect(past[past.length - 1]).toBe('day-2026-11-22');
+  expect(screen.getByRole('button', { name: ar.bizCal.later })).toBeTruthy();
+});
+
+test('one booking on a day reads in the singular', async () => {
+  const { backend, businessId } = await renderInBusiness(<BizGate><Calendar /></BizGate>);
+  await screen.findAllByTestId(/^booking-/);
+  const [svc] = await backend.biz.listServices(businessId);
+  const [m] = await backend.biz.listStaff(businessId);
+  await backend.biz.addWalkIn({ serviceId: svc.id, staffId: m.id, start: '2026-11-23T08:00:00Z' });
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bizCal.week }));
+  const tomorrow = await screen.findByTestId('week-2026-11-23');
+  expect(within(tomorrow).getByText(ar.bizCal.bookingsOne)).toBeTruthy();
+});

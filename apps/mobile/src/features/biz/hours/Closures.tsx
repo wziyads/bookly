@@ -13,7 +13,7 @@ import { useClock } from '@/state/clock';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { TimeField } from '@/theme/TimeField';
-import { Button, Card, Chip, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, Card, Chip, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { countAffected } from '../calendar/attention';
@@ -134,12 +134,11 @@ export function Closures() {
       ))}
 
       <Txt variant="heading">{t('bizClose.kind')}</Txt>
-      <Segmented<Kind>
-        label={t('bizClose.kind')}
-        options={[{ value: 'closed', label: t('bizClose.closeBusiness') }, { value: 'off', label: t('bizClose.staffOff') }, { value: 'special', label: t('bizClose.special') }]}
-        value={kind}
-        onChange={(k) => { setError(null); setKind(k); }}
-      />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {([['closed', 'closeBusiness'], ['off', 'staffOff'], ['special', 'special']] as const).map(([k, label]) => (
+          <Chip key={k} label={t(`bizClose.${label}`)} selected={kind === k} onPress={() => { setError(null); setKind(k); }} />
+        ))}
+      </View>
       {kind === 'off' ? (
         <View style={{ gap: space.xs }}>
           <Txt variant="small" muted>{t('bizClose.who')}</Txt>

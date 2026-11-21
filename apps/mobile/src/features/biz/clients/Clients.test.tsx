@@ -14,7 +14,8 @@ test('clients are listed with their visits, latest visit first', async () => {
   expect(await screen.findByText('فهد السبيعي')).toBeTruthy();
   expect(screen.getByText('سلمان العنزي')).toBeTruthy();
   expect(screen.getByText('+966500000201')).toBeTruthy();
-  expect(screen.getByText(n(ar.bizClients.visits, '١'))).toBeTruthy();
+  expect(screen.getByText(ar.bizClients.visitsOne)).toBeTruthy();
+  expect(screen.getByText(n(ar.bizClients.visits, '٠'))).toBeTruthy();
   const names = screen.getAllByTestId(/^client-/).map((c) => c.props.testID);
   expect(names).toEqual(['client-+966500000201', 'client-+966500000202']);
 });

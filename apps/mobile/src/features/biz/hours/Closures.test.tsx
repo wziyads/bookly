@@ -19,7 +19,7 @@ async function open() {
 
 test('closing the business for one day covers that whole Riyadh day', async () => {
   const { businessId, addTimeOff } = await open();
-  await fireEvent.press(screen.getByRole('radio', { name: ar.bizClose.closeBusiness }));
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizClose.closeBusiness }));
   await fireEvent.changeText(screen.getByLabelText(ar.bizClose.reason), 'العيد');
   await press(ar.bizClose.add);
   await waitFor(() => expect(addTimeOff).toHaveBeenCalled());
@@ -34,14 +34,14 @@ test('closing the business for one day covers that whole Riyadh day', async () =
 
 test('time off over a booking says how many need attention', async () => {
   await open();
-  await fireEvent.press(screen.getByRole('radio', { name: ar.bizClose.staffOff }));
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizClose.staffOff }));
   await press(ar.bizClose.add); // first team member, today 09:00–17:00: covers their 09:30 booking
   expect(await screen.findByText(ar.bizEd.affectedOne)).toBeTruthy();
 });
 
 test('special hours on a day make one override per chosen team member', async () => {
   const { backend, businessId, addOverride } = await open();
-  await fireEvent.press(screen.getByRole('radio', { name: ar.bizClose.special }));
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizClose.special }));
   await fireEvent.changeText(screen.getByLabelText(ar.bizClose.startTime), '16:00');
   await fireEvent.changeText(screen.getByLabelText(ar.bizClose.endTime), '٠١:٠٠');
   await press(ar.bizClose.add);
@@ -52,7 +52,7 @@ test('special hours on a day make one override per chosen team member', async ()
 
 test('an end before the start is refused for time off', async () => {
   const { addTimeOff } = await open();
-  await fireEvent.press(screen.getByRole('radio', { name: ar.bizClose.staffOff }));
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizClose.staffOff }));
   await fireEvent.changeText(screen.getByLabelText(ar.bizClose.endTime), '08:00');
   await press(ar.bizClose.add);
   expect(await screen.findByText(ar.bizClose.endBeforeStart)).toBeTruthy();

@@ -68,8 +68,8 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
       <Txt variant="title" heading>{name}</Txt>
       <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{phone}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-        <Txt>{t('bizClients.visits', { count: count(visits) })}</Txt>
-        {noShows ? <Txt color={noShows >= 2 ? colors.danger : colors.muted}>{t('bizClients.noShows', { count: count(noShows) })}</Txt> : null}
+        <Txt>{visits === 1 ? t('bizClients.visitsOne') : t('bizClients.visits', { count: count(visits) })}</Txt>
+        {noShows ? <Txt color={noShows >= 2 ? colors.danger : colors.muted}>{noShows === 1 ? t('bizClients.noShowsOne') : t('bizClients.noShows', { count: count(noShows) })}</Txt> : null}
       </View>
       <Button label={t('bizClients.call')} variant="secondary" onPress={() => open(`tel:${phone}`)} />
       <Field label={t('bizClients.note')} value={note} onChangeText={(v) => { setMessage(null); setNote(v); }} multiline maxLength={NOTE_MAX} />

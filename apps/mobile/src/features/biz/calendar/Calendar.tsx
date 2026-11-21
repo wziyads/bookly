@@ -35,6 +35,7 @@ export function Calendar() {
   const staff = useBizStaff(business.id);
   const [view, setView] = useState<'day' | 'week'>('day');
   const [day, setDay] = useState(today);
+  const [showPast, setShowPast] = useState(false);
   const [filter, setFilter] = useState<string | null>(null);
   // Editors link here with ?attention=1 after a change leaves bookings uncovered; a tap on the chip takes over.
   const params = useLocalSearchParams<{ attention?: string }>();
@@ -45,7 +46,10 @@ export function Calendar() {
   const range = attention ? daysRange(today, ATTENTION_DAYS) : daysRange(day, view === 'day' ? 1 : 7);
   const list = useBizBookings(business.id, range, staffId ? { staffId } : {});
   const ahead = Math.min(settings.data?.maxDaysAhead ?? 30, 60);
-  const days = Array.from({ length: PAST_DAYS + ahead + 1 }, (_, i) => addDays(today, i - PAST_DAYS));
+  // Today first, so it is always in view; the past week is one tap away (corrections are allowed for 7 days).
+  const days = showPast
+    ? Array.from({ length: PAST_DAYS + 1 }, (_, i) => addDays(today, i - PAST_DAYS))
+    : Array.from({ length: ahead + 1 }, (_, i) => addDays(today, i));
   const money = (n: number) => formatSar(n, lang);
   const count = (n: number) => localDigits(String(n), lang);
 
@@ -97,7 +101,7 @@ export function Calendar() {
               onPress={() => { setDay(d); setView('day'); }}
               style={{ padding: space.md, gap: space.xs, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
               <Txt>{dualDate(d, lang, hijriFirst)}</Txt>
-              <Txt muted>{t('bizCal.bookingsCount', { count: count(these.length) })}</Txt>
+              <Txt muted>{these.length === 1 ? t('bizCal.bookingsOne') : t('bizCal.bookingsCount', { count: count(these.length) })}</Txt>
               {isOwner ? <Txt variant="small" muted>{t('bizCal.completedToday', { count: count(sum.completed), total: money(sum.total) })}</Txt> : null}
             </Pressable>
           );
@@ -124,7 +128,8 @@ export function Calendar() {
       />
       {!attention ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
-          {days.map((d) => <Chip key={d} label={chipLabel(d)} selected={d === day} onPress={() => setDay(d)} />)}
+          <Chip label={showPast ? t('bizCal.later') : t('bizCal.earlier')} selected={false} onPress={() => { setShowPast(!showPast); setDay(today); }} />
+          {days.map((d) => <View key={d} testID={`day-${d}`}><Chip label={chipLabel(d)} selected={d === day} onPress={() => setDay(d)} /></View>)}
         </ScrollView>
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
