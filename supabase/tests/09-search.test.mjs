@@ -52,7 +52,9 @@ test('max price and min_price', async () => {
 
 test('day filter', async () => {
   assert.deepEqual(ids(await search({ g: 'male', d: '2030-01-06' })), want(F.BARBER, F.SPA));
-  assert.deepEqual(ids(await search({ g: 'male', d: '2030-01-07' })), []);
+  // Barber's Sunday shift runs to 01:00, so Monday 00:00-00:30 slots exist (calendar date, not business day).
+  assert.deepEqual(ids(await search({ g: 'male', d: '2030-01-07' })), want(F.BARBER));
+  assert.deepEqual(ids(await search({ g: 'male', d: '2030-01-08' })), []);
   await expectCode(search({ d: '2030-01-06' }), 'gender_required');
 });
 
