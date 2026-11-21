@@ -23,6 +23,12 @@ export function riyadhDay(at: Date): string {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+/** Weekday in Riyadh, 0 = Sunday ... 6 = Saturday (never the device zone). */
+export function riyadhWeekday(at: Date): number {
+  const [y, m, d] = riyadhDay(at).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
 export function addDays(isoDay: string, n: number): string {
   const [y, m, d] = isoDay.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
@@ -39,6 +45,15 @@ export function formatTime(iso: string, lang: Lang): string {
   const { hour, minute } = riyadhParts(new Date(iso));
   const h12 = hour % 12 === 0 ? 12 : hour % 12;
   const time = `${h12}:${minute}`;
+  if (lang === 'ar') return `${toArabicDigits(time)} ${hour < 12 ? 'ص' : 'م'}`;
+  return `${time} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+/** A wall-clock "HH:MM" (as shifts store it) in the same style as formatTime. */
+export function formatWallTime(hhmm: string, lang: Lang): string {
+  const [hour, minute] = hhmm.split(':').map(Number);
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  const time = `${h12}:${String(minute).padStart(2, '0')}`;
   if (lang === 'ar') return `${toArabicDigits(time)} ${hour < 12 ? 'ص' : 'م'}`;
   return `${time} ${hour < 12 ? 'AM' : 'PM'}`;
 }

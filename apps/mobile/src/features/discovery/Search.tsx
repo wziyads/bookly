@@ -80,7 +80,7 @@ export function Search() {
       <>
         <Txt variant="small" muted>{t(search.hasNextPage ? 'search.resultsMore' : 'search.results', { count: localDigits(String(rows.length), currentLang()) })}</Txt>
         {rows.map((b) => (
-          <BusinessCard key={b.id} business={b} onPress={() => router.push(`/business/${b.id}` as never)} />
+          <BusinessCard key={b.id} business={b} onPress={() => router.push(`/business/${b.id}`)} />
         ))}
         {search.isFetchNextPageError ? <ErrorState code={search.error?.code ?? 'unknown'} onRetry={() => search.fetchNextPage()} /> : null}
         {search.hasNextPage && !search.isFetchNextPageError ? (

@@ -1,4 +1,4 @@
-import { addDays, dayChips, dualDate, formatTime, relativeDayKey, riyadhDay } from './dates';
+import { addDays, dayChips, dualDate, formatTime, formatWallTime, relativeDayKey, riyadhDay, riyadhWeekday } from './dates';
 
 const now = new Date('2026-11-21T21:30:00Z'); // 00:30 on 22 Nov in Riyadh
 
@@ -37,4 +37,21 @@ test('relativeDayKey', () => {
   expect(relativeDayKey('2026-11-23', now)).toBe('tomorrow');
   expect(relativeDayKey('2026-11-21', now)).toBeNull();
   expect(relativeDayKey('2026-11-24', now)).toBeNull();
+});
+test('riyadhWeekday is the Riyadh weekday, 0 = Sunday', () => {
+  expect(riyadhWeekday(new Date('2026-11-22T06:00:00Z'))).toBe(0); // Sunday
+  expect(riyadhWeekday(new Date('2026-11-21T20:59:59Z'))).toBe(6); // Saturday 23:59 in Riyadh
+  expect(riyadhWeekday(new Date('2026-11-21T21:00:00Z'))).toBe(0);
+  // 02:00 Sunday in Riyadh is still Saturday evening in New York
+  const instant = new Date('2026-11-21T23:00:00Z');
+  expect(instant.getDay()).toBe(6);
+  expect(riyadhWeekday(instant)).toBe(0);
+});
+test('formatWallTime formats an HH:MM wall-clock time', () => {
+  expect(formatWallTime('09:00', 'en')).toBe('9:00 AM');
+  expect(formatWallTime('23:30', 'en')).toBe('11:30 PM');
+  expect(formatWallTime('00:00', 'en')).toBe('12:00 AM');
+  expect(formatWallTime('12:05', 'en')).toBe('12:05 PM');
+  expect(formatWallTime('16:00', 'ar')).toBe('٤:٠٠ م');
+  expect(formatWallTime('01:00', 'ar')).toBe('١:٠٠ ص');
 });

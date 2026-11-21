@@ -66,7 +66,7 @@ function AvailableToday() {
   return (
     <View style={{ gap: space.md }}>
       {search.data.map((b) => (
-        <BusinessCard key={b.id} business={b} onPress={() => router.push(`/business/${b.id}` as never)} />
+        <BusinessCard key={b.id} business={b} onPress={() => router.push(`/business/${b.id}`)} />
       ))}
     </View>
   );
