@@ -53,7 +53,7 @@ test('anon cannot book', async () => {
 
 test('no gender on profile', async () => {
   await expectCode(book(F.CUST_NOGENDER, F.HAIRCUT, ry('2030-01-06 09:00'), F.S1), 'gender_required');
-  await expectCode(book(F.CUST_NOGENDER, F.HAIRCUT, ry('2030-01-06 09:00')), 'gender_required');
+  await expectCode(book(F.CUST_NOGENDER, F.HAIRCUT, ry('2030-01-06 16:00')), 'gender_required');
   assert.equal((await db.query('select count(*)::int n from bookings')).rows[0].n, 0);
 });
 

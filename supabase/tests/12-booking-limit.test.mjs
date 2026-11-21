@@ -32,7 +32,7 @@ test('a fourth upcoming booking at the same business is refused', async () => {
 test('the limit is counted per business', async () => {
   try {
     await three();
-    await book(F.CUST_M, F.MASSAGE_M, ry('2030-01-06 10:00'));
+    await book(F.CUST_M, F.MASSAGE_M, ry('2030-01-06 11:00'));
     assert.equal(await count(), 4);
   } finally { await clear(); }
 });
