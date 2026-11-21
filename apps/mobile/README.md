@@ -48,6 +48,41 @@ Sign-in on the live project:
 The live database holds labelled demo rows: ids starting `de300000-0000-4000-8000-` and names prefixed `[DEMO]`
 (for example "[DEMO] Test Barber"), plus the two test accounts.
 
+## Business mode
+
+Business owners and their staff use the same app. Profile has a "Your business" card:
+
+- **Register your business** (no business yet): Arabic name, category, city, who you serve (men, women, or both in
+  separate sections; this cannot be changed later), the 10-digit commercial registration number, and contact details.
+  A barber can start with the common barber services.
+- **Switch to business mode** (one business) or one button per business. The app then shows the business tabs:
+  Calendar, Clients, Manage and More for owners; Calendar and More for staff. More switches back to customer mode.
+
+What an owner can do: day and week calendar with a staff filter and a "needs attention" view; walk-ins in two taps;
+completed, no-show and cancel (a completed / no-show mix-up can be corrected for 7 days); services, staff and rooms;
+regular and Ramadan hours per staff member (split shifts, shifts past midnight); closures, staff time off and special
+hours for a day (Eid); prayer and booking settings; a client list with visit history and private notes; up to six
+business photos and a photo per staff member. Staff see only their own bookings and choose whether customers see their photo.
+
+Edits never move or cancel existing bookings. A booking that hours, time off or a deactivation leave uncovered is
+marked "needs attention", and the editor says how many there are.
+
+### In demo mode
+
+- Registering creates the business **already approved**, filled with sample services, two staff members, hours and a
+  few bookings around now, so everything can be tried at once. In live mode a new business waits for approval.
+- Invitations: give a staff member your own demo number (for example `0500000101`) and the invite shows in Profile.
+  Accepting links that staff row, but demo mode has one user who is also the owner, so the owner view stays; staff mode
+  cannot be tried alone in demo.
+
+### In live mode
+
+- The test number `+966500000101` owns "[DEMO] Test Barber" (approved). Sign in with it and switch to business mode.
+- A new business you register stays **pending** until an admin approves it (the admin panel is Plan 4). While pending
+  you can set up services, staff and hours; walk-ins wait for approval.
+- Photos go to the private `photos` storage bucket. Customers can open a staff photo only while that staff member has
+  agreed to show it and the business does not hide staff photos.
+
 ## Commands
 
 From the repo root:
@@ -127,6 +162,13 @@ The database lives in `supabase/migrations` (`0001` to `0017`). Migrations `0016
 `docs/superpowers/plans/2026-11-21-plan1-followups.md`.
 
 ## Checked on a device (iPhone simulator, iOS 27.2, Expo Go)
+
+Business mode (Plan 3), 2026-11-22: demo registration, calendar (day, week, earlier days), booking detail with
+completed / no-show / correction, walk-in, Manage, service editor, hours editor, closures, clients and settings, in
+Arabic (right to left) and English; live: sign-in as the test owner, business mode for "[DEMO] Test Barber", a walk-in
+marked completed (checked in the database), and the photo storage rules (upload, a visitor's link to a business photo,
+a hidden staff photo refused, no upload under another business). The native photo picker itself was not driven.
+
 
 - Dual dates on the phone's engine: `١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦` and `22 November 2026 · 12 Jumada II 1448 AH`.
 - Demo mode in Arabic and English, and live mode with a test number: search, book, view, cancel.
