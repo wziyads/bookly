@@ -15,3 +15,8 @@ test('ErrorState shows the translated message for its code', async () => {
   await render(<ErrorState code="network" />);
   expect(screen.getByText(ar.errors.network)).toBeTruthy();
 });
+
+test('ErrorState falls back to the unknown message for a code without a string', async () => {
+  await render(<ErrorState code="forbidden" />);
+  expect(screen.getByText(ar.errors.unknown)).toBeTruthy();
+});

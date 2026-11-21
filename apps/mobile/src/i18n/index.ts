@@ -9,6 +9,8 @@ import { en } from './en';
 export type Lang = 'ar' | 'en';
 
 const STORAGE_KEY = 'lang';
+// Language we already reloaded for; stops a reload loop when the device ignores the forced direction.
+const RELOAD_KEY = 'rtl-reload-for';
 
 // Initialised synchronously so t() works from the first render; Arabic until the saved choice is read.
 const i18n = createInstance();
@@ -33,7 +35,13 @@ function applyDirection(lang: Lang): boolean {
 }
 
 async function reloadIfDirectionChanged(lang: Lang) {
-  if (applyDirection(lang)) await reloadAppAsync();
+  if (!applyDirection(lang)) {
+    await AsyncStorage.removeItem(RELOAD_KEY);
+    return;
+  }
+  if ((await AsyncStorage.getItem(RELOAD_KEY)) === lang) return;
+  await AsyncStorage.setItem(RELOAD_KEY, lang);
+  await reloadAppAsync();
 }
 
 /** Reads the saved language (Arabic when none), switches to it and makes sure the direction matches. */
