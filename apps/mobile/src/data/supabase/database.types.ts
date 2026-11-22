@@ -1297,17 +1297,23 @@ export type Database = {
       }
       storage_cleanup: {
         Row: {
+          attempts: number
           bucket: string
+          last_error: string | null
           path: string
           queued_at: string
         }
         Insert: {
+          attempts?: number
           bucket?: string
+          last_error?: string | null
           path: string
           queued_at?: string
         }
         Update: {
+          attempts?: number
           bucket?: string
+          last_error?: string | null
           path?: string
           queued_at?: string
         }
@@ -1411,6 +1417,11 @@ export type Database = {
         Args: { p_service_id: string; p_start: string }
         Returns: string
       }
+      _cleanup_post: { Args: never; Returns: number }
+      _cleanup_settle: {
+        Args: { p_bucket: string; p_done: string[]; p_failed?: Json }
+        Returns: number
+      }
       _client_phone: { Args: { p: string }; Returns: string }
       _distance_km: {
         Args: { p_lat1: number; p_lat2: number; p_lng1: number; p_lng2: number }
@@ -1499,6 +1510,7 @@ export type Database = {
           win_start: string
         }[]
       }
+      _project_url: { Args: never; Returns: string }
       _queue: {
         Args: {
           p_after: string
