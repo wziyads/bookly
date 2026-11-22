@@ -224,3 +224,9 @@ test('privacy: nobody reads notifications or tokens; tokens belong to whoever re
     await assert.rejects(as(db, F.CUST_M, `select ${fn}`));
   }
 });
+
+test('the job schedule migration is there, and does nothing where pg_cron is missing (these tests)', async () => {
+  const { migrationFiles } = await import('./helpers.mjs');
+  assert.ok(migrationFiles().includes('0028_notification_jobs.sql'));
+  assert.equal((await db.query(`select count(*)::int n from pg_namespace where nspname = 'cron'`)).rows[0].n, 0);
+});
