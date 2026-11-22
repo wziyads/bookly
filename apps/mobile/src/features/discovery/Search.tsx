@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -109,6 +109,7 @@ export function Search() {
 
   return (
     <Screen scroll>
+      {router.canGoBack() ? <Button label={t('search.back')} variant="secondary" onPress={() => router.back()} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
         <Txt variant="title">{t('search.title')}</Txt>
         <Pressable

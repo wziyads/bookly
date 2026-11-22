@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Linking } from 'react-native';
 
 import { t } from '@/i18n';
 import { usePush } from '@/state/PushProvider';
@@ -22,7 +23,13 @@ export function NotificationsCard() {
       <Txt muted>{t('notify.hint')}</Txt>
       {on ? <Txt color={colors.primary}>{t('notify.on')}</Txt> : null}
       {problem ? <Txt color={problem === 'failed' ? colors.danger : colors.accent}>{t(`notify.${problem}`)}</Txt> : null}
-      {on ? null : <Button label={t('notify.enable')} variant="secondary" loading={busy} onPress={() => void press()} />}
+      {state === 'denied' ? (
+        <Button label={t('notify.openSettings')} variant="secondary" onPress={() => void Linking.openSettings().catch(() => {})} />
+      ) : null}
+      {/* Turning on cannot help on a simulator, in a build without push, or once refused (the settings decide). */}
+      {on || state === 'no_device' || state === 'not_configured' || state === 'denied' ? null : (
+        <Button label={t('notify.enable')} variant="secondary" loading={busy} onPress={() => void press()} />
+      )}
     </Card>
   );
 }

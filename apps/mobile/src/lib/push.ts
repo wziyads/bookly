@@ -4,6 +4,8 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { t } from '@/i18n';
+
 export type PushProblem = 'no_device' | 'denied' | 'not_configured';
 export type PushResult = { token: string; platform: 'ios' | 'android' } | { problem: PushProblem };
 
@@ -21,12 +23,13 @@ export async function getPushToken(ask: boolean): Promise<PushResult> {
   if (!Device.isDevice) return { problem: 'no_device' };
   const id = projectId();
   if (!id) return { problem: 'not_configured' };
+  // Android 13+ asks for permission only once a channel exists; its name is what people see in the settings.
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('default', { name: t('notify.channel'), importance: AndroidImportance.HIGH });
+  }
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== 'granted' && ask) status = (await Notifications.requestPermissionsAsync()).status;
   if (status !== 'granted') return { problem: 'denied' };
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', { name: 'default', importance: AndroidImportance.HIGH });
-  }
   const { data } = await Notifications.getExpoPushTokenAsync({ projectId: id });
   return { token: data, platform: Platform.OS === 'android' ? 'android' : 'ios' };
 }

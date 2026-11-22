@@ -179,3 +179,9 @@ test('while a new name search loads, the current results stay on screen', async 
   await waitFor(() => expect(backend.searchBusinesses).toHaveBeenCalledWith(expect.objectContaining({ query: 'سبا' })));
   expect(screen.getByText('صالون الأناقة للرجال')).toBeTruthy();
 });
+
+test('there is a visible way back', async () => {
+  await renderWithProviders(<Search />);
+  await fireEvent.press(await screen.findByRole('button', { name: ar.search.back }));
+  expect(mockRouter.back).toHaveBeenCalled();
+});

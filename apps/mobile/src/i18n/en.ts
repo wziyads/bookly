@@ -19,6 +19,7 @@ export const en = {
   card: {     nextSlot: 'Earliest time: {{when}}',
 separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Female staff' },
   search: {
+    back: 'Back',
     title: 'Search',
     byName: 'Business name',
     byNameHint: 'Type a salon, spa or business name',
@@ -129,6 +130,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     privacyDraft: 'This is a temporary draft of the privacy policy. The final text will replace it after legal review.',
   },
   auth: {
+    back: 'Back',
     title: 'Sign in',
     subtitle: 'Enter your mobile number and we will send you a verification code.',
     phone: 'Mobile number',
@@ -587,6 +589,8 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     },
   },
   notify: {
+    openSettings: 'Open settings',
+    channel: 'Bookings',
     title: 'Notifications',
     hint: 'Get booking confirmations and appointment reminders; business owners also get new bookings.',
     enable: 'Turn on notifications',

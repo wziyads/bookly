@@ -38,3 +38,15 @@ test('with permission, the Expo token for this project and the platform', async 
   expect(await getPushToken(true)).toEqual({ token: 'ExponentPushToken[test-token-0001]', platform: 'ios' });
   expect(Notifications.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: 'proj-123' });
 });
+
+test('on Android the channel exists, with an Arabic name, before permission is asked', async () => {
+  const { Platform } = jest.requireActual('react-native');
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ status: 'undetermined' } as never);
+  jest.mocked(Notifications.setNotificationChannelAsync).mockClear();
+  jest.mocked(Notifications.requestPermissionsAsync).mockClear();
+  expect(await getPushToken(true)).toEqual({ token: 'ExponentPushToken[test-token-0001]', platform: 'android' });
+  const channel = jest.mocked(Notifications.setNotificationChannelAsync);
+  expect(channel).toHaveBeenCalledWith('default', expect.objectContaining({ name: 'الحجوزات' }));
+  expect(channel.mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(Notifications.requestPermissionsAsync).mock.invocationCallOrder[0]);
+});
