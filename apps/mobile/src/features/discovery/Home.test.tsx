@@ -5,12 +5,13 @@ import { StyleSheet } from 'react-native';
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { AppError } from '@/lib/errors';
 import { ar } from '@/i18n/ar';
-import { mockRouter, renderWithProviders } from '@/test/render';
+import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
 
 import { Home } from './Home';
 
+// The demo backend on the tests' clock: on the real one, "available today" depends on the hour the tests run.
 function spied() {
-  const backend = createDemoBackend();
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
   const spy = jest.spyOn(backend, 'searchBusinesses');
   return { backend, spy };
 }

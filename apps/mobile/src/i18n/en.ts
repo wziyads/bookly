@@ -737,5 +737,6 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     no_location: 'The business has not set its location yet, so a home visit cannot be booked now. Book at the business instead.',
     address_required: 'Enter your home address.',
     out_of_area: "Your location is outside this business's home-visit area. Book at the business instead.",
+    group_unavailable: 'This business no longer takes group bookings. You can book each person separately.',
   },
 };

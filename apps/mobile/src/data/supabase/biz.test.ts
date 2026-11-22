@@ -51,3 +51,54 @@ test('photo urls keep only the paths the server signed', async () => {
   expect(createSignedUrls).toHaveBeenCalledWith(['business/b/1.jpg', 'staff/s/p.jpg'], 3600);
   expect(await b.photoUrls([])).toEqual({});
 });
+
+describe('group bookings in settings', () => {
+  const ROW = {
+    id: 'b', name_ar: 'ص', name_en: '', description: '', district: '', address: '', phone: null, lat: null, lng: null,
+    category_slug: 'event_service', city_id: 'c', serves: 'women', cr_number: '1010123456', status: 'approved', hide_staff_photos: false,
+    closes_for_prayer: true, prayer_minutes: 30, jumuah_minutes: 60, slot_interval_min: 15, min_notice_min: 30,
+    max_days_ahead: 60, cancel_free_hours: 2, home_visits: false, home_radius_km: 10, home_fee: 0, home_travel_min: 30,
+  };
+  /** Settings reads and writes over a stand-in query builder; `group` is the reply to the separate group_bookings read. */
+  function settingsClient(group: unknown) {
+    const columns: string[] = [];
+    const updates: Record<string, unknown>[] = [];
+    const from = (table: string) => {
+      let cols = '';
+      let updating = false;
+      const chain: Record<string, unknown> = {};
+      const reply = () => {
+        if (updating) return { data: [{ id: 'b' }], error: null };
+        if (table === 'businesses') return cols === 'group_bookings' ? group : { data: ROW, error: null };
+        return { data: [], error: null };
+      };
+      Object.assign(chain, {
+        select: (c: string) => { cols = c; columns.push(c); return chain; },
+        update: (v: Record<string, unknown>) => { updating = true; updates.push(v); return chain; },
+        eq: () => chain, order: () => chain,
+        maybeSingle: () => Promise.resolve(reply()),
+        then: (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(reply()).then(ok, bad),
+      });
+      return chain;
+    };
+    const c = client({ user: { id: 'u' } });
+    (c as unknown as { from: unknown }).from = from;
+    return { b: createSupabaseBackend('http://x', 'k', c), columns, updates };
+  }
+
+  test('read on their own, so the settings select works on a database without them (off there)', async () => {
+    const on = settingsClient({ data: { group_bookings: true }, error: null });
+    expect((await on.b.biz.getSettings('b')).groupBookings).toBe(true);
+    expect(on.columns.filter((x) => x.includes('group_bookings'))).toEqual(['group_bookings']);
+    const missing = settingsClient({ data: null, error: { code: '42703', message: 'column businesses.group_bookings does not exist' } });
+    expect((await missing.b.biz.getSettings('b')).groupBookings).toBe(false);
+  });
+
+  test('a save sends the switch only when the patch has it', async () => {
+    const s = settingsClient({ data: { group_bookings: false }, error: null });
+    await s.b.biz.updateSettings('b', { prayerMinutes: 20 });
+    expect(s.updates[0]).toEqual({ prayer_minutes: 20 });
+    await s.b.biz.updateSettings('b', { groupBookings: true });
+    expect(s.updates[1]).toEqual({ group_bookings: true });
+  });
+});

@@ -5,6 +5,7 @@ import { AppError } from '@/lib/errors';
 import type { BusinessBackend } from '../bizBackend';
 import { toOwnerReview, type ReviewRow } from './reviewRows';
 import type { Client } from './client';
+import { readGroupBookings } from './groupColumn';
 import {
   pgError, SERVICE_COLS, SETTINGS_COLS, STAFF_COLS, toBizBooking, toBizClient, toBizRoom, toBizService, toBizStaff, toInvite,
   toMyBusiness, toOverride, toServiceRow, toSettings, toSettingsRow, toShiftRow, toTimeOff,
@@ -78,13 +79,14 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
 
     async getSettings(id) {
       await userId();
-      const [biz, sections] = await Promise.all([
+      const [biz, sections, groups] = await Promise.all([
         db.from('businesses').select(SETTINGS_COLS).eq('id', id).maybeSingle(),
         db.from('sections').select('id, gender').eq('business_id', id).order('gender', { ascending: false }),
+        readGroupBookings(db, id),
       ]);
       const row = ok<SettingsRow | null>(biz);
       if (!row) throw new AppError('not_found');
-      return toSettings(row, ok<{ id: string; gender: string }[]>(sections));
+      return toSettings({ ...row, group_bookings: ok<boolean>(groups) }, ok<{ id: string; gender: string }[]>(sections));
     },
 
     async updateSettings(id, patch) {

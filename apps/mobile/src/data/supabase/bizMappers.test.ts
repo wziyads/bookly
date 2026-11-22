@@ -36,8 +36,10 @@ test('settings rows and patches', () => {
     id: 'b', nameAr: 'ص', nameEn: '', description: 'd', district: 'x', address: 'a', phone: null, lat: 26.3, lng: 43.9,
     categorySlug: 'barber', cityId: 'c', serves: 'both', crNumber: '1010123456', status: 'approved', hideStaffPhotos: false,
     closesForPrayer: true, prayerMinutes: 30, jumuahMinutes: 60, slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60,
-    cancelFreeHours: 2, homeVisits: true, homeRadiusKm: 15, homeFee: 20, homeTravelMin: 25, sections: [{ id: 's1', gender: 'male' }],
+    cancelFreeHours: 2, homeVisits: true, homeRadiusKm: 15, homeFee: 20, homeTravelMin: 25, groupBookings: false, sections: [{ id: 's1', gender: 'male' }],
   });
+  expect(toSettings({ ...row, group_bookings: true }, []).groupBookings).toBe(true);
+  expect(toSettingsRow({ groupBookings: true })).toEqual({ group_bookings: true });
   expect(toSettingsRow({ prayerMinutes: 20, hideStaffPhotos: true, phone: '' }))
     .toEqual({ prayer_minutes: 20, hide_staff_photos: true, phone: null });
   expect(toSettingsRow({ homeVisits: true, homeRadiusKm: 12, homeFee: 30, homeTravelMin: 40 }))
@@ -92,8 +94,12 @@ describe('calendar rows', () => {
       start: '2026-11-22T07:00:00.000Z', end: '2026-11-22T07:30:00.000Z', busyUntil: '2026-11-22T07:40:00.000Z',
       status: 'confirmed', source: 'walk_in', personFirstName: 'Omar', personName: null, personPhone: null, personGender: 'male',
       notes: null, price: 40, lateCancel: false, conflict: true,
-      atHome: false, travelFee: 0, homeAddress: null, homeLat: null, homeLng: null,
+      atHome: false, travelFee: 0, homeAddress: null, homeLat: null, homeLng: null, groupId: null, groupSize: null,
     });
+  });
+  test('a person of a group: the group and how many people it has', () => {
+    expect(toBizBooking({ ...row, source: 'app', group_id: 'g1', group_size: 3 })).toMatchObject({ groupId: 'g1', groupSize: 3 });
+    expect(toBizBooking({ ...row, group_id: null, group_size: null })).toMatchObject({ groupId: null, groupSize: null });
   });
   test('a home visit: the fee, and the address and location when the caller may see them', () => {
     expect(toBizBooking({ ...row, source: 'app', at_home: true, travel_fee: '25.00', home_address: 'حي الريان', home_lat: 26.31, home_lng: 43.97 }))

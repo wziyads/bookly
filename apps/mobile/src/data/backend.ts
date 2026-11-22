@@ -1,7 +1,7 @@
 import type { AdminBackend } from './adminBackend';
 import type { BusinessBackend } from './bizBackend';
 import type {
-  BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, MyBooking, Profile, ProfilePatch,
+  BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, GroupBookingInput, GroupQuery, MyBooking, Profile, ProfilePatch,
   MyPackage, Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
 } from './types';
 
@@ -25,6 +25,10 @@ export interface Backend {
   getBusiness(id: string): Promise<BusinessDetail>; // missing or not approved -> 'not_found'
   slotsOnDate(q: SlotQuery): Promise<Slot[]>;
   createBooking(input: BookingInput): Promise<string>; // booking id
+  /** Group starts (ISO, sorted) on the day; 'invalid', 'group_unavailable'; a person without a gender gets none. */
+  groupSlots(q: GroupQuery): Promise<string[]>;
+  /** Books every person or none; resolves to the group id. Cancelling any person cancels the upcoming group. */
+  createGroupBooking(input: GroupBookingInput): Promise<string>;
   myBookings(upcoming: boolean): Promise<MyBooking[]>;
   cancelBooking(id: string): Promise<void>;
   /** Viewable URLs for photo paths (signed, short-lived in live mode); a path that cannot be read is left out. */

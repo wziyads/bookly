@@ -138,3 +138,91 @@ describe('home visits', () => {
     }
   });
 });
+
+describe('group bookings', () => {
+  const signedIn = () => {
+    const f = fakeClient({ getSession: async () => ({ data: { session: sess('u1') }, error: null }) });
+    (f.client.rpc as jest.Mock).mockResolvedValue({ data: [], error: null });
+    return f;
+  };
+
+  test('group times ask group_slots with each person\'s service and gender; the starts come back sorted, as ISO', async () => {
+    const { client } = signedIn();
+    (client.rpc as jest.Mock).mockResolvedValue({ data: [{ start_at: '2026-11-23T10:00:00+03:00' }, { start_at: '2026-11-23T09:30:00+03:00' }], error: null });
+    const b = make(client);
+    expect(await b.groupSlots({
+      businessId: 'b', day: '2026-11-23', arrangement: 'together', people: [{ serviceId: 's1', gender: 'female' }, { serviceId: 's2', gender: null }],
+    })).toEqual(['2026-11-23T06:30:00.000Z', '2026-11-23T07:00:00.000Z']);
+    expect(client.rpc).toHaveBeenLastCalledWith('group_slots', {
+      p_business_id: 'b', p_date: '2026-11-23', p_arrangement: 'together',
+      p_people: [{ service_id: 's1', gender: 'female' }, { service_id: 's2', gender: null }],
+    });
+    (client.rpc as jest.Mock).mockClear();
+    expect(await codeOf(b.groupSlots({ businessId: 'b', day: '2026-02-30', arrangement: 'together', people: [] }))).toBe('invalid');
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
+  test('a group booking sends every person (the booker as self) and the notes; the group id comes back', async () => {
+    const { client } = signedIn();
+    (client.rpc as jest.Mock).mockResolvedValue({ data: 'group-1', error: null });
+    expect(await make(client).createGroupBooking({
+      businessId: 'b', start: '2026-11-23T07:00:00.000Z', arrangement: 'sequence', notes: ' بوابة ٢ ',
+      people: [{ serviceId: 's1', name: '', gender: 'female', self: true }, { serviceId: 's2', name: ' نورة ', gender: 'female', self: false }],
+    })).toBe('group-1');
+    expect(client.rpc).toHaveBeenLastCalledWith('create_group_booking', {
+      p_business_id: 'b', p_start: '2026-11-23T07:00:00.000Z', p_arrangement: 'sequence', p_notes: 'بوابة ٢',
+      p_people: [{ service_id: 's1', name: '', gender: 'female', self: true }, { service_id: 's2', name: 'نورة', gender: 'female', self: false }],
+    });
+  });
+
+  test('the database refusals arrive as their own codes', async () => {
+    const { client } = signedIn();
+    const b = make(client);
+    for (const c of ['group_unavailable', 'duplicate', 'person_busy', 'gender_section', 'staff_busy'] as const) {
+      (client.rpc as jest.Mock).mockResolvedValueOnce({ data: null, error: { message: `APP:${c}` }, status: 400 });
+      expect(await codeOf(b.createGroupBooking({
+        businessId: 'b', start: '2026-11-23T07:00:00.000Z', arrangement: 'together',
+        people: [{ serviceId: 's1', name: 'A', gender: 'female', self: false }, { serviceId: 's1', name: 'B', gender: 'female', self: false }],
+      }))).toBe(c);
+    }
+  });
+
+  /** A stand-in for supabase-js's query builder: every chain resolves to `reply(table, columns)`. */
+  const fakeFrom = (reply: (table: string, cols: string) => unknown, columns: string[] = []) => jest.fn((table: string) => {
+    let cols = '';
+    const chain: Record<string, unknown> = {};
+    const done = () => Promise.resolve(reply(table, cols));
+    Object.assign(chain, {
+      select: (c: string) => { cols = c; columns.push(c); return chain; },
+      eq: () => chain, in: () => chain, order: () => chain,
+      maybeSingle: done,
+      then: (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => done().then(ok, bad),
+    });
+    return chain;
+  });
+  const BIZ_ROW = {
+    id: 'b', name_ar: 'ص', name_en: '', category_slug: 'event_service', city_id: 'c', district: '', serves: 'women', description: '', address: '',
+    phone: null, lat: null, lng: null, closes_for_prayer: false, prayer_minutes: 30, max_days_ahead: 30, cancel_free_hours: 2, home_visits: false, home_fee: 0,
+  };
+  const withBusiness = (groupReply: unknown) => {
+    const { client } = signedIn();
+    const columns: string[] = [];
+    const from = fakeFrom((table, cols) => {
+      if (table === 'businesses') return cols === 'group_bookings' ? groupReply : { data: BIZ_ROW, error: null };
+      return { data: [], error: null };
+    }, columns);
+    (client as unknown as { from: unknown }).from = from;
+    return { b: make(client), columns };
+  };
+
+  test('a business says whether it takes groups, read on its own so the business select works on a database without them', async () => {
+    const on = withBusiness({ data: { group_bookings: true }, error: null });
+    expect((await on.b.getBusiness('b')).groupBookings).toBe(true);
+    // The main business select never names the new column: only the separate read does.
+    expect(on.columns.filter((c) => c.includes('group_bookings'))).toEqual(['group_bookings']);
+    const missing = withBusiness({ data: null, error: { code: '42703', message: 'column businesses.group_bookings does not exist' }, status: 400 });
+    expect((await missing.b.getBusiness('b')).groupBookings).toBe(false);
+    const failing = withBusiness({ data: null, error: { message: 'TypeError: Network request failed' }, status: 0 });
+    expect(await codeOf(failing.b.getBusiness('b'))).toBe('network');
+  });
+});

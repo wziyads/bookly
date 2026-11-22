@@ -12,7 +12,8 @@ import type {
   BookingInput, BusinessDetail, BusinessSummary, MyBooking, Profile, SearchFilters, Session,
 } from '../types';
 import {
-  endOf, eligibleStaff, findService, homeTravel, leastBusy, overlaps, personKey, slotsFor, startProblem, type StoredBooking,
+  endOf, eligibleStaff, findService, groupServices, groupSlotsFor, groupStarts, homeTravel, leastBusy, overlaps, personKey, planGroup,
+  slotsFor, startProblem, type StoredBooking,
 } from './rules';
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
@@ -30,6 +31,8 @@ const USER_ID = '00000000-0000-4000-8000-f00000000001';
 const BOOKING_LIMIT = 3;
 const MIN = 60_000;
 const ADDRESS_MAX = 300;
+const NAME_MAX = 80;
+const NOTES_MAX = 500;
 
 interface Storage { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> }
 interface State {
@@ -78,11 +81,22 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
   };
 
   // Demo has no "completed" step: a confirmed visit that has ended counts, for 30 days.
-  const reviewable = (st: State, uid: string) => st.bookings.filter((b) => b.userId === uid && b.status === 'confirmed'
-    && Date.parse(b.end) <= now().getTime() && Date.parse(b.end) >= now().getTime() - 30 * 86_400_000
-    && !(st.reviews ?? []).some((r) => r.bookingId === b.id));
+  const canReview = (uid: string, b: StoredBooking) => b.userId === uid && b.status === 'confirmed'
+    && Date.parse(b.end) <= now().getTime() && Date.parse(b.end) >= now().getTime() - 30 * 86_400_000;
+  // A group is one booking: one review, on any of its people's rows.
+  const reviewed = (st: State, b: StoredBooking) => (st.reviews ?? []).some((r) => r.bookingId === b.id
+    || (b.groupId !== undefined && st.bookings.some((k) => k.id === r.bookingId && k.groupId === b.groupId)));
+  // A group once: the row of its first person.
+  const reviewable = (st: State, uid: string) => {
+    const open = st.bookings.filter((b) => canReview(uid, b) && !reviewed(st, b));
+    return open.filter((b) => !b.groupId || !open.some((o) => o.groupId === b.groupId && (o.start < b.start || (o.start === b.start && o.id < b.id))));
+  };
+  /** Upcoming bookings at a business, a group counted once. */
+  const upcomingCount = (mine: StoredBooking[], businessId: string) => new Set(mine
+    .filter((b) => b.businessId === businessId && b.status === 'confirmed' && Date.parse(b.start) >= now().getTime())
+    .map((b) => b.groupId ?? b.id)).size;
 
-  const toMine = (b: StoredBooking): MyBooking => {
+  const toMine = (b: StoredBooking, all: StoredBooking[]): MyBooking => {
     const business = BUSINESSES.find((x) => x.id === b.businessId)!;
     const service = business.services.find((x) => x.id === b.serviceId)!;
     return {
@@ -93,6 +107,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       start: b.start, end: b.end, price: b.price, status: b.status, forSelf: b.forSelf, personName: b.personName,
       lateCancel: now().getTime() >= Date.parse(b.start) - business.cancelFreeHours * 3_600_000, notes: b.notes,
       atHome: b.atHome ?? false, travelFee: b.travelFee ?? 0, homeAddress: b.home?.address ?? null,
+      groupId: b.groupId ?? null, groupSize: b.groupId ? all.filter((x) => x.groupId === b.groupId).length : null,
+      groupArrangement: b.groupArrangement ?? null,
     };
   };
 
@@ -198,8 +214,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const endMs = startMs + service.durationMin * 60_000;
 
       const mine = st.bookings.filter((b) => b.userId === userId);
-      const upcoming = mine.filter((b) => b.businessId === business.id && b.status === 'confirmed' && Date.parse(b.start) >= now().getTime());
-      if (upcoming.length >= BOOKING_LIMIT) throw new AppError('booking_limit');
+      if (upcomingCount(mine, business.id) >= BOOKING_LIMIT) throw new AppError('booking_limit');
       const key = personKey({ userId, forSelf, personName });
       if (mine.some((b) => personKey(b) === key && overlaps(b, startMs, endMs))) throw new AppError('person_busy');
 
@@ -231,7 +246,59 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const rows = st.bookings.filter((b) => b.userId === userId
         && (upcoming === (b.status === 'confirmed' && Date.parse(b.start) >= t)));
       rows.sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
-      return rows.map(toMine);
+      return rows.map((b) => toMine(b, st.bookings));
+    },
+    async groupSlots(q) {
+      validDay(q.day);
+      const { business, services } = groupServices(q);
+      const st = await load();
+      if (hiddenSeedIds(st).has(business.id)) return []; // not listed: no times, as for a business that is not approved
+      return groupSlotsFor(business, services, q.people.map((p) => p.gender ?? null), q.day, q.arrangement, st.bookings, now());
+    },
+    // The database's order of checks (0034's create_group_booking); any refusal stores nothing.
+    async createGroupBooking(input) {
+      const { st, session: { userId } } = await need();
+      const startMs = Date.parse(input.start);
+      if (Number.isNaN(startMs)) throw new AppError('invalid');
+      const { business, services } = groupServices(input);
+      const people = input.people;
+      if (people.some((p) => p.self !== undefined && p.self !== null && typeof p.self !== 'boolean')) throw new AppError('invalid');
+      if (people.filter((p) => p.self).length > 1) throw new AppError('invalid');
+      const profile = profileOf(st);
+      const names = people.map((p) => (p.self ? profile.fullName : p.name ?? '').trim());
+      const genders = people.map((p) => (p.self ? profile.gender : p.gender ?? null));
+      for (const name of names) {
+        if (!name) throw new AppError('name_required');
+        if (name.length > NAME_MAX) throw new AppError('too_long');
+      }
+      const notes = (input.notes ?? '').trim();
+      if (notes.length > NOTES_MAX) throw new AppError('too_long');
+      if (new Set(names.map((n) => n.toLowerCase())).size < names.length) throw new AppError('duplicate');
+      if (hiddenSeedIds(st).has(business.id)) throw new AppError('unavailable');
+
+      const mine = st.bookings.filter((b) => b.userId === userId);
+      if (upcomingCount(mine, business.id) >= BOOKING_LIMIT) throw new AppError('booking_limit');
+      const starts = groupStarts(services, startMs, input.arrangement);
+      for (const [i, p] of people.entries()) {
+        const key = personKey({ userId, forSelf: p.self === true, personName: names[i] });
+        const endMs = starts[i] + services[i].durationMin * MIN;
+        if (mine.some((b) => personKey(b) === key && overlaps(b, starts[i], endMs))) throw new AppError('person_busy');
+      }
+      const plan = planGroup(business, services, genders, startMs, input.arrangement, st.bookings, now());
+      if (typeof plan === 'string') throw new AppError(plan);
+
+      const groupId = `11000000-0000-4000-8000-${String(new Set(st.bookings.flatMap((b) => (b.groupId ? [b.groupId] : []))).size + 1).padStart(12, '0')}`;
+      for (const [i, service] of services.entries()) {
+        const start = plan.starts[i];
+        st.bookings.push({
+          id: `10000000-0000-4000-8000-${String(st.bookings.length + 1).padStart(12, '0')}`, userId, businessId: business.id,
+          serviceId: service.id, staffId: plan.staffIds[i], start: new Date(start).toISOString(), end: endOf(start, service),
+          status: 'confirmed', forSelf: people[i].self === true, personName: names[i], personGender: genders[i] as NonNullable<typeof genders[number]>,
+          price: service.price, notes, groupId, groupArrangement: input.arrangement,
+        });
+      }
+      await save(st);
+      return groupId;
     },
     async nextFreeSlots(ids, gender) {
       const { bookings } = await load();
@@ -257,6 +324,12 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       if (b.status !== 'confirmed') throw new AppError('invalid_transition');
       if (now().getTime() >= Date.parse(b.start)) throw new AppError('too_late');
       b.status = 'cancelled_by_customer';
+      // A group is one booking: every person still to come is cancelled with it.
+      if (b.groupId) {
+        for (const k of st.bookings) {
+          if (k.groupId === b.groupId && k.status === 'confirmed' && Date.parse(k.start) > now().getTime()) k.status = 'cancelled_by_customer';
+        }
+      }
       await save(st);
     },
     async registerPushToken(token, platform) {
@@ -280,8 +353,9 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const text = (body ?? '').trim();
       if (text.length > 500) throw new AppError('too_long');
       const all = ensureReviews(st);
-      if (all.some((r) => r.bookingId === bookingId)) throw new AppError('already_reviewed');
-      const b = reviewable(st, session.userId).find((x) => x.id === bookingId) ?? null;
+      const target = st.bookings.find((x) => x.id === bookingId);
+      if (all.some((r) => r.bookingId === bookingId) || (target && reviewed(st, target))) throw new AppError('already_reviewed');
+      const b = target && canReview(session.userId, target) ? target : null;
       if (!b) throw new AppError('not_reviewable');
       const svc = BUSINESSES.find((x) => x.id === b.businessId)?.services.find((x) => x.id === b.serviceId);
       all.push({

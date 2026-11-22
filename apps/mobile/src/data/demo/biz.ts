@@ -20,6 +20,9 @@ const SLOT_INTERVALS = [5, 10, 15, 20, 30, 60];
 const HOME_CATEGORIES = ['barber', 'event_service'];
 /** The database defaults, also for businesses saved before home visits. */
 const HOME_DEFAULTS = { homeVisits: false, homeRadiusKm: 10, homeFee: 0, homeTravelMin: 30 };
+/** Off by default, also for businesses saved before group bookings; event services only (spec 8.4). */
+const GROUP_DEFAULTS = { groupBookings: false };
+const GROUP_CATEGORY = 'event_service';
 const ACTIVE: BookingStatus[] = ['pending_payment', 'confirmed', 'completed', 'no_show'];
 
 export interface StoredBizBooking {
@@ -28,6 +31,8 @@ export interface StoredBizBooking {
   personName: string; personPhone: string | null; personGender: Gender; notes: string; price: number; lateCancel: boolean;
   /** A home visit (state saved before home visits has none): busy from start − travel, with the fee and the place. */
   busyFrom?: string; atHome?: boolean; travelFee?: number; homeLat?: number; homeLng?: number; homeAddress?: string;
+  /** A person of a group booking (demo business mode makes none; state may carry one). */
+  groupId?: string;
 }
 type Biz = BizSettings & { ownerId: string; statusNote?: string };
 type Svc = BizService & { businessId: string };
@@ -157,12 +162,13 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       price: k.price, lateCancel: k.lateCancel, conflict: conflict(b, k),
       atHome: k.atHome ?? false, travelFee: k.travelFee ?? 0, homeAddress: full ? k.homeAddress ?? null : null,
       homeLat: full ? k.homeLat ?? null : null, homeLng: full ? k.homeLng ?? null : null,
+      groupId: k.groupId ?? null, groupSize: k.groupId ? b.bookings.filter((x) => x.groupId === k.groupId).length : null,
     };
   };
   const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy({ ...s, homeVisit: s.homeVisit ?? false });
   const publicStaff = ({ businessId: _b, profileId, declined: _d, ...s }: Stf): BizStaff => copy({ ...s, linked: profileId !== null });
   const publicRoom = ({ businessId: _b, ...r }: Rm): BizRoom => copy(r);
-  const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy({ ...HOME_DEFAULTS, ...s });
+  const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy({ ...HOME_DEFAULTS, ...GROUP_DEFAULTS, ...s });
 
   const validateServiceStaff = (b: BizState, businessId: string, sectionId: string, staffIds: string[]) => {
     for (const id of staffIds) {
@@ -207,7 +213,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         id, ownerId: uid, nameAr, nameEn, description: '', district: (input.district ?? '').trim(), address: (input.address ?? '').trim(),
         phone, lat: null, lng: null, categorySlug: input.categorySlug, cityId: input.cityId, serves: input.serves, crNumber: cr,
         status: 'approved', hideStaffPhotos: false, closesForPrayer: true, prayerMinutes: 30, jumuahMinutes: 60,
-        slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60, cancelFreeHours: 2, ...HOME_DEFAULTS, sections,
+        slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60, cancelFreeHours: 2, ...HOME_DEFAULTS, ...GROUP_DEFAULTS, sections,
       });
       const sample = buildSample(input.categorySlug, id, sections, ctx.now(), newId(b));
       b.services.push(...sample.services);
@@ -226,11 +232,12 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     async updateSettings(id, patch) {
       const { st, b, uid } = await open();
       const biz = owned(b, id, uid);
-      const next = { ...HOME_DEFAULTS, ...biz, ...patch };
+      const next = { ...HOME_DEFAULTS, ...GROUP_DEFAULTS, ...biz, ...patch };
       if (!isInt(next.prayerMinutes, 10, 60) || !isInt(next.jumuahMinutes, 30, 120) || !SLOT_INTERVALS.includes(next.slotIntervalMin)
         || !isInt(next.minNoticeMin, 0) || !isInt(next.maxDaysAhead, 1) || !isInt(next.cancelFreeHours, 0)) fail('invalid');
       if (!isInt(next.homeRadiusKm, 1, 50) || !inRange(next.homeFee, 0, 500) || !isInt(next.homeTravelMin, 0, 120)) fail('invalid');
       if (next.homeVisits && !HOME_CATEGORIES.includes(next.categorySlug)) fail('invalid'); // barbers and event services only
+      if (typeof next.groupBookings !== 'boolean' || (next.groupBookings && next.categorySlug !== GROUP_CATEGORY)) fail('invalid');
       next.homeFee = Math.round(next.homeFee * 100) / 100;
       if ('phone' in patch) next.phone = optionalPhone(patch.phone);
       Object.assign(biz, next);
@@ -538,6 +545,12 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const before = k.status;
       k.status = status;
       applyPackageUse(b, k, before);
+      // A group is one booking: cancelling one person cancels every person still to come.
+      if (status === 'cancelled_by_business' && k.groupId) {
+        for (const g of b.bookings) {
+          if (g.groupId === k.groupId && g.status === 'confirmed' && Date.parse(g.start) > now) g.status = status;
+        }
+      }
       await ctx.save(st);
     },
 
