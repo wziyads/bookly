@@ -6,10 +6,16 @@ import { AppError } from '@/lib/errors';
 import type { BusinessBackend } from '../bizBackend';
 import { cleanLicence } from '../bizTypes';
 import { cleanRecord, recordProblem } from '../pets';
-import { PET_CLINIC } from '../types';
+import { PET_CLINIC, VENUE, type VenueType } from '../types';
 import { toPetRecord, type PetRecordRow } from './mappers';
 import { toOwnerReview, type ReviewRow } from './reviewRows';
 import type { Client } from './client';
+import {
+  sortSections, toAmenities, toBizVenueBooking, toVenueAddon, toVenueOverride, toVenueSection, toVenueSessions, toVenueTerms, VENUE_ADDON_COLS,
+  VENUE_OVERRIDE_COLS, VENUE_PRICE_COLS, VENUE_SECTION_COLS, VENUE_SESSION_COLS, VENUE_TERMS_COLS,
+  type BizVenueBookingRow, type VenueAddonRow, type VenueOverrideRow, type VenuePriceRow, type VenueSectionRow, type VenueSessionRow,
+  type VenueTermsRow,
+} from './venueRows';
 import {
   pgError, SERVICE_COLS, SETTINGS_COLS, STAFF_COLS, toBizBooking, toBizClient, toBizRoom, toBizService, toBizStaff, toInvite,
   toMyBusiness, toOverride, toServiceRow, toSettings, toSettingsRow, toShiftRow, toTimeOff,
@@ -81,6 +87,89 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
   const getStaff = async (id: string) => toBizStaff(one(ok<StaffRow[]>(await db.from('staff').select(STAFF_COLS).eq('id', id))));
 
   const api: BusinessBackend = {
+    // Venues (0041): only a venue's screens call these, so no other business depends on 0041.
+    async venueConfig(businessId) {
+      await userId();
+      // A business that is not a venue has nothing of 0041 to read.
+      if ((await categoryOf(businessId)) !== VENUE) {
+        const sections = ok<{ id: string; gender: string }[]>(await db.from('sections').select('id, gender').eq('business_id', businessId));
+        return { venueType: null, amenities: [], sections: sortSections(sections.map((r) => toVenueSection({ ...r, capacity: null }))), sessions: [],
+          overrides: [], addons: [], terms: null };
+      }
+      const [biz, sections, sessions, prices, overrides, addons, terms] = await Promise.all([
+        db.from('businesses').select('venue_type, amenities').eq('id', businessId).maybeSingle(),
+        db.from('sections').select(VENUE_SECTION_COLS).eq('business_id', businessId),
+        db.from('venue_sessions').select(VENUE_SESSION_COLS).eq('business_id', businessId),
+        db.from('venue_prices').select(VENUE_PRICE_COLS).eq('business_id', businessId),
+        db.from('venue_price_overrides').select(VENUE_OVERRIDE_COLS).eq('business_id', businessId).order('starts_on').order('id'),
+        db.from('venue_addons').select(VENUE_ADDON_COLS).eq('business_id', businessId).order('name_ar').order('id'),
+        db.from('venue_terms').select(VENUE_TERMS_COLS).eq('business_id', businessId).order('version', { ascending: false }).limit(1),
+      ]);
+      const row = ok<{ venue_type: string | null; amenities: unknown } | null>(biz);
+      const sectionRows = sortSections(ok<VenueSectionRow[]>(sections).map(toVenueSection));
+      const current = ok<VenueTermsRow[]>(terms)[0];
+      return {
+        venueType: (row?.venue_type ?? null) as VenueType | null, amenities: toAmenities(row?.amenities), sections: sectionRows,
+        sessions: toVenueSessions(ok<VenueSessionRow[]>(sessions), ok<VenuePriceRow[]>(prices), sectionRows),
+        overrides: ok<VenueOverrideRow[]>(overrides).map(toVenueOverride), addons: ok<VenueAddonRow[]>(addons).map(toVenueAddon),
+        terms: current ? toVenueTerms(current) : null,
+      };
+    },
+
+    // The type and amenities go through the business's own row (the owner may update it; 0041's trigger checks them).
+    async saveVenueDetails(businessId, details) {
+      await userId();
+      one(ok<{ id: string }[]>(await db.from('businesses').update({ venue_type: details.venueType, amenities: details.amenities })
+        .eq('id', businessId).select('id')));
+    },
+
+    async saveVenueCapacity(sectionId, capacity) {
+      await rpc('save_venue_section', { p_section_id: sectionId, p_capacity: capacity });
+    },
+
+    async saveVenueSession(businessId, input) {
+      return rpc<string>('save_venue_session', {
+        p_business_id: businessId, p_name_ar: input.nameAr, p_name_en: input.nameEn ?? '', p_start_time: input.start, p_end_time: input.end,
+        p_active: input.active ?? true, p_id: input.id ?? null,
+      });
+    },
+
+    async saveVenuePrices(sessionId, sectionId, weekday, weekend) {
+      await rpc('save_venue_prices', { p_session_id: sessionId, p_section_id: sectionId, p_weekday_price: weekday, p_weekend_price: weekend });
+    },
+
+    async saveVenueOverride(businessId, input) {
+      return rpc<string>('save_venue_override', {
+        p_business_id: businessId, p_starts_on: input.startsOn, p_ends_on: input.endsOn, p_session_id: input.sessionId, p_section_id: input.sectionId,
+        p_closed: input.closed, p_price: input.closed ? null : input.price, p_label: input.label ?? '', p_id: input.id ?? null,
+      });
+    },
+
+    async deleteVenueOverride(id) {
+      await rpc('delete_venue_override', { p_id: id });
+    },
+
+    async saveVenueAddon(businessId, input) {
+      return rpc<string>('save_venue_addon', {
+        p_business_id: businessId, p_name_ar: input.nameAr, p_name_en: input.nameEn ?? '', p_price: input.price, p_per_guest: input.perGuest,
+        p_active: input.active ?? true, p_id: input.id ?? null,
+      });
+    },
+
+    async publishVenueTerms(businessId, body) {
+      return rpc<string>('publish_venue_terms', { p_business_id: businessId, p_body: body });
+    },
+
+    async venueBookings(businessId, from, to, includeCancelled = false) {
+      return (await rpc<BizVenueBookingRow[]>('business_venue_bookings', {
+        p_business_id: businessId, p_from: from, p_to: to, p_include_cancelled: includeCancelled,
+      })).map(toBizVenueBooking);
+    },
+
+    async setVenueBookingStatus(id, status) {
+      await rpc('set_venue_booking_status', { p_id: id, p_status: status });
+    },
+
     async myBusinesses() {
       return (await rpc<MyBusinessRow[]>('my_businesses', {})).map(toMyBusiness);
     },

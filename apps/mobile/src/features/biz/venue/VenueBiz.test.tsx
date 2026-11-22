@@ -1,0 +1,282 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import { Calendar } from '@/features/biz/calendar/Calendar';
+import { Manage } from '@/features/biz/editors/Manage';
+import { BizGate } from '@/features/biz/BizGate';
+import { ar } from '@/i18n/ar';
+import { DEMO_USER, demoOwner, renderInBusiness } from '@/test/biz';
+import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
+
+import { BizVenueBookingDetail } from './BizVenueBookingDetail';
+import { VenueAddonEditor } from './VenueAddonEditor';
+import { VenueOverrideEditor } from './VenueOverrideEditor';
+import { VenueSessionEditor } from './VenueSessionEditor';
+import { VenueSettings } from './VenueSettings';
+import { VenueTermsEditor } from './VenueTermsEditor';
+
+// Plan 17: a venue's owner sets it up and runs its bookings; staff see the bookings with the first name only. The demo
+// venue registered at 9 am on Sunday 22 November 2026 has the full day (8 am–11 pm) and the evening (7 pm–1 am), an
+// Eid price, two add-ons, terms version 1, and bookings: last night (done), tomorrow evening (both sections), Thursday.
+const VENUE = { categorySlug: 'venue', serves: 'both' as const, nameAr: 'قاعة التجربة' };
+const fill = (s: string, vars: Record<string, string>) => Object.entries(vars).reduce((x, [k, v]) => x.replace(`{{${k}}}`, v), s);
+const inBiz = (ui: ReactElement) => <BizGate>{ui}</BizGate>;
+const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
+
+async function venueSetup() {
+  const { backend, businessId, storage } = await demoOwner(VENUE);
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  const config = await backend.biz.venueConfig(businessId);
+  return { backend, businessId, storage, config, render: (ui: ReactElement) => renderWithProviders(inBiz(ui), { backend }) };
+}
+
+test('Manage for a venue: the venue settings, the team and settings, but no services, hours or rooms', async () => {
+  await renderInBusiness(inBiz(<Manage />), { input: VENUE });
+  expect(await screen.findByText(ar.bizVenue.section)).toBeTruthy();
+  expect(screen.queryByText(ar.bizEd.services)).toBeNull();
+  expect(screen.queryByText(ar.bizHours.title)).toBeNull();
+  expect(screen.getByText(ar.bizEd.staff)).toBeTruthy();
+  await press(new RegExp(ar.bizVenue.settingsRow));
+  expect(mockRouter.push).toHaveBeenCalledWith('/biz/venue');
+});
+
+test('venue settings: type and amenities, capacity per section, and the lists that open their editors', async () => {
+  const { backend, businessId, config, render } = await venueSetup();
+  await render(<VenueSettings />);
+  await screen.findByText(ar.bizVenue.title);
+  await fireEvent.press(screen.getByRole('radio', { name: ar.venue.type.chalet }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: ar.venue.amenity.pool }));
+  await press(ar.bizVenue.saveDetails);
+  await waitFor(async () => expect(await backend.biz.venueConfig(businessId)).toMatchObject({ venueType: 'chalet', amenities: ['parking', 'pool', 'prayer_room', 'stage'] }));
+
+  const men = fill(ar.bizVenue.capacityOf, { section: ar.venue.section.male });
+  await fireEvent.changeText(screen.getByLabelText(men), '٦٠٠٠');
+  await fireEvent.press(screen.getAllByRole('button', { name: ar.bizVenue.saveCapacity })[0]);
+  expect(await screen.findByText(ar.bizVenue.capacityInvalid)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(men), '٣٥٠');
+  await fireEvent.press(screen.getAllByRole('button', { name: ar.bizVenue.saveCapacity })[0]);
+  await waitFor(async () => expect((await backend.biz.venueConfig(businessId)).sections[0].capacity).toBe(350));
+
+  // Sessions with their times (the evening ends the next day), the Eid price, the add-ons, the terms.
+  expect(screen.getByText('سهرة')).toBeTruthy();
+  expect(screen.getByText(ar.venue.nextDay)).toBeTruthy();
+  expect(screen.getAllByText(/عيد الأضحى/).length).toBe(2);
+  expect(screen.getByText('نظام صوت وإضاءة')).toBeTruthy();
+  expect(screen.getByText(fill(ar.bizVenue.termsCurrent, { version: fill(ar.venue.termsVersion, { n: '١' }) }))).toBeTruthy();
+  const evening = config.sessions.find((s) => s.nameAr === 'سهرة')!;
+  await press(new RegExp('^سهرة'));
+  expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/biz/venue-session/[id]', params: { id: evening.id } });
+});
+
+test('a new session with its prices per section; a bad time and half a price pair are explained', async () => {
+  const { backend, businessId, config, render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  await render(<VenueSessionEditor />);
+  await screen.findByText(ar.bizVenue.sessionNew);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.nameAr), 'ظهرية');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.start), '12');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.end), '١٨:٠٠');
+  const menWeekday = fill(ar.bizVenue.priceA11y, { kind: ar.bizVenue.weekday, section: ar.venue.section.male });
+  const menWeekend = fill(ar.bizVenue.priceA11y, { kind: ar.bizVenue.weekend, section: ar.venue.section.male });
+  await fireEvent.changeText(screen.getByLabelText(menWeekday), '٣٠٠٠');
+  await press(ar.bizVenue.save);
+  expect(await screen.findByText(ar.bizVenue.badTime)).toBeTruthy();
+  expect(screen.getByText(ar.bizVenue.priceBoth)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.start), '12:00');
+  await fireEvent.changeText(screen.getByLabelText(menWeekend), '4000');
+  await press(ar.bizVenue.save);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  const saved = (await backend.biz.venueConfig(businessId)).sessions.find((s) => s.nameAr === 'ظهرية')!;
+  expect(saved).toMatchObject({ start: '12:00', end: '18:00', active: true, prices: [{ sectionId: config.sections[0].id, weekday: 3000, weekend: 4000 }] });
+});
+
+test('editing a session: an end before the start is the next day; it can be turned off; a price pair emptied stops the section', async () => {
+  const { backend, businessId, config, render } = await venueSetup();
+  const evening = config.sessions.find((s) => s.nameAr === 'سهرة')!;
+  setMockParams({ id: evening.id });
+  await render(<VenueSessionEditor />);
+  await screen.findByText(ar.bizVenue.sessionEdit);
+  expect(screen.getByText(ar.venue.nextDay)).toBeTruthy();
+  const womenWeekday = fill(ar.bizVenue.priceA11y, { kind: ar.bizVenue.weekday, section: ar.venue.section.female });
+  const womenWeekend = fill(ar.bizVenue.priceA11y, { kind: ar.bizVenue.weekend, section: ar.venue.section.female });
+  expect(screen.getByLabelText(womenWeekday).props.value).toBe('٦٠٠٠');
+  await fireEvent.changeText(screen.getByLabelText(womenWeekday), '');
+  await fireEvent.changeText(screen.getByLabelText(womenWeekend), '');
+  await fireEvent(screen.getByRole('switch', { name: ar.bizVenue.active }), 'valueChange', false);
+  await press(ar.bizVenue.save);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  const after = (await backend.biz.venueConfig(businessId)).sessions.find((s) => s.id === evening.id)!;
+  expect(after.active).toBe(false);
+  expect(after.prices.map((p) => p.sectionId)).toEqual([config.sections[0].id]);
+});
+
+async function fillDates(day: string, month: string, year: string) {
+  for (const [id, field] of [['override-from', ar.bizVenue.from], ['override-to', ar.bizVenue.to]] as const) {
+    const box = within(screen.getByTestId(id));
+    await fireEvent.changeText(box.getByLabelText(fill(ar.records.part, { field, part: ar.records.day })), day);
+    await fireEvent.changeText(box.getByLabelText(fill(ar.records.part, { field, part: ar.records.month })), month);
+    await fireEvent.changeText(box.getByLabelText(fill(ar.records.part, { field, part: ar.records.year })), year);
+  }
+}
+
+test('a dated closure for one session, all sections, with a label', async () => {
+  const { backend, businessId, config, render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  await fillDates('23', '9', '2027');
+  await fireEvent.press(screen.getByRole('radio', { name: 'سهرة' }));
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bizVenue.kindClosed }));
+  expect(screen.queryByLabelText(ar.bizVenue.price)).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.label), 'اليوم الوطني');
+  await press(ar.bizVenue.save);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  const evening = config.sessions.find((s) => s.nameAr === 'سهرة')!;
+  expect((await backend.biz.venueConfig(businessId)).overrides.find((o) => o.label === 'اليوم الوطني'))
+    .toMatchObject({ startsOn: '2027-09-23', endsOn: '2027-09-23', sessionId: evening.id, sectionId: null, closed: true, price: null });
+});
+
+test('a dated price of the same session and section scope on an overlapping date is refused in plain words', async () => {
+  const { backend, businessId, config, render } = await venueSetup();
+  const evening = config.sessions.find((s) => s.nameAr === 'سهرة')!;
+  await backend.biz.saveVenueOverride(businessId, { startsOn: '2027-09-22', endsOn: '2027-09-24', sessionId: evening.id, sectionId: null, closed: true, price: null });
+  setMockParams({ id: 'new' });
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  await fillDates('٢٣', '٩', '٢٠٢٧');
+  await fireEvent.press(screen.getByRole('radio', { name: 'سهرة' }));
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.price), '9000');
+  await press(ar.bizVenue.save);
+  expect(await screen.findByText(ar.errors.overlap)).toBeTruthy();
+  expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
+test("deleting a dated price asks first", async () => {
+  const { backend, businessId, config, render } = await venueSetup();
+  const eid = config.overrides.find((o) => !o.closed)!;
+  setMockParams({ id: eid.id });
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideEdit);
+  expect(screen.getByLabelText(ar.bizVenue.price).props.value).toBe('١٥٠٠٠');
+  await press(ar.bizVenue.delete);
+  expect(screen.getByText(ar.bizVenue.deleteBody)).toBeTruthy();
+  await press(ar.bizVenue.deleteConfirm);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect((await backend.biz.venueConfig(businessId)).overrides.some((o) => o.id === eid.id)).toBe(false);
+});
+
+test('a new add-on per guest', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  await render(<VenueAddonEditor />);
+  await screen.findByText(ar.bizVenue.addonNew);
+  await press(ar.bizVenue.save);
+  expect(await screen.findByText(ar.errors.name_required)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.nameAr), 'عشاء');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.addonPrice), '٨٥');
+  await fireEvent(screen.getByRole('switch', { name: ar.bizVenue.perGuest }), 'valueChange', true);
+  await press(ar.bizVenue.save);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect((await backend.biz.venueConfig(businessId)).addons.find((a) => a.nameAr === 'عشاء')).toMatchObject({ price: 85, perGuest: true, active: true });
+});
+
+test('terms: the current version in full, and a new version published after a confirmation', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  await render(<VenueTermsEditor />);
+  await screen.findByText(ar.bizVenue.termsTitle);
+  expect(screen.getByText(new RegExp(fill(ar.venue.termsVersion, { n: '١' })))).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.termsBody), 'العربون غير مسترد بعد التأكيد.');
+  await press(ar.bizVenue.publish);
+  expect(screen.getByText(ar.bizVenue.publishBody)).toBeTruthy();
+  await press(ar.bizVenue.publishConfirm);
+  expect(await screen.findByText(fill(ar.bizVenue.published, { version: fill(ar.venue.termsVersion, { n: '٢' }) }))).toBeTruthy();
+  expect((await backend.biz.venueConfig(businessId)).terms).toMatchObject({ version: 2, body: 'العربون غير مسترد بعد التأكيد.' });
+});
+
+test("a venue's calendar lists its bookings by date range, and a booking opens its page", async () => {
+  const { backend, businessId, render } = await venueSetup();
+  await render(<Calendar />);
+  expect(await screen.findByText(ar.bizVenue.bookings)).toBeTruthy();
+  const rows = await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z', true);
+  const tomorrow = rows.find((b) => b.day === '2026-11-23')!;
+  const card = await screen.findByTestId(`venue-booking-${tomorrow.id}`);
+  expect(within(card).getByText('سلمان العنزي')).toBeTruthy();
+  expect(within(card).getByText(fill(ar.bizVenue.cardLine, { session: 'سهرة', time: fill(ar.venue.sessionTime, { start: '٧:٠٠ م', end: '١:٠٠ ص' }) }))).toBeTruthy();
+  // The cancelled one only on request.
+  expect(screen.queryByText('العنود العنزي')).toBeNull();
+  await fireEvent(screen.getByRole('switch', { name: ar.bizVenue.showCancelled }), 'valueChange', true);
+  expect(await screen.findByText('العنود العنزي')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId(`venue-booking-${tomorrow.id}`));
+  expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/biz/venue-booking/[id]', params: { id: tomorrow.id, day: '2026-11-23' } });
+});
+
+test("the owner's booking page: name, number, notes, price lines, terms; cancel with a confirmation", async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const rows = await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z', true);
+  const tomorrow = rows.find((b) => b.day === '2026-11-23')!;
+  setMockParams({ id: tomorrow.id, day: '2026-11-23' });
+  await render(<BizVenueBookingDetail />);
+  await screen.findByText(ar.bizVenue.detailTitle);
+  expect(screen.getByText('سلمان العنزي')).toBeTruthy();
+  expect(screen.getByText('+966500000302')).toBeTruthy();
+  expect(screen.getByText(/زفاف/)).toBeTruthy();
+  expect(screen.getByText('١٢٬٥٠٠ ر.س')).toBeTruthy();
+  expect(screen.getByText(new RegExp(fill(ar.venue.termsVersion, { n: '١' })))).toBeTruthy();
+  // Not started: no completed / no-show yet.
+  expect(screen.queryByRole('button', { name: ar.bizCal.markCompleted })).toBeNull();
+  await press(ar.bizCal.cancel);
+  expect(screen.getByText(ar.bizVenue.cancelBody)).toBeTruthy();
+  await press(ar.bizCal.cancelConfirm);
+  await waitFor(async () => expect((await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z', true))
+    .find((b) => b.id === tomorrow.id)?.status).toBe('cancelled_by_business'));
+});
+
+test('after the start: completed or no-show, then corrected within 7 days', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const rows = await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z', true);
+  const done = rows.find((b) => b.status === 'completed')!;
+  setMockParams({ id: done.id, day: done.day });
+  await render(<BizVenueBookingDetail />);
+  await screen.findByText(ar.bizVenue.detailTitle);
+  expect(screen.queryByRole('button', { name: ar.bizCal.cancel })).toBeNull();
+  await press(ar.bizCal.toNoShow);
+  await waitFor(async () => expect((await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z', true))
+    .find((b) => b.id === done.id)?.status).toBe('no_show'));
+  expect(await screen.findByRole('button', { name: ar.bizCal.toCompleted })).toBeTruthy();
+});
+
+test('staff see the first name only and cannot cancel, but can mark a started booking completed', async () => {
+  const { businessId, storage } = await demoOwner(VENUE);
+  const raw = JSON.parse((await storage.getItem('demo-state'))!);
+  raw.biz.businesses.find((b: { id: string }) => b.id === businessId).ownerId = '00000000-0000-4000-8000-0000000000aa';
+  raw.biz.staff.filter((s: { businessId: string }) => s.businessId === businessId)[0].profileId = DEMO_USER;
+  await storage.setItem('demo-state', JSON.stringify(raw));
+  const evening = '2026-11-23T17:00:00Z'; // tomorrow's evening has begun
+  const backend = createDemoBackend({ now: () => new Date(evening), storage });
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  const rows = await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z');
+  const tonight = rows.find((b) => b.day === '2026-11-23')!;
+  setMockParams({ id: tonight.id, day: '2026-11-23' });
+  await renderWithProviders(inBiz(<BizVenueBookingDetail />), { backend, now: () => new Date(evening) });
+  await screen.findByText(ar.bizVenue.detailTitle);
+  expect(screen.getByText('سلمان')).toBeTruthy();
+  expect(screen.queryByText('سلمان العنزي')).toBeNull();
+  expect(screen.queryByText('+966500000302')).toBeNull();
+  expect(screen.getByText(ar.bizVenue.ownerOnly)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: ar.bizCal.cancel })).toBeNull();
+  await press(ar.bizCal.markCompleted);
+  await waitFor(async () => expect((await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z'))
+    .find((b) => b.id === tonight.id)?.status).toBe('completed'));
+});
+
+test('opened from a notification (no day), a booking outside the day around today is still found', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const rows = await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z', true);
+  const thursday = rows.find((b) => b.day === '2026-11-26')!; // four days ahead
+  setMockParams({ id: thursday.id });
+  await render(<BizVenueBookingDetail />);
+  expect(await screen.findByText(ar.bizVenue.detailTitle)).toBeTruthy();
+  expect(screen.getByText('هيا السبيعي')).toBeTruthy();
+});

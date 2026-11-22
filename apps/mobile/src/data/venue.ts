@@ -243,12 +243,15 @@ export function applyVenueStatus<B extends HeldVenueBooking & { lateCancel?: boo
 
 // ------------------------------------------------------------------ the owner's config, checked as 0041 does
 
-const cleanName = (s: string | null | undefined, max: number): string => {
-  const v = (s ?? '').trim();
-  if (CONTROL.test(v)) fail('invalid');
-  if (v.length > max) fail('too_long');
-  return v;
-};
+/** Names as 0041 checks them: name_required (Arabic), too_long (either), then invalid (control or direction characters). */
+function cleanNames(ar: string | null | undefined, en: string | null | undefined, max: number): { nameAr: string; nameEn: string } {
+  const nameAr = (ar ?? '').trim();
+  const nameEn = (en ?? '').trim();
+  if (!nameAr) fail('name_required');
+  if (nameAr.length > max || nameEn.length > max) fail('too_long');
+  if (CONTROL.test(nameAr) || CONTROL.test(nameEn)) fail('invalid');
+  return { nameAr, nameEn };
+}
 
 /** A section's capacity: a whole number of guests from 1 to 5000 (invalid otherwise). */
 export function checkCapacity(capacity: unknown): number {
@@ -266,10 +269,7 @@ export function checkVenueDetails(venueType: unknown, amenities: unknown): { ven
 export interface VenueSessionInput { id?: string; nameAr: string; nameEn: string; start: string; end: string; active?: boolean }
 /** As save_venue_session: name_required, too_long (40), invalid (control characters, not whole-minute times). */
 export function checkSession(input: VenueSessionInput): { nameAr: string; nameEn: string; start: string; end: string; active: boolean } {
-  const ar = (input.nameAr ?? '').trim();
-  if (!ar) fail('name_required');
-  const nameAr = cleanName(ar, VENUE_LIMITS.nameMax);
-  const nameEn = cleanName(input.nameEn, VENUE_LIMITS.nameMax);
+  const { nameAr, nameEn } = cleanNames(input.nameAr, input.nameEn, VENUE_LIMITS.nameMax);
   if (!isWallMinute(input.start) || !isWallMinute(input.end)) fail('invalid');
   return { nameAr, nameEn, start: input.start, end: input.end, active: input.active ?? true };
 }
@@ -305,10 +305,7 @@ export const overridesClash = (a: Omit<VenueOverride, 'id'>, b: Omit<VenueOverri
 export interface VenueAddonInput { id?: string; nameAr: string; nameEn: string; price: number; perGuest: boolean; active?: boolean }
 /** As save_venue_addon: name_required, too_long (60), invalid (control characters, a price outside 0–100,000). */
 export function checkAddon(input: VenueAddonInput): Omit<VenueAddon, 'id'> {
-  const ar = (input.nameAr ?? '').trim();
-  if (!ar) fail('name_required');
-  const nameAr = cleanName(ar, VENUE_LIMITS.addonNameMax);
-  const nameEn = cleanName(input.nameEn, VENUE_LIMITS.addonNameMax);
+  const { nameAr, nameEn } = cleanNames(input.nameAr, input.nameEn, VENUE_LIMITS.addonNameMax);
   if (!inRange(input.price, 0, VENUE_LIMITS.addonPriceMax) || !isCents(input.price) || typeof input.perGuest !== 'boolean') fail('invalid');
   return { nameAr, nameEn, price: input.price, perGuest: input.perGuest, active: input.active ?? true };
 }

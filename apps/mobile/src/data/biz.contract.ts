@@ -21,11 +21,13 @@ const HOUR = 3_600_000;
  * `groups`: the backend has group bookings (0034). Its case changes the switch only on an event service, and puts it back.
  * `pets`: the backend has pet clinics (0037). Its case only tries changes the database refuses.
  * `records`: the backend has pet records (0039). Its case only reads and tries what the database refuses.
+ * `venues`: the backend has venues (0041). Its case only reads and tries what the database refuses of a business that is not a venue.
  */
-export function bizContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean; records?: boolean } = {}): void {
+export function bizContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
+  const venueTest = opts.venues ? test : test.skip;
   describe(`${name} business backend contract`, () => {
     test('the owner sees their business with the owner role', async () => {
       const { backend, businessId } = await make();
@@ -161,6 +163,21 @@ export function bizContract(name: string, make: () => Promise<Made>, opts: { gro
       const { backend, signOut } = await make();
       await signOut();
       expect(await code(backend.biz.myBusinesses())).toBe('auth_required');
+    });
+
+    venueTest('venues: a business that is not a venue has no venue config, refuses venue settings, and has no venue bookings', async () => {
+      const { backend, businessId } = await make();
+      const c = await backend.biz.venueConfig(businessId);
+      expect(c).toMatchObject({ venueType: null, amenities: [], sessions: [], overrides: [], addons: [], terms: null });
+      expect(c.sections.length).toBeGreaterThan(0);
+      for (const s of c.sections) expect(s.capacity).toBeNull();
+      expect(await code(backend.biz.saveVenueDetails(businessId, { venueType: 'hall', amenities: [] }))).toBe('invalid');
+      expect(await code(backend.biz.saveVenueCapacity(c.sections[0].id, 100))).toBe('invalid');
+      expect(await code(backend.biz.saveVenueSession(businessId, { nameAr: 'سهرة', nameEn: '', start: '19:00', end: '01:00' }))).toBe('invalid');
+      expect(await code(backend.biz.publishVenueTerms(businessId, 'الشروط'))).toBe('invalid');
+      const from = new Date();
+      expect(await backend.biz.venueBookings(businessId, from.toISOString(), new Date(from.getTime() + 7 * 24 * HOUR).toISOString())).toEqual([]);
+      expect(await code(backend.biz.setVenueBookingStatus('00000000-0000-4000-8000-000000000000', 'completed'))).toBe('not_found');
     });
   });
 }

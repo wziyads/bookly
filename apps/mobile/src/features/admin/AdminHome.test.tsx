@@ -43,3 +43,12 @@ test('the reviews link opens the reviews screen', async () => {
   await fireEvent.press(await screen.findByRole('button', { name: ar.reviews.title }));
   expect(mockRouter.push).toHaveBeenCalledWith('/admin/reviews');
 });
+
+test('a venue shows its venue type in the list (Plan 17)', async () => {
+  await renderWithProviders(<AdminHome />, { signedIn: true });
+  await fireEvent.press(await screen.findByRole('radio', { name: ar.admin.tabs.approved }));
+  expect(await screen.findByText('قاعة الريان للاحتفالات')).toBeTruthy();
+  expect(screen.getByText(ar.admin.venueTypeLine.replace('{{type}}', ar.venue.type.hall))).toBeTruthy();
+  // Other businesses have none.
+  expect(screen.getAllByText(new RegExp(ar.admin.venueTypeLine.replace('{{type}}', '')))).toHaveLength(1);
+});

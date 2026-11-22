@@ -1,6 +1,6 @@
 import type { Client } from './client';
 import { createSupabaseBackend } from './supabaseBackend';
-import { toPriceLines, toVenueAvailability, toVenueBooking } from './venueRows';
+import { toBizVenueBooking, toPriceLines, toVenueAvailability, toVenueBooking } from './venueRows';
 
 // Plan 17: the live venue methods call 0041's functions and read its tables through the untyped client.
 const BIZ = '00000000-0000-4000-8000-0000000000dd';
@@ -14,7 +14,7 @@ const codeOf = async (p: Promise<unknown>) => { try { await p; return 'resolved'
 /** A query chain that records its calls and resolves to the table's rows. */
 function chain(rows: unknown, calls: unknown[][]) {
   const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'order', 'limit', 'in']) c[m] = (...a: unknown[]) => { calls.push([m, ...a]); return c; };
+  for (const m of ['select', 'eq', 'order', 'limit', 'in', 'update']) c[m] = (...a: unknown[]) => { calls.push([m, ...a]); return c; };
   c.maybeSingle = () => Promise.resolve({ data: Array.isArray(rows) ? rows[0] ?? null : rows, error: null });
   c.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(res);
   return c;
@@ -124,5 +124,74 @@ describe('live venues', () => {
     const detail = await barber.b.getBusiness(BIZ);
     expect(detail.venueType).toBeUndefined();
     expect(barber.calls.businesses.some((c) => c[0] === 'select' && String(c[1]).includes('venue_type'))).toBe(false);
+  });
+});
+
+describe('live venues for the business', () => {
+  test("a non-venue's config reads its sections only; a venue's reads 0041's tables, inactive sessions and add-ons included", async () => {
+    const barber = fake({ tables: { businesses: [{ category_slug: 'barber' }], sections: [{ id: MEN, gender: 'male' }] } });
+    expect(await barber.b.biz.venueConfig(BIZ)).toEqual({ venueType: null, amenities: [], sections: [{ id: MEN, gender: 'male', capacity: null }],
+      sessions: [], overrides: [], addons: [], terms: null });
+    expect(barber.calls.venue_sessions).toBeUndefined();
+
+    const venue = fake({ tables: {
+      businesses: [{ category_slug: 'venue', venue_type: 'hall', amenities: ['stage'] }],
+      sections: [{ id: MEN, gender: 'male', capacity: 300 }],
+      venue_sessions: [{ id: EVE, name_ar: 'سهرة', name_en: '', start_time: '19:00:00', end_time: '01:00:00', active: false }],
+      venue_prices: [], venue_addons: [{ id: SOUND, name_ar: 'صوت', name_en: '', price: 1, per_guest: true, active: false }],
+      venue_price_overrides: [{ id: 'o1', starts_on: '2027-05-16', ends_on: '2027-05-19', session_id: EVE, section_id: null, closed: false, price: '15000.00', label: 'عيد الأضحى' }],
+      venue_terms: [],
+    } });
+    const c = await venue.b.biz.venueConfig(BIZ);
+    expect(c).toMatchObject({ venueType: 'hall', amenities: ['stage'], terms: null });
+    expect(c.sessions[0]).toMatchObject({ active: false, fromPrice: null });
+    expect(c.addons[0]).toMatchObject({ active: false, perGuest: true });
+    expect(c.overrides).toEqual([{ id: 'o1', startsOn: '2027-05-16', endsOn: '2027-05-19', sessionId: EVE, sectionId: null, closed: false, price: 15000, label: 'عيد الأضحى' }]);
+    expect(venue.calls.venue_sessions).not.toContainEqual(['eq', 'active', true]);
+  });
+
+  test("the owner's writes call 0041's functions with every argument; the type and amenities update the business's row", async () => {
+    const f = fake({ rpc: () => ({ data: 'id1', error: null }), tables: { businesses: [{ id: BIZ }] } });
+    await f.b.biz.saveVenueDetails(BIZ, { venueType: 'chalet', amenities: ['pool'] });
+    expect(f.calls.businesses).toContainEqual(['update', { venue_type: 'chalet', amenities: ['pool'] }]);
+    await f.b.biz.saveVenueCapacity(MEN, 250);
+    expect(f.rpc).toHaveBeenLastCalledWith('save_venue_section', { p_section_id: MEN, p_capacity: 250 });
+    expect(await f.b.biz.saveVenueSession(BIZ, { nameAr: 'سهرة', nameEn: 'Evening', start: '19:00', end: '01:00' })).toBe('id1');
+    expect(f.rpc).toHaveBeenLastCalledWith('save_venue_session', {
+      p_business_id: BIZ, p_name_ar: 'سهرة', p_name_en: 'Evening', p_start_time: '19:00', p_end_time: '01:00', p_active: true, p_id: null,
+    });
+    await f.b.biz.saveVenuePrices(EVE, MEN, null, null);
+    expect(f.rpc).toHaveBeenLastCalledWith('save_venue_prices', { p_session_id: EVE, p_section_id: MEN, p_weekday_price: null, p_weekend_price: null });
+    await f.b.biz.saveVenueOverride(BIZ, { id: 'o1', startsOn: '2027-05-16', endsOn: '2027-05-16', sessionId: null, sectionId: WOMEN, closed: true, price: 5, label: 'العيد' });
+    expect(f.rpc).toHaveBeenLastCalledWith('save_venue_override', {
+      p_business_id: BIZ, p_starts_on: '2027-05-16', p_ends_on: '2027-05-16', p_session_id: null, p_section_id: WOMEN, p_closed: true, p_price: null,
+      p_label: 'العيد', p_id: 'o1',
+    });
+    await f.b.biz.deleteVenueOverride('o1');
+    expect(f.rpc).toHaveBeenLastCalledWith('delete_venue_override', { p_id: 'o1' });
+    await f.b.biz.saveVenueAddon(BIZ, { id: SOUND, nameAr: 'صوت', nameEn: '', price: 1500, perGuest: false, active: false });
+    expect(f.rpc).toHaveBeenLastCalledWith('save_venue_addon', {
+      p_business_id: BIZ, p_name_ar: 'صوت', p_name_en: '', p_price: 1500, p_per_guest: false, p_active: false, p_id: SOUND,
+    });
+    await f.b.biz.publishVenueTerms(BIZ, 'الشروط');
+    expect(f.rpc).toHaveBeenLastCalledWith('publish_venue_terms', { p_business_id: BIZ, p_body: 'الشروط' });
+    await f.b.biz.setVenueBookingStatus('k1', 'no_show');
+    expect(f.rpc).toHaveBeenLastCalledWith('set_venue_booking_status', { p_id: 'k1', p_status: 'no_show' });
+  });
+
+  test("the business's bookings come from business_venue_bookings; staff rows have no name, number or notes", async () => {
+    const row = { id: 'k1', session_id: EVE, session_name_ar: 'سهرة', session_name_en: null, event_date: '2026-11-26', starts_at: '2026-11-26T16:00:00+00:00',
+      ends_at: '2026-11-26T22:00:00+00:00', status: 'confirmed', person_first_name: 'سلمان', person_name: null, person_phone: null, guests: 450,
+      price_lines: LINES, total: 8500, notes: null, terms_version: 1, terms_accepted_at: null, late_cancel: false, cancelled_at: null,
+      created_at: '2026-11-20T06:00:00+00:00' };
+    expect(toBizVenueBooking(row)).toMatchObject({ personFirstName: 'سلمان', personName: null, notes: null, sessionNameEn: '', priceLines: [{}, {}] });
+    const f = fake({ rpc: () => ({ data: [row], error: null }) });
+    expect(await f.b.biz.venueBookings(BIZ, 'a', 'b', true)).toHaveLength(1);
+    expect(f.rpc).toHaveBeenLastCalledWith('business_venue_bookings', { p_business_id: BIZ, p_from: 'a', p_to: 'b', p_include_cancelled: true });
+    const refused = fake({ rpc: () => ({ data: null, error: { message: 'APP:section_busy', code: 'P0001' } }) });
+    expect(await codeOf(refused.b.biz.setVenueBookingStatus('k1', 'completed'))).toBe('section_busy');
+    const out = fake({ signedIn: false });
+    expect(await codeOf(out.b.biz.venueBookings(BIZ, 'a', 'b'))).toBe('auth_required');
+    expect(out.rpc).not.toHaveBeenCalled();
   });
 });

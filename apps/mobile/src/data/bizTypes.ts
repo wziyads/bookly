@@ -1,6 +1,12 @@
 import { toLatinDigits } from '@/lib/digits';
 
-import { PET_CLINIC, type BookingStatus, type Gender, type PetSex, type PetSize, type PetSpecies, type Serves, type SizePrices } from './types';
+import {
+  PET_CLINIC, type Amenity, type BookingStatus, type Gender, type PetSex, type PetSize, type PetSpecies, type Serves, type SizePrices, type VenueAddon,
+  type VenuePriceLine, type VenueSection, type VenueSession, type VenueTerms, type VenueType,
+} from './types';
+import type { VenueOverride } from './venue';
+
+export type { VenueAddonInput, VenueOverride, VenueOverrideInput, VenueSessionInput } from './venue';
 
 /** A veterinary licence as the database keeps it (0037): Arabic digits made Latin, spaces removed. */
 export const cleanLicence = (s: string | null | undefined): string => toLatinDigits(s ?? '').replace(/\s/g, '');
@@ -111,3 +117,15 @@ export interface ClientPackage {
   sessionsTotal: number; sessionsUsed: number; sessionsLeft: number; expiresOn: string | null; note: string; createdAt: string; closed: boolean;
 }
 export interface PackageInput { phone: string; name: string; serviceId: string; sessions: number; expiresOn?: string | null; note?: string }
+
+/** A venue's whole configuration for its owner and staff (0041): inactive sessions and add-ons too, every dated override, the current terms. */
+export interface VenueConfig {
+  venueType: VenueType | null; amenities: Amenity[]; sections: VenueSection[]; sessions: VenueSession[]; overrides: VenueOverride[];
+  addons: VenueAddon[]; terms: VenueTerms | null;
+}
+/** A venue booking as the business sees it: the name, number and notes for the owner only (staff: the first name). */
+export interface BizVenueBooking {
+  id: string; sessionId: string; sessionNameAr: string; sessionNameEn: string; day: string; start: string; end: string; status: BookingStatus;
+  personFirstName: string; personName: string | null; personPhone: string | null; guests: number; priceLines: VenuePriceLine[]; total: number;
+  notes: string | null; termsVersion: number | null; termsAcceptedAt: string | null; lateCancel: boolean; cancelledAt: string | null; createdAt: string;
+}

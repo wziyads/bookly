@@ -1,3 +1,4 @@
+import type { BizVenueBooking } from '../bizTypes';
 import type {
   Amenity, BookingStatus, Gender, VenueAddon, VenueAvailabilityRow, VenueBooking, VenuePriceKind, VenuePriceLine, VenueSection, VenueSession,
   VenueTerms, VenueType, VenueUnavailableReason,
@@ -90,6 +91,21 @@ export const toVenueBooking = (r: MyVenueBookingRow): VenueBooking => ({
   sessionNameAr: r.session_name_ar, sessionNameEn: r.session_name_en ?? '', day: r.event_date, start: iso(r.starts_at), end: iso(r.ends_at),
   status: r.status as BookingStatus, guests: r.guests, priceLines: toPriceLines(r.price_lines), total: num(r.total), notes: r.notes ?? '',
   termsId: r.terms_id, termsVersion: r.terms_version, termsAcceptedAt: isoOrNull(r.terms_accepted_at), lateCancel: r.late_cancel,
+  cancelledAt: isoOrNull(r.cancelled_at), createdAt: iso(r.created_at),
+});
+
+export interface BizVenueBookingRow {
+  id: string; session_id: string; session_name_ar: string; session_name_en: string | null; event_date: string; starts_at: string; ends_at: string;
+  status: string; person_first_name: string | null; person_name: string | null; person_phone: string | null; guests: number; price_lines: unknown;
+  total: number | string; notes: string | null; terms_version: number | null; terms_accepted_at: string | null; late_cancel: boolean;
+  cancelled_at: string | null; created_at: string;
+}
+/** A business's venue booking; the name, number and notes are null for staff (as the server sends them). */
+export const toBizVenueBooking = (r: BizVenueBookingRow): BizVenueBooking => ({
+  id: r.id, sessionId: r.session_id, sessionNameAr: r.session_name_ar, sessionNameEn: r.session_name_en ?? '', day: r.event_date,
+  start: iso(r.starts_at), end: iso(r.ends_at), status: r.status as BookingStatus, personFirstName: r.person_first_name ?? '',
+  personName: r.person_name, personPhone: r.person_phone, guests: r.guests, priceLines: toPriceLines(r.price_lines), total: num(r.total),
+  notes: r.notes, termsVersion: r.terms_version, termsAcceptedAt: isoOrNull(r.terms_accepted_at), lateCancel: r.late_cancel,
   cancelledAt: isoOrNull(r.cancelled_at), createdAt: iso(r.created_at),
 });
 

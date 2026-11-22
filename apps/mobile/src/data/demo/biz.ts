@@ -11,8 +11,11 @@ import {
   type ShiftOverride, type ShiftRow, type TimeOff,
 } from '../bizTypes';
 import { RECORD_LIMITS, recordProblem, SIZE_PRICE_MAX } from '../pets';
-import { PET_CLINIC, PET_SIZES, type BookingStatus, type Gender, type Session, type SizePrices } from '../types';
+import { PET_CLINIC, PET_SIZES, VENUE, type BookingStatus, type Gender, type Session, type SizePrices } from '../types';
+import type { VenueModel } from '../venue';
 import { buildSample } from './bizSample';
+import { createDemoVenueBiz } from './venueBiz';
+import { venueSample, type StoredBizVenueBooking } from './venueSeed';
 import { sortRecords, toPetRecord, writeRecord, type StoredPetRecord } from './petRecords';
 import { ensureReviews, sorted, toOwnerReview, type ReviewHost } from './reviews';
 
@@ -59,6 +62,8 @@ export interface BizState {
   packages?: StoredPackage[];
   /** The records of the sample clinics' pets: the clinics' own and the sample ones. */
   petRecords?: StoredPetRecord[];
+  /** Registered venues' config and bookings (state saved before venues has none). */
+  venues?: VenueModel[]; venueBookings?: StoredBizVenueBooking[];
 }
 export const emptyBiz = (): BizState => ({
   businesses: [], services: [], staff: [], rooms: [], shifts: [], overrides: [], timeOff: [], bookings: [], notes: [], seq: 0, photos: [],
@@ -224,7 +229,12 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
   const cancelledBefore = (k: StoredBizBooking) => k.status.startsWith('cancelled') && (k.cancelledAt === undefined || k.cancelledAt < k.start);
   const correctable = (r: StoredPetRecord, now: Date) => now.getTime() < Date.parse(r.createdAt) + RECORD_LIMITS.correctionDays * DAY_MS;
 
+  const venueApi = createDemoVenueBiz<Host>({
+    now: ctx.now, open, save: ctx.save, newId: (b, kind) => newId(b as BizState)(kind),
+  });
+
   const api: BusinessBackend = {
+    ...venueApi,
     async myBusinesses() {
       const { b, uid } = await open();
       const own = b.businesses.filter((x) => x.ownerId === uid)
@@ -253,12 +263,27 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const id = newId(b)('b');
       const sections = (serves === 'both' ? ['male', 'female'] : [serves === 'men' ? 'male' : 'female'])
         .map((gender) => ({ id: newId(b)('a'), gender: gender as Gender }));
+      // A venue takes bookings a year ahead unless it says otherwise (0041).
+      const venue = input.categorySlug === VENUE;
       b.businesses.push({
         id, ownerId: uid, nameAr, nameEn, description: '', district: (input.district ?? '').trim(), address: (input.address ?? '').trim(),
         phone, lat: null, lng: null, categorySlug: input.categorySlug, cityId: input.cityId, serves, crNumber: cr,
         status: 'approved', hideStaffPhotos: false, closesForPrayer: true, prayerMinutes: 30, jumuahMinutes: 60,
-        slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60, cancelFreeHours: 2, ...HOME_DEFAULTS, ...GROUP_DEFAULTS, vetLicence, sections,
+        slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: venue ? 365 : 60, cancelFreeHours: 2, ...HOME_DEFAULTS, ...GROUP_DEFAULTS, vetLicence, sections,
       });
+      if (venue) {
+        // A venue: its sessions, prices, add-ons, terms and bookings, and a supervisor per section (no services or hours).
+        const sample = venueSample(id, sections, ctx.now(), newId(b), 2);
+        (b.venues ??= []).push(sample.model);
+        (b.venueBookings ??= []).push(...sample.bookings);
+        b.staff.push(...sections.map((sec) => ({
+          id: newId(b)('e'), businessId: id, sectionId: sec.id, name: sec.gender === 'male' ? 'سعد القحطاني' : 'نورة الدوسري',
+          title: sec.gender === 'male' ? 'مشرف القاعة' : 'مشرفة القاعة', phone: null, gender: sec.gender, showPhoto: false, photoPath: null,
+          active: true, linked: false, serviceIds: [], profileId: null, declined: false,
+        })));
+        await ctx.save(st);
+        return id;
+      }
       const sample = buildSample(input.categorySlug, id, sections, ctx.now(), newId(b));
       b.services.push(...sample.services);
       b.staff.push(...sample.staff);

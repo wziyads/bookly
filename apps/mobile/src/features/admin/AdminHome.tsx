@@ -29,14 +29,16 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
     .filter(Boolean).join(` ${t('card.separator')} `);
   const registered = t('admin.registered', { date: dualDate(riyadhDay(new Date(b.createdAt)), lang, hijriFirst) });
   const licence = b.vetLicence ? t('admin.licenceLine', { licence: b.vetLicence }) : null;
+  const venueType = b.venueType ? t('admin.venueTypeLine', { type: t(`venue.type.${b.venueType}`) }) : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, where, b.ownerName, licence, registered].filter(Boolean).join('، ')}
+      accessibilityLabel={[name, where, venueType, b.ownerName, licence, registered].filter(Boolean).join('، ')}
       onPress={() => router.push(`/admin/business/${b.id}`)}
       style={({ pressed }) => ({ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
       <Txt variant="heading">{name}</Txt>
       {where ? <Txt variant="small" muted>{where}</Txt> : null}
+      {venueType ? <Txt variant="small" muted>{venueType}</Txt> : null}
       <Txt variant="small">{b.ownerName}</Txt>
       {licence ? <Txt variant="small" muted>{licence}</Txt> : null}
       <Txt variant="small" muted>{registered}</Txt>

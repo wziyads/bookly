@@ -1,5 +1,6 @@
-import type { OwnerReview, PetRecord, PetRecordInput } from './types';
+import type { Amenity, OwnerReview, PetRecord, PetRecordInput, VenueType } from './types';
 import type {
+  BizVenueBooking, VenueAddonInput, VenueConfig, VenueOverrideInput, VenueSessionInput,
   BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness, NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput, StaffInvite, TimeOff, WalkInInput, BizPhoto, ClientPackage, PackageInput,
 } from './bizTypes';
 
@@ -72,4 +73,27 @@ export interface BusinessBackend {
    * clinic added within 7 days ('too_late'; 'forbidden' for the owner's or another clinic's, 'not_found'). Resolves to its id.
    */
   saveClinicRecord(businessId: string, petId: string, input: PetRecordInput): Promise<string>;
+
+  // Venues (0041). Config is written by the owner only ('forbidden' otherwise; 'invalid' for a business that is not a venue).
+  /** The venue's whole configuration (owner and staff). */
+  venueConfig(businessId: string): Promise<VenueConfig>;
+  /** The venue's type (or none) and amenities, through the business's own row. */
+  saveVenueDetails(businessId: string, details: { venueType: VenueType | null; amenities: Amenity[] }): Promise<void>;
+  /** A section's capacity, 1–5000 guests. */
+  saveVenueCapacity(sectionId: string, capacity: number): Promise<void>;
+  /** Adds or edits a session (never deleted: made inactive); resolves to its id. 'name_required', 'too_long', 'too_many'. */
+  saveVenueSession(businessId: string, input: VenueSessionInput): Promise<string>;
+  /** A section's weekday and weekend price in a session; both null stops offering the section in it. */
+  saveVenuePrices(sessionId: string, sectionId: string, weekday: number | null, weekend: number | null): Promise<void>;
+  /** Adds or edits a dated price or closure; resolves to its id. 'overlap' with another of the same session and section scope. */
+  saveVenueOverride(businessId: string, input: VenueOverrideInput): Promise<string>;
+  deleteVenueOverride(id: string): Promise<void>;
+  /** Adds or edits an add-on (never deleted: made inactive); resolves to its id. */
+  saveVenueAddon(businessId: string, input: VenueAddonInput): Promise<string>;
+  /** Publishes the terms as the next version (bookings keep the version they accepted); the same text returns the current id. */
+  publishVenueTerms(businessId: string, body: string): Promise<string>;
+  /** The venue's bookings overlapping [from, to) (at most 93 days), for the owner and active staff. */
+  venueBookings(businessId: string, from: string, to: string, includeCancelled?: boolean): Promise<BizVenueBooking[]>;
+  /** Completed or no-show after the start (owner or staff; correctable for 7 days); cancelled by the business (owner only). */
+  setVenueBookingStatus(id: string, status: BizStatus): Promise<void>;
 }
