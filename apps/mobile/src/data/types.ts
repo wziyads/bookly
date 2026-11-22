@@ -14,8 +14,8 @@ export interface BusinessSummary { id: string; nameAr: string; nameEn: string; c
 export interface Service { id: string; sectionId: string; gender: Gender; nameAr: string; nameEn: string; durationMin: number; price: number; sameGenderStaff: boolean; homeVisit: boolean }
 export interface PublicStaff { id: string; sectionId: string; name: string; title: string; gender: Gender; sectionGender: Gender; photoPath: string | null; serviceIds: string[] }
 export interface BusinessDetail extends BusinessSummary { description: string; address: string; phone: string | null; lat: number | null; lng: number | null; closesForPrayer: boolean; prayerMinutes: number; maxDaysAhead: number; cancelFreeHours: number; services: Service[]; staff: PublicStaff[]; shifts: { weekday: number; start: string; end: string; schedule: 'regular' | 'ramadan' }[]; photos: string[];
-  /** Home visits on, and the travel fee (SAR) added to a home visit. */
-  homeVisits: boolean; homeFee: number;
+  /** Home visits on, the travel fee (SAR) added to a home visit, and how far from the business (km, straight line) they go. */
+  homeVisits: boolean; homeFee: number; homeRadiusKm: number;
   /** Takes group bookings (event services only). */
   groupBookings: boolean }
 /** A public review: the author's first name only. */
@@ -40,7 +40,8 @@ export interface GroupQuery { businessId: string; day: string; arrangement: Grou
 export interface GroupBookingInput { businessId: string; start: string; arrangement: GroupArrangement; people: GroupPerson[]; notes?: string }
 /**
  * `price` is the service's; a home visit adds `travelFee`. A person of a group booking carries the group, how many
- * people it has and its arrangement (all null for a single booking).
+ * people it has and its arrangement (all null for a single booking). `busyFrom`: when the staff member leaves for a
+ * home visit (the start for a visit in the shop, and wherever the server does not say).
  */
 export interface MyBooking { id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string; cancelFreeHours: number; serviceNameAr: string; serviceNameEn: string; staffName: string; start: string; end: string; price: number; status: BookingStatus; forSelf: boolean; personName: string; lateCancel: boolean; notes: string; atHome: boolean; travelFee: number; homeAddress: string | null;
-  groupId: string | null; groupSize: number | null; groupArrangement: GroupArrangement | null }
+  groupId: string | null; groupSize: number | null; groupArrangement: GroupArrangement | null; busyFrom: string }

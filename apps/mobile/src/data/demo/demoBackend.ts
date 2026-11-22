@@ -18,7 +18,7 @@ import {
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
 import { ensureReviews, summaries, toReview, visibleFor, type StoredReview } from './reviews';
-import { BUSINESSES, DEMO_HOME } from './seed';
+import { BUSINESSES } from './seed';
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const isDay = (d: unknown): d is string =>
@@ -96,6 +96,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     .filter((b) => b.businessId === businessId && b.status === 'confirmed' && Date.parse(b.start) >= now().getTime())
     .map((b) => b.groupId ?? b.id)).size;
 
+  // As the database (0036): a home visit's cancel window counts from when the staff member leaves.
+  const cancelFrom = (b: StoredBooking) => Date.parse(b.atHome ? b.busyFrom ?? b.start : b.start);
   const toMine = (b: StoredBooking, all: StoredBooking[]): MyBooking => {
     const business = BUSINESSES.find((x) => x.id === b.businessId)!;
     const service = business.services.find((x) => x.id === b.serviceId)!;
@@ -105,10 +107,10 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       serviceNameAr: service.nameAr, serviceNameEn: service.nameEn,
       staffName: business.staff.find((m) => m.id === b.staffId)?.name ?? '',
       start: b.start, end: b.end, price: b.price, status: b.status, forSelf: b.forSelf, personName: b.personName,
-      lateCancel: now().getTime() >= Date.parse(b.start) - business.cancelFreeHours * 3_600_000, notes: b.notes,
+      lateCancel: now().getTime() >= cancelFrom(b) - business.cancelFreeHours * 3_600_000, notes: b.notes,
       atHome: b.atHome ?? false, travelFee: b.travelFee ?? 0, homeAddress: b.home?.address ?? null,
       groupId: b.groupId ?? null, groupSize: b.groupId ? all.filter((x) => x.groupId === b.groupId).length : null,
-      groupArrangement: b.groupArrangement ?? null,
+      groupArrangement: b.groupArrangement ?? null, busyFrom: b.busyFrom ?? b.start,
     };
   };
 
@@ -202,7 +204,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
         if (address.length > ADDRESS_MAX) throw new AppError('too_long');
         const { lat, lng } = input.home;
         if (!isLatLng(lat, lng)) throw new AppError('invalid');
-        if (distanceKm(business.lat as number, business.lng as number, lat, lng) > DEMO_HOME.radiusKm) throw new AppError('out_of_area');
+        if (distanceKm(business.lat as number, business.lng as number, lat, lng) > business.homeRadiusKm) throw new AppError('out_of_area');
         travel = t;
         home = { lat, lng, address };
       }
@@ -322,7 +324,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const b = st.bookings.find((x) => x.id === id && x.userId === userId);
       if (!b) throw new AppError('not_found');
       if (b.status !== 'confirmed') throw new AppError('invalid_transition');
-      if (now().getTime() >= Date.parse(b.start)) throw new AppError('too_late');
+      if (now().getTime() >= cancelFrom(b)) throw new AppError('too_late');
       b.status = 'cancelled_by_customer';
       // A group is one booking: every person still to come is cancelled with it.
       if (b.groupId) {

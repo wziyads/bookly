@@ -27,10 +27,10 @@ export const CATEGORIES: Category[] = [
 const shifts = (): BusinessDetail['shifts'] =>
   [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '23:00', schedule: 'regular' as const }));
 
-const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0, maxDaysAhead: 30, cancelFreeHours: 2, shifts: shifts(), photos: [] as string[], coverPath: null, homeVisits: false, homeFee: 0, groupBookings: false };
-
-/** Home-visit settings the customer side does not see: the sample businesses use the database defaults. */
+/** Home-visit settings: the sample businesses use the database defaults (the customer side does not see the travel time). */
 export const DEMO_HOME = { radiusKm: 10, travelMin: 30 };
+
+const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0, maxDaysAhead: 30, cancelFreeHours: 2, shifts: shifts(), photos: [] as string[], coverPath: null, homeVisits: false, homeFee: 0, homeRadiusKm: DEMO_HOME.radiusKm, groupBookings: false };
 
 export const BUSINESSES: BusinessDetail[] = [
   {

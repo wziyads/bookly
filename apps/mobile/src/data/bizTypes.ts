@@ -57,6 +57,8 @@ export interface BizBooking {
   notes: string | null; price: number; lateCancel: boolean; conflict: boolean;
   /** A home visit: the travel fee, and the address and location (null unless the caller is the owner or the booking's staff). */
   atHome: boolean; travelFee: number; homeAddress: string | null; homeLat: number | null; homeLng: number | null;
+  /** When the staff member is busy from: the start, or for a home visit when they leave. */
+  busyFrom: string;
   /** A person of a group booking: the group and how many people it has (null for a single booking). */
   groupId: string | null; groupSize: number | null;
 }

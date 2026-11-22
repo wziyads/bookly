@@ -28,7 +28,7 @@ export interface BusinessParts {
     id: string; name_ar: string; name_en: string; category_slug: string; city_id: string; district: string;
     serves: Serves; description: string; address: string; phone: string | null; lat: number | null; lng: number | null;
     closes_for_prayer: boolean; prayer_minutes: number; max_days_ahead: number; cancel_free_hours: number;
-    home_visits: boolean; home_fee: Num;
+    home_visits: boolean; home_fee: Num; home_radius_km?: number;
     group_bookings: boolean;
   };
   sections: { id: string; gender: Gender }[];
@@ -77,6 +77,7 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
     description: b.description, address: b.address, phone: b.phone, lat: b.lat, lng: b.lng,
     closesForPrayer: b.closes_for_prayer, prayerMinutes: b.prayer_minutes, maxDaysAhead: b.max_days_ahead,
     cancelFreeHours: b.cancel_free_hours, homeVisits: b.home_visits === true, homeFee: num(b.home_fee ?? 0),
+    homeRadiusKm: num(b.home_radius_km ?? 10),
     groupBookings: b.group_bookings === true, services, staff, shifts,
     photos: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order).map((x) => x.path),
     coverPath: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order)[0]?.path ?? null,
@@ -95,6 +96,8 @@ export interface MyBookingRow {
   at_home: boolean; travel_fee: Num; home_address: string | null; home_lat: number | null; home_lng: number | null;
   /** 0034: null for a single booking; absent on a database without group bookings. */
   group_id?: string | null; group_size?: number | null; group_arrangement?: string | null;
+  /** 0036: when the staff member leaves for a home visit; absent before it (the start stands in). */
+  busy_from?: string | null;
 }
 const arrangement = (v: string | null | undefined): GroupArrangement | null => (v === 'together' || v === 'sequence' ? v : null);
 export function toMyBooking(r: MyBookingRow): MyBooking {
@@ -106,6 +109,7 @@ export function toMyBooking(r: MyBookingRow): MyBooking {
     personName: r.person_name, lateCancel: r.late_cancel, notes: r.notes,
     atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
     groupId: r.group_id ?? null, groupSize: r.group_size ?? null, groupArrangement: arrangement(r.group_arrangement),
+    busyFrom: iso(r.busy_from ?? r.starts_at),
   };
 }
 

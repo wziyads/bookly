@@ -163,6 +163,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       atHome: k.atHome ?? false, travelFee: k.travelFee ?? 0, homeAddress: full ? k.homeAddress ?? null : null,
       homeLat: full ? k.homeLat ?? null : null, homeLng: full ? k.homeLng ?? null : null,
       groupId: k.groupId ?? null, groupSize: k.groupId ? b.bookings.filter((x) => x.groupId === k.groupId).length : null,
+      busyFrom: k.busyFrom ?? k.start,
     };
   };
   const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy({ ...s, homeVisit: s.homeVisit ?? false });

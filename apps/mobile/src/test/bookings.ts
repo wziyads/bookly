@@ -7,6 +7,7 @@ import { TEST_NOW } from './render';
 export const riyadhAt = (hour: number, day = '2026-11-22'): string =>
   new Date(`${day}T${String(hour).padStart(2, '0')}:00:00+03:00`).toISOString();
 
+/** `busyFrom` follows the start unless given (a visit in the shop is busy from its start). */
 export const makeBooking = (o: Partial<MyBooking> = {}): MyBooking => ({
   id: 'bk-1',
   businessId: 'biz-1',
@@ -32,6 +33,7 @@ export const makeBooking = (o: Partial<MyBooking> = {}): MyBooking => ({
   groupId: null,
   groupSize: null,
   groupArrangement: null,
+  busyFrom: o.start ?? riyadhAt(13),
   ...o,
 });
 

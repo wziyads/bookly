@@ -67,7 +67,8 @@ export function Summary({ data }: { data: SummaryData }) {
           </>
         )}
         <Txt color={colors.accent}>{t(home ? 'booking.payAtVisit' : 'booking.payAtBusiness')}</Txt>
-        <Txt variant="small" muted>{t('booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
+        {/* A home visit's free window counts from when the staff member leaves. */}
+        <Txt variant="small" muted>{t(home ? 'booking.cancelRuleHome' : 'booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
       </View>
     </Card>
   );
