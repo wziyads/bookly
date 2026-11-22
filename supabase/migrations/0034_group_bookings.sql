@@ -7,7 +7,8 @@
 --
 -- Redefined from their latest text with only the group change: create_booking (0033; the limit counts a group once),
 -- set_booking_status (0024; cancelling one person cancels the group), business_bookings and my_bookings (0033; group
--- fields at the end).
+-- fields at the end), _notify_booking and _notif_text (0031; one message to the booker per group), _use_package (0032;
+-- a guest in a group uses no package), submit_review and my_reviewable_bookings (0031; one review per group).
 
 -- ---------------------------------------------------------------- settings
 alter table businesses add column group_bookings boolean not null default false;
@@ -694,6 +695,280 @@ begin
    offset greatest(0, coalesce(p_offset, 0));
 end $$;
 
+-- ---------------------------------------------------------------- one booking: one message, one package use, one review
+-- A group is one booking for its booker. Messages to the booker (confirmation, reminders, the business's cancellation,
+-- the review request) go once per group, from the first person's row that queues them, and name the group ("group of
+-- 3", at its first start); messages to the business stay per person. A guest's row carries the booker's phone, so it
+-- never uses the booker's package. One review per group, on any person's row; the reviewable list shows one row.
+
+-- True when another person's row of the group has already queued this kind of message.
+create function _group_told(p_group uuid, p_booking uuid, p_kind notification_kind) returns boolean
+language sql stable set search_path = public as $$
+  select p_group is not null and exists (
+    select 1 from bookings g join notifications x on x.booking_id = g.id
+     where g.group_id = p_group and g.id <> p_booking and x.kind = p_kind)
+$$;
+
+-- 0031's _notify_booking: the booker's messages once per group; group SMS go to the booker as the booker's.
+create or replace function _notify_booking() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_owner uuid;
+  v_staff uuid;
+  -- the person served, when they have the account; in a group, the booker (the phone on every person's row is theirs)
+  v_person uuid := case when new.for_self or new.group_id is not null then new.booked_by end;
+begin
+  if new.source <> 'app' then return new; end if; -- walk-ins are at the counter already
+  select owner_id into v_owner from businesses where id = new.business_id;
+  select profile_id into v_staff from staff where id = new.staff_id;
+  if v_staff = v_owner then v_staff := null; end if;
+
+  if tg_op = 'INSERT' then
+    if new.status <> 'confirmed' then return new; end if;
+    -- A group is one booking: its booker hears of it once (from the first row stored); the business of each person.
+    if _group_told(new.group_id, new.id, 'booking_confirmed') then
+      perform _queue('new_booking', 'push', v_owner, null, new.id, new.business_id, now());
+      perform _queue('new_booking', 'push', v_staff, null, new.id, new.business_id, now());
+      return new;
+    end if;
+    perform _queue('booking_confirmed', 'push', new.booked_by, null, new.id, new.business_id, now());
+    if new.for_self or new.group_id is not null then
+      perform _queue('booking_confirmed', 'sms', new.booked_by, new.person_phone, new.id, new.business_id, now());
+    else
+      perform _queue('guest_booked', 'sms', null, new.person_phone, new.id, new.business_id, now());
+    end if;
+    -- Not when the booking is barely more than a day away: it would arrive minutes after the confirmation.
+    if new.starts_at > now() + interval '30 hours' then
+      perform _queue('reminder_24h', 'push', new.booked_by, null, new.id, new.business_id, new.starts_at - interval '24 hours');
+      perform _queue('reminder_24h', 'sms', v_person, new.person_phone, new.id, new.business_id, new.starts_at - interval '24 hours');
+    end if;
+    if new.starts_at - interval '2 hours' > now() then
+      perform _queue('reminder_2h', 'push', new.booked_by, null, new.id, new.business_id, new.starts_at - interval '2 hours');
+      perform _queue('reminder_2h', 'sms', v_person, new.person_phone, new.id, new.business_id, new.starts_at - interval '2 hours');
+    end if;
+    perform _queue('new_booking', 'push', v_owner, null, new.id, new.business_id, now());
+    perform _queue('new_booking', 'push', v_staff, null, new.id, new.business_id, now());
+  elsif new.status is distinct from old.status then
+    if new.status = 'cancelled_by_business' and not _group_told(new.group_id, new.id, 'cancelled_by_business') then
+      perform _queue('cancelled_by_business', 'push', new.booked_by, null, new.id, new.business_id, now());
+      perform _queue('cancelled_by_business', 'sms', v_person, new.person_phone, new.id, new.business_id, now());
+    elsif new.status = 'cancelled_by_customer' then
+      perform _queue('cancelled_by_customer', 'push', v_owner, null, new.id, new.business_id, now());
+      perform _queue('cancelled_by_customer', 'push', v_staff, null, new.id, new.business_id, now());
+    elsif new.status = 'completed' and not _group_told(new.group_id, new.id, 'review_request') then
+      -- Ask the person who booked for a review once the visit has settled.
+      perform _queue('review_request', 'push', new.booked_by, null, new.id, new.business_id, now() + interval '2 hours');
+    end if;
+  end if;
+  return new;
+exception when others then
+  -- A notification must never undo the booking or the cancellation itself.
+  raise warning 'notify_booking %: %', new.id, sqlerrm;
+  return new;
+end $$;
+
+-- 0031's _notif_text: a group's messages name the group and its first start; a group's review request lapses once any
+-- person's row is reviewed.
+create or replace function _notif_text(p_id uuid, p_now timestamptz) returns table (title text, body text, open text)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  n notifications%rowtype;
+  k bookings%rowtype;
+  b businesses%rowtype;
+  loc text := 'ar';
+  en boolean;
+  svc text;
+  biz text;
+  w text;
+  who text;
+  cnt int;
+  first_at timestamptz;
+begin
+  select * into n from notifications where id = p_id;
+  if not found then return; end if;
+  if n.user_id is not null then select coalesce(p.locale, 'ar') into loc from profiles p where p.id = n.user_id; end if;
+  loc := coalesce(loc, 'ar');
+  en := loc = 'en';
+
+  if n.booking_id is not null then
+    select * into k from bookings where id = n.booking_id;
+    if not found then return; end if;
+    select * into b from businesses where id = k.business_id;
+    select case when en and coalesce(s.name_en, '') <> '' then s.name_en else s.name_ar end into svc from services s where s.id = k.service_id;
+    w := _notif_when(k.starts_at, loc, p_now);
+    -- A group is one booking for its booker: "group of 3" in place of the service, at the group's first start (its people
+    -- in this row's state: everyone, unless one had started before the business cancelled the rest).
+    if k.group_id is not null and n.kind in ('booking_confirmed', 'reminder_24h', 'reminder_2h', 'cancelled_by_business') then
+      select count(*)::int, min(g.starts_at) into cnt, first_at from bookings g
+       where g.group_id = k.group_id and g.status = k.status;
+      svc := case when en then 'group of ' || cnt else 'مجموعة · ' || translate(cnt::text, '0123456789', '٠١٢٣٤٥٦٧٨٩') end;
+      w := _notif_when(first_at, loc, p_now);
+    end if;
+  elsif n.business_id is not null then
+    select * into b from businesses where id = n.business_id;
+    if not found then return; end if;
+  end if;
+  biz := case when en and coalesce(b.name_en, '') <> '' then b.name_en else b.name_ar end;
+
+  if n.kind = 'booking_confirmed' then
+    if k.status <> 'confirmed' or k.starts_at <= p_now then return; end if;
+    return query select
+      case when en then 'Booking confirmed' else 'تم تأكيد حجزك' end,
+      case when en then 'Booking confirmed: ' || svc || ' at ' || biz || ', ' || w || '.'
+           else 'تم تأكيد حجزك: ' || svc || ' لدى ' || biz || '، ' || w || '.' end,
+      '/booking/' || k.id;
+  elsif n.kind = 'guest_booked' then
+    if k.status <> 'confirmed' or k.starts_at <= p_now then return; end if;
+    -- The booker's name goes to someone else's phone: letters and spaces only, at most 30, so it cannot carry a
+    -- link, a number or a message.
+    select nullif(left(btrim(regexp_replace(regexp_replace(p.full_name, '[^A-Za-z ء-يٱ-ۓ]', '', 'g'), '\s+', ' ', 'g')), 30), '')
+      into who from profiles p where p.id = k.booked_by;
+    who := nullif(btrim(who), '');
+    return query select
+      case when en then 'Appointment booked for you' else 'حُجز لك موعد' end,
+      case when en then coalesce(who || ' booked you: ', 'Booked for you: ') || svc || ' at ' || biz || ', ' || w || '.'
+           else coalesce('حجز لك ' || who || ' موعدًا: ', 'حُجز لك موعد: ') || svc || ' لدى ' || biz || '، ' || w || '.' end,
+      '/booking/' || k.id;
+  elsif n.kind in ('reminder_24h', 'reminder_2h') then
+    -- Only while the booking still stands, starts later, and has not been moved further away.
+    if k.status <> 'confirmed' or k.starts_at <= p_now
+       or k.starts_at > p_now + (case when n.kind = 'reminder_24h' then interval '26 hours' else interval '3 hours' end) then
+      return;
+    end if;
+    return query select
+      case when en then 'Appointment reminder' else 'تذكير بموعدك' end,
+      case when en then 'Reminder: your appointment is ' || w || ' at ' || biz || ' (' || svc || ').'
+           else 'تذكير: موعدك ' || w || ' لدى ' || biz || ' (' || svc || ').' end,
+      '/booking/' || k.id;
+  elsif n.kind = 'cancelled_by_business' then
+    if k.status <> 'cancelled_by_business' then return; end if;
+    return query select
+      case when en then 'Booking cancelled' else 'أُلغي حجزك' end,
+      case when en then biz || ' cancelled your booking ' || w || ' (' || svc || '). Sorry about that.'
+           else 'أُلغي حجزك لدى ' || biz || ' ' || w || ' (' || svc || '). نعتذر عن ذلك.' end,
+      '/booking/' || k.id;
+  elsif n.kind = 'new_booking' then
+    if k.status <> 'confirmed' then return; end if;
+    return query select
+      case when en then 'New booking' else 'حجز جديد' end,
+      case when en then k.person_name || ': ' || svc || ', ' || w || '.' else k.person_name || ': ' || svc || '، ' || w || '.' end,
+      '/biz/booking/' || k.id;
+  elsif n.kind = 'cancelled_by_customer' then
+    if k.status <> 'cancelled_by_customer' then return; end if;
+    return query select
+      case when en then 'Booking cancelled' else 'أُلغي حجز' end,
+      case when en then 'Booking cancelled: ' || k.person_name || ', ' || svc || ', ' || w || '.'
+           else 'أُلغي حجز ' || k.person_name || ': ' || svc || '، ' || w || '.' end,
+      '/biz/booking/' || k.id;
+  elsif n.kind = 'review_request' then
+    if k.status <> 'completed' or exists (select 1 from reviews r join bookings g on g.id = r.booking_id
+                                           where g.id = k.id or g.group_id = k.group_id) then return; end if;
+    return query select
+      case when en then 'Rate your visit' else 'قيّم زيارتك' end,
+      case when en then 'How was your visit to ' || biz || '? Share your rating.'
+           else 'كيف كانت زيارتك لدى ' || biz || '؟ شاركنا تقييمك.' end,
+      '/booking/' || k.id;
+  elsif n.kind = 'daily_agenda' then
+    -- "today" is only true on that day; a late delivery is skipped.
+    if (n.data ->> 'day') is distinct from ((p_now at time zone 'Asia/Riyadh')::date)::text then return; end if;
+    cnt := coalesce((n.data ->> 'count')::int, 0);
+    return query select
+      case when en then 'Today''s appointments' else 'مواعيد اليوم' end,
+      case when en then 'You have ' || cnt || case when cnt = 1 then ' appointment' else ' appointments' end || ' today at ' || biz || '.'
+           else 'لديك ' || _ar_appointments(cnt) || ' اليوم في ' || biz || '.' end,
+      '/calendar'::text;
+  elsif n.kind in ('business_approved', 'business_rejected', 'business_suspended') then
+    if b.status::text <> substr(n.kind::text, 10) then return; end if; -- decided otherwise since
+    return query select
+      case n.kind when 'business_approved' then case when en then 'Your business is approved' else 'اعتُمدت منشأتك' end
+                  when 'business_rejected' then case when en then 'Your business was not approved' else 'لم تُعتمد منشأتك' end
+                  else case when en then 'Your business is suspended' else 'أُوقفت منشأتك مؤقتًا' end end,
+      case n.kind when 'business_approved' then case when en then biz || ' is approved and now visible to customers.'
+                                                     else 'تم اعتماد ' || biz || '، ويمكن للعملاء الآن الحجز لديك.' end
+                  when 'business_rejected' then case when en then biz || ' was not approved. Reason: ' || coalesce(n.data ->> 'note', '')
+                                                     else 'لم يتم اعتماد ' || biz || '. السبب: ' || coalesce(n.data ->> 'note', '') end
+                  else case when en then biz || ' is suspended and hidden from customers. Reason: ' || coalesce(n.data ->> 'note', '')
+                            else 'تم إيقاف ' || biz || ' مؤقتًا عن الظهور للعملاء. السبب: ' || coalesce(n.data ->> 'note', '') end end,
+      '/profile'::text;
+  end if;
+end $$;
+
+-- 0032's _use_package: a guest's row in a group uses nothing.
+create or replace function _use_package() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_pkg uuid;
+begin
+  if new.status = 'completed' and old.status is distinct from 'completed' then
+    -- A guest in a group carries the booker's phone, not their own: they never use the booker's package.
+    if new.person_phone is null or (new.group_id is not null and not new.for_self)
+       or exists (select 1 from package_uses where booking_id = new.id) then return new; end if;
+    select p.id into v_pkg from packages p
+     where p.business_id = new.business_id and p.phone = new.person_phone and p.service_id = new.service_id
+       and p.closed_at is null and p.sessions_used < p.sessions_total
+       and (p.expires_on is null or p.expires_on >= (new.starts_at at time zone 'Asia/Riyadh')::date)
+       -- A visit from before the day the package was sold never uses it.
+       and (new.starts_at at time zone 'Asia/Riyadh')::date >= (p.created_at at time zone 'Asia/Riyadh')::date
+     order by p.created_at, p.id
+     limit 1
+     for update;
+    if v_pkg is not null then
+      insert into package_uses (package_id, booking_id) values (v_pkg, new.id);
+      update packages set sessions_used = sessions_used + 1 where id = v_pkg;
+    end if;
+  elsif old.status = 'completed' and new.status is distinct from 'completed' then
+    with gone as (delete from package_uses where booking_id = new.id returning package_id)
+    update packages set sessions_used = greatest(sessions_used - 1, 0) where id in (select package_id from gone);
+  end if;
+  return new;
+exception when others then
+  raise warning 'use_package %: %', new.id, sqlerrm;
+  return new;
+end $$;
+
+-- 0031's submit_review and my_reviewable_bookings: one review per group.
+create or replace function submit_review(p_booking_id uuid, p_rating int, p_body text default '') returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  k bookings%rowtype;
+  v_body text := btrim(coalesce(p_body, ''));
+  v_id uuid;
+begin
+  if auth.uid() is null then raise exception 'APP:auth_required'; end if;
+  if p_rating is null or p_rating not between 1 and 5 then raise exception 'APP:invalid'; end if;
+  if char_length(v_body) > 500 then raise exception 'APP:too_long'; end if;
+  select * into k from bookings
+   where id = p_booking_id and booked_by = auth.uid() and status = 'completed' and ends_at >= now() - interval '30 days';
+  if not found then raise exception 'APP:not_reviewable'; end if;
+  -- No reviews of one's own business (owner or linked staff).
+  if coalesce(is_business_owner(k.business_id), false) or coalesce(is_business_staff(k.business_id), false) then
+    raise exception 'APP:not_reviewable';
+  end if;
+  -- A group is one booking: one review, on any of its people's rows (the group row lock holds that for two calls at once).
+  if k.group_id is not null then perform 1 from booking_groups where id = k.group_id for update; end if;
+  if exists (select 1 from reviews r join bookings g on g.id = r.booking_id
+              where g.id = k.id or g.group_id = k.group_id) then raise exception 'APP:already_reviewed'; end if;
+  insert into reviews (booking_id, business_id, author_id, rating, body)
+  values (k.id, k.business_id, auth.uid(), p_rating, v_body) returning id into v_id;
+  return v_id;
+end $$;
+
+create or replace function my_reviewable_bookings() returns setof uuid
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'APP:auth_required'; end if;
+  return query
+  select k.id from bookings k
+   where k.booked_by = auth.uid() and k.status = 'completed' and k.ends_at >= now() - interval '30 days'
+     and not exists (select 1 from reviews r join bookings g on g.id = r.booking_id
+                      where g.id = k.id or g.group_id = k.group_id)
+     -- a group once: the row of its first person who can still be reviewed
+     and not exists (select 1 from bookings g
+                      where g.group_id = k.group_id and g.booked_by = k.booked_by and g.status = 'completed'
+                        and g.ends_at >= now() - interval '30 days' and (g.starts_at, g.id) < (k.starts_at, k.id))
+     and not coalesce(is_business_owner(k.business_id), false) and not coalesce(is_business_staff(k.business_id), false);
+end $$;
+
 -- ---------------------------------------------------------------- privileges
 -- Internal helpers: nobody but the owner. Client functions: revoke the default, grant explicitly (anon may execute
 -- create_group_booking only to receive APP:auth_required; group_slots is open like slots_on_date).
@@ -703,6 +978,7 @@ revoke all on function _group_starts(uuid[], timestamptz, text) from public, ano
 revoke all on function _group_candidates(uuid, gender, timestamptz, boolean) from public, anon, authenticated;
 revoke all on function _group_match(jsonb, uuid[]) from public, anon, authenticated;
 revoke all on function _group_rooms_ok(uuid[], timestamptz) from public, anon, authenticated;
+revoke all on function _group_told(uuid, uuid, notification_kind) from public, anon, authenticated;
 revoke all on function group_slots(uuid, jsonb, date, text) from public, anon, authenticated;
 revoke all on function create_group_booking(uuid, timestamptz, text, jsonb, text) from public, anon, authenticated;
 revoke all on function business_bookings(uuid, timestamptz, timestamptz, uuid, boolean) from public, anon, authenticated;

@@ -18,8 +18,11 @@ F.ARTIST2 = (await db.query(`insert into staff (business_id, section_id, name, g
 await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, 0, '13:00', '23:00')`, [F.ARTIST2]);
 F.MAKEUP = (await db.query(`insert into services (business_id, section_id, name_ar, duration_min, buffer_min, price)
   values ($1, $2, 'Makeup', 60, 15, 300) returning id`, [F.SALON, F.SALON_SECTION])).rows[0].id;
+F.HENNA = (await db.query(`insert into services (business_id, section_id, name_ar, duration_min, price)
+  values ($1, $2, 'Henna', 30, 100) returning id`, [F.SALON, F.SALON_SECTION])).rows[0].id;
 for (const s of [F.ARTIST, F.ARTIST2]) {
   await db.query('insert into staff_services (staff_id, service_id) values ($1, $2)', [s, F.MAKEUP]);
+  await db.query('insert into staff_services (staff_id, service_id) values ($1, $2)', [s, F.HENNA]);
 }
 
 // An event service for both men and women: a men's service that needs a man, and a women's service.
@@ -74,10 +77,17 @@ const counts = async () => (await db.query(
   'select (select count(*)::int from bookings) b, (select count(*)::int from booking_groups) g')).rows[0];
 const slotsOn = async (svc, gender = 'female') => (await db.query(
   'select slot_start, staff_ids from slots_on_date($1, $2, $3)', [svc, DAY, gender])).rows;
-const toPast = id => db.query(`update bookings set starts_at = now() - interval '30 minutes',
-  ends_at = now() + interval '30 minutes', busy_until = now() + interval '45 minutes' where id = $1`, [id]);
+// Moves a booking so it started 30 minutes (plus h hours) ago.
+const toPast = (id, h = 0) => db.query(`update bookings set starts_at = now() - make_interval(hours => $2) - interval '30 minutes',
+  ends_at = now() - make_interval(hours => $2) + interval '30 minutes',
+  busy_until = now() - make_interval(hours => $2) + interval '45 minutes' where id = $1`, [id, h]);
 
 async function reset() {
+  await db.query('delete from reviews');
+  await db.query('delete from package_uses');
+  await db.query('delete from packages');
+  await db.query('delete from notifications');
+  await db.query(`update profiles set locale = 'ar' where id = $1`, [CUST_G]);
   await db.query('delete from bookings');
   await db.query('delete from booking_groups');
   await db.query('delete from rooms where business_id = $1', [F.SALON]);
@@ -617,6 +627,146 @@ test('my_bookings and business_bookings carry the group at the end of each row',
     assert.equal(theirs.person_phone, null);
     assert.equal(theirs.person_name, null);
     assert.equal(theirs.group_size, 2);
+  } finally { await reset(); }
+});
+
+// ---------------------------------------------------------------- one booking: one message, one package use, one review
+const G_PHONE = '+966500000077';
+// The booker's notifications (push to the account, SMS to the phone) about a group's rows, as "kind/channel" counts.
+const toBooker = async gid => Object.fromEntries((await db.query(
+  `select n.kind::text || '/' || n.channel as k, count(*)::int as c
+     from notifications n join bookings k on k.id = n.booking_id
+    where k.group_id = $1 and (n.user_id = $2 or n.phone = $3) group by 1`, [gid, CUST_G, G_PHONE])).rows
+  .map(r => [r.k, r.c]));
+const toOwner = async (gid, kind) => (await db.query(
+  `select count(*)::int as c from notifications n join bookings k on k.id = n.booking_id
+    where k.group_id = $1 and n.user_id = $2 and n.kind = $3`, [gid, F.OWNER2, kind])).rows[0].c;
+const noteOf = async (gid, kind, channel = 'push') => (await db.query(
+  `select n.id from notifications n join bookings k on k.id = n.booking_id
+    where k.group_id = $1 and n.kind = $2 and n.channel = $3`, [gid, kind, channel])).rows;
+const text = async (id, now) => (await db.query('select * from _notif_text($1, $2)', [id, now])).rows[0];
+
+test('notifications: a group of three is one confirmation and one set of reminders for the booker', async () => {
+  try {
+    await groupsOn();
+    // three guests: no "booked for you" SMS, since the phone on every row is the booker's
+    const gid = await group(CUST_G, d('19:30'), [P(F.HENNA, 'female', 'Sara'), P(F.HENNA, 'female', 'Huda'),
+      P(F.HENNA, 'female', 'Mona')], 'sequence');
+    assert.deepEqual(await toBooker(gid), {
+      'booking_confirmed/push': 1, 'booking_confirmed/sms': 1,
+      'reminder_24h/push': 1, 'reminder_24h/sms': 1, 'reminder_2h/push': 1, 'reminder_2h/sms': 1 });
+    assert.equal((await noteOf(gid, 'guest_booked', 'sms')).length, 0);
+    // the business still hears of each person
+    assert.equal(await toOwner(gid, 'new_booking'), 3);
+
+    // the text says it is a group, at the group's start
+    const [conf] = await noteOf(gid, 'booking_confirmed');
+    const t = await text(conf.id, ry('2030-01-05 12:00'));
+    assert.match(t.body, /مجموعة · ٣/);
+    assert.match(t.body, /٧:٣٠ م/);
+    const [rem] = await noteOf(gid, 'reminder_2h', 'sms');
+    const r = await text(rem.id, ry(d('17:30')));
+    assert.match(r.body, /مجموعة · ٣/);
+    await db.query(`update profiles set locale = 'en' where id = $1`, [CUST_G]);
+    assert.match((await text(conf.id, ry('2030-01-05 12:00'))).body, /group of 3 at Salon/);
+
+    // with the booker among the people, still one of each
+    const mine = await group(CUST_H, d('13:00'), [P(F.MAKEUP, 'female', 'Sara'), P(F.MAKEUP, 'female', 'Huda')]);
+    assert.equal((await noteOf(mine, 'booking_confirmed')).length, 1);
+    assert.equal((await noteOf(mine, 'reminder_2h')).length, 1);
+  } finally { await reset(); }
+});
+
+test('notifications: cancelling a group is one message for the booker', async () => {
+  try {
+    await groupsOn();
+    const gid = await group(CUST_G, d('19:30'), [P(F.HENNA, 'female', 'Sara'), P(F.HENNA, 'female', 'Huda'),
+      P(F.HENNA, 'female', 'Mona')], 'sequence');
+    await db.query('delete from notifications');
+    await setStatus(F.OWNER2, (await rowsOf(gid))[2].id, 'cancelled_by_business');
+    assert.deepEqual(await toBooker(gid), { 'cancelled_by_business/push': 1, 'cancelled_by_business/sms': 1 });
+    const [c] = await noteOf(gid, 'cancelled_by_business');
+    const t = await text(c.id, ry('2030-01-05 12:00'));
+    assert.match(t.body, /مجموعة · ٣/);
+    assert.match(t.body, /٧:٣٠ م/);
+    // whichever person's row carries the message, it gives the group's first start
+    await db.query('update notifications set booking_id = $2 where id = $1', [c.id, (await rowsOf(gid))[2].id]);
+    assert.match((await text(c.id, ry('2030-01-05 12:00'))).body, /٧:٣٠ م/);
+
+    // the first person had started: the message is about the two still to come, at the second person's start
+    const late = await group(CUST_G, d('13:00'), [P(F.HENNA, 'female', 'Reem'), P(F.HENNA, 'female', 'Lama'),
+      P(F.HENNA, 'female', 'Dana')], 'sequence');
+    const [first, second] = await rowsOf(late);
+    await toPast(first.id);
+    await setStatus(F.OWNER2, second.id, 'cancelled_by_business');
+    assert.deepEqual(await toBooker(late), {
+      'booking_confirmed/push': 1, 'booking_confirmed/sms': 1, 'reminder_24h/push': 1, 'reminder_24h/sms': 1,
+      'reminder_2h/push': 1, 'reminder_2h/sms': 1, 'cancelled_by_business/push': 1, 'cancelled_by_business/sms': 1 });
+    const [lc] = await noteOf(late, 'cancelled_by_business');
+    const lt = await text(lc.id, ry('2030-01-05 12:00'));
+    assert.match(lt.body, /مجموعة · ٢/);
+    assert.match(lt.body, /١:٣٠ م/);
+
+    // the customer's own cancel tells the business about each person, as before
+    const other = await group(CUST_G, d('13:00'), [P(F.MAKEUP, 'female', 'Reem'), P(F.MAKEUP, 'female', 'Lama')]);
+    await db.query('delete from notifications');
+    await setStatus(CUST_G, (await rowsOf(other))[0].id, 'cancelled_by_customer');
+    assert.equal(await toOwner(other, 'cancelled_by_customer'), 2);
+    assert.deepEqual(await toBooker(other), {});
+  } finally { await reset(); }
+});
+
+test('reviews: one review request and one review per group', async () => {
+  try {
+    await groupsOn();
+    const gid = await group(CUST_G, d('13:00'), [SELF(F.MAKEUP), P(F.MAKEUP, 'female', 'Sara')]);
+    for (const r of await rowsOf(gid)) {
+      await toPast(r.id);
+      await setStatus(F.OWNER2, r.id, 'completed');
+    }
+    const requests = await noteOf(gid, 'review_request');
+    assert.equal(requests.length, 1);
+    assert.ok(await text(requests[0].id, new Date()));
+
+    // listed once: the group's first person's row
+    const first = (await db.query('select id from bookings where group_id = $1 order by starts_at, id limit 1', [gid])).rows[0].id;
+    const ids = new Set((await rowsOf(gid)).map(r => r.id));
+    const listed = (await as(db, CUST_G, 'select my_reviewable_bookings() id')).rows.map(r => r.id).filter(id => ids.has(id));
+    assert.deepEqual(listed, [first]);
+
+    // a review on any person's row is the group's review
+    const other = [...ids].find(id => id !== first);
+    await as(db, CUST_G, 'select submit_review($1, 5, $2)', [other, 'ممتاز']);
+    await expectCode(as(db, CUST_G, 'select submit_review($1, 4)', [first]), 'already_reviewed');
+    assert.ok(!(await as(db, CUST_G, 'select my_reviewable_bookings() id')).rows.some(r => ids.has(r.id)));
+    assert.equal(await text(requests[0].id, new Date()), undefined);
+    assert.equal((await db.query('select count(*)::int c from reviews')).rows[0].c, 1);
+  } finally { await reset(); }
+});
+
+test('packages: a guest in a group never uses the booker\'s package', async () => {
+  try {
+    await groupsOn();
+    const pkg = (await db.query(`insert into packages (business_id, phone, person_name, service_id, sessions_total, created_at)
+      values ($1, $2, 'Customer G', $3, 5, now() - interval '1 day') returning id`, [F.SALON, G_PHONE, F.MAKEUP])).rows[0].id;
+    const gid = await group(CUST_G, d('13:00'), [SELF(F.MAKEUP), P(F.MAKEUP, 'female', 'Sara')]);
+    const rows = await rowsOf(gid);
+    for (const r of rows) {
+      await toPast(r.id);
+      await setStatus(F.OWNER2, r.id, 'completed');
+    }
+    const used = async () => (await db.query('select sessions_used from packages where id = $1', [pkg])).rows[0].sessions_used;
+    assert.equal(await used(), 1);
+    const uses = (await db.query('select booking_id from package_uses where package_id = $1', [pkg])).rows.map(r => r.booking_id);
+    assert.deepEqual(uses, [rows.find(r => r.for_self).id]);
+
+    // a group of guests uses nothing
+    const guests = await group(CUST_G, d('15:30'), [P(F.MAKEUP, 'female', 'Mona'), P(F.MAKEUP, 'female', 'Dana')]);
+    for (const r of await rowsOf(guests)) {
+      await toPast(r.id, 2);
+      await setStatus(F.OWNER2, r.id, 'completed');
+    }
+    assert.equal(await used(), 1);
   } finally { await reset(); }
 });
 
