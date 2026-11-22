@@ -16,7 +16,10 @@ import { BizGate } from './BizGate';
 import { BizBookingCard } from './calendar/BizBookingCard';
 import { BizBookingDetail } from './calendar/BizBookingDetail';
 import { ClientDetail } from './clients/ClientDetail';
+import { Manage } from './editors/Manage';
+import { RoomEditor } from './editors/RoomEditor';
 import { ServiceEditor } from './editors/ServiceEditor';
+import { StaffEditor } from './editors/StaffEditor';
 import { Settings } from './hours/Settings';
 import { Register } from './register/Register';
 
@@ -202,5 +205,75 @@ describe('admin', () => {
     await renderWithProviders(<AdminBusinessDetail />, { signedIn: true });
     expect(await screen.findByText(ar.admin.vetLicence)).toBeTruthy();
     expect(screen.getByText('VET-2025/041')).toBeTruthy();
+  });
+});
+
+describe('one section at a clinic', () => {
+  const menSection = async (backend: Awaited<ReturnType<typeof clinic>>['backend'], businessId: string) =>
+    (await backend.biz.getSettings(businessId)).sections.find((x) => x.gender === 'male')!.id;
+
+  test('the service editor has no section choice; a new service goes in the clinic section', async () => {
+    const { backend, businessId, render } = await clinic();
+    setMockParams({ id: 'new' });
+    await render(<ServiceEditor />);
+    await screen.findByLabelText(ar.bizEd.nameAr);
+    expect(screen.queryByText(ar.bizEd.section)).toBeNull();
+    expect(screen.queryByRole('radio', { name: ar.bizEd.sectionWomen })).toBeNull();
+    await type(ar.bizEd.nameAr, 'تطعيم');
+    await type(ar.bizEd.price, '٥٠');
+    await press(ar.bizEd.save);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    const saved = (await backend.biz.listServices(businessId)).find((x) => x.nameAr === 'تطعيم')!;
+    expect(saved.sectionId).toBe(await menSection(backend, businessId));
+  });
+
+  test('the staff editor has no section choice but a gender choice; a female vet is added in the clinic section and linked to a service', async () => {
+    const { backend, businessId, render } = await clinic();
+    const grooming = (await backend.biz.listServices(businessId)).find((x) => x.sizePrices !== null)!;
+    setMockParams({ id: 'new' });
+    await render(<StaffEditor />);
+    await screen.findByLabelText(ar.bizEd.staffName);
+    expect(screen.queryByText(ar.bizEd.section)).toBeNull();
+    await type(ar.bizEd.staffName, 'د. ريم الحربي');
+    await press(ar.bizEd.save);
+    expect(await screen.findByText(ar.bizEd.pickStaffGender)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: ar.bizEd.female }));
+    await press(grooming.nameAr);
+    await press(ar.bizEd.save);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    const vet = (await backend.biz.listStaff(businessId)).find((m) => m.name === 'د. ريم الحربي')!;
+    expect(vet).toMatchObject({ gender: 'female', sectionId: await menSection(backend, businessId), serviceIds: [grooming.id] });
+    expect((await backend.biz.listServices(businessId)).find((x) => x.id === grooming.id)!.staffIds).toContain(vet.id);
+  });
+
+  test('the room editor has no section choice; a new room goes in the clinic section', async () => {
+    const { backend, businessId, render } = await clinic();
+    setMockParams({ id: 'new' });
+    await render(<RoomEditor />);
+    await screen.findByLabelText(ar.bizEd.roomName);
+    expect(screen.queryByText(ar.bizEd.section)).toBeNull();
+    await type(ar.bizEd.roomName, 'غرفة الكشف');
+    await press(ar.bizEd.save);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect((await backend.biz.listRooms(businessId)).find((r) => r.name === 'غرفة الكشف')?.sectionId).toBe(await menSection(backend, businessId));
+  });
+
+  test('Manage names no section at a clinic, and still offers rooms', async () => {
+    const { render } = await clinic();
+    await render(<Manage />);
+    await screen.findByRole('button', { name: 'كشف عام' });
+    expect(screen.queryByText(new RegExp(ar.bizEd.sectionMen))).toBeNull();
+    expect(screen.getByText('من ٨٠ ر.س')).toBeTruthy();
+    expect(screen.getByText(ar.bizEd.rooms)).toBeTruthy();
+  });
+
+  test('a spa still chooses the section, and its staff take their section\'s gender', async () => {
+    const { backend, businessId } = await demoOwner({ nameAr: 'سبا التجربة', categorySlug: 'spa', serves: 'both' });
+    await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+    setMockParams({ id: 'new' });
+    await renderWithProviders(<BizGate><StaffEditor /></BizGate>, { backend });
+    await screen.findByLabelText(ar.bizEd.staffName);
+    expect(screen.getByText(ar.bizEd.section)).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: ar.bizEd.female })).toBeNull();
   });
 });

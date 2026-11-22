@@ -107,6 +107,29 @@ describe('live pet clinics for businesses', () => {
     expect(clinic.calls.filter((c) => c.op === 'update').at(-1)?.values).toMatchObject({ size_prices: null });
   });
 
+  test('a clinic sends the gender it gives a staff member; any other business takes the section\'s, as before', async () => {
+    const reply = (category: string) => (c: Call) => {
+      if (c.table === 'businesses') return { data: { category_slug: category }, error: null };
+      if (c.table === 'sections') return { data: { gender: 'male' }, error: null };
+      if (c.table === 'staff' && c.op === 'insert') return { data: { id: 'm' }, error: null };
+      if (c.table === 'staff' && c.op === 'update') return { data: [{ id: 'm' }], error: null };
+      if (c.table === 'staff') return { data: [{ id: 'm', section_id: 'sec', name: 'ر', title: '', phone: null, gender: 'female', show_photo: false,
+        photo_path: null, active: true, profile_id: null, staff_services: [] }], error: null };
+      return { data: [], error: null };
+    };
+    const input = { sectionId: 'sec', name: 'ر', title: '', phone: null, showPhoto: false, serviceIds: [], gender: 'female' as const };
+    const clinic = fake(reply('pet_clinic'));
+    await clinic.b.saveStaff('b', input);
+    expect(clinic.calls.find((c) => c.table === 'staff' && c.op === 'insert')?.values).toMatchObject({ gender: 'female' });
+    await clinic.b.saveStaff('b', { ...input, id: 'm' });
+    expect(clinic.calls.find((c) => c.table === 'staff' && c.op === 'update')?.values).toMatchObject({ gender: 'female' });
+    const barber = fake(reply('barber'));
+    await barber.b.saveStaff('b', input);
+    expect(barber.calls.find((c) => c.table === 'staff' && c.op === 'insert')?.values).toMatchObject({ gender: 'male' });
+    await barber.b.saveStaff('b', { ...input, id: 'm' });
+    expect(barber.calls.find((c) => c.table === 'staff' && c.op === 'update')?.values).not.toHaveProperty('gender');
+  });
+
   test("booking rows carry the pet's basics (owner and own staff), only its species in history, nothing before 0037", () => {
     expect(toBizBooking({ ...BOOKING, pet_id: 'p', pet_species: 'cat', pet_breed: 'شيرازي', pet_size: 'small', pet_sex: 'female', pet_birth_date: '2023-03-10' }))
       .toMatchObject({ petId: 'p', personGender: null, pet: { species: 'cat', breed: 'شيرازي', size: 'small', sex: 'female', birthDate: '2023-03-10' } });

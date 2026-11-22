@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import type { BizService, BizSettings, BizStaff } from '@/data/bizTypes';
+import { defaultSectionId, editorSections, type BizService, type BizSettings, type BizStaff } from '@/data/bizTypes';
 import { SIZE_PRICE_MAX } from '@/data/pets';
 import { PET_CLINIC, type SizePrices } from '@/data/types';
 import { currentLang, t } from '@/i18n';
@@ -49,7 +49,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
   const [sizes, setSizes] = useState({
     small: sizeText(existing?.sizePrices?.small), medium: sizeText(existing?.sizePrices?.medium), large: sizeText(existing?.sizePrices?.large),
   });
-  const [sectionId, setSectionId] = useState(existing?.sectionId ?? settings.sections[0]?.id ?? '');
+  const [sectionId, setSectionId] = useState(existing?.sectionId ?? defaultSectionId(settings));
   const [nameAr, setNameAr] = useState(existing?.nameAr ?? '');
   const [nameEn, setNameEn] = useState(existing?.nameEn ?? '');
   const [duration, setDuration] = useState(existing ? String(existing.durationMin) : '30');
@@ -112,7 +112,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={existing ? t('bizEd.editService') : t('bizEd.newService')} />
-      <SectionPicker sections={settings.sections} value={sectionId} onChange={(v) => { setSectionId(v); setStaffIds([]); }} fixed={existing !== null} />
+      <SectionPicker sections={editorSections(settings)} value={sectionId} onChange={(v) => { setSectionId(v); setStaffIds([]); }} fixed={existing !== null} />
       <Field label={t('bizEd.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={NAME_MAX} error={errors.name} />
       <Field label={t('bizEd.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={NAME_MAX} />
       <Field label={t('bizEd.duration')} value={duration} onChangeText={setDuration} keyboardType="number-pad" error={errors.duration} />

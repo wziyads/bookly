@@ -303,7 +303,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const fields = {
         sectionId: input.sectionId, nameAr, nameEn: (input.nameEn ?? '').trim(), durationMin: input.durationMin, bufferMin: input.bufferMin,
         price: sizePrices ? Math.min(sizePrices.small, sizePrices.medium, sizePrices.large) : Math.round(input.price * 100) / 100,
-        sameGenderStaff: biz.categorySlug === 'spa' ? true : input.sameGenderStaff,
+        // A spa's services always ask for same-gender staff, a pet clinic's never (the database's rule).
+        sameGenderStaff: biz.categorySlug === 'spa' ? true : biz.categorySlug === PET_CLINIC ? false : input.sameGenderStaff,
         throughPrayer: input.throughPrayer, needsRoom: input.needsRoom, staffIds: [...new Set(input.staffIds)],
         sizePrices: sizePrices ? { small: sizePrices.small, medium: sizePrices.medium, large: sizePrices.large } : null,
       };
@@ -355,6 +356,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const section = sectionOf(biz, input.sectionId);
       const name = cleanName(input.name);
       const phone = optionalPhone(input.phone);
+      // A pet clinic keeps the gender it gives a staff member; elsewhere it is the section's.
+      const clinicGender = biz.categorySlug === PET_CLINIC && (input.gender === 'male' || input.gender === 'female') ? input.gender : null;
       for (const id of input.serviceIds) {
         const s = b.services.find((x) => x.id === id);
         if (!s || s.businessId !== businessId || s.sectionId !== input.sectionId) fail('invalid');
@@ -366,9 +369,10 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         if (input.showPhoto && !m.showPhoto && m.profileId !== null && m.profileId !== uid) fail('photo_consent');
         if (phone !== m.phone) m.declined = false;
         Object.assign(m, { name, title: (input.title ?? '').trim(), phone, showPhoto: input.showPhoto, serviceIds: [...new Set(input.serviceIds)] });
+        if (clinicGender) m.gender = clinicGender;
       } else {
         m = {
-          id: newId(b)('e'), businessId, sectionId: input.sectionId, name, title: (input.title ?? '').trim(), phone, gender: section.gender,
+          id: newId(b)('e'), businessId, sectionId: input.sectionId, name, title: (input.title ?? '').trim(), phone, gender: clinicGender ?? section.gender,
           showPhoto: input.showPhoto, photoPath: null, active: true, linked: false, serviceIds: [...new Set(input.serviceIds)],
           profileId: null, declined: false,
         };
@@ -545,7 +549,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const phone = optionalPhone(input.phone);
       if (staff.sectionId !== sv.sectionId) fail('gender_section');
       const gender = sectionOf(biz, sv.sectionId).gender;
-      if (sv.sameGenderStaff && staff.gender !== gender) fail('gender_staff');
+      if (sv.sameGenderStaff && biz.categorySlug !== PET_CLINIC && staff.gender !== gender) fail('gender_staff');
       if (!sv.staffIds.includes(staff.id)) fail('staff_cannot');
       const s = input.start ? Date.parse(input.start) : ctx.now().getTime();
       if (Number.isNaN(s)) fail('invalid');

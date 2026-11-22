@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import type { BusinessSummary, ReviewSummary } from '@/data/types';
+import { isPetClinic, type BusinessSummary, type ReviewSummary } from '@/data/types';
 import { ratingText } from '@/features/reviews/format';
 import { countText } from '@/i18n/count';
 import { localDigits } from '@/lib/digits';
@@ -26,12 +26,14 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: 
   const name = localName(business.nameAr, business.nameEn, lang);
   const price = business.minPrice !== null ? t('card.from', { price: formatSar(business.minPrice, lang) }) : null;
   const sep = lang === 'ar' ? '، ' : ', ';
+  // A pet clinic serves everyone alike: who it serves and its staff's gender say nothing there.
+  const people = !isPetClinic(business);
   const label = [
     name,
     category ? localName(category.nameAr, category.nameEn, lang) : null,
     business.district || null,
-    t(`serves.${business.serves}`),
-    business.hasFemaleStaff ? t('card.femaleStaff') : null,
+    people ? t(`serves.${business.serves}`) : null,
+    people && business.hasFemaleStaff ? t('card.femaleStaff') : null,
     price ? `${price}${sep}${t('card.vat')}` : null,
     nextSlot ? t('card.nextSlot', { when: nextSlot }) : null,
     rating ? t('reviews.summaryA11y', { avg: ratingText(rating.average), count: countText('reviews.count', rating.reviews) }) : null,
@@ -57,14 +59,16 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: 
           {category && business.district ? <Txt variant="small" muted>{t('card.separator')}</Txt> : null}
           {business.district ? <Txt variant="small" muted>{business.district}</Txt> : null}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
-          <ServesBadge serves={business.serves} />
-          {business.hasFemaleStaff ? (
-            <View style={{ paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.accent }}>
-              <Txt variant="small" color={colors.accent}>{t('card.femaleStaff')}</Txt>
-            </View>
-          ) : null}
-        </View>
+        {people ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
+            <ServesBadge serves={business.serves} />
+            {business.hasFemaleStaff ? (
+              <View style={{ paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.accent }}>
+                <Txt variant="small" color={colors.accent}>{t('card.femaleStaff')}</Txt>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {business.minPrice !== null ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm }}>
             <Txt variant="heading" color={colors.primary}>{price}</Txt>

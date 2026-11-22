@@ -110,3 +110,22 @@ describe('demo pet clinics for businesses', () => {
     expect(rows.find((b) => b.id === SEED.ids.barber)?.vetLicence).toBeNull();
   });
 });
+
+describe('demo staff at a pet clinic', () => {
+  test('a clinic keeps the gender it gives a staff member; elsewhere the section decides; clinic services never ask for same-gender staff', async () => {
+    const { backend } = await signedIn();
+    const id = await backend.biz.registerBusiness(CLINIC);
+    const { sections } = await backend.biz.getSettings(id);
+    const men = sections.find((s) => s.gender === 'male')!.id;
+    const vet = await backend.biz.saveStaff(id, { sectionId: men, name: 'د. ريم', title: '', phone: null, showPhoto: false, serviceIds: [], gender: 'female' });
+    expect(vet.gender).toBe('female');
+    expect((await backend.biz.saveStaff(id, { ...vet, gender: 'male' })).gender).toBe('male');
+    const [service] = await backend.biz.listServices(id);
+    expect((await backend.biz.saveService(id, { ...service, sameGenderStaff: true })).sameGenderStaff).toBe(false);
+
+    const barber = await backend.biz.registerBusiness(BARBER);
+    const barberSection = (await backend.biz.getSettings(barber)).sections[0].id;
+    const cutter = await backend.biz.saveStaff(barber, { sectionId: barberSection, name: 'سعد', title: '', phone: null, showPhoto: false, serviceIds: [], gender: 'female' });
+    expect(cutter.gender).toBe('male');
+  });
+});

@@ -28,10 +28,12 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/profil
 
 /**
  * The birth date from a typed year and month: none when both are empty, else the 1st of that month (an unchanged
- * month keeps the saved day). Not after the current month in Riyadh; 'bad' when incomplete or out of range.
+ * month keeps the saved day). Not after the current month in Riyadh; 'bad' when incomplete or out of range, 'hijri'
+ * for a year that looks Hijri (1300–1599: the field asks for the Gregorian one).
  */
-export function birthFrom(year: string, month: string, today: string, saved: string | null): string | null | 'bad' {
+export function birthFrom(year: string, month: string, today: string, saved: string | null): string | null | 'bad' | 'hijri' {
   if (!year.trim() && !month.trim()) return null;
+  if (parseWhole(year, 1300, 1599) !== null) return 'hijri';
   const y = parseWhole(year, 1900, 9999);
   const m = parseWhole(month, 1, 12);
   if (y === null || m === null) return 'bad';
@@ -83,10 +85,11 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
     if (!size) e.size = t('pets.pickSize');
     const birthDate = birthFrom(year, month, today, existing?.birthDate ?? null);
     if (birthDate === 'bad') e.birth = t('pets.birthInvalid');
+    if (birthDate === 'hijri') e.birth = t('pets.birthHijri');
     const kg = weight.trim() ? parsePrice(weight) : null;
     if (weight.trim() && (kg === null || kg < PET_LIMITS.weightMin || kg > PET_LIMITS.weightMax)) e.weight = t('pets.weightInvalid');
     setErrors(e);
-    if (Object.keys(e).length || !size || birthDate === 'bad') return;
+    if (Object.keys(e).length || !size || birthDate === 'bad' || birthDate === 'hijri') return;
     saving.current = true;
     try {
       const pet = await save.mutateAsync({ id: existing?.id, name: name.trim(), species, breed: breed.trim(), birthDate, sex, weightKg: kg, size });

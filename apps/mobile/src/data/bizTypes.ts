@@ -1,6 +1,6 @@
 import { toLatinDigits } from '@/lib/digits';
 
-import type { BookingStatus, Gender, PetSex, PetSize, PetSpecies, Serves, SizePrices } from './types';
+import { PET_CLINIC, type BookingStatus, type Gender, type PetSex, type PetSize, type PetSpecies, type Serves, type SizePrices } from './types';
 
 /** A veterinary licence as the database keeps it (0037): Arabic digits made Latin, spaces removed. */
 export const cleanLicence = (s: string | null | undefined): string => toLatinDigits(s ?? '').replace(/\s/g, '');
@@ -31,6 +31,19 @@ export interface BizSettings {
   vetLicence: string | null;
   sections: { id: string; gender: Gender }[];
 }
+type Sections = Pick<BizSettings, 'categorySlug' | 'sections'>;
+/**
+ * The sections a new staff member, service or room may go in. A pet clinic runs in one section (staff and services
+ * must share one to be linked): the men's when there is one, else the first by id. Elsewhere every section.
+ */
+export function editorSections(s: Sections): BizSettings['sections'] {
+  if (s.categorySlug !== PET_CLINIC) return s.sections;
+  const one = s.sections.find((x) => x.gender === 'male') ?? [...s.sections].sort((a, b) => a.id.localeCompare(b.id))[0];
+  return one ? [one] : [];
+}
+/** Where a new staff member, service or room goes unless the owner picks another section. */
+export const defaultSectionId = (s: Sections): string => editorSections(s)[0]?.id ?? '';
+
 /** What an owner may change from the app; the rest needs an admin once approved (the licence too). */
 export type SettingsPatch = Partial<Omit<BizSettings, 'id' | 'nameAr' | 'categorySlug' | 'cityId' | 'serves' | 'crNumber' | 'status' | 'sections'>>;
 
@@ -49,7 +62,8 @@ export interface BizStaff {
   id: string; sectionId: string; name: string; title: string; phone: string | null; gender: Gender;
   showPhoto: boolean; photoPath: string | null; active: boolean; linked: boolean; serviceIds: string[];
 }
-export type StaffInput = Pick<BizStaff, 'sectionId' | 'name' | 'title' | 'phone' | 'showPhoto' | 'serviceIds'> & { id?: string };
+/** `gender`: at a pet clinic the one chosen (kept by the database); elsewhere a staff member's gender is their section's. */
+export type StaffInput = Pick<BizStaff, 'sectionId' | 'name' | 'title' | 'phone' | 'showPhoto' | 'serviceIds'> & { id?: string; gender?: Gender };
 
 export interface BizRoom { id: string; sectionId: string; name: string; active: boolean }
 export interface RoomInput { id?: string; sectionId: string; name: string }

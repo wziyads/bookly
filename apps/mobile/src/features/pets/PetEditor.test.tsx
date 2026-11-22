@@ -125,3 +125,30 @@ test('an unknown pet is not found', async () => {
   await open({ id: '32000000-0000-4000-8000-999999999999' });
   expect(await screen.findByText(ar.errors.not_found)).toBeTruthy();
 });
+
+test('a Hijri-looking birth year is told to be Gregorian, not just refused', async () => {
+  const { backend } = await open({ id: 'new' });
+  const save = jest.spyOn(backend, 'savePet');
+  await screen.findByLabelText(ar.pets.name);
+  await type(ar.pets.name, 'مشمش');
+  await radio(ar.pets.sizeOf.small);
+  await type(ar.pets.birthYear, '١٤٤٥');
+  await type(ar.pets.birthMonth, '٣');
+  await press(ar.pets.save);
+  expect(screen.getByText(ar.pets.birthHijri)).toBeTruthy();
+  expect(screen.queryByText(ar.pets.birthInvalid)).toBeNull();
+  expect(save).not.toHaveBeenCalled();
+});
+
+test('the wording: «حيوان آخر», the weight in كجم, a Gregorian birth year, and deleting keeps upcoming bookings', async () => {
+  const backend = newBackend();
+  await backend.verifyCode('+966500000001', '123456');
+  const [lulu] = await backend.listPets();
+  setMockParams({ id: lulu.id });
+  await renderWithProviders(<PetEditor />, { backend, signedIn: true });
+  expect(await screen.findByRole('button', { name: 'حيوان آخر' })).toBeTruthy();
+  expect(screen.getByLabelText(/كجم/)).toBeTruthy();
+  expect(screen.getByLabelText(/ميلادي/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: ar.pets.delete }));
+  expect(screen.getByText(/حجوزاته القادمة/)).toBeTruthy();
+});

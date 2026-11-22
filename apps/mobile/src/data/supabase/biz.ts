@@ -161,11 +161,14 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
       const values = { name: (input.name ?? '').trim(), title: (input.title ?? '').trim(), phone: (input.phone ?? '').trim() || null, show_photo: input.showPhoto };
       if (!values.name) throw new AppError('name_required');
       if (values.name.length > 80) throw new AppError('too_long');
+      // A pet clinic keeps the gender it gives a staff member (0037); elsewhere it is the section's, as before.
+      const clinicGender = input.gender !== undefined && (await categoryOf(businessId)) === PET_CLINIC ? input.gender : null;
       let id = input.id;
       if (id) {
-        one(ok<{ id: string }[]>(await db.from('staff').update(values).eq('id', id).eq('business_id', businessId).select('id')));
+        one(ok<{ id: string }[]>(await db.from('staff').update(clinicGender ? { ...values, gender: clinicGender } : values)
+          .eq('id', id).eq('business_id', businessId).select('id')));
       } else {
-        const gender = await sectionGender(input.sectionId);
+        const gender = clinicGender ?? await sectionGender(input.sectionId);
         id = ok<{ id: string }>(await db.from('staff')
           .insert({ ...values, business_id: businessId, section_id: input.sectionId, gender }).select('id').single()).id;
       }
