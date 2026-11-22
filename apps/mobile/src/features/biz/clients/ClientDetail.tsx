@@ -16,6 +16,8 @@ import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
+import { PackagesSection } from '@/features/packages/PackagesSection';
+
 import { useBiz } from '../BizGate';
 import { BizStatusBadge } from '../calendar/BizStatusBadge';
 
@@ -77,6 +79,7 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
       <Txt variant="small" muted>{t('bizClients.noteHint')}</Txt>
       {message ? <Txt color={message.ok ? colors.primary : colors.danger}>{message.text}</Txt> : null}
       <Button label={t('bizClients.saveNote')} loading={save.isPending} onPress={() => void saveNote()} />
+      <PackagesSection phone={phone} name={name} />
       <Txt variant="heading">{t('bizClients.history')}</Txt>
       {history.map((b) => (
         <Card key={b.id}>

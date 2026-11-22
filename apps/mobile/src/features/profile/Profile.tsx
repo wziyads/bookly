@@ -14,6 +14,8 @@ import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
+import { MyPackages } from '@/features/packages/MyPackages';
+
 import { DeleteAccount } from './DeleteAccount';
 import { NameAndGender } from './NameAndGender';
 import { NotificationsCard } from './NotificationsCard';
@@ -105,6 +107,7 @@ export function Profile() {
           onChange={(v) => void changeDateOrder(v === 'hijri')}
         />
       </View>
+      <MyPackages />
       <NotificationsCard />
       <AdminEntry />
       <BusinessEntry />
