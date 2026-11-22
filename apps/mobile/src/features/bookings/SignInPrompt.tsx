@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { t } from '@/i18n';
 import { useRequireAuth } from '@/state/useRequireAuth';
 import { Banner } from '@/theme/Banner';
-import { Button, EmptyState, Screen, Txt } from '@/theme/ui';
+import { Button, EmptyState, Screen } from '@/theme/ui';
 
 /** Shown to a customer who is signed out or still has to finish their profile; sign-in returns to `returnTo`. */
 export function SignInPrompt({ returnTo, title, prompt = t('bookings.signInPrompt'), extra }: { returnTo: string; title: string; prompt?: string; extra?: ReactNode }) {
