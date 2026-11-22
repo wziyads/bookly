@@ -37,3 +37,9 @@ test('a business card opens its review screen; the reference-data links are ther
   expect(mockRouter.push).toHaveBeenCalledWith(`/admin/business/${PENDING_SAMPLE.id}`);
   for (const label of [ar.admin.calendar, ar.admin.cities, ar.admin.categories]) expect(screen.getByRole('button', { name: label })).toBeTruthy();
 });
+
+test('the reviews link opens the reviews screen', async () => {
+  await renderWithProviders(<AdminHome />, { signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.reviews.title }));
+  expect(mockRouter.push).toHaveBeenCalledWith('/admin/reviews');
+});

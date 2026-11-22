@@ -81,6 +81,7 @@ export function More() {
         />
       ) : null}
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      <Button label={t('reviews.title')} variant="secondary" onPress={() => router.push('/biz/reviews')} />
       <Button label={t('biz.toCustomer')} variant="secondary" onPress={() => void toCustomer()} />
       {!isOwner && business.staffId ? (
         <Button label={t('biz.leave')} variant="secondary" onPress={() => setConfirmLeave(true)} />

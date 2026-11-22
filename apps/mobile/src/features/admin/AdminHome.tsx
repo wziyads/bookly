@@ -73,6 +73,7 @@ export function AdminHome() {
       <Button label={t('admin.calendar')} variant="secondary" onPress={() => router.push('/admin/calendar')} />
       <Button label={t('admin.cities')} variant="secondary" onPress={() => router.push('/admin/cities')} />
       <Button label={t('admin.categories')} variant="secondary" onPress={() => router.push('/admin/categories')} />
+      <Button label={t('reviews.title')} variant="secondary" onPress={() => router.push('/admin/reviews')} />
     </Screen>
   );
 }
