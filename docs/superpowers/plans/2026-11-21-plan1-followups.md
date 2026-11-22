@@ -262,3 +262,18 @@ Still open:
 - From the Plan 8 review (minor): an expired package shows no tag and "منتهية" (ended) reads like "expired"; a used-up
   package still offers "إنهاء"; the close dialog closes silently on failure; expiry presets are 30/90/180 days rather
   than calendar months; the customer's packages on Profile refresh only when the screen remounts.
+
+## Plan 9 — home visits (2026-11-22)
+
+Built: barbers and event services turn on home visits in Settings (radius, travel fee, travel time) and mark services
+"متاحة كزيارة منزلية"; customers choose «في منزلي», share their location and an address; the radius is checked, the
+fee added, and travel time blocks the staff member's calendar before and after; the business sees «زيارة منزلية»,
+the address and a map link (owner and assigned staff only); account deletion clears the location.
+
+Still open:
+
+- **Push 0033 before shipping the app build**: the app reads the new columns; against the old database those reads fail.
+- The search filter for home visits; marking home-visit services on the business page.
+- Distance is a straight line, not driving distance; no per-staff home-visit availability.
+- The day's income ignores travel fees.
+- Not seen on a device (no screen control in this session), including the location permission prompt.
