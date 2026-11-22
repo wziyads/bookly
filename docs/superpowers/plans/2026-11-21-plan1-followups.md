@@ -216,7 +216,13 @@ entry (photo hidden), and deletes the sign-in account with its profile, device t
 
 Still open:
 
-- A business owner cannot delete the account; there is no way yet to close a business or hand it to someone else.
-  Until there is, the team does it by hand.
+- An owner of an approved business, or of one with bookings, cannot delete the account; there is no way yet to close a
+  business or hand it over, and the message says "contact the app team" with no address: **the owner should give a
+  support email or WhatsApp number to show there.** (A registration never approved or booked goes with the account.)
+- Photo files of deleted staff links and deleted registrations are listed in `storage_cleanup`; a service-role job
+  (an Edge Function or a script) must remove them from Storage.
+- From the Plan 6 review (minor): booking drafts in memory are not cleared by deletion; `late_cancel` is not set when
+  deletion cancels a booking minutes before it starts; no delete button while the profile is incomplete; a booking
+  made in another session during deletion fails it with an unknown error (retry works).
 - The privacy text must describe deletion and what businesses keep (part of the lawyer review).
 - Deletion is final and immediate; no grace period or export of one's data yet.
