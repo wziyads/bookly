@@ -7,6 +7,7 @@ import { errorText } from '@/i18n/errorText';
 import { NAME_MAX } from '@/lib/names';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizRooms, useBizSettings } from '@/state/bizQueries';
+import { Banner } from '@/theme/Banner';
 import { useTheme } from '@/theme/tokens';
 import { Button, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
@@ -57,7 +58,7 @@ function RoomForm({ settings, existing }: { settings: BizSettings; existing: Biz
   return (
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
-      <Txt variant="title" heading>{existing ? t('bizEd.editRoom') : t('bizEd.newRoom')}</Txt>
+      <Banner title={existing ? t('bizEd.editRoom') : t('bizEd.newRoom')} />
       <SectionPicker sections={settings.sections} value={sectionId} onChange={setSectionId} fixed={existing !== null} />
       <Field label={t('bizEd.roomName')} value={name} onChangeText={setName} maxLength={NAME_MAX} error={error.name} />
       {error.form ? <Txt color={colors.danger}>{error.form}</Txt> : null}

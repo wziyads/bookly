@@ -8,6 +8,7 @@ import { errorText } from '@/i18n/errorText';
 import { NAME_MAX } from '@/lib/names';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
+import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
 import { Button, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
@@ -87,7 +88,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
   return (
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
-      <Txt variant="title" heading>{existing ? t('bizEd.editService') : t('bizEd.newService')}</Txt>
+      <Banner title={existing ? t('bizEd.editService') : t('bizEd.newService')} />
       <SectionPicker sections={settings.sections} value={sectionId} onChange={(v) => { setSectionId(v); setStaffIds([]); }} fixed={existing !== null} />
       <Field label={t('bizEd.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={NAME_MAX} error={errors.name} />
       <Field label={t('bizEd.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={NAME_MAX} />

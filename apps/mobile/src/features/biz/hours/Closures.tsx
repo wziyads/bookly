@@ -10,6 +10,7 @@ import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizOverrides, useBizStaff, useBizTimeOff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
+import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { TimeField } from '@/theme/TimeField';
@@ -122,7 +123,7 @@ export function Closures() {
   return (
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
-      <Txt variant="title" heading>{t('bizClose.title')}</Txt>
+      <Banner title={t('bizClose.title')} />
       <Txt variant="heading">{t('bizClose.upcoming')}</Txt>
       {entries.length === 0 ? <Txt muted>{t('bizClose.none')}</Txt> : entries.map((x) => (
         <Card key={x.key}>

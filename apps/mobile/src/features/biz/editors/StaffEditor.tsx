@@ -12,6 +12,7 @@ import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
 import { usePhotoUrls } from '@/state/queries';
 import { useClock } from '@/state/clock';
+import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
 import { Button, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
@@ -102,7 +103,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
   return (
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
-      <Txt variant="title" heading>{existing ? t('bizEd.editStaff') : t('bizEd.newStaff')}</Txt>
+      <Banner title={existing ? t('bizEd.editStaff') : t('bizEd.newStaff')} />
       {existing?.linked ? <Badge icon="check-circle" label={t('bizEd.linked')} color={colors.primary} /> : null}
       <SectionPicker sections={settings.sections} value={sectionId} onChange={(v) => { setSectionId(v); setServiceIds([]); }} fixed={existing !== null} />
       <Txt muted>{t('bizEd.staffGender', { gender: gender === 'male' ? t('bizEd.male') : t('bizEd.female') })}</Txt>

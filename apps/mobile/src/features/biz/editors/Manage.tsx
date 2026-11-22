@@ -6,7 +6,8 @@ import { currentLang, t } from '@/i18n';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useBizRooms, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
-import { minTouch, radius, space, useTheme } from '@/theme/tokens';
+import { Banner } from '@/theme/Banner';
+import { minTouch, radius, space, useTheme, raised } from '@/theme/tokens';
 import { Button, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
@@ -33,7 +34,7 @@ function Row({ title, detail, inactive, onPress }: { title: string; detail?: str
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
-      style={{ minHeight: minTouch, padding: space.md, gap: space.xs, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+      style={{ minHeight: minTouch, padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, ...raised(colors) }}>
       <Txt>{title}</Txt>
       {detail ? <Txt variant="small" muted>{detail}</Txt> : null}
       {inactive ? <Badge icon="eye-off" label={t('bizEd.inactive')} color={colors.muted} /> : null}
@@ -61,7 +62,7 @@ export function Manage() {
 
   return (
     <Screen scroll>
-      <Txt variant="title" heading>{t('biz.tabs.manage')}</Txt>
+      <Banner title={t('biz.tabs.manage')} />
       <StatusBanner status={business.status} />
       <Section title={t('bizEd.services')} onAdd={() => go('/biz/service/[id]', 'new')}>
         {(services.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}

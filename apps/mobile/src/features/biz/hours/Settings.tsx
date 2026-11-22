@@ -12,6 +12,7 @@ import { normalizeSaPhone } from '@/lib/phone';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizSettings } from '@/state/bizQueries';
 import { useCategories, useCities } from '@/state/queries';
+import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
 import { Button, Card, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
@@ -115,7 +116,7 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   return (
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
-      <Txt variant="title" heading>{t('bizSet.title')}</Txt>
+      <Banner title={t('bizSet.title')} />
       <Card>
         <Fixed label={t('bizSet.nameAr')} value={initial.nameAr} />
         <Fixed label={t('bizSet.cr')} value={initial.crNumber} />
