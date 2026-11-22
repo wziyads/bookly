@@ -498,6 +498,7 @@ export type Database = {
           push_request: number | null
           send_after: string
           sent_at: string | null
+          sms_request: number | null
           status: string
           user_id: string | null
         }
@@ -517,6 +518,7 @@ export type Database = {
           push_request?: number | null
           send_after?: string
           sent_at?: string | null
+          sms_request?: number | null
           status?: string
           user_id?: string | null
         }
@@ -536,6 +538,7 @@ export type Database = {
           push_request?: number | null
           send_after?: string
           sent_at?: string | null
+          sms_request?: number | null
           status?: string
           user_id?: string | null
         }
@@ -1379,6 +1382,12 @@ export type Database = {
         Args: { p_error: string; p_req: number }
         Returns: undefined
       }
+      _retry_sms: {
+        Args: { p_error: string; p_id: string }
+        Returns: undefined
+      }
+      _secret: { Args: { p_name: string }; Returns: string }
+      _secret_since: { Args: { p_name: string }; Returns: string }
       _slot_check: {
         Args: {
           p_at_home?: boolean
@@ -1388,6 +1397,10 @@ export type Database = {
           p_start: string
         }
         Returns: string
+      }
+      _sms_post: {
+        Args: { p_body: string; p_recipient: string }
+        Returns: number
       }
       _staff_shifts: {
         Args: { p_day: string; p_staff_id: string }
@@ -1607,6 +1620,7 @@ export type Database = {
       }
       close_package: { Args: { p_id: string }; Returns: undefined }
       collect_push_results: { Args: never; Returns: number }
+      collect_sms_results: { Args: never; Returns: number }
       create_booking: {
         Args: {
           p_at_home?: boolean
@@ -1670,6 +1684,7 @@ export type Database = {
           business_name_ar: string
           business_name_en: string
           business_phone: string
+          busy_from: string
           cancel_free_hours: number
           district: string
           ends_at: string
