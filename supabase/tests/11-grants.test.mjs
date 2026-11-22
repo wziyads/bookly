@@ -30,6 +30,7 @@ const MATRIX = {
   staff_public:     { anon: S, authenticated: S },
   client_notes:     { anon: [], authenticated: [] },
   business_photos:  { anon: S, authenticated: ['select', 'insert', 'delete'] },
+  pets:             { anon: [], authenticated: ALL },
 };
 
 test('table privileges match the least-privilege matrix exactly', async () => {

@@ -150,7 +150,8 @@ test('my_bookings ends each row with busy_from: the departure for a home visit, 
     const home = await insertAt('3 hours', '30 minutes');
     const shop = await insertAt('5 hours', null, F.S2);
     const r = await as(db, F.CUST_M, 'select * from my_bookings()');
-    assert.deepEqual(r.fields.map(f => f.name).slice(-4), ['group_id', 'group_size', 'group_arrangement', 'busy_from']);
+    // 0037 adds pet_id after busy_from (34-pets)
+    assert.deepEqual(r.fields.map(f => f.name).slice(-5), ['group_id', 'group_size', 'group_arrangement', 'busy_from', 'pet_id']);
     const byId = Object.fromEntries(r.rows.map(x => [x.id, x]));
     assert.equal(byId[home].busy_from.getTime(), byId[home].starts_at.getTime() - 30 * 60_000);
     assert.equal(byId[shop].busy_from.getTime(), byId[shop].starts_at.getTime());
