@@ -39,7 +39,7 @@ npx supabase db push
 ### ٥. أسرار Vault
 من شاشة **Vault** في لوحة Supabase (**Integrations ← Vault ← Secrets**، وقد تختلف التسمية قليلًا) أضف سرّين:
 - `storage_cleanup_secret` = `<your secret>` (القيمة نفسها التي في الخطوة ٤ بالضبط)
-- `project_url` = `https://<your project ref>.supabase.co` (عنوان المشروع، دون `/` في آخره)
+- `project_url` = `https://<your project ref>.supabase.co` (عنوان المشروع كما هو: يبدأ بـ `https://`، دون مسار بعده ودون `/` في آخره؛ غير ذلك لا يُقبل ولا يُستدعى شيء)
 
 بديل عند الحاجة فقط — **SQL Editor** (يحتفظ المحرر بنص الاستعلام في سجله، لذا الشاشة أفضل):
 ```sql
@@ -56,7 +56,12 @@ select count(*) filter (where attempts = 0) as waiting,
        count(*) filter (where attempts >= 5) as stopped
   from storage_cleanup;
 ```
-المتوقع أن يقلّ `waiting` حتى يصل إلى صفر. وفي سجل الدالة (**Edge Functions ← storage-cleanup ← Logs**) سطر مثل `storage-cleanup: removed=12 failed=0`. **هذه أول تجربة حقيقية لحذف الملفات من Storage**؛ إن ظهر شيء غير ذلك فأخبر Claude بالسطر.
+المتوقع أن يقلّ `waiting` حتى يصل إلى صفر. وفي سجل الدالة (**Edge Functions ← storage-cleanup ← Logs**) سطر مثل `storage-cleanup: removed=12 gone=0 failed=0`:
+- `removed` ملفات حذفها Storage فعلًا في هذه المرة.
+- `gone` ملفات لم يجدها Storage (حُذفت من قبل)؛ تُحذف صفوفها أيضًا.
+- `failed` ملفات لم تُحذف؛ تبقى في الطابور (انظر «عند وجود مشكلة»).
+
+**هذه أول تجربة حقيقية لحذف الملفات من Storage.** **إن كان `gone` كبيرًا في أول تشغيل** (أغلب الملفات أو كلها) **فأوقف المهمة فورًا** بحذف السر `storage_cleanup_secret` من شاشة Vault، **وأخبر Claude**: هذا يعني غالبًا أن اسم الحاوية أو شكل المسار في الطابور لا يطابق مكان الملفات في Storage، فتُمسح الصفوف دون أن تُحذف الملفات. وإن ظهر أي شيء آخر غير المتوقع فأخبر Claude بالسطر.
 
 ### تغيير السر أو الإيقاف
 - سر جديد: حدّث `STORAGE_CLEANUP_SECRET` أولًا ثم قيمة `storage_cleanup_secret` في Vault. بين الخطوتين تُرفض المحاولات (`unauthorized`) ولا يُحذف شيء.
@@ -64,13 +69,14 @@ select count(*) filter (where attempts = 0) as waiting,
 
 ### عند وجود مشكلة
 - في جدول `storage_cleanup` (العمود `last_error`، ولا يحمل أي مسار ملف):
-  - `storage:<code>` رمز من Storage (مثل `storage:NoSuchBucket`)، `storage:http_...` رد غير متوقع، `storage:unreachable` لم يرد Storage، `storage:bad_reply` رد غير مفهوم، `bad_row` صف ناقص.
-  - كل فشل يزيد `attempts` بواحد، وبعد ٥ محاولات يتوقف الصف عن المحاولة ويبقى ليراه المشرف. بعد إصلاح السبب يمكن إعادة المحاولة:
+  - `storage:<code>` رمز رفض من Storage (مثل `storage:NoSuchBucket`)، `storage:http_4..` رفض آخر، `storage:bad_reply` رد غير مفهوم، `bad_row` صف ناقص، `settle_failed` حُذف الملف أو فشل ولم يُحفظ ذلك في الطابور — كل واحد منها يزيد `attempts` بواحد.
+  - `storage:unreachable` (لم يرد Storage) و`storage:http_5..` (عطل في Storage): انقطاع مؤقت، يُحفظ الرمز **دون** زيادة `attempts`، ويُعاد في المرة التالية.
+  - بعد ٥ محاولات يتوقف الصف عن المحاولة ويبقى ليراه المشرف. بعد إصلاح السبب يمكن إعادة المحاولة:
     ```sql
     update storage_cleanup set attempts = 0, last_error = null where attempts >= 5;
     ```
-  - الملف المحذوف من قبل يُعدّ محذوفًا، ويُحذف صفه.
-- في سجل الدالة: `unauthorized` (السرّان غير متطابقين)، `not_configured` (لا يوجد `STORAGE_CLEANUP_SECRET`)، `secret_too_short` (أقل من ٣٢ حرفًا)، `queue_unreadable` (تعذّر قراءة الطابور)، `unsaved=...` (حُذفت الملفات وتعذّر تحديث صفوفها؛ تُستكمل في المرة التالية). لا يُسجَّل أي مسار ملف.
+  - الملف المحذوف من قبل يُعدّ `gone` ويُحذف صفه.
+- في سجل الدالة: `unauthorized` (السرّان غير متطابقين)، `not_configured` (لا يوجد `STORAGE_CLEANUP_SECRET`)، `secret_too_short` (أقل من ٣٢ حرفًا)، `queue_unreadable` (تعذّر قراءة الطابور)، `unsaved=...` (صفوف تعذّر تحديثها؛ تُستكمل في المرة التالية، والصف الذي يتكرر فيه ذلك يُحسب محاولة). لا يُسجَّل أي مسار ملف.
 - في سجل المهمة (`cron.job_run_details`): `APP:cleanup_post_failed` يعني أن قاعدة البيانات لم تستطع إرسال الطلب.
 
 ---
@@ -103,7 +109,7 @@ Nothing else is needed for the function: Supabase gives it the project address a
 ### 5. Vault secrets
 On the dashboard's **Vault** screen (**Integrations → Vault → Secrets**; names may differ slightly), add two secrets:
 - `storage_cleanup_secret` = `<your secret>` (exactly the same value as in step 4)
-- `project_url` = `https://<your project ref>.supabase.co` (the project address, without a trailing `/`)
+- `project_url` = `https://<your project ref>.supabase.co` (the project address as it is: starting with `https://`, no path after it and no trailing `/`; anything else is refused and nothing is called)
 
 Fallback only — the **SQL Editor** (it keeps the query text in its history, so the Vault screen is better):
 ```sql
@@ -120,7 +126,12 @@ select count(*) filter (where attempts = 0) as waiting,
        count(*) filter (where attempts >= 5) as stopped
   from storage_cleanup;
 ```
-Expect `waiting` to go down to zero. The function's log (**Edge Functions → storage-cleanup → Logs**) shows a line like `storage-cleanup: removed=12 failed=0`. **This is the first real check of removing files from Storage**; if you see anything else, tell Claude the line.
+Expect `waiting` to go down to zero. The function's log (**Edge Functions → storage-cleanup → Logs**) shows a line like `storage-cleanup: removed=12 gone=0 failed=0`:
+- `removed`: files Storage really removed this time.
+- `gone`: files Storage did not find (already removed); their rows are deleted too.
+- `failed`: files not removed; they stay in the queue (see "When something goes wrong").
+
+**This is the first real check of removing files from Storage.** **If `gone` is large on the first run** (most or all of the files), **stop the job at once** by deleting the `storage_cleanup_secret` secret on the Vault screen, **and tell Claude**: it most likely means the bucket name or path shape in the queue does not match where the files are in Storage, so rows would be cleared without the files being removed. If you see anything else unexpected, tell Claude the line.
 
 ### Changing the secret, or stopping
 - New secret: update `STORAGE_CLEANUP_SECRET` first, then the value of `storage_cleanup_secret` in Vault. In between, calls are refused (`unauthorized`) and nothing is removed.
@@ -128,11 +139,12 @@ Expect `waiting` to go down to zero. The function's log (**Edge Functions → st
 
 ### When something goes wrong
 - In `storage_cleanup.last_error` (it never holds a file path):
-  - `storage:<code>` is Storage's code (e.g. `storage:NoSuchBucket`), `storage:http_...` an unexpected reply, `storage:unreachable` Storage did not answer, `storage:bad_reply` a reply that could not be read, `bad_row` an incomplete row.
-  - Each failure adds one to `attempts`; after 5 attempts a row is no longer tried and stays for an admin to see. Once the cause is fixed, it can be tried again:
+  - `storage:<code>` is Storage's refusal code (e.g. `storage:NoSuchBucket`), `storage:http_4..` another refusal, `storage:bad_reply` a reply that could not be read, `bad_row` an incomplete row, `settle_failed` the file was handled but the queue could not be updated — each of these adds one to `attempts`.
+  - `storage:unreachable` (Storage did not answer) and `storage:http_5..` (a Storage fault) are outages: the code is kept **without** adding to `attempts`, and the row is tried again next time.
+  - After 5 attempts a row is no longer tried and stays for an admin to see. Once the cause is fixed, it can be tried again:
     ```sql
     update storage_cleanup set attempts = 0, last_error = null where attempts >= 5;
     ```
-  - A file that is already gone counts as removed, and its row is deleted.
-- In the function's log: `unauthorized` (the two secrets differ), `not_configured` (no `STORAGE_CLEANUP_SECRET`), `secret_too_short` (under 32 characters), `queue_unreadable` (the queue could not be read), `unsaved=...` (files removed but their rows could not be updated; finished on the next run). No file path is ever logged.
+  - A file that is already gone counts as `gone`, and its row is deleted.
+- In the function's log: `unauthorized` (the two secrets differ), `not_configured` (no `STORAGE_CLEANUP_SECRET`), `secret_too_short` (under 32 characters), `queue_unreadable` (the queue could not be read), `unsaved=...` (rows that could not be updated; finished on the next run, and a row where this keeps happening uses up attempts). No file path is ever logged.
 - In the job's log (`cron.job_run_details`): `APP:cleanup_post_failed` means the database could not send the request.

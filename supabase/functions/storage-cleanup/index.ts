@@ -2,7 +2,8 @@
 // Called every 15 minutes by the database (0040's cron job, through pg_net) with the shared secret in the header
 // x-cleanup-secret; it runs without JWT verification (config.toml) and that secret is the lock.
 // Secrets: STORAGE_CLEANUP_SECRET, set by the owner (the same value as the Vault secret storage_cleanup_secret);
-// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, which Supabase gives every function.
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, which Supabase gives every function. As service_role it reads the queue
+// and calls _cleanup_settle, both granted in 0040.
 // The decisions live in ../_shared/cleanup.ts (tested with Node); this file only wires Deno. The log carries counts or
 // a reason code only, never a path.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
@@ -35,13 +36,9 @@ Deno.serve(async (req) => {
       return (data ?? []) as QueuedRow[];
     },
     remove: (bucket, paths) => db().storage.from(bucket).remove(paths),
-    deleteRows: async (bucket, paths) => {
-      const { error } = await db().from('storage_cleanup').delete().eq('bucket', bucket).in('path', paths);
-      check(error);
-    },
-    markFailed: async ({ bucket, paths, attempts, lastError }) => {
-      const { error } = await db().from('storage_cleanup').update({ attempts, last_error: lastError })
-        .eq('bucket', bucket).in('path', paths);
+    // Through 0040's _cleanup_settle: the paths go in the JSON body, so no character in a path can break a URL filter.
+    settle: async ({ bucket, done, failed }) => {
+      const { error } = await db().rpc('_cleanup_settle', { p_bucket: bucket, p_done: done, p_failed: failed });
       check(error);
     },
   });

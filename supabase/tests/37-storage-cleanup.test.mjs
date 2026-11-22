@@ -2,11 +2,13 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeDb, as } from './helpers.mjs';
+import { seedFixture } from './fixture.mjs';
 
 // Plan 16 (0040): the storage_cleanup queue is drained by the Edge Function storage-cleanup, which a cron job calls
 // every 15 minutes through pg_net with the Vault secret storage_cleanup_secret in the header x-cleanup-secret.
 // Stand-ins for the live project's pg_net and Vault (as in 32-sms), so the real _cleanup_post and _secret run.
 const db = await makeDb();
+const F = await seedFixture(db);
 await db.exec(`
   create schema net;
   create table net.fake_posts (id bigserial primary key, url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds int);
@@ -126,6 +128,22 @@ test('without the project URL, or with one that is not a web address, nothing is
   assert.deepEqual(await posts(), []);
 });
 
+test('the project URL: https with a plain host; http only for a local address', async () => {
+  const url = async (v) => { await setSecret('project_url', v); return (await one('select _project_url() u')).u; };
+  for (const [given, want] of [
+    [PROJECT, PROJECT], [`${PROJECT}/`, PROJECT], [` ${PROJECT}\n`, PROJECT], ['https://abc.supabase.co:443', 'https://abc.supabase.co:443'],
+    ['http://localhost:54321', 'http://localhost:54321'], ['http://127.0.0.1:54321', 'http://127.0.0.1:54321'],
+    ['http://kong.localhost', 'http://kong.localhost'], ['http://localhost', 'http://localhost'],
+  ]) assert.equal(await url(given), want, given);
+  for (const bad of [
+    'http://abcdefghijklmnop.supabase.co', 'http://localhost.evil.com', 'http://127.0.0.1.evil.com', 'http://evil.com#localhost',
+    'https://user@abcdefghijklmnop.supabase.co', 'https://user:pw@abcdefghijklmnop.supabase.co', 'https://evil.com\\@abc.supabase.co',
+    `${PROJECT}/rest/v1`, `${PROJECT}/functions/v1/x`, `${PROJECT}?x=1`, `${PROJECT}#x`, 'https://', 'https://:443',
+    'https://a b.co', 'https://.supabase.co', 'https://abc..supabase.co', 'https://abc.supabase.co:', 'HTTPS://abc.supabase.co',
+    'abcdefghijklmnop.supabase.co', 'ftp://abcdefghijklmnop.supabase.co', '',
+  ]) assert.equal(await url(bad), null, bad);
+});
+
 test('nothing is sent when the queue is empty or every row has used its five attempts', async () => {
   await db.exec('update storage_cleanup set attempts = 5');
   assert.equal(await post(), null);
@@ -147,6 +165,65 @@ test('pg_net refusing the request is reported without the secret', async () => {
     await db.exec(FAKE_POST);
   }
   assert.equal((await queue()).length, 2);
+});
+
+// ---------------------------------------------------------------- settling rows (the function, as service_role)
+const ODD = 'business/11111111-1111-1111-1111-111111111111/a"b,c(d)\\e f.jpg';
+const NEAR = 'business/11111111-1111-1111-1111-111111111111/a"b';
+const settle = async (bucket, done, failed = []) =>
+  (await one('select _cleanup_settle($1, $2::text[], $3::jsonb) n', [bucket, done, JSON.stringify(failed)])).n;
+const rowOf = (path) => one('select bucket, attempts, last_error from storage_cleanup where path = $1', [path]);
+
+test('service_role may read, update and delete the queue and settle it (not left to default grants)', async () => {
+  for (const priv of ['select', 'update', 'delete']) {
+    assert.equal((await one(`select has_table_privilege('service_role', 'storage_cleanup', $1) ok`, [priv])).ok, true, priv);
+  }
+  assert.equal((await one(`select has_function_privilege('service_role', '_cleanup_settle(text,text[],jsonb)', 'execute') ok`)).ok, true);
+});
+
+test('settling deletes the rows done and marks the failed ones, matched exactly by bucket and path', async () => {
+  await db.query('insert into storage_cleanup (path) values ($1), ($2)', [ODD, NEAR]);
+  await db.query(`insert into storage_cleanup (bucket, path, attempts) values ('pets', 'p/1.jpg', 2), ('pets', 'p/2.jpg', 2)`);
+  assert.equal(await settle('photos', [ODD]), 1);
+  assert.equal(await rowOf(ODD), undefined, 'a path with ", comma, brackets, backslash and space is matched as it is');
+  assert.deepEqual(await rowOf(NEAR), { bucket: 'photos', attempts: 0, last_error: null }, 'a path that only starts the same stays');
+  assert.equal(await settle('pets', [PHOTO]), 0, 'the bucket must match too');
+  assert.ok(await rowOf(PHOTO));
+
+  assert.equal(await settle('pets', [PET], [
+    { path: 'p/1.jpg', code: 'storage:InvalidKey', attempt: true },
+    { path: 'p/2.jpg', code: 'storage:http_503', attempt: false },
+  ]), 3);
+  assert.equal(await rowOf(PET), undefined);
+  assert.deepEqual(await rowOf('p/1.jpg'), { bucket: 'pets', attempts: 3, last_error: 'storage:InvalidKey' });
+  assert.deepEqual(await rowOf('p/2.jpg'), { bucket: 'pets', attempts: 2, last_error: 'storage:http_503' }, 'an outage keeps its attempts');
+  assert.equal(await settle('photos', [NEAR], [{ path: ODD, code: 'storage:InvalidKey', attempt: true }]), 1, 'a row already gone is skipped');
+  assert.equal(await settle('photos', [], []), 0);
+});
+
+test('settling is all or nothing: a code that could hold a path is refused and nothing changes', async () => {
+  await db.query('insert into storage_cleanup (path) values ($1)', [NEAR]);
+  await assert.rejects(settle('photos', [NEAR], [{ path: PHOTO, code: `storage:${PHOTO}`, attempt: true }]), /check constraint/);
+  assert.deepEqual(await rowOf(PHOTO), { bucket: 'photos', attempts: 0, last_error: null });
+  assert.deepEqual(await rowOf(NEAR), { bucket: 'photos', attempts: 0, last_error: null }, 'the delete in the same call is undone');
+});
+
+// ---------------------------------------------------------------- business photo paths
+test('a new business photo row needs the three-part path business/<business>/<file>', async () => {
+  const add = (path) => as(db, F.OWNER, 'insert into business_photos (business_id, path) values ($1, $2) returning id', [F.BARBER, path]);
+  const rls = (p) => assert.rejects(p, e => /row-level security/.test(e.message));
+  try {
+    for (const bad of [`business/${F.BARBER}/a/b.jpg`, `business/${F.BARBER}/`, `business/${F.BARBER}`,
+      `business/${F.BARBER}//x.jpg`, `business/${F.SPA}/x.jpg`, `staff/${F.BARBER}/x.jpg`]) {
+      await rls(add(bad));
+    }
+    await add(`business/${F.BARBER}/m1abc-x1y2z3.jpg`);
+    // Rows from before keep their paths (only new rows are checked).
+    await db.query('insert into business_photos (business_id, path) values ($1, $2)', [F.BARBER, `business/${F.BARBER}/old/one.jpg`]);
+    assert.equal((await one('select count(*)::int n from business_photos where business_id = $1', [F.BARBER])).n, 2);
+  } finally {
+    await db.query('delete from business_photos');
+  }
 });
 
 // ---------------------------------------------------------------- the job
@@ -179,7 +256,7 @@ test('the clean-up job runs every 15 minutes where pg_cron exists', async () => 
 
 // ---------------------------------------------------------------- privileges
 test('privileges: the clean-up functions and the queue are server-only', async () => {
-  for (const sig of ['_cleanup_post()', '_project_url()']) {
+  for (const sig of ['_cleanup_post()', '_project_url()', '_cleanup_settle(text,text[],jsonb)']) {
     for (const role of ['anon', 'authenticated', 'public']) {
       assert.equal((await one(`select has_function_privilege($1, $2::regprocedure, 'execute') ok`, [role, sig])).ok,
         false, `${role} ${sig}`);
