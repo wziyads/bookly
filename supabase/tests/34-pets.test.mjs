@@ -9,11 +9,13 @@ const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const VET_OWNER = uid(40);
 const NEW_OWNER = uid(41);
 const CUST_P = uid(42); // the customer who deletes the account
-for (const [u, phone] of [[VET_OWNER, null], [NEW_OWNER, null], [CUST_P, '+966500000066']]) {
+const CUST_Q = uid(43); // another one, who deletes a pet first
+for (const [u, phone] of [[VET_OWNER, null], [NEW_OWNER, null], [CUST_P, '+966500000066'], [CUST_Q, '+966500000088']]) {
   await db.query('insert into auth.users (id, phone) values ($1, $2)', [u, phone]);
 }
 await db.query(`update profiles set full_name = 'Vet Owner' where id = $1`, [VET_OWNER]);
 await db.query(`update profiles set full_name = 'Customer P', gender = 'male' where id = $1`, [CUST_P]);
+await db.query(`update profiles set full_name = 'Customer Q', gender = 'male' where id = $1`, [CUST_Q]);
 await db.query(`update profiles set phone = '+966500000044' where id = $1`, [F.CUST_M]);
 await db.query(`update profiles set phone = '+966500000055' where id = $1`, [F.CUST_F]);
 
@@ -256,18 +258,103 @@ test("at a pet clinic the booker's gender does not matter: every service for eve
     await db.exec('delete from notifications; delete from bookings;');
     await db.query('delete from pets where id = $1', [x]);
   }
-  // nor does a same-gender-staff flag on a clinic's service
-  await db.query('update services set same_gender_staff = true where id = $1', [CHECKUP]);
-  try {
-    assert.ok(await slots(CHECKUP, 'female') > 0);
-    await book(F.CUST_F, CHECKUP, '2030-01-06 12:00', { staff: V1, pet: F_PET });
-  } finally { await db.query('update services set same_gender_staff = false where id = $1', [CHECKUP]); }
+  // a clinic's service cannot ask for same-gender staff: the flag is stored off (a spa's is stored on)
+  await as(db, VET_OWNER, 'update services set same_gender_staff = true where id = $1', [CHECKUP]);
+  assert.equal((await one('select same_gender_staff from services where id = $1', [CHECKUP])).same_gender_staff, false);
+  const flagged = (await as(db, VET_OWNER, `insert into services (business_id, section_id, name_ar, duration_min, price, same_gender_staff)
+    values ($1, $2, 'Flagged', 30, 10, true) returning id, same_gender_staff`, [CLINIC, SEC_M])).rows[0];
+  assert.equal(flagged.same_gender_staff, false);
+  await db.query('delete from services where id = $1', [flagged.id]);
   // other categories are unchanged: a spa's men's-section massage is not offered to a woman, and needs a gender
   assert.equal(await slots(F.MASSAGE_M, 'female'), 0);
   assert.equal(await slots(F.MASSAGE_M, null), 0);
   assert.ok(await slots(F.MASSAGE_M, 'male') > 0);
   await expectCode(book(F.CUST_F, F.MASSAGE_M, '2030-01-06 11:00'), 'gender_section');
   await expectCode(book(F.CUST_NOGENDER, F.MASSAGE_M, '2030-01-06 11:00'), 'gender_required');
+});
+
+test("a clinic's staff keep the gender they are given: a female vet in the men's section does its services and walk-ins", async () => {
+  const vet = (await as(db, VET_OWNER, `insert into staff (business_id, section_id, name, gender, show_photo)
+    values ($1, $2, 'Dr Noura', 'female', false) returning id, gender::text`, [CLINIC, SEC_M])).rows[0];
+  try {
+    assert.equal(vet.gender, 'female');
+    await as(db, VET_OWNER, 'insert into staff_services (staff_id, service_id) values ($1, $2)', [vet.id, CHECKUP]);
+    await as(db, VET_OWNER, `update staff set title = 'Vet' where id = $1`, [vet.id]);
+    const w = (await as(db, VET_OWNER, 'select create_walk_in($1, $2, $3, $4) as id', [CHECKUP, vet.id, ry('2030-01-06 15:00'), 'Bella'])).rows[0].id;
+    assert.equal((await one('select staff_id from bookings where id = $1', [w])).staff_id, vet.id);
+  } finally {
+    await db.query('delete from bookings where staff_id = $1', [vet.id]);
+    await db.query('delete from staff where id = $1', [vet.id]);
+  }
+  // other categories still tie a staff member's gender to the section
+  await expectCode(as(db, F.OWNER2, `insert into staff (business_id, section_id, name, gender) values ($1, $2, 'X', 'female')`,
+    [F.SPA, F.SPA_M]), 'gender_section');
+  // a spa registration that becomes a clinic keeps its services' same-gender flag; it no longer counts at the clinic
+  const biz = (await signUp(NEW_OWNER, 'spa', null, 'both')).rows[0].id;
+  const sec = (await db.query(`select id from sections where business_id = $1 and gender = 'male'`, [biz])).rows[0].id;
+  const svc = (await as(db, NEW_OWNER, `insert into services (business_id, section_id, name_ar, duration_min, price)
+    values ($1, $2, 'Check', 30, 50) returning id, same_gender_staff`, [biz, sec])).rows[0];
+  assert.equal(svc.same_gender_staff, true);
+  await as(db, NEW_OWNER, `update businesses set category_slug = 'pet_clinic', vet_licence = 'VET-9' where id = $1`, [biz]);
+  await db.query(`update businesses set status = 'approved', closes_for_prayer = false, min_notice_min = 0, max_days_ahead = 36500
+    where id = $1`, [biz]);
+  const noura = (await as(db, NEW_OWNER, `insert into staff (business_id, section_id, name, gender) values ($1, $2, 'Noura', 'female')
+    returning id`, [biz, sec])).rows[0].id;
+  await as(db, NEW_OWNER, 'insert into staff_services (staff_id, service_id) values ($1, $2)', [noura, svc.id]);
+  await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, 0, '09:00', '18:00')`, [noura]);
+  await as(db, NEW_OWNER, 'select create_walk_in($1, $2, $3, $4)', [svc.id, noura, ry('2030-01-06 15:00'), 'Max']);
+  await book(F.CUST_M, svc.id, '2030-01-06 09:00', { staff: noura, pet: CAT });
+});
+
+test("discovery: women find a clinic whose services are all in the men's section, with its 'from' price and next free time; a spa still separates", async () => {
+  const c2 = (await db.query(
+    `insert into businesses (owner_id, category_slug, name_ar, city_id, cr_number, vet_licence, serves, status,
+       closes_for_prayer, slot_interval_min, min_notice_min, max_days_ahead)
+     values ($1, 'pet_clinic', 'Clinic Two', $2, '1010000041', 'VET-2', 'both', 'approved', false, 30, 0, 36500) returning id`,
+    [VET_OWNER, F.BURAYDAH])).rows[0].id;
+  const sec = (await db.query(`select id from sections where business_id = $1 and gender = 'male'`, [c2])).rows[0].id;
+  const vet = (await db.query(`insert into staff (business_id, section_id, name, gender) values ($1, $2, 'V', 'male') returning id`,
+    [c2, sec])).rows[0].id;
+  for (const [name, price] of [['Check', 80], ['Groom', 50]]) {
+    const s = (await db.query(`insert into services (business_id, section_id, name_ar, duration_min, price) values ($1, $2, $3, 30, $4)
+      returning id`, [c2, sec, name, price])).rows[0].id;
+    if (name === 'Groom') await db.query(`update services set size_prices = '{"small": 40, "medium": 60, "large": 90}' where id = $1`, [s]);
+    await db.query('insert into staff_services (staff_id, service_id) values ($1, $2)', [vet, s]);
+  }
+  for (let wd = 0; wd < 7; wd++) {
+    await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, $2, '00:00', '23:30')`, [vet, wd]);
+  }
+  const search = async (cat, g, day = null) => (await as(db, null,
+    'select business_id, min_price::float as min_price from search_businesses(p_category => $1, p_person_gender => $2, p_day => $3)',
+    [cat, g, day])).rows;
+  const next = async (ids, g) => (await as(db, null, 'select business_id from next_free_slots($1::uuid[], $2, 14)', [ids, g])).rows;
+  for (const g of ['female', 'male', null]) {
+    assert.deepEqual((await search('pet_clinic', g)).find(r => r.business_id === c2), { business_id: c2, min_price: 40 }, String(g));
+  }
+  assert.ok((await search('pet_clinic', 'female', '2030-01-06')).some(r => r.business_id === c2));
+  assert.deepEqual(await next([c2], 'female'), [{ business_id: c2 }]);
+  assert.deepEqual(await next([c2], null), [{ business_id: c2 }]);
+  // a clinic with one section (a men's business that the team turned into a clinic) is listed for women too
+  const c3 = (await db.query(
+    `insert into businesses (owner_id, category_slug, name_ar, city_id, cr_number, serves, status, closes_for_prayer)
+     values ($1, 'barber', 'Clinic Three', $2, '1010000042', 'men', 'approved', false) returning id`, [VET_OWNER, F.BURAYDAH])).rows[0].id;
+  const sec3 = (await db.query('select id from sections where business_id = $1', [c3])).rows;
+  assert.equal(sec3.length, 1);
+  await db.query(`insert into services (business_id, section_id, name_ar, duration_min, price) values ($1, $2, 'Check', 30, 70)`,
+    [c3, sec3[0].id]);
+  await db.query(`update businesses set category_slug = 'pet_clinic', vet_licence = 'VET-3' where id = $1`, [c3]);
+  assert.equal((await db.query('select count(*)::int n from sections where business_id = $1', [c3])).rows[0].n, 1);
+  assert.deepEqual((await search('pet_clinic', 'female')).find(r => r.business_id === c3), { business_id: c3, min_price: 70 });
+  // a spa with only its men's massage is not offered to women
+  await db.query('update services set active = false where id = $1', [F.MASSAGE_F]);
+  try {
+    assert.equal((await search('spa', 'female')).length, 0);
+    assert.equal((await search('spa', 'female', '2030-01-06')).length, 0);
+    assert.deepEqual(await search('spa', 'male'), [{ business_id: F.SPA, min_price: 200 }]);
+    assert.deepEqual(await next([F.SPA], 'female'), []);
+    assert.deepEqual(await next([F.SPA], null), []);
+    assert.deepEqual(await next([F.SPA], 'male'), [{ business_id: F.SPA }]);
+  } finally { await db.query('update services set active = true where id = $1', [F.MASSAGE_F]); }
 });
 
 test('size prices: a small cat and a large dog pay differently for the same grooming; no size prices, the price', async () => {
@@ -402,6 +489,24 @@ test("deleting a pet queues its photo; its bookings keep the pet's name only", a
   assert.deepEqual(await one('select bucket, path from storage_cleanup where path = $1', [path]), { bucket: 'pets', path });
   const b = await bookingRow(id);
   assert.deepEqual([b.pet_id, b.person_name], [null, 'Temp']);
+});
+
+test("deleting the account after deleting a pet leaves no number on its bookings; they keep the pet's name", async () => {
+  const simba = (await addPet(CUST_Q, { name: 'Simba' })).rows[0].id;
+  const upcoming = await book(CUST_Q, CHECKUP, '2030-01-06 09:00', { pet: simba });
+  const past = (await db.query(
+    `insert into bookings (business_id, section_id, service_id, staff_id, booked_by, for_self, person_name, person_phone, person_gender,
+       source, starts_at, ends_at, busy_until, price, status, notes, pet_id)
+     values ($1, $2, $3, $4, $5, false, 'Simba', '+966500000088', 'male', 'app', now() - interval '2 days',
+       now() - interval '2 days' + interval '30 minutes', now() - interval '2 days' + interval '30 minutes', 100, 'completed', 'خجول', $6)
+     returning id`, [CLINIC, SEC_M, CHECKUP, V1, CUST_Q, simba])).rows[0].id;
+  await as(db, CUST_Q, 'delete from pets where id = $1', [simba]);
+  await as(db, CUST_Q, 'select delete_my_account()');
+  const u = await bookingRow(upcoming);
+  assert.deepEqual([u.status, u.person_name, u.person_phone, u.notes, u.booked_by], ['cancelled_by_customer', 'Simba', null, '', null]);
+  const p = await bookingRow(past);
+  assert.deepEqual([p.person_name, p.person_phone, p.notes, p.booked_by], ['Simba', null, '', null]);
+  assert.equal((await one(`select count(*)::int n from bookings where person_phone = '+966500000088'`)).n, 0);
 });
 
 test("deleting the account removes the pets and their photos; the clinic's past booking still shows the pet's name", async () => {

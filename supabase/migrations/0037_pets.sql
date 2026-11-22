@@ -3,12 +3,14 @@
 -- booker's pets; grooming services may be priced by pet size. Vaccination records and reminders are Plan 14.
 --
 -- Each function below is its latest text with only the pet change: _guard_business (0026; the licence next to the CR,
--- pet clinics serve everyone), _slot_check (0033; the booker's gender plays no part at a pet clinic), create_booking
--- (0034; the pet), business_bookings (0034; the booked pet's basics at the end of each row), my_bookings (0036; pet_id
--- at the end), admin_businesses (0026; vet_licence at the end), business_clients (0034; a pet's client is its owner, by
--- the owner's name), client_history (0036; the visit's pet at the end), _notify_booking (0034; a pet booking messages
--- the booker as their own booking), delete_my_account (0034; the person's pets and their photos go, their bookings keep
--- the pet's name only).
+-- pet clinics serve everyone), _staff_defaults (0002) and _spa_same_gender (0019) (a clinic's staff keep their gender,
+-- its services never ask for same-gender staff), _slot_check (0033; the booker's gender plays no part at a pet clinic),
+-- search_businesses and next_free_slots (0025; nor in discovery), create_walk_in (0033; nor the same-gender flag),
+-- create_booking (0034; the pet), business_bookings (0034; the booked pet's basics at the end of each row),
+-- my_bookings (0036; pet_id at the end), admin_businesses (0026; vet_licence at the end), business_clients (0034; a
+-- pet's client is its owner, by the owner's name), client_history (0036; the visit's pet at the end), _notify_booking
+-- (0034; a pet booking messages the booker as their own booking), delete_my_account (0034; the person's pets and their
+-- photos go, their bookings keep the pet's name only, also when the pet was deleted first).
 
 -- ---------------------------------------------------------------- category and licence
 insert into categories (slug, name_ar, name_en, sort_order) values
@@ -184,6 +186,32 @@ end $$;
 create trigger guard_size_prices before insert or update on services
   for each row execute function _guard_size_prices();
 
+-- ---------------------------------------------------------------- staff and services at a clinic
+-- 0002's _staff_defaults: at a pet clinic a staff member keeps the gender they are given, whatever their section (a
+-- clinic may run in one section). Elsewhere a staff member's gender is still their section's.
+create or replace function _staff_defaults() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  new.phone := normalize_phone(new.phone);
+  if new.gender is distinct from (select gender from sections where id = new.section_id)
+     and (select category_slug from businesses where id = new.business_id) is distinct from 'pet_clinic' then
+    raise exception 'APP:gender_section';
+  end if;
+  return new;
+end $$;
+
+-- 0019's _spa_same_gender: a pet clinic's services never ask for same-gender staff (stored off), as a spa's always do.
+create or replace function _spa_same_gender() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select category_slug from businesses where id = new.business_id) = 'spa' then
+    new.same_gender_staff := true;
+  elsif (select category_slug from businesses where id = new.business_id) = 'pet_clinic' then
+    new.same_gender_staff := false;
+  end if;
+  return new;
+end $$;
+
 -- ---------------------------------------------------------------- bookings
 -- The pet a booking is for; when the pet is deleted the booking keeps its name only.
 alter table bookings add column pet_id uuid references pets(id) on delete set null;
@@ -270,6 +298,101 @@ begin
   return null;
 end $$;
 
+-- ---------------------------------------------------------------- discovery
+-- 0025's search_businesses and next_free_slots: the browsing person's gender does not choose a pet clinic's services
+-- (its "from" price is over all its active services, it is listed for everyone, a day finds any of its free times);
+-- next_free_slots also answers for a pet clinic without a gender. Other categories are unchanged.
+create or replace function search_businesses(
+  p_category text default null,
+  p_city_id uuid default null,
+  p_person_gender gender default null,
+  p_female_staff boolean default false,
+  p_max_price numeric default null,
+  p_day date default null,
+  p_limit int default 20,
+  p_offset int default 0,
+  p_query text default null
+) returns table (
+  business_id uuid, name_ar text, name_en text, category_slug text, city_id uuid,
+  district text, serves serves, min_price numeric, has_female_staff boolean, cover_path text
+)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_q text := nullif(_ar_norm(p_query), '');
+begin
+  if p_day is not null and p_person_gender is null then
+    raise exception 'APP:gender_required';
+  end if;
+  return query
+  select b.id, b.name_ar, b.name_en, b.category_slug, b.city_id, b.district, b.serves,
+         m.min_price,
+         exists (select 1 from staff st
+                  where st.business_id = b.id and st.active and st.gender = 'female'),
+         (select bp.path from business_photos bp
+           where bp.business_id = b.id order by bp.sort_order, bp.created_at limit 1)
+    from businesses b
+    cross join lateral (
+      select min(sv.price) as min_price
+        from services sv
+        join sections sc on sc.id = sv.section_id
+       where sv.business_id = b.id and sv.active
+         and (p_person_gender is null or sc.gender = p_person_gender or b.category_slug = 'pet_clinic')
+    ) m
+   where b.status = 'approved'
+     and exists (select 1 from services sv where sv.business_id = b.id and sv.active)
+     and (v_q is null or strpos(_ar_norm(b.name_ar), v_q) > 0 or strpos(_ar_norm(b.name_en), v_q) > 0)
+     and (p_category is null or b.category_slug = p_category)
+     and (p_city_id is null or b.city_id = p_city_id)
+     and (p_person_gender is null or b.category_slug = 'pet_clinic' or exists (
+            select 1 from sections sc where sc.business_id = b.id and sc.gender = p_person_gender))
+     and (p_person_gender is null or m.min_price is not null)
+     and (coalesce(p_female_staff, false) is false or exists (
+            select 1 from staff st
+             where st.business_id = b.id and st.active and st.gender = 'female'))
+     and (p_max_price is null or m.min_price <= p_max_price)
+     and (p_day is null or exists (
+            select 1 from services sv
+              join sections sc on sc.id = sv.section_id
+             where sv.business_id = b.id and sv.active and (sc.gender = p_person_gender or b.category_slug = 'pet_clinic')
+               and exists (select 1 from slots_on_date(sv.id, p_day, p_person_gender))))
+   order by b.name_ar, b.id
+   limit greatest(1, least(coalesce(p_limit, 20), 50))
+   offset greatest(0, coalesce(p_offset, 0));
+end $$;
+
+create or replace function next_free_slots(p_business_ids uuid[], p_person_gender gender, p_days int default 7)
+returns table (business_id uuid, slot_start timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_days int := least(greatest(coalesce(p_days, 7), 1), 14);
+  v_today date := (now() at time zone 'Asia/Riyadh')::date;
+  v_id uuid;
+  v_best timestamptz;
+  d int;
+begin
+  if p_business_ids is null then return; end if;
+  foreach v_id in array coalesce(p_business_ids[1:50], '{}'::uuid[]) loop
+    continue when not exists (select 1 from businesses b where b.id = v_id and b.status = 'approved'
+                                and (p_person_gender is not null or b.category_slug = 'pet_clinic'));
+    v_best := null;
+    for d in 0 .. v_days - 1 loop
+      select min(s.slot_start) into v_best
+        from services sv
+        join sections sc on sc.id = sv.section_id
+        cross join lateral slots_on_date(sv.id, v_today + d, p_person_gender) s
+       where sv.business_id = v_id and sv.active
+         and (sc.gender = p_person_gender or exists (select 1 from businesses b where b.id = v_id and b.category_slug = 'pet_clinic'));
+      exit when v_best is not null;
+    end loop;
+    if v_best is not null then
+      business_id := v_id;
+      slot_start := v_best;
+      return next;
+    end if;
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------- booking
 drop function create_booking(uuid, timestamptz, uuid, text, text, gender, text, boolean, double precision, double precision, text);
 
 -- 0034's create_booking with the pet. A pet clinic's service is booked for a pet (pet_required) of the booker's own
@@ -433,6 +556,81 @@ begin
             coalesce(p_notes, ''),
             p_start - v_travel, v_home, case when v_home then p_home_lat end, case when v_home then p_home_lng end,
             v_address, v_fee, pt.id)
+    returning id into v_id;
+  exception when exclusion_violation then
+    get stacked diagnostics v_con = constraint_name;
+    if v_con = 'bookings_room_no_overlap' then raise exception 'APP:no_room'; end if;
+    raise exception 'APP:staff_busy';
+  end;
+  return v_id;
+end $$;
+
+-- 0033's create_walk_in: at a pet clinic a service's same-gender flag (kept from a spa registration that became a
+-- clinic) does not refuse a staff member of another gender.
+create or replace function create_walk_in(
+  p_service_id uuid, p_staff_id uuid, p_start timestamptz default now(),
+  p_person_name text default '', p_person_phone text default null
+) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  sv services%rowtype;
+  st staff%rowtype;
+  v_gender gender;
+  v_name text := btrim(coalesce(p_person_name, ''));
+  v_phone text := nullif(normalize_phone(translate(p_person_phone, '٠١٢٣٤٥٦٧٨٩', '0123456789')), '');
+  v_end timestamptz;
+  v_busy timestamptz;
+  v_room uuid;
+  v_id uuid;
+  v_con text;
+begin
+  if v_uid is null then raise exception 'APP:auth_required'; end if;
+  select * into sv from services where id = p_service_id;
+  if sv.id is null then raise exception 'APP:unavailable'; end if;
+  select * into st from staff where id = p_staff_id;
+  if not (is_business_owner(sv.business_id)
+          or coalesce(st.id is not null and st.business_id = sv.business_id
+                      and st.profile_id = v_uid and is_business_staff(sv.business_id), false)) then
+    raise exception 'APP:forbidden';
+  end if;
+  if st.id is null or not sv.active or not st.active or st.business_id <> sv.business_id
+     or not exists (select 1 from businesses where id = sv.business_id and status = 'approved') then
+    raise exception 'APP:unavailable';
+  end if;
+  if char_length(v_name) > 80 then raise exception 'APP:too_long'; end if;
+  if v_phone is not null and v_phone !~ '^\+9665[0-9]{8}$' then raise exception 'APP:invalid_phone'; end if;
+  select gender into v_gender from sections where id = sv.section_id;
+  if st.section_id <> sv.section_id then raise exception 'APP:gender_section'; end if;
+  if sv.same_gender_staff and st.gender <> v_gender
+     and (select category_slug from businesses where id = sv.business_id) is distinct from 'pet_clinic' then
+    raise exception 'APP:gender_staff';
+  end if;
+  if not exists (select 1 from staff_services where staff_id = p_staff_id and service_id = p_service_id) then
+    raise exception 'APP:staff_cannot';
+  end if;
+
+  perform 1 from businesses where id = sv.business_id for update;
+
+  v_end := p_start + make_interval(mins => sv.duration_min);
+  v_busy := v_end + make_interval(mins => sv.buffer_min);
+  if exists (select 1 from bookings k
+              where k.staff_id = p_staff_id
+                and k.status in ('pending_payment', 'confirmed', 'completed')
+                and k.busy_from < v_busy and k.busy_until > p_start) then
+    raise exception 'APP:staff_busy';
+  end if;
+  if sv.needs_room then
+    v_room := _free_room(sv.section_id, p_start, v_busy);
+    if v_room is null then raise exception 'APP:no_room'; end if;
+  end if;
+
+  begin
+    insert into bookings (business_id, section_id, service_id, staff_id, room_id, booked_by, for_self,
+                          person_name, person_phone, person_gender, source, starts_at, ends_at, busy_until,
+                          price, status)
+    values (sv.business_id, sv.section_id, sv.id, p_staff_id, v_room, null, false,
+            v_name, v_phone, v_gender, 'walk_in', p_start, v_end, v_busy, sv.price, 'confirmed')
     returning id into v_id;
   exception when exclusion_violation then
     get stacked diagnostics v_con = constraint_name;
@@ -704,7 +902,8 @@ end $$;
 
 -- ---------------------------------------------------------------- account deletion
 -- 0034's delete_my_account: the person's pets go, with their photo files (queued); the bookings for a pet keep the
--- pet's name only (not the booker's number or notes; the pet link is cleared by the delete).
+-- pet's name only (not the booker's number or notes; the pet link is cleared by the delete). Their bookings at a pet
+-- clinic are pet bookings even when the pet was deleted before.
 create or replace function delete_my_account() returns void
 language plpgsql security definer set search_path = public as $$
 declare
@@ -734,11 +933,16 @@ begin
   update bookings set person_name = 'عميل محذوف', person_phone = null, notes = ''
    where ((booked_by = v_uid and for_self)
       or (v_phone is not null and person_phone = v_phone and starts_at <= now()))
-     and pet_id is null;
+     and pet_id is null
+     and not (booked_by = v_uid and exists (select 1 from businesses b where b.id = bookings.business_id and b.category_slug = 'pet_clinic'));
   -- A group's guests carry the booker's number, not their own: it goes with the booker.
   update bookings set person_phone = null where booked_by = v_uid and group_id is not null and not for_self;
-  -- A pet's bookings keep the pet's name only: the booker's number and notes go with the booker.
-  update bookings set person_phone = null, notes = '' where booked_by = v_uid and pet_id is not null;
+  -- A pet's bookings keep the pet's name only: the booker's number and notes go with the booker. At a pet clinic every
+  -- booking they made is for a pet, also once the pet itself was deleted (its link is gone then).
+  update bookings set person_phone = null, notes = ''
+   where booked_by = v_uid
+     and (pet_id is not null
+          or exists (select 1 from businesses b where b.id = bookings.business_id and b.category_slug = 'pet_clinic'));
   -- Bookings made for a guest keep the guest's details (the guest's data and the business's record).
   update bookings set booked_by = null where booked_by = v_uid;
   -- Businesses' private notes about this person.
