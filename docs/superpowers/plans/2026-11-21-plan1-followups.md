@@ -174,8 +174,7 @@ Profile shows the card (push itself cannot reach a simulator).
 
 Still open:
 
-- **Link the app to an Expo project** (`npx eas init`, the owner signs in to Expo). Until then the app has no
-  project id and Profile says notifications are not set up; no device can get a push token.
+- The app is linked to the Expo project `@wziyas/mobile` (2026-11-22, `eas-cli init`; project id in `app.json`).
 - **Try it on a phone:** iPhone with Expo Go receives push once the project is linked; Android needs a development
   build (Expo Go dropped Android push in SDK 53).
 - **SMS:** messages are written to the outbox as `recorded` and never sent. Sending needs a Saudi provider
