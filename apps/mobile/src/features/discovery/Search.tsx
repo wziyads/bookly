@@ -109,7 +109,7 @@ export function Search() {
 
   return (
     <Screen scroll>
-      {router.canGoBack() ? <Button label={t('search.back')} variant="secondary" onPress={() => router.back()} /> : null}
+      <Button label={t('search.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
         <Txt variant="title">{t('search.title')}</Txt>
         <Pressable

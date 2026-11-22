@@ -40,4 +40,6 @@ test('refused: a button opens the device settings', async () => {
   await fireEvent.press(await screen.findByRole('button', { name: ar.notify.enable }));
   await fireEvent.press(await screen.findByRole('button', { name: ar.notify.openSettings }));
   expect(open).toHaveBeenCalled();
+  // Back from the settings with notifications allowed, turning on must still be possible.
+  expect(screen.getByRole('button', { name: ar.notify.enable })).toBeTruthy();
 });

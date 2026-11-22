@@ -43,7 +43,7 @@ export function SignIn() {
 
   return (
     <Screen scroll>
-      {router.canGoBack() ? <Button label={t('auth.back')} variant="secondary" onPress={() => router.back()} /> : null}
+      <Button label={t('auth.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <Banner title={t('auth.title')} />
       <Txt muted>{t('auth.subtitle')}</Txt>
       <View style={{ direction: 'ltr', flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>

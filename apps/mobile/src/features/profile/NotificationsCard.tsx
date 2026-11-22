@@ -26,8 +26,8 @@ export function NotificationsCard() {
       {state === 'denied' ? (
         <Button label={t('notify.openSettings')} variant="secondary" onPress={() => void Linking.openSettings().catch(() => {})} />
       ) : null}
-      {/* Turning on cannot help on a simulator, in a build without push, or once refused (the settings decide). */}
-      {on || state === 'no_device' || state === 'not_configured' || state === 'denied' ? null : (
+      {/* Turning on cannot help on a simulator or in a build without push. When refused it stays, for after the settings. */}
+      {on || state === 'no_device' || state === 'not_configured' ? null : (
         <Button label={t('notify.enable')} variant="secondary" loading={busy} onPress={() => void press()} />
       )}
     </Card>

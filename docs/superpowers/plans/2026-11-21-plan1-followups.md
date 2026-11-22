@@ -201,3 +201,7 @@ the notifications card opens the device settings when refused and hides the butt
 Android channel is created before the permission prompt and named "الحجوزات"; the photo-library permission is
 explained in Arabic and English, and the image picker no longer asks for the camera or microphone.
 Checked and left: the danger button's text contrast (about 6:1 light, 11:1 dark) already passes.
+From the Plan 5 review (minor, left): the agenda's Arabic count and the gender-change notice use the 11+ form for
+100+; the walk-in phone still rejects "+966 05…"; the guest-name filter drops accented Latin letters and joins words
+split by a line break; clean-up keys on `created_at`; check on the first native build that the Arabic photo text
+appears (Expo may need `CFBundleAllowMixedLocalizations`); the suspend notice reads awkwardly for one booking.
