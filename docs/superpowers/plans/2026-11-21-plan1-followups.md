@@ -272,7 +272,8 @@ the address and a map link (owner and assigned staff only); account deletion cle
 
 Still open:
 
-- **Push 0033 before shipping the app build**: the app reads the new columns; against the old database those reads fail.
+- Migration `0033_home_visits.sql` is live (pushed 2026-11-22, owner's yes; live tests 23/23, smoke ok). Any app build
+  from this branch onwards needs it (it reads the new columns).
 - The search filter for home visits; marking home-visit services on the business page.
 - Distance is a straight line, not driving distance; no per-staff home-visit availability.
 - The day's income ignores travel fees.

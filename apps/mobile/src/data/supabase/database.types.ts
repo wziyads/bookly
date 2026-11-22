@@ -41,13 +41,18 @@ export type Database = {
     Tables: {
       bookings: {
         Row: {
+          at_home: boolean
           booked_by: string | null
           business_id: string
+          busy_from: string
           busy_until: string
           cancelled_at: string | null
           created_at: string
           ends_at: string
           for_self: boolean
+          home_address: string | null
+          home_lat: number | null
+          home_lng: number | null
           id: string
           late_cancel: boolean
           notes: string
@@ -62,15 +67,21 @@ export type Database = {
           staff_id: string
           starts_at: string
           status: Database["public"]["Enums"]["booking_status"]
+          travel_fee: number
         }
         Insert: {
+          at_home?: boolean
           booked_by?: string | null
           business_id: string
+          busy_from: string
           busy_until: string
           cancelled_at?: string | null
           created_at?: string
           ends_at: string
           for_self?: boolean
+          home_address?: string | null
+          home_lat?: number | null
+          home_lng?: number | null
           id?: string
           late_cancel?: boolean
           notes?: string
@@ -85,15 +96,21 @@ export type Database = {
           staff_id: string
           starts_at: string
           status?: Database["public"]["Enums"]["booking_status"]
+          travel_fee?: number
         }
         Update: {
+          at_home?: boolean
           booked_by?: string | null
           business_id?: string
+          busy_from?: string
           busy_until?: string
           cancelled_at?: string | null
           created_at?: string
           ends_at?: string
           for_self?: boolean
+          home_address?: string | null
+          home_lat?: number | null
+          home_lng?: number | null
           id?: string
           late_cancel?: boolean
           notes?: string
@@ -108,6 +125,7 @@ export type Database = {
           staff_id?: string
           starts_at?: string
           status?: Database["public"]["Enums"]["booking_status"]
+          travel_fee?: number
         }
         Relationships: [
           {
@@ -205,6 +223,10 @@ export type Database = {
           description: string
           district: string
           hide_staff_photos: boolean
+          home_fee: number
+          home_radius_km: number
+          home_travel_min: number
+          home_visits: boolean
           id: string
           jumuah_minutes: number
           lat: number | null
@@ -233,6 +255,10 @@ export type Database = {
           description?: string
           district?: string
           hide_staff_photos?: boolean
+          home_fee?: number
+          home_radius_km?: number
+          home_travel_min?: number
+          home_visits?: boolean
           id?: string
           jumuah_minutes?: number
           lat?: number | null
@@ -261,6 +287,10 @@ export type Database = {
           description?: string
           district?: string
           hide_staff_photos?: boolean
+          home_fee?: number
+          home_radius_km?: number
+          home_travel_min?: number
+          home_visits?: boolean
           id?: string
           jumuah_minutes?: number
           lat?: number | null
@@ -838,6 +868,7 @@ export type Database = {
           buffer_min: number
           business_id: string
           duration_min: number
+          home_visit: boolean
           id: string
           name_ar: string
           name_en: string
@@ -852,6 +883,7 @@ export type Database = {
           buffer_min?: number
           business_id: string
           duration_min: number
+          home_visit?: boolean
           id?: string
           name_ar: string
           name_en?: string
@@ -866,6 +898,7 @@ export type Database = {
           buffer_min?: number
           business_id?: string
           duration_min?: number
+          home_visit?: boolean
           id?: string
           name_ar?: string
           name_en?: string
@@ -1191,6 +1224,10 @@ export type Database = {
         Returns: string
       }
       _client_phone: { Args: { p: string }; Returns: string }
+      _distance_km: {
+        Args: { p_lat1: number; p_lat2: number; p_lng1: number; p_lng2: number }
+        Returns: number
+      }
       _first_name: { Args: { p: string }; Returns: string }
       _free_room: {
         Args: { p_busy_until: string; p_section_id: string; p_start: string }
@@ -1254,6 +1291,7 @@ export type Database = {
       }
       _slot_check: {
         Args: {
+          p_at_home?: boolean
           p_person_gender: Database["public"]["Enums"]["gender"]
           p_service_id: string
           p_staff_id: string
@@ -1345,6 +1383,7 @@ export type Database = {
       }
       available_slots: {
         Args: {
+          p_at_home?: boolean
           p_day: string
           p_person_gender: Database["public"]["Enums"]["gender"]
           p_service_id: string
@@ -1365,9 +1404,14 @@ export type Database = {
           p_to: string
         }
         Returns: {
+          at_home: boolean
+          busy_from: string
           busy_until: string
           conflict: boolean
           ends_at: string
+          home_address: string
+          home_lat: number
+          home_lng: number
           id: string
           late_cancel: boolean
           notes: string
@@ -1385,6 +1429,7 @@ export type Database = {
           staff_name: string
           starts_at: string
           status: Database["public"]["Enums"]["booking_status"]
+          travel_fee: number
         }[]
       }
       business_clients: {
@@ -1440,9 +1485,14 @@ export type Database = {
       client_history: {
         Args: { p_business_id: string; p_phone: string }
         Returns: {
+          at_home: boolean
+          busy_from: string
           busy_until: string
           conflict: boolean
           ends_at: string
+          home_address: string
+          home_lat: number
+          home_lng: number
           id: string
           late_cancel: boolean
           notes: string
@@ -1460,12 +1510,17 @@ export type Database = {
           staff_name: string
           starts_at: string
           status: Database["public"]["Enums"]["booking_status"]
+          travel_fee: number
         }[]
       }
       close_package: { Args: { p_id: string }; Returns: undefined }
       collect_push_results: { Args: never; Returns: number }
       create_booking: {
         Args: {
+          p_at_home?: boolean
+          p_home_address?: string
+          p_home_lat?: number
+          p_home_lng?: number
           p_notes?: string
           p_person_gender?: Database["public"]["Enums"]["gender"]
           p_person_name?: string
@@ -1497,6 +1552,7 @@ export type Database = {
       my_bookings: {
         Args: { p_limit?: number; p_offset?: number; p_upcoming?: boolean }
         Returns: {
+          at_home: boolean
           business_id: string
           business_name_ar: string
           business_name_en: string
@@ -1505,6 +1561,9 @@ export type Database = {
           district: string
           ends_at: string
           for_self: boolean
+          home_address: string
+          home_lat: number
+          home_lng: number
           id: string
           late_cancel: boolean
           notes: string
@@ -1515,6 +1574,7 @@ export type Database = {
           staff_name: string
           starts_at: string
           status: Database["public"]["Enums"]["booking_status"]
+          travel_fee: number
         }[]
       }
       my_businesses: {
@@ -1662,6 +1722,7 @@ export type Database = {
       }
       slots_on_date: {
         Args: {
+          p_at_home?: boolean
           p_date: string
           p_person_gender: Database["public"]["Enums"]["gender"]
           p_service_id: string

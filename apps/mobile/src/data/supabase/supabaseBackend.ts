@@ -1,5 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-
 import { AppError, toAppError } from '@/lib/errors';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
@@ -46,8 +44,6 @@ const toSession = (u: { id: string; phone?: string | null }): Session => ({
 /** `client` is for tests only: it replaces the real client. */
 export function createSupabaseBackend(url: string, key: string, client?: Client): Backend {
   const db = client ?? createSupabaseClient(url, key);
-  // For columns and arguments newer than the generated database types (0033's home visits).
-  const raw = db as unknown as SupabaseClient;
 
   const userId = async (): Promise<string> => {
     const { data, error } = await db.auth.getSession();
@@ -144,13 +140,13 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
     getBusiness: (id) => guard(async () => {
       const [business, sections, services, staff, staffServices, photos] = await Promise.all([
-        raw.from('businesses').select(BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
+        db.from('businesses').select(BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
         db.from('sections').select('id, gender').eq('business_id', id),
-        raw.from('services').select('id, section_id, name_ar, name_en, duration_min, price, same_gender_staff, home_visit')
+        db.from('services').select('id, section_id, name_ar, name_en, duration_min, price, same_gender_staff, home_visit')
           .eq('business_id', id).eq('active', true).order('price'),
         db.from('staff_public').select('id, section_id, name, title, gender, photo_path').eq('business_id', id),
         db.from('staff_services').select('staff_id, service_id, services!inner(business_id)').eq('services.business_id', id),
-        raw.from('business_photos').select('path, sort_order').eq('business_id', id),
+        db.from('business_photos').select('path, sort_order').eq('business_id', id),
       ]);
       const biz = ok(business as Reply<BusinessParts['business'] | null>);
       if (!biz) throw new AppError('not_found');
@@ -171,7 +167,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     slotsOnDate: (q) => guard(async () => {
       if (!isDay(q.day)) throw new AppError('invalid');
       // p_at_home only for a home visit, so a visit at the business sends exactly what it always did.
-      const rows = ok(await raw.rpc('slots_on_date', {
+      const rows = ok(await db.rpc('slots_on_date', {
         p_service_id: q.serviceId, p_date: q.day, p_person_gender: q.gender, p_staff_id: q.staffId,
         ...(q.atHome ? { p_at_home: true } : null),
       }) as Reply<{ slot_start: string; slot_end: string; staff_ids: string[] }[]>);
@@ -179,7 +175,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     }),
 
     createBooking: (input) => guard(async () => {
-      const id = ok(await raw.rpc('create_booking', {
+      const id = ok(await db.rpc('create_booking', {
         p_service_id: input.serviceId,
         p_start: input.start,
         p_staff_id: input.staffId,
