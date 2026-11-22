@@ -12,13 +12,14 @@ import {
   type TextProps,
   type TextStyle,
   type ViewStyle,
+  StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
 import type { AppErrorCode } from '@/lib/errors';
 
-import { minTouch, radius, space, type, useTheme, type TypeName } from './tokens';
+import { minTouch, radius, raised, space, type, useTheme, type TypeName } from './tokens';
 
 export function Screen({ children, scroll = false }: { children: ReactNode; scroll?: boolean }) {
   const { colors } = useTheme();
@@ -78,10 +79,11 @@ export function Button({
       style={({ pressed }) => ({
         minHeight: minTouch,
         paddingHorizontal: space.xl,
-        borderRadius: radius.md,
+        borderRadius: radius.lg,
         borderWidth: 1,
         borderColor: look.border,
         backgroundColor: look.bg,
+        ...(variant === 'primary' && !inactive ? raised(colors) : null),
         alignItems: 'center',
         justifyContent: 'center',
         flexDirection: 'row',
@@ -154,6 +156,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
         borderWidth: 1,
         borderColor: selected ? colors.primary : colors.border,
         backgroundColor: selected ? colors.primary : colors.surface,
+        ...(selected ? raised(colors) : null),
         alignItems: 'center',
         justifyContent: 'center',
       }}>
@@ -170,10 +173,11 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
         {
           padding: space.lg,
           gap: space.sm,
-          borderRadius: radius.md,
-          borderWidth: 1,
+          borderRadius: radius.lg,
+          borderWidth: StyleSheet.hairlineWidth,
           borderColor: colors.border,
           backgroundColor: colors.surface,
+          ...raised(colors),
         },
         style,
       ]}>
@@ -200,11 +204,10 @@ export function Segmented<T extends string | number>({
       accessibilityLabel={label}
       style={{
         flexDirection: 'row',
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-        overflow: 'hidden',
+        borderRadius: radius.lg,
+        padding: 3,
+        gap: 3,
+        backgroundColor: colors.border,
       }}>
       {options.map((o) => {
         const selected = o.value === value;
@@ -216,10 +219,12 @@ export function Segmented<T extends string | number>({
             onPress={() => onChange(o.value)}
             style={{
               flex: 1,
-              minHeight: minTouch,
+              minHeight: minTouch - 4,
               alignItems: 'center',
               justifyContent: 'center',
+              borderRadius: radius.lg - 3,
               backgroundColor: selected ? colors.primary : 'transparent',
+              ...(selected ? raised(colors) : null),
             }}>
             <Txt color={selected ? colors.onPrimary : colors.text}>{o.label}</Txt>
           </Pressable>
