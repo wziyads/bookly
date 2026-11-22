@@ -140,7 +140,7 @@ export function Calendar() {
           </Pressable>
         ) : null}
       </Banner>
-      <StatusBanner status={business.status} />
+      <StatusBanner status={business.status} note={business.statusNote} />
       <Segmented<'day' | 'week'>
         label={t('biz.tabs.calendar')}
         options={[{ value: 'day', label: t('bizCal.day') }, { value: 'week', label: t('bizCal.week') }]}

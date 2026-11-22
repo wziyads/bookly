@@ -44,7 +44,7 @@ test('the banner explains pending and unlisted businesses, and is absent once ap
   await first.rerender(<StatusBanner status="approved" />);
   expect(screen.queryByText(ar.biz.pending)).toBeNull();
   await first.rerender(<StatusBanner status="suspended" />);
-  expect(screen.getByText(ar.biz.notListed)).toBeTruthy();
+  expect(screen.getByText(ar.biz.suspended)).toBeTruthy();
 });
 
 test('More switches back to customer mode', async () => {
