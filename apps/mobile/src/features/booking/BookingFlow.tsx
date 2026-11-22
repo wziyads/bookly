@@ -19,7 +19,7 @@ import { Button, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui
 import { ConfirmStep } from './ConfirmStep';
 import { Done } from './Done';
 import { PersonStep } from './PersonStep';
-import { firstIncomplete, offersHome, sectionProblem, stepsFor, type Step } from './rules';
+import { firstIncomplete, isPlaceProblem, offersHome, sectionProblem, stepsFor, type Step } from './rules';
 import { StaffStep } from './StaffStep';
 import type { SummaryData } from './Summary';
 import { TimeStep } from './TimeStep';
@@ -177,7 +177,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
           business={business}
           where={draft.where}
           home={draft.home}
-          notice={notice}
+          notice={notice && isPlaceProblem(notice) ? notice : null}
           onWhere={(where) => {
             if (where === draft.where) return;
             update({ where, slot: null });

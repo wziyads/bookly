@@ -211,3 +211,16 @@ test('changing the place clears the chosen time', async () => {
   await fireEvent.press(radio(ar.booking.whereShop));
   expect(getDraft(HOME_SERVICE)).toMatchObject({ where: 'shop', slot: null });
 });
+
+test('a taken-time message stays with the time step, not the place step', async () => {
+  const { create } = await renderFlow();
+  await atHomeWithAddress();
+  await firstHomeSlot();
+  create.mockRejectedValueOnce(new AppError('staff_busy'));
+  await press(ar.booking.confirm);
+  expect(await screen.findByText(ar.errors.staff_busy)).toBeTruthy();
+  expect(screen.getByText(ar.booking.steps.time)).toBeTruthy();
+  await press(ar.booking.back);
+  await screen.findByText(ar.booking.steps.where);
+  expect(screen.queryByText(ar.errors.staff_busy)).toBeNull();
+});
