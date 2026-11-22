@@ -204,25 +204,27 @@ describe('group bookings', () => {
     id: 'b', name_ar: 'ص', name_en: '', category_slug: 'event_service', city_id: 'c', district: '', serves: 'women', description: '', address: '',
     phone: null, lat: null, lng: null, closes_for_prayer: false, prayer_minutes: 30, max_days_ahead: 30, cancel_free_hours: 2, home_visits: false, home_fee: 0,
   };
-  const withBusiness = (groupReply: unknown) => {
+  const withBusiness = (row: Record<string, unknown>) => {
     const { client } = signedIn();
-    const columns: string[] = [];
-    const from = fakeFrom((table, cols) => {
-      if (table === 'businesses') return cols === 'group_bookings' ? groupReply : { data: BIZ_ROW, error: null };
-      return { data: [], error: null };
-    }, columns);
-    (client as unknown as { from: unknown }).from = from;
+    const columns: { table: string; cols: string }[] = [];
+    const from = fakeFrom((table) => (table === 'businesses' ? { data: row, error: null } : { data: [], error: null }));
+    (client as unknown as { from: unknown }).from = jest.fn((table: string) => {
+      const chain = from(table) as { select: (c: string) => unknown };
+      const select = chain.select;
+      chain.select = (c: string) => { columns.push({ table, cols: c }); return select(c); };
+      return chain;
+    });
     return { b: make(client), columns };
   };
 
-  test('a business says whether it takes groups, read on its own so the business select works on a database without them', async () => {
-    const on = withBusiness({ data: { group_bookings: true }, error: null });
+  test('a business says whether it takes groups, read with the business row (0034 is live)', async () => {
+    const on = withBusiness({ ...BIZ_ROW, group_bookings: true });
     expect((await on.b.getBusiness('b')).groupBookings).toBe(true);
-    // The main business select never names the new column: only the separate read does.
-    expect(on.columns.filter((c) => c.includes('group_bookings'))).toEqual(['group_bookings']);
-    const missing = withBusiness({ data: null, error: { code: '42703', message: 'column businesses.group_bookings does not exist' }, status: 400 });
-    expect((await missing.b.getBusiness('b')).groupBookings).toBe(false);
-    const failing = withBusiness({ data: null, error: { message: 'TypeError: Network request failed' }, status: 0 });
-    expect(await codeOf(failing.b.getBusiness('b'))).toBe('network');
+    // One businesses select, and it names the column.
+    const selects = on.columns.filter((c) => c.table === 'businesses');
+    expect(selects).toHaveLength(1);
+    expect(selects[0].cols.split(', ')).toContain('group_bookings');
+    const off = withBusiness({ ...BIZ_ROW, group_bookings: false });
+    expect((await off.b.getBusiness('b')).groupBookings).toBe(false);
   });
 });

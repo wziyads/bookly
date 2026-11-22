@@ -33,15 +33,14 @@ export const toMyBusiness = (r: MyBusinessRow): MyBusiness => ({
 
 export const SETTINGS_COLS = 'id, name_ar, name_en, description, district, address, phone, lat, lng, category_slug, city_id, serves, '
   + 'cr_number, status, hide_staff_photos, closes_for_prayer, prayer_minutes, jumuah_minutes, slot_interval_min, min_notice_min, '
-  + 'max_days_ahead, cancel_free_hours, home_visits, home_radius_km, home_fee, home_travel_min';
+  + 'max_days_ahead, cancel_free_hours, home_visits, home_radius_km, home_fee, home_travel_min, group_bookings';
 export interface SettingsRow {
   id: string; name_ar: string; name_en: string; description: string; district: string; address: string; phone: string | null;
   lat: number | null; lng: number | null; category_slug: string; city_id: string; serves: string; cr_number: string; status: string;
   hide_staff_photos: boolean; closes_for_prayer: boolean; prayer_minutes: number; jumuah_minutes: number; slot_interval_min: number;
   min_notice_min: number; max_days_ahead: number; cancel_free_hours: number;
   home_visits: boolean; home_radius_km: number; home_fee: number | string; home_travel_min: number;
-  /** 0034; read on its own (see isMissingColumn), absent on a database without group bookings. */
-  group_bookings?: boolean;
+  group_bookings: boolean;
 }
 export const toSettings = (r: SettingsRow, sections: { id: string; gender: string }[]): BizSettings => ({
   id: r.id, nameAr: r.name_ar, nameEn: r.name_en, description: r.description, district: r.district, address: r.address,

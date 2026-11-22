@@ -1,5 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-
 import { AppError, toAppError } from '@/lib/errors';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
@@ -8,14 +6,13 @@ import { createSupabaseBusinessBackend } from './biz';
 import { createSupabaseAdminBackend } from './admin';
 import { toReview, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
-import { readGroupBookings } from './groupColumn';
 import {
   authError, toBusinessDetail, toBusinessSummary, toMyBooking, toProfile, toProfileRow, toSlot,
   type BusinessParts, type MyBookingRow, type ProfileRow, type SearchRow,
 } from './mappers';
 
 const PROFILE_COLS = 'id, full_name, phone, gender, locale, hijri_first, consented_at, is_admin';
-const BUSINESS_COLS = 'id, name_ar, name_en, category_slug, city_id, district, serves, description, address, phone, lat, lng, closes_for_prayer, prayer_minutes, max_days_ahead, cancel_free_hours, home_visits, home_fee';
+const BUSINESS_COLS = 'id, name_ar, name_en, category_slug, city_id, district, serves, description, address, phone, lat, lng, closes_for_prayer, prayer_minutes, max_days_ahead, cancel_free_hours, home_visits, home_fee, group_bookings';
 const isDay = (d: unknown): d is string =>
   typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 
@@ -47,8 +44,6 @@ const toSession = (u: { id: string; phone?: string | null }): Session => ({
 /** `client` is for tests only: it replaces the real client. */
 export function createSupabaseBackend(url: string, key: string, client?: Client): Backend {
   const db = client ?? createSupabaseClient(url, key);
-  // For functions and columns newer than the generated database types (0034's group bookings).
-  const raw = db as unknown as SupabaseClient;
 
   const userId = async (): Promise<string> => {
     const { data, error } = await db.auth.getSession();
@@ -144,7 +139,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     }),
 
     getBusiness: (id) => guard(async () => {
-      const [business, sections, services, staff, staffServices, photos, groups] = await Promise.all([
+      const [business, sections, services, staff, staffServices, photos] = await Promise.all([
         db.from('businesses').select(BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
         db.from('sections').select('id, gender').eq('business_id', id),
         db.from('services').select('id, section_id, name_ar, name_en, duration_min, price, same_gender_staff, home_visit')
@@ -152,16 +147,14 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         db.from('staff_public').select('id, section_id, name, title, gender, photo_path').eq('business_id', id),
         db.from('staff_services').select('staff_id, service_id, services!inner(business_id)').eq('services.business_id', id),
         db.from('business_photos').select('path, sort_order').eq('business_id', id),
-        readGroupBookings(raw, id),
       ]);
       const biz = ok(business as Reply<BusinessParts['business'] | null>);
       if (!biz) throw new AppError('not_found');
-      const groupBookings = ok(groups as Reply<boolean>);
       const staffRows = ok(staff) as unknown as BusinessParts['staff'];
       const shifts = staffRows.length === 0 ? [] : ok(await db.from('shifts')
         .select('staff_id, weekday, start_time, end_time, schedule').in('staff_id', staffRows.map((s) => s.id)));
       return toBusinessDetail({
-        business: { ...biz, group_bookings: groupBookings },
+        business: biz,
         sections: ok(sections),
         services: ok(services as Reply<BusinessParts['services']>),
         staff: staffRows,
@@ -200,20 +193,20 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
     groupSlots: (q) => guard(async () => {
       if (!isDay(q.day)) throw new AppError('invalid');
-      const rows = ok(await raw.rpc('group_slots', {
+      const rows = ok(await db.rpc('group_slots', {
         p_business_id: q.businessId, p_date: q.day, p_arrangement: q.arrangement,
         p_people: q.people.map((p) => ({ service_id: p.serviceId, gender: p.gender })),
-      }) as Reply<{ start_at: string }[]>);
+      }));
       return rows.map((r) => new Date(r.start_at).toISOString()).sort();
     }),
 
     createGroupBooking: (input) => guard(async () => {
-      const id = ok(await raw.rpc('create_group_booking', {
+      const id = ok(await db.rpc('create_group_booking', {
         p_business_id: input.businessId, p_start: input.start, p_arrangement: input.arrangement,
         // The booker's own name and gender come from the profile in the database.
         p_people: input.people.map((p) => ({ service_id: p.serviceId, name: p.name.trim(), gender: p.gender, self: p.self })),
         p_notes: (input.notes ?? '').trim(),
-      }) as Reply<unknown>);
+      }));
       if (typeof id !== 'string') throw new AppError('unknown');
       return id;
     }),

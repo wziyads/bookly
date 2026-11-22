@@ -31,6 +31,7 @@ test('settings rows and patches', () => {
     category_slug: 'barber', city_id: 'c', serves: 'both', cr_number: '1010123456', status: 'approved', hide_staff_photos: false,
     closes_for_prayer: true, prayer_minutes: 30, jumuah_minutes: 60, slot_interval_min: 15, min_notice_min: 30,
     max_days_ahead: 60, cancel_free_hours: 2, home_visits: true, home_radius_km: 15, home_fee: '20.00', home_travel_min: 25,
+    group_bookings: false,
   } as const;
   expect(toSettings(row, [{ id: 's1', gender: 'male' }])).toEqual({
     id: 'b', nameAr: 'ص', nameEn: '', description: 'd', district: 'x', address: 'a', phone: null, lat: 26.3, lng: 43.9,

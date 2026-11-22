@@ -292,8 +292,10 @@ package. My Bookings shows one card; the business calendar tags each person «م
 
 Still open:
 
-- After 0034 is live: fold `group_bookings` into the business and settings selects, drop the separate read
-  (`groupColumn.ts`), regenerate types, and turn on the `groups` contract flag for the live runners.
+- Done: migration `0034_group_bookings.sql` is live (pushed 2026-11-22, owner's yes). `group_bookings` is read with the
+  business and settings rows (the separate read and `groupColumn.ts` are gone), the database types are regenerated, the
+  group calls use the typed client, and the `groups` contract flag is on for the live runners (their group cases only
+  read, book signed out, and check that the test barber is refused). Any app build from now on needs 0034.
 - Home visits for groups; deposits for groups when payments arrive; editing a group (adding or removing a person).
 - In "one after another" the same staff member may take everyone even when another is free; the confirm step does not
   show each person's time (the app does not know buffers).

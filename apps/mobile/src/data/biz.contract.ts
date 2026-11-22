@@ -17,7 +17,7 @@ async function code(p: Promise<unknown>): Promise<string> {
 
 const HOUR = 3_600_000;
 
-/** `groups`: the backend has group bookings (0034); off for a live project that does not have them yet. */
+/** `groups`: the backend has group bookings (0034). Its case changes the switch only on an event service, and puts it back. */
 export function bizContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   describe(`${name} business backend contract`, () => {

@@ -31,7 +31,7 @@ describe('toBusinessDetail', () => {
       id: BIZ, name_ar: 'ص', name_en: 'S', category_slug: 'barber', city_id: 'c1', district: 'د', serves: 'men' as const,
       description: 'وصف', address: 'عنوان', phone: '+966551110001', lat: 26.3, lng: 43.9,
       closes_for_prayer: true, prayer_minutes: 30, max_days_ahead: 60, cancel_free_hours: 2,
-      home_visits: true, home_fee: '25.00',
+      home_visits: true, home_fee: '25.00', group_bookings: false,
     },
     sections: [{ id: SEC, gender: 'male' as const }],
     services: [{ id: SVC, section_id: SEC, name_ar: 'قص', name_en: 'Cut', duration_min: 30, price: '45.50', same_gender_staff: false, home_visit: true }],
@@ -83,9 +83,8 @@ describe('toBusinessDetail', () => {
     expect(r).toMatchObject({ homeVisits: false, homeFee: 0 });
     expect(r.services[0].homeVisit).toBe(false);
   });
-  test('group bookings: on when the row says so; a database without the column means off', () => {
+  test('group bookings: as the row says', () => {
     expect(toBusinessDetail({ ...parts, business: { ...parts.business, group_bookings: true } }).groupBookings).toBe(true);
-    expect(toBusinessDetail({ ...parts, business: { ...parts.business, group_bookings: false } }).groupBookings).toBe(false);
     expect(toBusinessDetail(parts).groupBookings).toBe(false);
   });
   test('no services gives null minPrice', () => {

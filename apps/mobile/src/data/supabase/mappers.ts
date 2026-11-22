@@ -29,8 +29,7 @@ export interface BusinessParts {
     serves: Serves; description: string; address: string; phone: string | null; lat: number | null; lng: number | null;
     closes_for_prayer: boolean; prayer_minutes: number; max_days_ahead: number; cancel_free_hours: number;
     home_visits: boolean; home_fee: Num;
-    /** 0034; read on its own (see isMissingColumn), absent on a database without group bookings. */
-    group_bookings?: boolean;
+    group_bookings: boolean;
   };
   sections: { id: string; gender: Gender }[];
   services: { id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; price: Num; same_gender_staff: boolean; home_visit: boolean }[];
@@ -110,14 +109,6 @@ export function toMyBooking(r: MyBookingRow): MyBooking {
   };
 }
 
-/**
- * A column the database does not have yet (Postgres 42703, PostgREST PGRST204): this build reads a newer column on its
- * own and treats this answer as "off", so it keeps working against a database without that migration.
- */
-export function isMissingColumn(e: unknown): boolean {
-  const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
-  return code === '42703' || code === 'PGRST204';
-}
 
 export interface ProfileRow {
   id: string; full_name: string; phone: string | null; gender: Gender | null; locale: string; hijri_first: boolean;

@@ -15,7 +15,7 @@ async function code(p: Promise<unknown>): Promise<string> {
 
 /**
  * Shared cases every Backend implementation must pass. Test support code: import from test files only.
- * `groups`: the backend has group bookings (0034); off for a live project that does not have them yet.
+ * `groups`: the backend has group bookings (0034). Its case only reads and books signed out, so it is safe on the live project.
  */
 export function backendContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
