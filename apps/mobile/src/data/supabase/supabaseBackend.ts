@@ -185,8 +185,8 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
     nextFreeSlots: (ids, gender) => guard(async () => {
       if (ids.length === 0) return {};
-      const rows = ok(await (db as unknown as SupabaseClient).rpc('next_free_slots', { p_business_ids: ids.slice(0, 50), p_person_gender: gender }));
-      return Object.fromEntries((rows as { business_id: string; slot_start: string }[]).map((r) => [r.business_id, new Date(r.slot_start).toISOString()]));
+      const rows = ok(await db.rpc('next_free_slots', { p_business_ids: ids.slice(0, 50), p_person_gender: gender }));
+      return Object.fromEntries(rows.map((r) => [r.business_id, new Date(r.slot_start).toISOString()]));
     }),
 
     photoUrls: (paths) => guard(async () => {
