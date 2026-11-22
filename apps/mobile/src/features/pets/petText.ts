@@ -27,5 +27,9 @@ export const joinParts = (parts: (string | null | undefined | false)[]): string 
 export const petLine = (p: Pick<Pet, 'species' | 'size' | 'birthDate'>, today?: string): string =>
   joinParts([speciesText(p.species), sizeText(p.size), today ? ageText(p.birthDate, today) : null]);
 
+/** A booked pet as the clinic sees it on a card: "قطة · شيرازي · صغير" (what is known of it). */
+export const petBasics = (p: { species: PetSpecies; breed: string | null; size: PetSize | null }): string =>
+  joinParts([speciesText(p.species), p.breed, p.size ? sizeText(p.size) : null]);
+
 /** A decimal as the language writes it: "٤٫٢" in Arabic, "4.2" in English. */
 export const localDecimal = (n: number): string => (currentLang() === 'ar' ? toArabicDigits(String(n)).replace('.', '٫') : String(n));

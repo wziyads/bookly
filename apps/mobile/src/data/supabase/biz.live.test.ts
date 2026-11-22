@@ -37,7 +37,7 @@ if (process.env.LIVE_CONTRACT === '1') {
       throw new Error(`${PHONE} does not own [DEMO] Test Barber on the live project (see Plan 3, Task 6, Step 2)`);
     }
     return { backend, businessId: TEST_BARBER, signOut: () => backend.signOut() };
-  }, { groups: true }); // 0034 is live; the group case only checks that the barber is refused
+  }, { groups: true, pets: false }); // 0034 is live; the group case only checks that the barber is refused. 0037 is not live yet.
 
   afterAll(async () => {
     for (const b of used) {

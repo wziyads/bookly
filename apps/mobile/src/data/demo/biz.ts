@@ -5,10 +5,13 @@ import { normalizeSaPhone } from '@/lib/phone';
 import { isWallTime, shiftsOverlap } from '@/lib/shifts';
 
 import type { BusinessBackend } from '../bizBackend';
-import type {
-  BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, ClientPackage, ShiftOverride, ShiftRow, TimeOff,
+import {
+  cleanLicence, VET_LICENCE,
+  type BizBooking, type BizClient, type BizPet, type BizRoom, type BizService, type BizSettings, type BizStaff, type ClientPackage,
+  type ShiftOverride, type ShiftRow, type TimeOff,
 } from '../bizTypes';
-import type { BookingStatus, Gender, Session } from '../types';
+import { SIZE_PRICE_MAX } from '../pets';
+import { PET_CLINIC, PET_SIZES, type BookingStatus, type Gender, type Session, type SizePrices } from '../types';
 import { buildSample } from './bizSample';
 import { ensureReviews, sorted, toOwnerReview, type ReviewHost } from './reviews';
 
@@ -28,11 +31,13 @@ const ACTIVE: BookingStatus[] = ['pending_payment', 'confirmed', 'completed', 'n
 export interface StoredBizBooking {
   id: string; businessId: string; serviceId: string; staffId: string; roomId: string | null;
   start: string; end: string; busyUntil: string; status: BookingStatus; source: 'app' | 'walk_in';
-  personName: string; personPhone: string | null; personGender: Gender; notes: string; price: number; lateCancel: boolean;
+  personName: string; personPhone: string | null; personGender: Gender | null; notes: string; price: number; lateCancel: boolean;
   /** A home visit (state saved before home visits has none): busy from start − travel, with the fee and the place. */
   busyFrom?: string; atHome?: boolean; travelFee?: number; homeLat?: number; homeLng?: number; homeAddress?: string;
   /** A person of a group booking (demo business mode makes none; state may carry one); `forSelf` false is a guest. */
   groupId?: string; forSelf?: boolean;
+  /** A pet clinic's booking: the pet (its name is the person's name) and the name on its owner's profile, who is the client. */
+  pet?: BizPet & { id: string }; bookerName?: string;
 }
 type Biz = BizSettings & { ownerId: string; statusNote?: string };
 type Svc = BizService & { businessId: string };
@@ -81,6 +86,15 @@ function optionalPhone(s: string | null | undefined): string | null {
 /** A group's guest carries the booker's number: the booker is the client, through their own row (as the database). */
 const isGuest = (k: StoredBizBooking) => k.groupId !== undefined && k.forSelf === false;
 const isInt = (n: unknown, min: number, max = Number.MAX_SAFE_INTEGER) => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+/** Two decimals at most (as numeric(10,2) and the size-price check keep them). */
+const isCents = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+/** Size prices as the database checks them (0037): exactly the three sizes, each 0 to 10,000 with two decimals at most. */
+function validSizePrices(v: unknown): v is SizePrices {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  return Object.keys(o).every((k) => (PET_SIZES as readonly string[]).includes(k))
+    && PET_SIZES.every((s) => inRange(o[s], 0, SIZE_PRICE_MAX) && isCents(o[s] as number));
+}
 const inRange = (n: unknown, min: number, max: number) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 
 function toClientPackage(b: BizState, p: StoredPackage): ClientPackage {
@@ -153,7 +167,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     const day = riyadhDay(new Date(s));
     return ![...dayShifts(b, k.staffId, day), ...dayShifts(b, k.staffId, addDays(day, -1))].some(([a, f]) => a <= s && f >= e);
   };
-  const toBooking = (b: BizState, k: StoredBizBooking, full: boolean): BizBooking => {
+  /** `history`: a client's history, which names the pet's kind only (as client_history). */
+  const toBooking = (b: BizState, k: StoredBizBooking, full: boolean, history = false): BizBooking => {
     const sv = b.services.find((x) => x.id === k.serviceId)!;
     const st = b.staff.find((x) => x.id === k.staffId)!;
     return {
@@ -165,13 +180,17 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       atHome: k.atHome ?? false, travelFee: k.travelFee ?? 0, homeAddress: full ? k.homeAddress ?? null : null,
       homeLat: full ? k.homeLat ?? null : null, homeLng: full ? k.homeLng ?? null : null,
       groupId: k.groupId ?? null, groupSize: k.groupId ? b.bookings.filter((x) => x.groupId === k.groupId).length : null,
-      busyFrom: k.busyFrom ?? k.start,
+      busyFrom: k.busyFrom ?? k.start, petId: k.pet?.id ?? null,
+      pet: !k.pet || !full ? null
+        : history ? { species: k.pet.species, breed: null, size: null, sex: null, birthDate: null }
+          : { species: k.pet.species, breed: k.pet.breed, size: k.pet.size, sex: k.pet.sex, birthDate: k.pet.birthDate },
     };
   };
-  const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy({ ...s, homeVisit: s.homeVisit ?? false });
+  const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy({ ...s, homeVisit: s.homeVisit ?? false, sizePrices: s.sizePrices ?? null });
   const publicStaff = ({ businessId: _b, profileId, declined: _d, ...s }: Stf): BizStaff => copy({ ...s, linked: profileId !== null });
   const publicRoom = ({ businessId: _b, ...r }: Rm): BizRoom => copy(r);
-  const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy({ ...HOME_DEFAULTS, ...GROUP_DEFAULTS, ...s });
+  // State saved before pet clinics has no licence: none.
+  const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy({ ...HOME_DEFAULTS, ...GROUP_DEFAULTS, ...s, vetLicence: s.vetLicence ?? null });
 
   const validateServiceStaff = (b: BizState, businessId: string, sectionId: string, staffIds: string[]) => {
     for (const id of staffIds) {
@@ -209,14 +228,20 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (!/^\d{10}$/.test(cr)) fail('bad_cr');
       const phone = optionalPhone(input.phone);
       if (!['men', 'women', 'both'].includes(input.serves)) fail('invalid');
+      // A pet clinic gives its veterinary licence and serves everyone (0037); no other business may give one.
+      const petClinic = input.categorySlug === PET_CLINIC;
+      const vetLicence = cleanLicence(input.vetLicence) || null;
+      if (petClinic && (vetLicence === null || !VET_LICENCE.test(vetLicence))) fail('invalid_licence');
+      if (!petClinic && vetLicence !== null) fail('invalid');
+      const serves = petClinic ? 'both' : input.serves;
       const id = newId(b)('b');
-      const sections = (input.serves === 'both' ? ['male', 'female'] : [input.serves === 'men' ? 'male' : 'female'])
+      const sections = (serves === 'both' ? ['male', 'female'] : [serves === 'men' ? 'male' : 'female'])
         .map((gender) => ({ id: newId(b)('a'), gender: gender as Gender }));
       b.businesses.push({
         id, ownerId: uid, nameAr, nameEn, description: '', district: (input.district ?? '').trim(), address: (input.address ?? '').trim(),
-        phone, lat: null, lng: null, categorySlug: input.categorySlug, cityId: input.cityId, serves: input.serves, crNumber: cr,
+        phone, lat: null, lng: null, categorySlug: input.categorySlug, cityId: input.cityId, serves, crNumber: cr,
         status: 'approved', hideStaffPhotos: false, closesForPrayer: true, prayerMinutes: 30, jumuahMinutes: 60,
-        slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60, cancelFreeHours: 2, ...HOME_DEFAULTS, ...GROUP_DEFAULTS, sections,
+        slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60, cancelFreeHours: 2, ...HOME_DEFAULTS, ...GROUP_DEFAULTS, vetLicence, sections,
       });
       const sample = buildSample(input.categorySlug, id, sections, ctx.now(), newId(b));
       b.services.push(...sample.services);
@@ -243,6 +268,14 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (typeof next.groupBookings !== 'boolean' || (next.groupBookings && next.categorySlug !== GROUP_CATEGORY)) fail('invalid');
       next.homeFee = Math.round(next.homeFee * 100) / 100;
       if ('phone' in patch) next.phone = optionalPhone(patch.phone);
+      // The licence: checked as at sign-up, then locked once the business is approved (the database's order).
+      if ('vetLicence' in patch) {
+        const licence = cleanLicence(patch.vetLicence) || null;
+        if (biz.categorySlug === PET_CLINIC && (licence === null || !VET_LICENCE.test(licence))) fail('invalid_licence');
+        if (biz.categorySlug !== PET_CLINIC && licence !== null) fail('invalid');
+        if (licence !== (biz.vetLicence ?? null) && biz.status === 'approved') fail('forbidden');
+        next.vetLicence = licence;
+      }
       Object.assign(biz, next);
       await ctx.save(st);
       return publicSettings(biz);
@@ -261,10 +294,18 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const nameAr = cleanName(input.nameAr);
       if (!isInt(input.durationMin, 5, 720) || !isInt(input.bufferMin, 0, 120) || !(Number.isFinite(input.price) && input.price >= 0)) fail('invalid');
       validateServiceStaff(b, businessId, input.sectionId, input.staffIds);
+      const saved = input.id ? b.services.find((s) => s.id === input.id && s.businessId === businessId) : undefined;
+      // Size prices (pet clinics only): left out keeps what is saved; with them the price is the lowest (0037).
+      if (input.sizePrices !== undefined && input.sizePrices !== null) {
+        if (biz.categorySlug !== PET_CLINIC || !validSizePrices(input.sizePrices)) fail('invalid');
+      }
+      const sizePrices = input.sizePrices === undefined ? saved?.sizePrices ?? null : input.sizePrices;
       const fields = {
         sectionId: input.sectionId, nameAr, nameEn: (input.nameEn ?? '').trim(), durationMin: input.durationMin, bufferMin: input.bufferMin,
-        price: Math.round(input.price * 100) / 100, sameGenderStaff: biz.categorySlug === 'spa' ? true : input.sameGenderStaff,
+        price: sizePrices ? Math.min(sizePrices.small, sizePrices.medium, sizePrices.large) : Math.round(input.price * 100) / 100,
+        sameGenderStaff: biz.categorySlug === 'spa' ? true : input.sameGenderStaff,
         throughPrayer: input.throughPrayer, needsRoom: input.needsRoom, staffIds: [...new Set(input.staffIds)],
+        sizePrices: sizePrices ? { small: sizePrices.small, medium: sizePrices.medium, large: sizePrices.large } : null,
       };
       let svc: Svc;
       if (input.id) {
@@ -631,8 +672,9 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const rows: BizClient[] = [...groups.entries()].map(([phone, ks]) => {
         const latest = [...ks].sort((p, r) => r.start.localeCompare(p.start))[0];
         const done = ks.filter((k) => k.status === 'completed').map((k) => k.start).sort();
+        // A pet's client is its owner, under the name on their profile (as business_clients).
         return {
-          phone, name: latest.personName, visits: done.length, noShows: ks.filter((k) => k.status === 'no_show').length,
+          phone, name: latest.pet ? latest.bookerName || latest.personName : latest.personName, visits: done.length, noShows: ks.filter((k) => k.status === 'no_show').length,
           upcoming: ks.filter((k) => k.status === 'confirmed' && Date.parse(k.start) > now).length,
           lastVisit: done.length ? done[done.length - 1] : null,
           note: b.notes.find((n) => n.businessId === id && n.phone === phone)?.note ?? '',
@@ -649,7 +691,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const p = normalizeSaPhone(phone);
       return b.bookings.filter((k) => k.businessId === id && p !== null && k.personPhone === p && !isGuest(k))
         .sort((x, y) => y.start.localeCompare(x.start) || x.id.localeCompare(y.id))
-        .map((k) => toBooking(b, k, true));
+        .map((k) => toBooking(b, k, true, true));
     },
 
     async setClientNote(id, phone, note) {

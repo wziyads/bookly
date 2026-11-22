@@ -5,6 +5,7 @@ import { currentLang, t } from '@/i18n';
 import { formatTime } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
+import { petBasics } from '@/features/pets/petText';
 import { radius, space, useTheme, raised } from '@/theme/tokens';
 import { Txt } from '@/theme/ui';
 
@@ -27,17 +28,19 @@ export function BizBookingCard({ booking: b, showStaff, onPress }: { booking: Bi
   const person = b.personName || b.personFirstName;
   const group = b.groupId ? t('bizCal.group', { n: localDigits(String(b.groupSize ?? 0), lang) }) : '';
   const leave = leaveText(b, lang);
+  const pet = b.pet ? petBasics(b.pet) : null;
   return (
     <Pressable
       testID={`booking-${b.id}`}
       accessibilityRole="button"
-      accessibilityLabel={[time, leave, service, person, b.atHome ? t('bizCal.homeVisit') : '', group].filter(Boolean).join('، ')}
+      accessibilityLabel={[time, leave, service, person, pet, b.atHome ? t('bizCal.homeVisit') : '', group].filter(Boolean).join('، ')}
       onPress={onPress}
       style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, borderWidth: b.conflict ? 1.5 : 0, borderColor: colors.danger, backgroundColor: colors.surface, ...raised(colors) }}>
       <Txt variant="heading">{time}</Txt>
       {leave ? <Txt variant="small" color={colors.primary}>{leave}</Txt> : null}
       <Txt>{service}</Txt>
       {person ? <Txt muted>{person}</Txt> : null}
+      {pet ? <Txt variant="small" muted>{pet}</Txt> : null}
       {showStaff ? <Txt variant="small" muted>{b.staffName}</Txt> : null}
       {b.atHome && b.homeAddress ? <Txt variant="small" muted numberOfLines={2}>{b.homeAddress}</Txt> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>

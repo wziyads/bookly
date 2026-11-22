@@ -1,10 +1,12 @@
 import { AppError, toAppError } from '@/lib/errors';
 
-import type {
-  BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BusinessStatus, MyBusiness, ServiceInput,
-  SettingsPatch, ShiftOverride, ShiftRow, StaffInvite, TimeOff,
+import {
+  cleanLicence,
+  type BizBooking, type BizClient, type BizRoom, type BizService, type BizSettings, type BizStaff, type BusinessStatus, type MyBusiness,
+  type ServiceInput, type SettingsPatch, type ShiftOverride, type ShiftRow, type StaffInvite, type TimeOff,
 } from '../bizTypes';
-import type { BookingStatus, Gender, Serves } from '../types';
+import { toSizePrices } from '../pets';
+import { PET_SEXES, PET_SIZES, PET_SPECIES, type BookingStatus, type Gender, type PetSex, type PetSize, type PetSpecies, type Serves } from '../types';
 
 const iso = (t: string) => new Date(t).toISOString();
 const num = (n: number | string) => (typeof n === 'number' ? n : Number(n));
@@ -42,14 +44,15 @@ export interface SettingsRow {
   home_visits: boolean; home_radius_km: number; home_fee: number | string; home_travel_min: number;
   group_bookings: boolean;
 }
-export const toSettings = (r: SettingsRow, sections: { id: string; gender: string }[]): BizSettings => ({
+/** `vetLicence` is read apart, for a pet clinic only (0037). */
+export const toSettings = (r: SettingsRow, sections: { id: string; gender: string }[], vetLicence: string | null = null): BizSettings => ({
   id: r.id, nameAr: r.name_ar, nameEn: r.name_en, description: r.description, district: r.district, address: r.address,
   phone: r.phone, lat: r.lat, lng: r.lng, categorySlug: r.category_slug, cityId: r.city_id, serves: r.serves as Serves,
   crNumber: r.cr_number, status: r.status as BusinessStatus, hideStaffPhotos: r.hide_staff_photos, closesForPrayer: r.closes_for_prayer,
   prayerMinutes: r.prayer_minutes, jumuahMinutes: r.jumuah_minutes, slotIntervalMin: r.slot_interval_min, minNoticeMin: r.min_notice_min,
   maxDaysAhead: r.max_days_ahead, cancelFreeHours: r.cancel_free_hours,
   homeVisits: r.home_visits, homeRadiusKm: r.home_radius_km, homeFee: num(r.home_fee), homeTravelMin: r.home_travel_min,
-  groupBookings: r.group_bookings === true,
+  groupBookings: r.group_bookings === true, vetLicence,
   sections: sections.map((s) => ({ id: s.id, gender: s.gender as Gender })),
 });
 
@@ -59,7 +62,7 @@ const SETTINGS_KEYS: Record<keyof SettingsPatch, string> = {
   jumuahMinutes: 'jumuah_minutes', slotIntervalMin: 'slot_interval_min', minNoticeMin: 'min_notice_min',
   maxDaysAhead: 'max_days_ahead', cancelFreeHours: 'cancel_free_hours',
   homeVisits: 'home_visits', homeRadiusKm: 'home_radius_km', homeFee: 'home_fee', homeTravelMin: 'home_travel_min',
-  groupBookings: 'group_bookings',
+  groupBookings: 'group_bookings', vetLicence: 'vet_licence',
 };
 /** Only the fields an owner may change; an empty phone clears it. */
 export function toSettingsRow(p: SettingsPatch): Record<string, unknown> {
@@ -67,7 +70,8 @@ export function toSettingsRow(p: SettingsPatch): Record<string, unknown> {
   for (const [k, col] of Object.entries(SETTINGS_KEYS)) {
     if (!(k in p)) continue;
     const v = p[k as keyof SettingsPatch];
-    out[col] = k === 'phone' && (v === '' || v === undefined) ? null : v;
+    out[col] = k === 'phone' && (v === '' || v === undefined) ? null
+      : k === 'vetLicence' ? cleanLicence(v as string | null) || null : v;
   }
   return out;
 }
@@ -78,17 +82,21 @@ export interface ServiceRow {
   id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; buffer_min: number; price: number | string;
   same_gender_staff: boolean; through_prayer: boolean; needs_room: boolean; active: boolean; home_visit: boolean;
   staff_services: { staff_id: string }[];
+  /** 0037, read for pet clinics only. */
+  size_prices?: unknown;
 }
 export const toBizService = (r: ServiceRow): BizService => ({
   id: r.id, sectionId: r.section_id, nameAr: r.name_ar, nameEn: r.name_en, durationMin: r.duration_min, bufferMin: r.buffer_min,
   price: num(r.price), sameGenderStaff: r.same_gender_staff, throughPrayer: r.through_prayer, needsRoom: r.needs_room,
   active: r.active, homeVisit: r.home_visit === true, staffIds: (r.staff_services ?? []).map((x) => x.staff_id),
+  sizePrices: toSizePrices(r.size_prices),
 });
-/** The writable columns of a service (section and business are set on insert only); no `homeVisit` leaves it as saved. */
+/** The writable columns of a service (section and business are set on insert only); no `homeVisit` or `sizePrices` leaves it as saved. */
 export const toServiceRow = (s: ServiceInput) => ({
   name_ar: s.nameAr.trim(), name_en: (s.nameEn ?? '').trim(), duration_min: s.durationMin, buffer_min: s.bufferMin, price: s.price,
   same_gender_staff: s.sameGenderStaff, through_prayer: s.throughPrayer, needs_room: s.needsRoom,
   ...(s.homeVisit === undefined ? null : { home_visit: s.homeVisit }),
+  ...(s.sizePrices === undefined ? null : { size_prices: s.sizePrices }),
 });
 
 export const STAFF_COLS = 'id, section_id, name, title, phone, gender, show_photo, photo_path, active, profile_id, staff_services(service_id)';
@@ -116,21 +124,29 @@ export const toTimeOff = (r: { id: string; staff_id: string | null; starts_at: s
 export interface BizBookingRow {
   id: string; service_id: string; service_name_ar: string; service_name_en: string; staff_id: string; staff_name: string;
   room_id: string | null; starts_at: string; ends_at: string; busy_until: string; status: string; source: string;
-  person_first_name: string; person_name: string | null; person_phone: string | null; person_gender: string; notes: string | null;
+  person_first_name: string; person_name: string | null; person_phone: string | null; person_gender: string | null; notes: string | null;
   price: number | string; late_cancel: boolean; conflict: boolean;
   busy_from?: string; at_home: boolean; travel_fee: number | string; home_address?: string | null; home_lat?: number | null; home_lng?: number | null;
   /** 0034: null for a single booking; absent from client_history and on a database without group bookings. */
   group_id?: string | null; group_size?: number | null;
+  /** 0037: the booked pet; its basics only for the owner and the booking's staff (client_history: the kind only). */
+  pet_id?: string | null; pet_species?: string | null; pet_breed?: string | null; pet_size?: string | null; pet_sex?: string | null;
+  pet_birth_date?: string | null;
 }
+const listed = <T extends string>(list: readonly T[], v: string | null | undefined): T | null => (list.includes(v as T) ? (v as T) : null);
 export const toBizBooking = (r: BizBookingRow): BizBooking => ({
   id: r.id, serviceId: r.service_id, serviceNameAr: r.service_name_ar, serviceNameEn: r.service_name_en, staffId: r.staff_id,
   staffName: r.staff_name, roomId: r.room_id, start: iso(r.starts_at), end: iso(r.ends_at), busyUntil: iso(r.busy_until),
   status: r.status as BookingStatus, source: r.source === 'walk_in' ? 'walk_in' : 'app', personFirstName: r.person_first_name,
-  personName: r.person_name, personPhone: r.person_phone, personGender: r.person_gender as Gender, notes: r.notes,
+  personName: r.person_name, personPhone: r.person_phone, personGender: (r.person_gender ?? null) as Gender | null, notes: r.notes,
   price: num(r.price), lateCancel: r.late_cancel, conflict: r.conflict,
   atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
   homeLat: r.home_lat ?? null, homeLng: r.home_lng ?? null, groupId: r.group_id ?? null, groupSize: r.group_size ?? null,
-  busyFrom: iso(r.busy_from ?? r.starts_at),
+  busyFrom: iso(r.busy_from ?? r.starts_at), petId: r.pet_id ?? null,
+  pet: r.pet_species ? {
+    species: listed<PetSpecies>(PET_SPECIES, r.pet_species) ?? 'other', breed: r.pet_breed ?? null, size: listed<PetSize>(PET_SIZES, r.pet_size),
+    sex: listed<PetSex>(PET_SEXES, r.pet_sex), birthDate: r.pet_birth_date ?? null,
+  } : null,
 });
 
 export interface ClientRow { phone: string; name: string; visits: number; no_shows: number; upcoming: number; last_visit: string | null; note: string }

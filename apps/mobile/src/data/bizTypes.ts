@@ -1,13 +1,21 @@
-import type { BookingStatus, Gender, Serves } from './types';
+import { toLatinDigits } from '@/lib/digits';
+
+import type { BookingStatus, Gender, PetSex, PetSize, PetSpecies, Serves, SizePrices } from './types';
+
+/** A veterinary licence as the database keeps it (0037): Arabic digits made Latin, spaces removed. */
+export const cleanLicence = (s: string | null | undefined): string => toLatinDigits(s ?? '').replace(/\s/g, '');
+/** What a cleaned licence must look like (pet clinics only): letters, digits, - and /, 3 to 30. */
+export const VET_LICENCE = /^[A-Za-z0-9/-]{3,30}$/;
 
 export type BusinessStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 export type BizRole = 'owner' | 'staff';
 
 export interface MyBusiness { id: string; nameAr: string; nameEn: string; status: BusinessStatus; role: BizRole; staffId: string | null; statusNote: string }
 
+/** `vetLicence`: a pet clinic's veterinary licence (required there, refused anywhere else). */
 export interface NewBusiness {
   nameAr: string; nameEn: string; categorySlug: string; cityId: string; serves: Serves;
-  crNumber: string; district: string; address: string; phone: string;
+  crNumber: string; district: string; address: string; phone: string; vetLicence?: string;
 }
 
 export interface BizSettings {
@@ -19,9 +27,11 @@ export interface BizSettings {
   homeVisits: boolean; homeRadiusKm: number; homeFee: number; homeTravelMin: number;
   /** Group bookings (event services only). */
   groupBookings: boolean;
+  /** A pet clinic's veterinary licence (null elsewhere); the owner may change it until the business is approved. */
+  vetLicence: string | null;
   sections: { id: string; gender: Gender }[];
 }
-/** What an owner may change from the app; the rest needs an admin once approved. */
+/** What an owner may change from the app; the rest needs an admin once approved (the licence too). */
 export type SettingsPatch = Partial<Omit<BizSettings, 'id' | 'nameAr' | 'categorySlug' | 'cityId' | 'serves' | 'crNumber' | 'status' | 'sections'>>;
 
 export interface BizService {
@@ -29,9 +39,11 @@ export interface BizService {
   sameGenderStaff: boolean; throughPrayer: boolean; needsRoom: boolean; active: boolean; staffIds: string[];
   /** Offered as a home visit (when the business has home visits on). */
   homeVisit: boolean;
+  /** A pet clinic's price per pet size (null for one price); `price` is then the lowest of them. */
+  sizePrices: SizePrices | null;
 }
-/** Leaving out `homeVisit` keeps what is saved (off for a new service). */
-export type ServiceInput = Omit<BizService, 'id' | 'active' | 'homeVisit'> & { id?: string; homeVisit?: boolean };
+/** Leaving out `homeVisit` or `sizePrices` keeps what is saved (off and none for a new service); null clears size prices. */
+export type ServiceInput = Omit<BizService, 'id' | 'active' | 'homeVisit' | 'sizePrices'> & { id?: string; homeVisit?: boolean; sizePrices?: SizePrices | null };
 
 export interface BizStaff {
   id: string; sectionId: string; name: string; title: string; phone: string | null; gender: Gender;
@@ -50,10 +62,17 @@ export interface ShiftOverride { id: string; staffId: string; day: string; start
 /** staffId null means the whole business is closed. */
 export interface TimeOff { id: string; staffId: string | null; startsAt: string; endsAt: string; reason: string }
 
+/**
+ * The booked pet's basics (0037), for the owner and the booking's own staff member; a client's history has the kind only
+ * (the rest null).
+ */
+export interface BizPet { species: PetSpecies; breed: string | null; size: PetSize | null; sex: PetSex | null; birthDate: string | null }
+
 export interface BizBooking {
   id: string; serviceId: string; serviceNameAr: string; serviceNameEn: string; staffId: string; staffName: string;
   roomId: string | null; start: string; end: string; busyUntil: string; status: BookingStatus; source: 'app' | 'walk_in';
-  personFirstName: string; personName: string | null; personPhone: string | null; personGender: Gender;
+  /** `personGender` may be missing on a pet's booking (the booker's gender plays no part at a pet clinic). */
+  personFirstName: string; personName: string | null; personPhone: string | null; personGender: Gender | null;
   notes: string | null; price: number; lateCancel: boolean; conflict: boolean;
   /** A home visit: the travel fee, and the address and location (null unless the caller is the owner or the booking's staff). */
   atHome: boolean; travelFee: number; homeAddress: string | null; homeLat: number | null; homeLng: number | null;
@@ -61,6 +80,8 @@ export interface BizBooking {
   busyFrom: string;
   /** A person of a group booking: the group and how many people it has (null for a single booking). */
   groupId: string | null; groupSize: number | null;
+  /** A pet clinic's booking: the pet (its name is the person's name) and, when the caller may see them, its basics. */
+  petId?: string | null; pet?: BizPet | null;
 }
 export interface BookingsOptions { staffId?: string; includeCancelled?: boolean }
 export interface WalkInInput { serviceId: string; staffId: string; start?: string; name?: string; phone?: string }

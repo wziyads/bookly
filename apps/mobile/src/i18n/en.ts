@@ -359,6 +359,9 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
       categoryRequired: 'Choose a category.',
       cityRequired: 'Choose a city.',
       servesRequired: 'Choose who you serve.',
+      licence: 'Veterinary licence number',
+      licenceHint: 'As on the licence: letters, digits, - and /, 3 to 30.',
+      petServesAll: 'A pet clinic serves everyone, so it has no men and women sections.',
     },
   },
   bizCal: {
@@ -423,6 +426,13 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     noServices: 'Add a service and a team member in Manage first.',
     group: 'Group · {{n}}',
     cancelGroupBody: 'This booking is part of a group of {{people}}; everyone in it still to come is cancelled too. The customer will see that you cancelled the group.',
+    pet: 'Pet',
+    petKind: 'Kind',
+    petBreed: 'Breed',
+    petSize: 'Size',
+    petAge: 'Age',
+    petSex: 'Sex',
+    petOwnerPhone: "Owner's mobile",
   },
   bizEd: {
     services: 'Services',
@@ -482,6 +492,12 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     inUse: 'This has bookings, so it cannot be deleted. Deactivate it instead.',
     affected: { one: '1 upcoming booking needs attention.', two: '{{n}} upcoming bookings need attention.', few: '{{n}} upcoming bookings need attention.', many: '{{n}} upcoming bookings need attention.', other: '{{n}} upcoming bookings need attention.' },
     showAffected: 'Show them',
+    sizePrices: 'Price by pet size',
+    sizePricesHint: 'Three prices, for small, medium and large; customers see «from» the lowest.',
+    priceSmall: 'Small size price (SAR)',
+    priceMedium: 'Medium size price (SAR)',
+    priceLarge: 'Large size price (SAR)',
+    sizePricesInvalid: 'Write all three prices, each between 0 and 10,000 SAR.',
   },
   bizHours: {
     title: 'Working hours',
@@ -583,6 +599,8 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     homeTravelRange: 'From 0 to 120 minutes.',
     homeNeedsLocation: 'Add the business location (latitude and longitude) so customers can book a home visit.',
     homeLocationRequired: 'Needed for home visits',
+    licence: 'Veterinary licence',
+    licenceHint: 'You can correct it until the business is approved; after that only the app team changes it.',
   },
   bizClients: {
     search: 'Search by name or mobile',
@@ -601,6 +619,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     noteSaved: 'Note saved.',
     history: 'Visits and bookings',
     monthIncome: 'This month so far: {{count}} completed · {{total}}',
+    pets: 'Pets',
   },
   bizInvite: {
     title: 'Invitations',
@@ -702,6 +721,8 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
       saveNamed: 'Save {{name}}',
       saved: 'Saved.',
     },
+    vetLicence: 'Veterinary licence',
+    licenceLine: 'Veterinary licence: {{licence}}',
   },
   notify: {
     openSettings: 'Open settings',

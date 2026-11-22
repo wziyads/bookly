@@ -37,7 +37,8 @@ test('settings rows and patches', () => {
     id: 'b', nameAr: 'ص', nameEn: '', description: 'd', district: 'x', address: 'a', phone: null, lat: 26.3, lng: 43.9,
     categorySlug: 'barber', cityId: 'c', serves: 'both', crNumber: '1010123456', status: 'approved', hideStaffPhotos: false,
     closesForPrayer: true, prayerMinutes: 30, jumuahMinutes: 60, slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60,
-    cancelFreeHours: 2, homeVisits: true, homeRadiusKm: 15, homeFee: 20, homeTravelMin: 25, groupBookings: false, sections: [{ id: 's1', gender: 'male' }],
+    cancelFreeHours: 2, homeVisits: true, homeRadiusKm: 15, homeFee: 20, homeTravelMin: 25, groupBookings: false, vetLicence: null,
+    sections: [{ id: 's1', gender: 'male' }],
   });
   expect(toSettings({ ...row, group_bookings: true }, []).groupBookings).toBe(true);
   expect(toSettingsRow({ groupBookings: true })).toEqual({ group_bookings: true });
@@ -55,9 +56,10 @@ test('service rows: numeric price as text, staff from the join', () => {
     staff_services: [{ staff_id: 'a' }, { staff_id: 'b' }],
   });
   expect(s).toEqual({ id: 'v', sectionId: 's', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, bufferMin: 5, price: 45.5,
-    sameGenderStaff: false, throughPrayer: true, needsRoom: false, active: true, homeVisit: true, staffIds: ['a', 'b'] });
+    sameGenderStaff: false, throughPrayer: true, needsRoom: false, active: true, homeVisit: true, staffIds: ['a', 'b'], sizePrices: null });
+  // Size prices are written as given (null clears them; the live backend sends null for pet clinics only).
   expect(toServiceRow({ ...s, nameAr: ' قص ' })).toEqual({ name_ar: 'قص', name_en: 'Cut', duration_min: 30, buffer_min: 5,
-    price: 45.5, same_gender_staff: false, through_prayer: true, needs_room: false, home_visit: true });
+    price: 45.5, same_gender_staff: false, through_prayer: true, needs_room: false, home_visit: true, size_prices: null });
   // Without the switch (an older caller), the column is left as it is.
   const { homeVisit: _h, ...older } = s;
   expect(toServiceRow(older)).not.toHaveProperty('home_visit');
@@ -96,7 +98,7 @@ describe('calendar rows', () => {
       status: 'confirmed', source: 'walk_in', personFirstName: 'Omar', personName: null, personPhone: null, personGender: 'male',
       notes: null, price: 40, lateCancel: false, conflict: true,
       atHome: false, travelFee: 0, homeAddress: null, homeLat: null, homeLng: null, groupId: null, groupSize: null,
-      busyFrom: '2026-11-22T07:00:00.000Z',
+      busyFrom: '2026-11-22T07:00:00.000Z', petId: null, pet: null,
     });
   });
   test('a home visit is busy from when the staff member leaves; a row without busy_from is busy from its start', () => {

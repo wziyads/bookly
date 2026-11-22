@@ -40,10 +40,11 @@ export const PENDING_SAMPLE = {
   cityId: ids.buraydah, district: 'حي الريان', serves: 'men' as const, crNumber: '1131000150', phone: null,
   ownerName: 'عبدالله القحطاني', ownerPhone: '+966500000150', services: 3, staff: 2, photos: 0,
 };
-const SEED_OWNERS: Record<string, { name: string; phone: string; cr: string }> = {
+const SEED_OWNERS: Record<string, { name: string; phone: string; cr: string; licence?: string }> = {
   [ids.barber]: { name: 'ماجد الحربي', phone: '+966500000111', cr: '1131000111' },
   [ids.spa]: { name: 'نورة السالم', phone: '+966500000112', cr: '1131000112' },
   [ids.events]: { name: 'هيا الدوسري', phone: '+966500000113', cr: '1131000113' },
+  [ids.petClinic]: { name: 'فيصل الرشيد', phone: '+966500000114', cr: '1131000114', licence: 'VET-2025/041' },
 };
 
 export function initialAdmin(now: Date): AdminState {
@@ -82,19 +83,19 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
   const rows = (st: Host, a: AdminState, session: Session): AdminBusiness[] => {
     const future = (start: string) => Date.parse(start) >= nowMs();
     const seed = BUSINESSES.map((b): AdminBusiness => {
-      const owner = SEED_OWNERS[b.id] ?? { name: '', phone: null, cr: '1131000100' };
+      const owner = SEED_OWNERS[b.id] ?? { name: '', phone: null, cr: '1131000100', licence: undefined };
       return {
         id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district, serves: b.serves,
         status: a.status[b.id]?.status ?? 'approved', statusNote: a.status[b.id]?.note ?? '', crNumber: owner.cr, phone: b.phone,
         ownerName: owner.name, ownerPhone: owner.phone, services: b.services.length, staff: b.staff.length, photos: b.photos.length,
         upcoming: st.bookings.filter((k) => k.businessId === b.id && k.status === 'confirmed' && future(k.start)).length,
-        createdAt: '2026-11-01T09:00:00.000Z',
+        createdAt: '2026-11-01T09:00:00.000Z', vetLicence: owner.licence ?? null,
       };
     });
     const { id, ...sample } = PENDING_SAMPLE;
     const pending: AdminBusiness = {
       id, ...sample, status: a.status[id]?.status ?? 'pending', statusNote: a.status[id]?.note ?? '', upcoming: 0,
-      createdAt: new Date(nowMs() - DAY_MS).toISOString(),
+      createdAt: new Date(nowMs() - DAY_MS).toISOString(), vetLicence: null,
     };
     const biz = st.biz;
     const registered = (biz?.businesses ?? []).map((x): AdminBusiness => ({
@@ -105,7 +106,7 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
       staff: biz!.staff.filter((s) => s.businessId === x.id && s.active).length,
       photos: (biz!.photos ?? []).filter((p) => p.businessId === x.id).length,
       upcoming: biz!.bookings.filter((k) => k.businessId === x.id && k.status === 'confirmed' && future(k.start)).length,
-      createdAt: new Date(nowMs()).toISOString(),
+      createdAt: new Date(nowMs()).toISOString(), vetLicence: x.vetLicence ?? null,
     }));
     return [...seed, pending, ...registered];
   };

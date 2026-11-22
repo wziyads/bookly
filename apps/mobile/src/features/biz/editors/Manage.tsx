@@ -68,7 +68,7 @@ export function Manage() {
         {(services.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
         {(services.data ?? []).map((s) => (
           <Row key={s.id} title={localName(s.nameAr, s.nameEn, lang)} inactive={!s.active}
-            detail={[formatSar(s.price, lang), sectionOf(s.sectionId)].filter(Boolean).join(' · ')}
+            detail={[s.sizePrices ? t('card.from', { price: formatSar(s.price, lang) }) : formatSar(s.price, lang), sectionOf(s.sectionId)].filter(Boolean).join(' · ')}
             onPress={() => go('/biz/service/[id]', s.id)} />
         ))}
       </Section>
