@@ -4,9 +4,9 @@ import { View } from 'react-native';
 
 import { Counter } from '@/features/booking/parts';
 import { currentLang, t } from '@/i18n';
+import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
-import { localDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
 import { useOpenLink } from '@/lib/useOpenLink';
 import { useAuth } from '@/state/AuthProvider';
@@ -51,7 +51,6 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const save = useBizAction(business.id, (text: string) => backend.biz.setClientNote(business.id, phone, text));
   const back = () => (router.canGoBack() ? router.back() : router.replace('/clients'));
-  const count = (n: number) => localDigits(String(n), lang);
 
   const saveNote = async () => {
     setMessage(null);
@@ -69,8 +68,8 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
       <Banner title={name} />
       <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{phone}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-        <Txt>{visits === 1 ? t('bizClients.visitsOne') : t('bizClients.visits', { count: count(visits) })}</Txt>
-        {noShows ? <Txt color={noShows >= 2 ? colors.danger : colors.muted}>{noShows === 1 ? t('bizClients.noShowsOne') : t('bizClients.noShows', { count: count(noShows) })}</Txt> : null}
+        <Txt>{countText('bizClients.visitsN', visits)}</Txt>
+        {noShows ? <Txt color={noShows >= 2 ? colors.danger : colors.muted}>{countText('bizClients.noShowsN', noShows)}</Txt> : null}
       </View>
       <Button label={t('bizClients.call')} variant="secondary" onPress={() => open(`tel:${phone}`)} />
       <Field label={t('bizClients.note')} value={note} onChangeText={(v) => { setMessage(null); setNote(v); }} multiline maxLength={NOTE_MAX} />

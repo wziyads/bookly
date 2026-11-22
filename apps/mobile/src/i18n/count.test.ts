@@ -1,0 +1,22 @@
+import { setLanguage } from '@/i18n';
+
+import { countText } from './count';
+
+afterAll(async () => { await setLanguage('ar'); });
+
+test('Arabic counted nouns: one, two, three to ten, eleven and up, and a hundred', async () => {
+  await setLanguage('ar');
+  expect([1, 2, 3, 10, 11, 99, 100, 103].map((n) => countText('admin.servicesN', n))).toEqual([
+    'خدمة واحدة', 'خدمتان', '٣ خدمات', '١٠ خدمات', '١١ خدمة', '٩٩ خدمة', '١٠٠ خدمة', '١٠٣ خدمات',
+  ]);
+  expect([1, 2, 5, 12].map((n) => countText('bizCal.bookings', n))).toEqual(['حجز واحد', 'حجزان', '٥ حجوزات', '١٢ حجزًا']);
+  expect(countText('bizClients.noShowsN', 2)).toBe('لم يحضر مرتين');
+  expect(countText('bizClients.visitsN', 0)).toBe('٠ زيارات');
+  expect(countText('bizEd.affected', 11)).toBe('١١ حجزًا قادمًا يحتاج متابعة.');
+});
+
+test('English: one or many', async () => {
+  await setLanguage('en');
+  expect([1, 2, 11].map((n) => countText('admin.servicesN', n))).toEqual(['1 service', '2 services', '11 services']);
+  await setLanguage('ar');
+});

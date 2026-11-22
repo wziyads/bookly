@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import type { AdminStatus } from '@/data/adminTypes';
 import { ADMIN_LIMITS } from '@/data/adminTypes';
 import { currentLang, t } from '@/i18n';
+import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
@@ -95,7 +96,7 @@ export function AdminBusinessDetail() {
           {[category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang), b.district || null]
             .filter(Boolean).join(` ${t('card.separator')} `)}
         </Txt>
-        <Txt>{t('admin.counts', { services: n(b.services), staff: n(b.staff), photos: n(b.photos) })}</Txt>
+        <Txt>{[countText('admin.servicesN', b.services), countText('admin.staffN', b.staff), countText('admin.photosN', b.photos)].join(' · ')}</Txt>
         <Txt>{t('admin.upcoming', { count: n(b.upcoming) })}</Txt>
         <Txt variant="small" muted>{t('admin.registered', { date: dualDate(riyadhDay(new Date(b.createdAt)), lang, hijriFirst) })}</Txt>
         {b.statusNote ? <Fact label={t('admin.noteLabel')} value={b.statusNote} /> : null}
@@ -123,7 +124,7 @@ export function AdminBusinessDetail() {
         onConfirm={() => void confirm()}
         onCancel={() => { setDialog(null); setError(null); }}>
         <Txt muted>{t('admin.reasonHint')}</Txt>
-        {dialog === 'suspended' && b.upcoming > 0 ? <Txt>{t('admin.suspendBookings', { count: n(b.upcoming) })}</Txt> : null}
+        {dialog === 'suspended' && b.upcoming > 0 ? <Txt>{t('admin.suspendBookings', { bookings: countText('admin.upcomingN', b.upcoming) })}</Txt> : null}
         <Field label={t('admin.reason')} value={note} onChangeText={setNote} maxLength={ADMIN_LIMITS.noteMax} multiline
           submitBehavior="blurAndSubmit" returnKeyType="done" />
         {error ? <Txt color={colors.danger}>{error}</Txt> : null}

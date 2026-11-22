@@ -30,7 +30,7 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot }: {
     t(`serves.${business.serves}`),
     business.hasFemaleStaff ? t('card.femaleStaff') : null,
     price ? `${price}${sep}${t('card.vat')}` : null,
-    nextSlot || null,
+    nextSlot ? t('card.nextSlot', { when: nextSlot }) : null,
   ].filter(Boolean).join(sep);
   return (
     <Pressable

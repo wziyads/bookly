@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { errorText } from '@/i18n/errorText';
-import { t } from '@/i18n';
+import { currentLang, t } from '@/i18n';
 import { AppError } from '@/lib/errors';
-import { toLatinDigits } from '@/lib/digits';
+import { localDigits, toLatinDigits } from '@/lib/digits';
 import { normalizeSaPhone } from '@/lib/phone';
 import { useBackend } from '@/state/BackendProvider';
 import { Banner } from '@/theme/Banner';
@@ -60,7 +60,7 @@ export function SignIn() {
           />
         </View>
       </View>
-      {backend.mode === 'demo' ? <Txt muted>{t('auth.demoMode', { code: DEMO_CODE })}</Txt> : null}
+      {backend.mode === 'demo' ? <Txt muted>{t('auth.demoMode', { code: localDigits(DEMO_CODE, currentLang()) })}</Txt> : null}
       <Button label={t('auth.sendCode')} onPress={() => void send()} loading={busy} />
     </Screen>
   );

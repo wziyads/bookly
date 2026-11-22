@@ -39,5 +39,5 @@ test('a good number moves on to the code screen and keeps the return path', asyn
 
 test('demo mode is announced with the demo code', async () => {
   await renderWithProviders(<SignIn />);
-  expect(screen.getByText(ar.auth.demoMode.replace('{{code}}', '123456'))).toBeTruthy();
+  expect(screen.getByText(ar.auth.demoMode.replace('{{code}}', '١٢٣٤٥٦'))).toBeTruthy();
 });

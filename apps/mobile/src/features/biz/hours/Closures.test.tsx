@@ -36,7 +36,7 @@ test('time off over a booking says how many need attention', async () => {
   await open();
   await fireEvent.press(screen.getByRole('button', { name: ar.bizClose.staffOff }));
   await press(ar.bizClose.add); // first team member, today 09:00–17:00: covers their 09:30 booking
-  expect(await screen.findByText(ar.bizEd.affectedOne)).toBeTruthy();
+  expect(await screen.findByText(ar.bizEd.affected.one)).toBeTruthy();
 });
 
 test('special hours on a day make one override per chosen team member', async () => {

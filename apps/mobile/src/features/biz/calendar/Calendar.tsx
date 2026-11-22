@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import type { BizBooking } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
+import { countText } from '@/i18n/count';
 import { addDays, dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
@@ -115,7 +116,7 @@ export function Calendar() {
               onPress={() => { setDay(d); setView('day'); }}
               style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, ...raised(colors) }}>
               <Txt>{dualDate(d, lang, hijriFirst)}</Txt>
-              <Txt muted>{these.length === 1 ? t('bizCal.bookingsOne') : t('bizCal.bookingsCount', { count: count(these.length) })}</Txt>
+              <Txt muted>{countText('bizCal.bookings', these.length)}</Txt>
               {isOwner ? <Txt variant="small" muted>{t('bizCal.completedToday', { count: count(sum.completed), total: money(sum.total) })}</Txt> : null}
             </Pressable>
           );
