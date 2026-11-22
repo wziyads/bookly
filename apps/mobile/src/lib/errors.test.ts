@@ -48,3 +48,8 @@ test('fetch failure wordings are network', () => {
   expect(toAppError({ message: 'TypeError: Failed to fetch' }).code).toBe('network');
   expect(toAppError({ message: 'TypeError: fetch failed' }).code).toBe('network');
 });
+test('the pet clinic codes are known (Plan 13)', () => {
+  for (const c of ['invalid_licence', 'pet_required', 'not_your_pet', 'too_many_pets']) {
+    expect(toAppError(new Error(`APP:${c}`)).code).toBe(c);
+  }
+});

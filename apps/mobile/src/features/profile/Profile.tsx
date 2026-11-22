@@ -15,6 +15,7 @@ import { space, useTheme } from '@/theme/tokens';
 import { Button, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { MyPackages } from '@/features/packages/MyPackages';
+import { MyPets } from '@/features/pets/MyPets';
 
 import { DeleteAccount } from './DeleteAccount';
 import { NameAndGender } from './NameAndGender';
@@ -107,6 +108,7 @@ export function Profile() {
           onChange={(v) => void changeDateOrder(v === 'hijri')}
         />
       </View>
+      <MyPets />
       <MyPackages />
       <NotificationsCard />
       <AdminEntry />

@@ -341,3 +341,17 @@ test('a business that takes groups offers booking for a group; one that does not
   await screen.findByText(ar.business.services);
   expect(screen.queryByRole('button', { name: ar.business.bookGroup })).toBeNull();
 });
+
+test('a pet clinic lists every service and its team without a section choice; size prices show «من» and each size', async () => {
+  setMockParams({ id: ids.petClinic });
+  await renderWithProviders(<BusinessPage />);
+  expect(await screen.findByText('كشف عام')).toBeTruthy();
+  expect(screen.getByText('تجميل واستحمام')).toBeTruthy();
+  expect(screen.queryByText(ar.business.pickSection)).toBeNull();
+  expect(screen.queryByRole('radio', { name: ar.gender.men })).toBeNull();
+  expect(screen.queryByText(ar.serves.both)).toBeNull();
+  expect(screen.getByText('من ٨٠ ر.س')).toBeTruthy();
+  expect(screen.getByText('صغير ٨٠ ر.س · متوسط ١٢٠ ر.س · كبير ١٨٠ ر.س')).toBeTruthy();
+  expect(screen.getByText('١٢٠ ر.س')).toBeTruthy();
+  expect(screen.getByText('د. فهد السبيعي')).toBeTruthy();
+});

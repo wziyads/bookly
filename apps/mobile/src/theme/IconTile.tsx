@@ -19,7 +19,7 @@ export function IconTile({ label, icon, tint, onPress }: { label: string; icon: 
       <View style={{ width: 46, height: 46, borderRadius: radius.md, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={icon} size={22} color={colors.primary} />
       </View>
-      <Txt variant="small" style={{ fontFamily: 'IBMPlexSansArabic_600SemiBold', textAlign: 'center' }} numberOfLines={1}>{label}</Txt>
+      <Txt variant="small" style={{ fontFamily: 'IBMPlexSansArabic_600SemiBold', textAlign: 'center' }} numberOfLines={2}>{label}</Txt>
     </Pressable>
   );
 }

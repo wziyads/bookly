@@ -8,17 +8,19 @@ import { firstName } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
-import type {
-  BookingInput, BusinessDetail, BusinessSummary, MyBooking, Profile, SearchFilters, Session,
+import { cleanPet, PET_LIMITS, petProblem, priceFor } from '../pets';
+import {
+  isPetClinic, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type Profile, type SearchFilters,
+  type Session,
 } from '../types';
 import {
-  endOf, eligibleStaff, findService, groupServices, groupSlotsFor, groupStarts, homeTravel, leastBusy, overlaps, personKey, planGroup,
+  endOf, eligibleStaff, findService, groupServices, groupSlotsFor, groupStarts, homeTravel, leastBusy, offeredTo, overlaps, personKey, planGroup,
   slotsFor, startProblem, type StoredBooking,
 } from './rules';
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
 import { ensureReviews, summaries, toReview, visibleFor, type StoredReview } from './reviews';
-import { BUSINESSES } from './seed';
+import { BUSINESSES, DEMO_PETS } from './seed';
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const isDay = (d: unknown): d is string =>
@@ -35,10 +37,14 @@ const NAME_MAX = 80;
 const NOTES_MAX = 500;
 
 interface Storage { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> }
+/** A pet as demo keeps it: its owner, and the photo's local uri as its path. */
+type StoredPet = Omit<Pet, 'photoUrl'> & { ownerId: string };
 interface State {
   session: Session | null; profile: Profile | null; bookings: StoredBooking[]; biz?: BizState; admin?: AdminState;
   pushTokens?: { token: string; platform: 'ios' | 'android'; userId: string }[];
   reviews?: StoredReview[];
+  /** Missing until first read: the demo customer starts with two pets. */
+  pets?: StoredPet[]; petSeq?: number;
 }
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
@@ -57,7 +63,10 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
   const load = (): Promise<State> => (loaded ??= storage.getItem(KEY).then((raw) => {
     try {
       const p = raw ? (JSON.parse(raw) as Partial<State>) : {};
-      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens, reviews: p.reviews };
+      return {
+        session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens,
+        reviews: p.reviews, pets: p.pets, petSeq: p.petSeq,
+      };
     } catch {
       return { session: null, profile: null, bookings: [] };
     }
@@ -96,6 +105,18 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     .filter((b) => b.businessId === businessId && b.status === 'confirmed' && Date.parse(b.start) >= now().getTime())
     .map((b) => b.groupId ?? b.id)).size;
 
+  const petsOf = (st: State): StoredPet[] => (st.pets ??= DEMO_PETS.map((p) => ({ ...p, ownerId: USER_ID })));
+  const toPet = (p: StoredPet): Pet => ({
+    id: p.id, name: p.name, species: p.species, breed: p.breed, birthDate: p.birthDate, sex: p.sex, weightKg: p.weightKg, size: p.size,
+    photoPath: p.photoPath, photoUrl: p.photoPath,
+  });
+  /** One of the signed-in person's pets, else not_found (another person's pet is not theirs to see). */
+  const ownPet = (st: State, uid: string, id: string): StoredPet => {
+    const pet = petsOf(st).find((p) => p.id === id && p.ownerId === uid);
+    if (!pet) throw new AppError('not_found');
+    return pet;
+  };
+
   // As the database (0036): a home visit's cancel window counts from when the staff member leaves.
   const cancelFrom = (b: StoredBooking) => Date.parse(b.atHome ? b.busyFrom ?? b.start : b.start);
   const toMine = (b: StoredBooking, all: StoredBooking[]): MyBooking => {
@@ -110,7 +131,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       lateCancel: now().getTime() >= cancelFrom(b) - business.cancelFreeHours * 3_600_000, notes: b.notes,
       atHome: b.atHome ?? false, travelFee: b.travelFee ?? 0, homeAddress: b.home?.address ?? null,
       groupId: b.groupId ?? null, groupSize: b.groupId ? all.filter((x) => x.groupId === b.groupId).length : null,
-      groupArrangement: b.groupArrangement ?? null, busyFrom: b.busyFrom ?? b.start,
+      groupArrangement: b.groupArrangement ?? null, busyFrom: b.busyFrom ?? b.start, petId: b.petId ?? null,
     };
   };
 
@@ -162,7 +183,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
         const { bookings } = await load();
         const day = f.day;
         const gender = f.gender;
-        open = new Set(BUSINESSES.filter((b) => b.services.some((sv) => sv.gender === gender
+        open = new Set(BUSINESSES.filter((b) => b.services.some((sv) => offeredTo(b, sv, gender)
           && slotsFor({ serviceId: sv.id, day, gender }, bookings, now()).length > 0)).map((b) => b.id));
       }
       const hidden = hiddenSeedIds(await load());
@@ -187,11 +208,21 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const found = findService(input.serviceId);
       if (!found) throw new AppError('unavailable');
       const { business, service } = found;
-      const forSelf = !input.guest;
-      const personGender = input.guest ? input.guest.gender : profile.gender;
-      const personName = (input.guest ? input.guest.name : profile.fullName).trim();
+      // A pet clinic's service is for one of the booker's pets (0037); anywhere else a pet is refused.
+      const petClinic = isPetClinic(business);
+      let pet: StoredPet | undefined;
+      if (petClinic) {
+        if (!input.petId) throw new AppError('pet_required');
+        pet = petsOf(st).find((p) => p.id === input.petId && p.ownerId === userId);
+        if (!pet) throw new AppError('not_your_pet');
+      } else if (input.petId) {
+        throw new AppError('invalid');
+      }
+      const forSelf = !input.guest && !pet;
+      const personGender = pet ? profile.gender : input.guest ? input.guest.gender : profile.gender;
+      const personName = (pet ? pet.name : input.guest ? input.guest.name : profile.fullName).trim();
       if (!personName) throw new AppError('name_required');
-      if (input.guest?.phone && !normalizeSaPhone(input.guest.phone)) throw new AppError('invalid_phone');
+      if (!pet && input.guest?.phone && !normalizeSaPhone(input.guest.phone)) throw new AppError('invalid_phone');
 
       // A home visit, checked in the database's order: offered, the business's location, the address, the customer's location.
       let travel = 0;
@@ -217,16 +248,19 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
 
       const mine = st.bookings.filter((b) => b.userId === userId);
       if (upcomingCount(mine, business.id) >= BOOKING_LIMIT) throw new AppError('booking_limit');
-      const key = personKey({ userId, forSelf, personName });
+      const key = personKey({ userId, forSelf, personName, petId: pet?.id });
       if (mine.some((b) => personKey(b) === key && overlaps(b, startMs, endMs))) throw new AppError('person_busy');
 
-      if (!personGender) throw new AppError('gender_required');
-      if (personGender !== service.gender) throw new AppError('gender_section');
+      // At a pet clinic the booker's gender plays no part.
+      if (!petClinic) {
+        if (!personGender) throw new AppError('gender_required');
+        if (personGender !== service.gender) throw new AppError('gender_section');
+      }
       const doers = eligibleStaff(business, service, personGender);
       if (input.staffId) {
         const chosen = business.staff.find((m) => m.id === input.staffId);
         if (!chosen || chosen.sectionId !== service.sectionId || !chosen.serviceIds.includes(service.id)) throw new AppError('staff_cannot');
-        if (service.sameGenderStaff && chosen.gender !== personGender) throw new AppError('gender_staff');
+        if (!petClinic && service.sameGenderStaff && chosen.gender !== personGender) throw new AppError('gender_staff');
       }
       const staff = leastBusy(input.staffId ? doers.filter((m) => m.id === input.staffId) : doers, startMs, endMs, st.bookings, travel);
       if (!staff) throw new AppError('staff_busy');
@@ -235,7 +269,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       st.bookings.push({
         id, userId, businessId: business.id, serviceId: service.id, staffId: staff.id,
         start: new Date(startMs).toISOString(), end: endOf(startMs, service), status: 'confirmed',
-        forSelf, personName, personGender, price: service.price, notes: input.notes ?? '',
+        forSelf, personName, personGender, price: priceFor(service, pet?.size), notes: input.notes ?? '', ...(pet ? { petId: pet.id } : null),
         busyFrom: new Date(startMs - travel * MIN).toISOString(), busyUntil: new Date(endMs + travel * MIN).toISOString(),
         atHome: home !== undefined, travelFee: home ? business.homeFee : 0, ...(home ? { home } : null),
       });
@@ -311,7 +345,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
         if (!b) continue;
         for (let d = 0; d < 7 && !out[id]; d++) {
           const day = addDays(today, d);
-          const starts = b.services.filter((s) => s.gender === gender)
+          const starts = b.services.filter((s) => offeredTo(b, s, gender))
             .flatMap((s) => slotsFor({ serviceId: s.id, day, gender }, bookings, now()).slice(0, 1).map((x) => x.start));
           if (starts.length) out[id] = starts.sort()[0];
         }
@@ -389,8 +423,43 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       st.biz = undefined;
       st.pushTokens = (st.pushTokens ?? []).filter((x) => x.userId !== session.userId);
       st.reviews = (st.reviews ?? []).filter((r) => r.authorId !== session.userId);
+      st.pets = petsOf(st).filter((p) => p.ownerId !== session.userId);
       sessionToken = null;
       await setSession(st, null);
+    },
+    async listPets() {
+      const { st, session } = await need();
+      return copy(petsOf(st).filter((p) => p.ownerId === session.userId).map(toPet));
+    },
+    async savePet(input) {
+      const { st, session: { userId } } = await need();
+      const problem = petProblem(input, riyadhDay(now()));
+      if (problem) throw new AppError(problem);
+      const values = cleanPet(input);
+      let pet: StoredPet;
+      if (input.id) {
+        pet = Object.assign(ownPet(st, userId, input.id), values);
+      } else {
+        if (petsOf(st).filter((p) => p.ownerId === userId).length >= PET_LIMITS.maxPets) throw new AppError('too_many_pets');
+        st.petSeq = (st.petSeq ?? DEMO_PETS.length) + 1;
+        pet = { id: `32000000-0000-4000-8000-${String(st.petSeq).padStart(12, '0')}`, ...values, photoPath: null, ownerId: userId };
+        petsOf(st).push(pet);
+      }
+      await save(st);
+      return copy(toPet(pet));
+    },
+    async deletePet(id) {
+      const { st, session: { userId } } = await need();
+      const pet = ownPet(st, userId, id);
+      st.pets = petsOf(st).filter((p) => p !== pet);
+      // As the database: the bookings keep the pet's name, not the link.
+      for (const b of st.bookings) if (b.petId === id) delete b.petId;
+      await save(st);
+    },
+    async uploadPetPhoto(petId, localUri) {
+      const { st, session: { userId } } = await need();
+      ownPet(st, userId, petId).photoPath = localUri;
+      await save(st);
     },
     async unregisterPushToken(token) {
       // Signed out, the device may still remove its own token (as in live mode).

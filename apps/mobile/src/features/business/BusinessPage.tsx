@@ -6,7 +6,7 @@ import { useContext } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import type { BusinessDetail, Gender } from '@/data/types';
+import { isPetClinic, type BusinessDetail, type Gender } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { localName } from '@/lib/names';
 import { mapsUrl } from '@/lib/maps';
@@ -51,11 +51,14 @@ function Details({ business }: { business: BusinessDetail }) {
   const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const focused = useIsFocused();
 
-  const genders = sectionsOf(business.serves);
+  // A pet clinic serves everyone alike: every service and team member, no section to choose.
+  const petClinic = isPetClinic(business);
+  const genders = petClinic ? [] : sectionsOf(business.serves);
   // A business serving both asks for a section; the choice is the saved browse gender.
   const section: Gender | null = genders.length === 1 ? genders[0] : gender !== null && genders.includes(gender) ? gender : null;
-  const services = business.services.filter((s) => s.gender === section);
-  const staff = business.staff.filter((p) => p.sectionGender === section);
+  const shown = petClinic || section !== null;
+  const services = petClinic ? business.services : business.services.filter((s) => s.gender === section);
+  const staff = petClinic ? business.staff : business.staff.filter((p) => p.sectionGender === section);
 
   // One signed-url call for the business photos and every public staff photo.
   const photoPaths = [...(business.photos ?? []), ...business.staff.flatMap((p) => (p.photoPath ? [p.photoPath] : []))];
@@ -94,9 +97,11 @@ function Details({ business }: { business: BusinessDetail }) {
         </Pressable>
       </Cover>
       <View style={{ padding: space.lg, gap: space.xl }}>
-      <View style={{ gap: space.sm }}>
-        <ServesBadge serves={business.serves} />
-      </View>
+      {petClinic ? null : (
+        <View style={{ gap: space.sm }}>
+          <ServesBadge serves={business.serves} />
+        </View>
+      )}
       {photos.length > 1 ? <PhotoStrip photos={photos.slice(1)} urls={urls} /> : null}
       {business.description ? <Txt>{business.description}</Txt> : null}
 
@@ -109,7 +114,7 @@ function Details({ business }: { business: BusinessDetail }) {
             onChange={(g) => g !== '' && setGender(g)}
           />
         ) : null}
-        {section === null ? <Txt muted>{t('business.pickSection')}</Txt> : <ServiceList services={services} onBook={book} />}
+        {shown ? <ServiceList services={services} onBook={book} /> : <Txt muted>{t('business.pickSection')}</Txt>}
         {business.groupBookings ? (
           <View style={{ gap: space.xs }}>
             <Button label={t('business.bookGroup')} variant="secondary" onPress={bookGroup} />
@@ -118,11 +123,11 @@ function Details({ business }: { business: BusinessDetail }) {
         ) : null}
       </Section>
 
-      {section === null ? null : (
+      {shown ? (
         <Section title={t('business.staff')}>
           <StaffList staff={staff} photoUrls={urls} />
         </Section>
-      )}
+      ) : null}
 
       <Section title={t('business.hours')}>
         <HoursTable business={business} />

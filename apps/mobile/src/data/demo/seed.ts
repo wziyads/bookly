@@ -1,4 +1,4 @@
-import type { BusinessDetail, Category, City } from '../types';
+import type { BusinessDetail, Category, City, Pet } from '../types';
 
 const id = (kind: string, n: number) => `00000000-0000-4000-8000-${kind}${String(n).padStart(11, '0')}`;
 
@@ -10,6 +10,7 @@ export const ids = {
   spaMen: id('d', 4), spaWomen: id('d', 5), bridal: id('d', 6), evening: id('d', 7),
   barberStaff1: id('e', 1), barberStaff2: id('e', 2), spaStaffMan: id('e', 3), spaStaffWoman: id('e', 4), eventsStaff: id('e', 5),
   eventsStaff2: id('e', 6),
+  petClinic: id('b', 4), petSection: id('a', 5), petCheckup: id('d', 8), petGrooming: id('d', 9), petVet: id('e', 7), petGroomer: id('e', 8),
 };
 
 export const CITIES: City[] = [
@@ -22,6 +23,7 @@ export const CATEGORIES: Category[] = [
   { slug: 'barber', nameAr: 'حلاق', nameEn: 'Barber' },
   { slug: 'spa', nameAr: 'سبا', nameEn: 'Spa' },
   { slug: 'event_service', nameAr: 'خدمات المناسبات', nameEn: 'Event services' },
+  { slug: 'pet_clinic', nameAr: 'عيادة بيطرية وتجميل', nameEn: 'Pet clinic & grooming' },
 ];
 
 const shifts = (): BusinessDetail['shifts'] =>
@@ -78,6 +80,28 @@ export const BUSINESSES: BusinessDetail[] = [
       { id: ids.eventsStaff2, sectionId: ids.eventsSection, name: 'لمى العنزي', title: 'خبيرة مكياج', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.bridal, ids.evening] },
     ],
   },
+  {
+    // Serves everyone (the booker's gender plays no part); its services sit in one section, as the clinic chose.
+    ...common, id: ids.petClinic, nameAr: 'عيادة رفيق البيطرية', nameEn: 'Rafiq Vet Clinic', categorySlug: 'pet_clinic',
+    district: 'حي الريان', serves: 'both', minPrice: 80, hasFemaleStaff: false,
+    description: 'عيادة بيطرية للقطط والكلاب والطيور والأرانب، مع قسم لتجميل الحيوانات الأليفة.', address: 'طريق الملك فهد، بريدة',
+    phone: '+966551110004', lat: 26.3450, lng: 43.9650,
+    services: [
+      { id: ids.petCheckup, sectionId: ids.petSection, gender: 'male', nameAr: 'كشف عام', nameEn: 'General check-up', durationMin: 30, price: 120, sameGenderStaff: false, homeVisit: false },
+      { id: ids.petGrooming, sectionId: ids.petSection, gender: 'male', nameAr: 'تجميل واستحمام', nameEn: 'Grooming and bath', durationMin: 60, price: 80, sameGenderStaff: false, homeVisit: false,
+        sizePrices: { small: 80, medium: 120, large: 180 } },
+    ],
+    staff: [
+      { id: ids.petVet, sectionId: ids.petSection, name: 'د. فهد السبيعي', title: 'طبيب بيطري', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.petCheckup, ids.petGrooming] },
+      { id: ids.petGroomer, sectionId: ids.petSection, name: 'سلمان الرشيدي', title: 'مختص تجميل حيوانات', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.petGrooming] },
+    ],
+  },
+];
+
+/** The demo customer's two pets, there from the first sign-in. */
+export const DEMO_PETS: Omit<Pet, 'photoUrl'>[] = [
+  { id: '32000000-0000-4000-8000-000000000001', name: 'لولو', species: 'cat', breed: 'شيرازي', birthDate: '2023-03-10', sex: 'female', weightKg: 4.2, size: 'small', photoPath: null },
+  { id: '32000000-0000-4000-8000-000000000002', name: 'رعد', species: 'dog', breed: 'جيرمن شيبرد', birthDate: '2021-06-01', sex: 'male', weightKg: 32, size: 'large', photoPath: null },
 ];
 
 export const SEED = { ids, CITIES, CATEGORIES, BUSINESSES };

@@ -1,14 +1,19 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { riyadhDay } from '@/lib/dates';
 import { AppError, toAppError } from '@/lib/errors';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
-import type { Profile, Session } from '../types';
+import { cleanPet, petProblem } from '../pets';
+import { isPetClinic, type Profile, type Session } from '../types';
 import { createSupabaseBusinessBackend } from './biz';
+import { pgError } from './bizMappers';
 import { createSupabaseAdminBackend } from './admin';
 import { toReview, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
 import {
-  authError, toBusinessDetail, toBusinessSummary, toMyBooking, toProfile, toProfileRow, toSlot,
-  type BusinessParts, type MyBookingRow, type ProfileRow, type SearchRow,
+  authError, PET_COLS, toBusinessDetail, toBusinessSummary, toMyBooking, toPet, toProfile, toProfileRow, toSlot,
+  type BusinessParts, type MyBookingRow, type PetRow, type ProfileRow, type SearchRow,
 } from './mappers';
 
 const PROFILE_COLS = 'id, full_name, phone, gender, locale, hijri_first, consented_at, is_admin';
@@ -25,6 +30,20 @@ function ok<T>(r: Reply<T>): T {
     throw toAppError(r.error);
   }
   return r.data as T;
+}
+
+/** Like ok, for the tables the generated types do not know yet (0037): a check failure is 'invalid'. */
+function okPg<T>(r: { data: unknown; error: unknown; status?: number }): T {
+  if (r.error) {
+    if (r.status === 401) throw new AppError('auth_required');
+    throw pgError(r.error);
+  }
+  return r.data as T;
+}
+/** An update or delete that matched no row: the row is gone or not the caller's. */
+function one<T>(rows: T[]): T {
+  if (rows.length === 0) throw new AppError('not_found');
+  return rows[0];
 }
 
 /** Runs a Backend method body so that only AppError ever escapes. */
@@ -44,6 +63,17 @@ const toSession = (u: { id: string; phone?: string | null }): Session => ({
 /** `client` is for tests only: it replaces the real client. */
 export function createSupabaseBackend(url: string, key: string, client?: Client): Backend {
   const db = client ?? createSupabaseClient(url, key);
+  // Untyped, for what the generated types do not have until 0037 is live: pets, size prices, p_pet_id.
+  const raw = db as unknown as SupabaseClient;
+  const PETS = 'pets';
+  /** Signed URLs for pet photos in the private pets bucket; a failure leaves them out (the pets still show). */
+  const petUrls = async (paths: string[]): Promise<Record<string, string>> => {
+    if (paths.length === 0) return {};
+    const { data, error } = await raw.storage.from(PETS).createSignedUrls(paths, 3600);
+    if (error) return {};
+    return Object.fromEntries((data ?? []).filter((r) => r.path && r.signedUrl && !r.error).map((r) => [r.path as string, r.signedUrl as string]));
+  };
+  const withUrl = async (row: PetRow) => toPet(row, row.photo_path ? (await petUrls([row.photo_path]))[row.photo_path] ?? null : null);
 
   const userId = async (): Promise<string> => {
     const { data, error } = await db.auth.getSession();
@@ -150,13 +180,20 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       ]);
       const biz = ok(business as Reply<BusinessParts['business'] | null>);
       if (!biz) throw new AppError('not_found');
+      let serviceRows = ok(services as Reply<BusinessParts['services']>);
+      // Size prices (0037) for a pet clinic only, so every other business asks exactly what it did before.
+      if (isPetClinic({ categorySlug: biz.category_slug }) && serviceRows.length > 0) {
+        const sized = okPg<{ id: string; size_prices: unknown }[]>(await raw.from('services').select('id, size_prices').eq('business_id', id).eq('active', true));
+        const byId = new Map(sized.map((r) => [r.id, r.size_prices]));
+        serviceRows = serviceRows.map((s) => ({ ...s, size_prices: byId.get(s.id) ?? null }));
+      }
       const staffRows = ok(staff) as unknown as BusinessParts['staff'];
       const shifts = staffRows.length === 0 ? [] : ok(await db.from('shifts')
         .select('staff_id, weekday, start_time, end_time, schedule').in('staff_id', staffRows.map((s) => s.id)));
       return toBusinessDetail({
         business: biz,
         sections: ok(sections),
-        services: ok(services as Reply<BusinessParts['services']>),
+        services: serviceRows,
         staff: staffRows,
         staffServices: ok(staffServices).map((r) => ({ staff_id: r.staff_id, service_id: r.service_id })),
         shifts,
@@ -175,7 +212,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     }),
 
     createBooking: (input) => guard(async () => {
-      const id = ok(await db.rpc('create_booking', {
+      const args = {
         p_service_id: input.serviceId,
         p_start: input.start,
         p_staff_id: input.staffId,
@@ -186,7 +223,11 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         ...(input.home ? {
           p_at_home: true, p_home_lat: input.home.lat, p_home_lng: input.home.lng, p_home_address: input.home.address.trim(),
         } : null),
-      }) as Reply<unknown>);
+      };
+      // p_pet_id (0037) only for a pet, so every other booking sends exactly what it always did.
+      const id = ok((input.petId
+        ? await raw.rpc('create_booking', { ...args, p_pet_id: input.petId })
+        : await db.rpc('create_booking', args)) as Reply<unknown>);
       if (typeof id !== 'string') throw new AppError('unknown');
       return id;
     }),
@@ -278,6 +319,46 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       // The account is already deleted: a failed local sign-out must not report the deletion as failed.
       try { await db.auth.signOut({ scope: 'local' }); } catch { /* the stale session is useless now */ }
     }),
+
+    listPets: () => guard(async () => {
+      await userId();
+      const rows = okPg<PetRow[]>(await raw.from(PETS).select(PET_COLS).order('created_at').order('id'));
+      const urls = await petUrls(rows.flatMap((r) => (r.photo_path ? [r.photo_path] : [])));
+      return rows.map((r) => toPet(r, r.photo_path ? urls[r.photo_path] ?? null : null));
+    }, pgError),
+
+    savePet: (input) => guard(async () => {
+      await userId();
+      const problem = petProblem(input, riyadhDay(new Date()));
+      if (problem) throw new AppError(problem);
+      const p = cleanPet(input);
+      const values = { name: p.name, species: p.species, breed: p.breed || null, birth_date: p.birthDate, sex: p.sex, weight_kg: p.weightKg, size: p.size };
+      const row = input.id
+        ? one(okPg<PetRow[]>(await raw.from(PETS).update(values).eq('id', input.id).select(PET_COLS)))
+        : okPg<PetRow>(await raw.from(PETS).insert(values).select(PET_COLS).single());
+      return withUrl(row);
+    }, pgError),
+
+    deletePet: (id) => guard(async () => {
+      await userId();
+      const row = one(okPg<{ photo_path: string | null }[]>(await raw.from(PETS).delete().eq('id', id).select('photo_path')));
+      // Best effort: the row is what the app shows, and a file left behind is queued for clean-up by the database.
+      if (row.photo_path) { try { await raw.storage.from(PETS).remove([row.photo_path]); } catch { /* queued */ } }
+    }, pgError),
+
+    // The photo lives at <owner>/<pet>.jpg, written once the pet exists (the storage policy checks the pet is theirs).
+    uploadPetPhoto: (petId, localUri) => guard(async () => {
+      const path = `${await userId()}/${petId}.jpg`;
+      if (localUri) {
+        const body = await (await fetch(localUri)).arrayBuffer();
+        const { error } = await raw.storage.from(PETS).upload(path, body, { contentType: 'image/jpeg', upsert: true });
+        if (error) throw error;
+        one(okPg<{ id: string }[]>(await raw.from(PETS).update({ photo_path: path }).eq('id', petId).select('id')));
+      } else {
+        one(okPg<{ id: string }[]>(await raw.from(PETS).update({ photo_path: null }).eq('id', petId).select('id')));
+        try { await raw.storage.from(PETS).remove([path]); } catch { /* best effort */ }
+      }
+    }, pgError),
 
     // Works signed out too: a session that expired before sign-out still lets the device remove its token.
     unregisterPushToken: (token) => guard(async () => {

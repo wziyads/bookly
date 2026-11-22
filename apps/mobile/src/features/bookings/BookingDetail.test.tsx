@@ -324,3 +324,17 @@ describe('cancelling', () => {
     expect(cancelBooking).toHaveBeenCalledTimes(2);
   });
 });
+
+test('a booking for a pet names the pet, with its species and size when it is still one of my pets', async () => {
+  const backend = newBackend();
+  await backend.verifyCode('+966500000001', '123456');
+  const [lulu] = await backend.listPets();
+  stubBookings(backend, [makeBooking({ forSelf: false, personName: 'لولو', petId: lulu.id, price: 80 })]);
+  setMockParams({ id: 'bk-1' });
+  await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+  const label = await screen.findByText(ar.bookings.pet);
+  expect(screen.getByText('لولو')).toBeTruthy();
+  expect(await screen.findByText('قطة · صغير')).toBeTruthy();
+  expect(screen.queryByText(ar.bookings.person)).toBeNull();
+  expect(label).toBeTruthy();
+});

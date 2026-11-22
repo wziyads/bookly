@@ -16,9 +16,11 @@ async function code(p: Promise<unknown>): Promise<string> {
 /**
  * Shared cases every Backend implementation must pass. Test support code: import from test files only.
  * `groups`: the backend has group bookings (0034). Its case only reads and books signed out, so it is safe on the live project.
+ * `pets`: the backend has pets (0037). Its case adds one pet and deletes it again, so it is safe on the live project.
  */
-export function backendContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean } = {}): void {
+export function backendContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
+  const petTest = opts.pets ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -95,6 +97,32 @@ export function backendContract(name: string, make: () => Promise<Made>, opts: {
       }
     });
 
+    // Answered before the database is asked, so safe on a project without pets too.
+    test('pets need sign-in', async () => {
+      const { backend } = await make();
+      expect(await code(backend.listPets())).toBe('auth_required');
+      expect(await code(backend.savePet({ name: 'Mishmish', species: 'cat', size: 'small' }))).toBe('auth_required');
+      expect(await code(backend.deletePet('00000000-0000-4000-8000-000000000000'))).toBe('auth_required');
+      expect(await code(backend.uploadPetPhoto('00000000-0000-4000-8000-000000000000', null))).toBe('auth_required');
+    });
+
+    petTest('pets: one is added, changed and deleted; a pet outside a pet clinic is refused', async () => {
+      const { backend, signIn, maleService, day } = await make();
+      await signIn();
+      expect(await code(backend.savePet({ name: ' ', species: 'cat', size: 'small' }))).toBe('name_required');
+      const pet = await backend.savePet({ name: ' Contract cat ', species: 'cat', size: 'small', weightKg: 3.5 });
+      try {
+        expect(pet).toMatchObject({ name: 'Contract cat', species: 'cat', size: 'small', sex: 'unknown', weightKg: 3.5, photoPath: null });
+        expect((await backend.listPets()).some((p) => p.id === pet.id)).toBe(true);
+        expect(await backend.savePet({ id: pet.id, name: 'Contract cat', species: 'cat', size: 'large' })).toMatchObject({ id: pet.id, size: 'large' });
+        const [first] = await backend.slotsOnDate({ serviceId: maleService, day, gender: 'male' });
+        expect(await code(backend.createBooking({ serviceId: maleService, start: first.start, petId: pet.id }))).toBe('invalid');
+      } finally {
+        await backend.deletePet(pet.id);
+      }
+      expect((await backend.listPets()).some((p) => p.id === pet.id)).toBe(false);
+    });
+
     test('signed out createBooking is auth_required', async () => {
       const { backend, maleService, day } = await make();
       const [first] = await backend.slotsOnDate({ serviceId: maleService, day, gender: 'male' });
@@ -117,7 +145,7 @@ export function backendContract(name: string, make: () => Promise<Made>, opts: {
       expect((await backend.slotsOnDate(q)).some((s) => s.start === first.start)).toBe(false);
       const upcoming = (await backend.myBookings(true)).filter((b) => b.id === id);
       expect(upcoming).toHaveLength(1);
-      expect(upcoming[0]).toMatchObject({ status: 'confirmed', forSelf: true, groupId: null, groupSize: null, groupArrangement: null });
+      expect(upcoming[0]).toMatchObject({ status: 'confirmed', forSelf: true, groupId: null, groupSize: null, groupArrangement: null, petId: null });
 
       expect(await code(backend.createBooking({ serviceId: maleService, start: first.start }))).toBe('person_busy');
       expect(await code(backend.createBooking({

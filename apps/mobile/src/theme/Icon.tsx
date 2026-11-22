@@ -30,6 +30,7 @@ const glyphs = {
   cut: 'cut',
   leaf: 'leaf',
   sparkles: 'sparkles',
+  paw: 'paw',
   pin: 'location',
 } as const;
 
