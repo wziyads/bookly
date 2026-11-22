@@ -1,19 +1,32 @@
 -- Booking SMS through Unifonic (Plan 11, spec §8.9, §13). When the Unifonic AppSid is in Supabase Vault
 -- ('unifonic_app_sid'; optional 'sms_sender', default Bookly), dispatch_notifications sends its sms rows through pg_net
 -- and collect_sms_results() reads Unifonic's replies; a refused send is tried again twice, five minutes apart, then
--- failed with Unifonic's error code. Without the key every sms row is 'recorded', exactly as before (0027).
+-- failed with Unifonic's error code. Without the key every sms row is 'recorded', exactly as before (0027). With it,
+-- rows queued before the key was created and the test-number range (+96650000XXXX) are skipped, never sent.
 -- No phone number, message text or key is ever written to last_error.
 
 alter table notifications add column sms_request bigint;
 
--- A Vault secret by name; null when it is not set, or where Vault is not available (the tests).
+-- A Vault secret by name; null when it is not set, or where Vault is not installed (the tests). Any other error
+-- (Vault there but failing) is raised, so the dispatcher's run rolls back and the messages wait for the next minute.
 create function _secret(p_name text) returns text
 language plpgsql stable security definer set search_path = public as $$
 declare v text;
 begin
   select s.decrypted_secret into v from vault.decrypted_secrets s where s.name = p_name limit 1;
   return nullif(v, '');
-exception when others then
+exception when undefined_table or invalid_schema_name or undefined_function then
+  return null;
+end $$;
+
+-- When that secret was created: SMS rows queued before it (test bookings, reminders) are never sent.
+create function _secret_since(p_name text) returns timestamptz
+language plpgsql stable security definer set search_path = public as $$
+declare v timestamptz;
+begin
+  select s.created_at into v from vault.decrypted_secrets s where s.name = p_name and coalesce(s.decrypted_secret, '') <> '' limit 1;
+  return v;
+exception when undefined_table or invalid_schema_name or undefined_function then
   return null;
 end $$;
 
@@ -45,6 +58,7 @@ declare
   req bigint;
   handled int := 0;
   sms_on boolean := _secret('unifonic_app_sid') is not null;
+  sms_since timestamptz := _secret_since('unifonic_app_sid');
 begin
   for r in
     update notifications set status = 'sending', attempts = attempts + 1, claimed_at = now()
@@ -65,6 +79,16 @@ begin
           update notifications set status = 'recorded', body = t.body, sent_at = now() where id = r.id;
           continue;
         end if;
+        if r.created_at < sms_since then
+          -- Queued before the key was set (test bookings, old reminders): never sent.
+          update notifications set status = 'skipped', last_error = 'before_sms_launch', body = t.body where id = r.id;
+          continue;
+        end if;
+        if r.phone ~ '^\+96650000[0-9]{4}$' then
+          -- The range the development sign-in numbers come from; those numbers may belong to real people.
+          update notifications set status = 'skipped', last_error = 'test_number', body = t.body where id = r.id;
+          continue;
+        end if;
         if r.phone is null or r.phone !~ '^\+9665[0-9]{8}$' then
           update notifications set status = 'failed', last_error = 'invalid_phone', body = t.body where id = r.id;
           continue;
@@ -72,8 +96,9 @@ begin
         begin
           req := _sms_post(substr(r.phone, 2), t.body);
         exception when others then
-          -- Not the error text: it could carry the number, the text or the key.
-          update notifications set status = 'failed', last_error = 'sms_post_failed', body = t.body where id = r.id;
+          -- Tried again like a refused send. Not the error text: it could carry the number, the text or the key.
+          update notifications set body = t.body where id = r.id;
+          perform _retry_sms(r.id, 'sms_post_failed');
           continue;
         end;
         update notifications set sms_request = req, body = t.body where id = r.id;
@@ -155,6 +180,7 @@ end
 $outer$;
 
 revoke all on function _secret(text) from public, anon, authenticated;
+revoke all on function _secret_since(text) from public, anon, authenticated;
 revoke all on function _sms_post(text, text) from public, anon, authenticated;
 revoke all on function dispatch_notifications(int) from public, anon, authenticated;
 revoke all on function _retry_sms(uuid, text) from public, anon, authenticated;

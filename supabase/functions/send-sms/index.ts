@@ -4,11 +4,8 @@
 // signature is the lock. The decisions live in ../_shared/unifonic.ts (tested with Node); this file only wires Deno.
 // The log carries a reason code only, never the number, the code or a key.
 import { Webhook } from 'npm:standardwebhooks@1.0.0';
-import { handleSendSms, hookSecret, UNIFONIC_URL } from '../_shared/unifonic.ts';
+import { handleSendSms, hookSecret, UNIFONIC_TIMEOUT_MS, UNIFONIC_URL } from '../_shared/unifonic.ts';
 import type { HookHeaders } from '../_shared/unifonic.ts';
-
-// Auth gives an HTTP hook five seconds in all.
-const UNIFONIC_TIMEOUT_MS = 4000;
 
 function verifier(): ((payload: string, headers: HookHeaders) => unknown) | undefined {
   const secret = hookSecret(Deno.env.get('SEND_SMS_HOOK_SECRET'));
@@ -21,14 +18,20 @@ function verifier(): ((payload: string, headers: HookHeaders) => unknown) | unde
   }
 }
 
-async function sendToUnifonic(form: URLSearchParams): Promise<unknown> {
+async function sendToUnifonic(form: URLSearchParams): Promise<{ status: number; body: unknown }> {
   const res = await fetch(UNIFONIC_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: form,
     signal: AbortSignal.timeout(UNIFONIC_TIMEOUT_MS),
   });
-  return await res.json(); // Unifonic answers JSON for refusals too (HTTP 4xx)
+  let body: unknown = null; // Unifonic answers JSON for refusals too (HTTP 4xx); anything else reads as no answer
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+  return { status: res.status, body };
 }
 
 Deno.serve(async (req) => {

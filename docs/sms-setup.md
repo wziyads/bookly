@@ -9,6 +9,9 @@ The owner's guide to turning on real sign-in codes and booking SMS through Unifo
 حتى تكتمل هذه الخطوات يبقى كل شيء كما هو اليوم: رمز الدخول يعمل لأرقام الاختبار فقط، ورسائل الحجز تُحفظ دون إرسال (`recorded`).
 Until these steps are done everything stays as it is today: sign-in codes work only for the test numbers, and booking SMS are kept without being sent (`recorded`).
 
+**بعد التشغيل أيضًا:** الرسائل التي وُضعت في الطابور قبل حفظ مفتاح Vault (حجوزات التجربة وتذكيراتها) **لا تُرسل أبدًا**، وأرقام الاختبار (`+96650000XXXX`، ومنها `+966500000101` و`+966500000102`) **لا تصلها أي رسالة**.
+**Also after the switch-on:** messages queued before the Vault key was saved (test bookings and their reminders) are **never sent**, and the test numbers (`+96650000XXXX`, including `+966500000101` and `+966500000102`) **never receive an SMS**.
+
 ---
 
 ## العربية
@@ -35,13 +38,14 @@ Until these steps are done everything stays as it is today: sign-in codes work o
 npx supabase secrets set UNIFONIC_APP_SID=<your AppSid>
 ```
 
-**ب. مفتاح Vault (لرسائل الحجز):** في لوحة Supabase افتح **SQL Editor** وشغّل:
+**ب. مفتاح Vault (لرسائل الحجز):** الأفضل من شاشة **Vault** في لوحة Supabase (**Integrations ← Vault ← Secrets**، وقد تختلف التسمية قليلًا): أضف سرًّا باسم `unifonic_app_sid` وقيمته `<your AppSid>`. وإن أردت اسم مرسل غير Bookly أضف سرًّا باسم `sms_sender`.
+
+بديل عند الحاجة فقط — **SQL Editor** (يحتفظ المحرر بنص الاستعلام في سجله، لذا الشاشة أفضل):
 ```sql
 select vault.create_secret('<your AppSid>', 'unifonic_app_sid');
--- اختياري، إن أردت اسم مرسل غير Bookly:
--- select vault.create_secret('<your sender name>', 'sms_sender');
+-- اختياري: select vault.create_secret('<your sender name>', 'sms_sender');
 ```
-من لحظة حفظ هذا المفتاح (وبعد الخطوة ٦) تُرسل رسائل الحجز الجديدة فعلًا. الرسائل المحفوظة سابقًا (`recorded`) لا تُعاد.
+بعد الخطوة ٦ تُرسل فعلًا رسائل الحجز التي تُنشأ **بعد** حفظ هذا المفتاح فقط. ما وُضع في الطابور قبله يُتخطّى (`before_sms_launch`) ولا يُرسل، وما حُفظ سابقًا (`recorded`) لا يُعاد.
 
 ### ٦. النشر (بموافقتك)
 بعد موافقتك الصريحة ينشر Claude الدالة `send-sms` ويطبّق التعديل `0035_sms_unifonic.sql` على قاعدة البيانات:
@@ -58,30 +62,34 @@ npx supabase db push
 4. ضعه في **Edge Functions ← Secrets** باسم `SEND_SMS_HOOK_SECRET` — **قبل** تفعيل الخطّاف.
 5. فعّل الخطّاف واحفظ.
 
-أرقام الاختبار تبقى تعمل: Supabase لا يرسل لها أي رسالة.
+أرقام الاختبار تبقى تعمل برمزها الثابت: Supabase لا يرسل لها أي رسالة.
 
 ### ٨. التجربة
 - سجّل الدخول في التطبيق برقم حقيقي وتأكد أن الرمز وصل باسم Bookly.
-- احجز موعدًا لرقم حقيقي، ثم في **SQL Editor**:
+- احجز موعدًا لرقم حقيقي (ليس من أرقام الاختبار)، ثم في **SQL Editor**:
   ```sql
   select kind, status, last_error from notifications where channel = 'sms' order by created_at desc limit 5;
   ```
-  الحالة المتوقعة `sent` خلال دقيقة أو دقيقتين.
+  الحالة المتوقعة `sent` خلال دقيقة أو دقيقتين. **هذه أول تجربة حقيقية لقبول Unifonic لطريقة إرسال رسائل الحجز** (من قاعدة البيانات تُرسل الحقول في الرابط نفسه). إن ظهر `unifonic:...` أو `http_...` أو `no_response` فأخبر Claude بالحالة والرمز.
 
-### ٩. قبل الإطلاق
-احذف أرقام الاختبار من **Authentication ← Sign In / Providers ← Phone** (قسم أرقام الاختبار)، وسيحذفها Claude من `supabase/config.toml`.
+### ٩. قبل الإطلاق التجريبي
+- راجع **Authentication ← Rate Limits** (عدد رسائل الدخول المسموح بها في الساعة) وعدّله بما يناسب التجربة.
+- احذف أرقام الاختبار من **Authentication ← Sign In / Providers ← Phone** (قسم أرقام الاختبار)، وسيحذفها Claude من `supabase/config.toml`.
 
 ### تغيير المفتاح أو الإيقاف
-- مفتاح جديد: حدّث `UNIFONIC_APP_SID` في Secrets، وفي SQL Editor:
+- مفتاح جديد: حدّث `UNIFONIC_APP_SID` في Edge Functions ← Secrets، وعدّل قيمة `unifonic_app_sid` من شاشة Vault (تعديل القيمة لا يوقف شيئًا). بديل SQL:
   ```sql
   select vault.update_secret((select id from vault.secrets where name = 'unifonic_app_sid'), '<your new AppSid>');
   ```
-- إيقاف رسائل الحجز: `delete from vault.secrets where name = 'unifonic_app_sid';` فتعود الرسائل إلى `recorded`.
+- إيقاف رسائل الحجز: احذف السر `unifonic_app_sid` من شاشة Vault (أو `delete from vault.secrets where name = 'unifonic_app_sid';`) فتعود الرسائل إلى `recorded`. عند إضافته من جديد لا تُرسل الرسائل التي وُضعت في الطابور قبل الإضافة.
 - إيقاف رمز الدخول عبر Unifonic: عطّل الخطّاف في **Authentication ← Hooks** (عندها لا يعمل إلا رقم الاختبار).
 
 ### عند وجود مشكلة
-- في جدول `notifications` (عمود `last_error`): `unifonic:ER-..` رمز رفض من Unifonic، `http_...` رد غير متوقع، `no_response` لا رد خلال ١٠ دقائق، `invalid_phone` رقم غير سعودي، `sms_post_failed` تعذّر إنشاء الطلب. الرسالة المرفوضة تُعاد مرتين بعد ٥ دقائق ثم تصبح `failed`.
-- في سجل الدالة (**Edge Functions ← send-sms ← Logs**): `invalid_signature` (السر غير مطابق)، `hook_secret_missing`، `unifonic_key_missing`، `invalid_phone`، `unifonic:ER-..`، `unifonic_unreachable`. لا يُسجَّل رقم أو رمز.
+- في جدول `notifications` (عمود `last_error`):
+  - `unifonic:ER-..` رمز رفض من Unifonic، `http_...` رد غير متوقع، `no_response` لا رد خلال ١٠ دقائق، `sms_post_failed` تعذّر إنشاء الطلب — كلها تُعاد مرتين بعد ٥ دقائق ثم تصبح `failed`.
+  - `invalid_phone` رقم غير سعودي (`failed`).
+  - `before_sms_launch` وُضعت قبل حفظ المفتاح، و`test_number` رقم اختبار (`skipped`، لا تُرسل).
+- في سجل الدالة (**Edge Functions ← send-sms ← Logs**): `invalid_signature` (السر غير مطابق)، `hook_secret_missing`، `unifonic_key_missing`، `invalid_phone`، `bad_payload`، `unifonic:ER-..` أو `unifonic:http_...`، `unifonic_unreachable` (لا رد خلال ٣ ثوانٍ). لا يُسجَّل رقم أو رمز.
 
 ---
 
@@ -109,13 +117,14 @@ Or from a terminal (the command stays in your shell history, so the dashboard is
 npx supabase secrets set UNIFONIC_APP_SID=<your AppSid>
 ```
 
-**b. Vault secret (booking SMS):** in the Supabase dashboard, open the **SQL Editor** and run:
+**b. Vault secret (booking SMS):** preferably from the dashboard's **Vault** screen (**Integrations → Vault → Secrets**; names may differ slightly): add a secret named `unifonic_app_sid` with the value `<your AppSid>`. For a sender name other than Bookly, add a secret named `sms_sender`.
+
+Fallback only — the **SQL Editor** (it keeps the query text in its history, so the Vault screen is better):
 ```sql
 select vault.create_secret('<your AppSid>', 'unifonic_app_sid');
--- optional, for a sender name other than Bookly:
--- select vault.create_secret('<your sender name>', 'sms_sender');
+-- optional: select vault.create_secret('<your sender name>', 'sms_sender');
 ```
-From then on (once step 6 is done) new booking SMS are really sent. Messages already `recorded` are not resent.
+Once step 6 is done, only booking SMS created **after** this key was saved are really sent. Anything queued before it is skipped (`before_sms_launch`) and never sent; messages already `recorded` are not resent.
 
 ### 6. Deploy (with your yes)
 With your explicit yes, Claude deploys the `send-sms` function and pushes migration `0035_sms_unifonic.sql`:
@@ -132,27 +141,31 @@ In the Supabase dashboard, **Authentication → Hooks → Send SMS**:
 4. Add it under **Edge Functions → Secrets** as `SEND_SMS_HOOK_SECRET` — **before** enabling the hook.
 5. Enable the hook and save.
 
-The test numbers keep working: Supabase sends them nothing.
+The test numbers keep working with their fixed code: Supabase sends them nothing.
 
 ### 8. Check
 - Sign in to the app with a real number and check the code arrives from Bookly.
-- Book an appointment for a real number, then in the **SQL Editor**:
+- Book an appointment for a real number (not a test number), then in the **SQL Editor**:
   ```sql
   select kind, status, last_error from notifications where channel = 'sms' order by created_at desc limit 5;
   ```
-  Expect `sent` within a minute or two.
+  Expect `sent` within a minute or two. **This is the first real check that Unifonic accepts the way booking SMS are sent** (from the database the fields go in the URL itself). If you see `unifonic:...`, `http_...` or `no_response`, tell Claude the status and the code.
 
-### 9. Before launch
-Remove the test numbers in **Authentication → Sign In / Providers → Phone** (test numbers section); Claude removes them from `supabase/config.toml`.
+### 9. Before the pilot
+- Check **Authentication → Rate Limits** (how many sign-in SMS are allowed per hour) and set it for the pilot.
+- Remove the test numbers in **Authentication → Sign In / Providers → Phone** (test numbers section); Claude removes them from `supabase/config.toml`.
 
 ### Changing the key, or stopping
-- New key: update `UNIFONIC_APP_SID` in Secrets, and in the SQL Editor:
+- New key: update `UNIFONIC_APP_SID` in Edge Functions → Secrets, and edit the value of `unifonic_app_sid` on the Vault screen (editing the value stops nothing). SQL fallback:
   ```sql
   select vault.update_secret((select id from vault.secrets where name = 'unifonic_app_sid'), '<your new AppSid>');
   ```
-- Stop booking SMS: `delete from vault.secrets where name = 'unifonic_app_sid';` — messages go back to `recorded`.
+- Stop booking SMS: delete the `unifonic_app_sid` secret on the Vault screen (or `delete from vault.secrets where name = 'unifonic_app_sid';`) — messages go back to `recorded`. When it is added again, messages queued before that are not sent.
 - Stop sign-in codes through Unifonic: disable the hook in **Authentication → Hooks** (then only the test numbers work).
 
 ### When something goes wrong
-- In `notifications.last_error`: `unifonic:ER-..` is Unifonic's refusal code, `http_...` an unexpected reply, `no_response` no reply within 10 minutes, `invalid_phone` not a Saudi mobile, `sms_post_failed` the request could not be made. A refused message is tried twice more, 5 minutes apart, then becomes `failed`.
-- In the function's log (**Edge Functions → send-sms → Logs**): `invalid_signature` (secret does not match), `hook_secret_missing`, `unifonic_key_missing`, `invalid_phone`, `unifonic:ER-..`, `unifonic_unreachable`. No number or code is ever logged.
+- In `notifications.last_error`:
+  - `unifonic:ER-..` is Unifonic's refusal code, `http_...` an unexpected reply, `no_response` no reply within 10 minutes, `sms_post_failed` the request could not be made — each is tried twice more, 5 minutes apart, then becomes `failed`.
+  - `invalid_phone`: not a Saudi mobile (`failed`).
+  - `before_sms_launch`: queued before the key was saved; `test_number`: a test number (`skipped`, never sent).
+- In the function's log (**Edge Functions → send-sms → Logs**): `invalid_signature` (secret does not match), `hook_secret_missing`, `unifonic_key_missing`, `invalid_phone`, `bad_payload`, `unifonic:ER-..` or `unifonic:http_...`, `unifonic_unreachable` (no answer within 3 seconds). No number or code is ever logged.

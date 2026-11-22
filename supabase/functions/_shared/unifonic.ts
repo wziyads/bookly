@@ -5,6 +5,8 @@
 
 export const UNIFONIC_URL = 'https://el.cloud.unifonic.com/rest/SMS/messages';
 export const DEFAULT_SENDER = 'Bookly';
+// Auth gives an HTTP hook 5 seconds in all, cold start included; a code Auth has given up on must not arrive later.
+export const UNIFONIC_TIMEOUT_MS = 3000;
 
 // Unifonic's codes look like ER-04; anything else (it could be a number or a message) is not repeated.
 const SAFE_CODE = /^[A-Za-z]{1,8}-?[0-9]{1,6}$/;
@@ -33,16 +35,22 @@ export function unifonicForm(m: UnifonicMessage): URLSearchParams {
 
 export type UnifonicResult = { ok: boolean; messageId?: string; error?: string };
 
-/** Unifonic's reply: sent (with its message id), or the error code alone; its message can repeat the number. */
-export function readUnifonic(json: unknown): UnifonicResult {
+/**
+ * Unifonic's reply: sent (with its message id), or the error code alone; its message can repeat the number.
+ * With the HTTP status, anything outside 2xx is a failure whatever the body says.
+ */
+export function readUnifonic(json: unknown, status?: number): UnifonicResult {
   const r = (json !== null && typeof json === 'object' ? json : {}) as Record<string, unknown>;
-  if (r.success === true || r.success === 'true') {
+  const httpOk = status === undefined || (status >= 200 && status <= 299);
+  if (httpOk && (r.success === true || r.success === 'true')) {
     const data = (r.data !== null && typeof r.data === 'object' ? r.data : {}) as Record<string, unknown>;
     const id = data.MessageID;
     return typeof id === 'number' || typeof id === 'string' ? { ok: true, messageId: String(id) } : { ok: true };
   }
-  const code = typeof r.errorCode === 'string' && SAFE_CODE.test(r.errorCode) ? r.errorCode : 'unknown';
-  return { ok: false, error: `unifonic:${code}` };
+  if (typeof r.errorCode === 'string' && SAFE_CODE.test(r.errorCode) && r.success !== true && r.success !== 'true') {
+    return { ok: false, error: `unifonic:${r.errorCode}` };
+  }
+  return { ok: false, error: httpOk ? 'unifonic:unknown' : `unifonic:http_${status}` };
 }
 
 /** The base64 part of Auth's hook secret ("v1,whsec_<base64>"), the form the Standard Webhooks library takes. */
@@ -56,8 +64,8 @@ export type HookHeaders = Record<string, string>;
 export type SendSmsDeps = {
   /** Checks the Standard Webhooks signature, returns the parsed event, throws when it does not match. Absent: no secret. */
   verify?: (payload: string, headers: HookHeaders) => unknown;
-  /** Posts the form to Unifonic and returns its JSON reply; throws when Unifonic cannot be reached or answers no JSON. */
-  send: (form: URLSearchParams) => Promise<unknown>;
+  /** Posts the form to Unifonic: its HTTP status and JSON reply (null when not JSON); throws when it cannot be reached. */
+  send: (form: URLSearchParams) => Promise<{ status: number; body: unknown }>;
   appSid?: string;
   sender?: string;
 };
@@ -85,13 +93,13 @@ export async function handleSendSms(payload: string, headers: HookHeaders, deps:
   const recipient = toRecipient(e.user?.phone);
   if (recipient === null) return failed('invalid_phone');
 
-  let reply: unknown;
+  let reply: { status: number; body: unknown };
   try {
     reply = await deps.send(unifonicForm({ appSid: deps.appSid, sender: deps.sender || DEFAULT_SENDER, recipient, body: signInText(otp) }));
   } catch {
     return failed('unifonic_unreachable');
   }
-  const result = readUnifonic(reply);
+  const result = readUnifonic(reply.body, reply.status);
   if (!result.ok) return failed(result.error ?? 'unifonic:unknown');
   return { status: 200, body: {} };
 }

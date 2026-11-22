@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  handleSendSms, hookSecret, readUnifonic, signInText, toRecipient, unifonicForm, UNIFONIC_URL,
+  handleSendSms, hookSecret, readUnifonic, signInText, toRecipient, unifonicForm, UNIFONIC_TIMEOUT_MS, UNIFONIC_URL,
 } from './unifonic.ts';
 import type { SendSmsDeps } from './unifonic.ts';
 
@@ -13,7 +13,7 @@ const ACCEPTED = { success: true, message: '', errorCode: 'ER-00', data: { Messa
 const REFUSED = { success: false, message: 'Dest num 966512345678 is too short', errorCode: 'ER-04', data: {} };
 
 /** A hook with a signature check that passes (or not) and a Unifonic that answers `reply`; records what was sent. */
-function hook(opts: { signed?: boolean; reply?: unknown; unreachable?: boolean; payload?: unknown } & Partial<SendSmsDeps> = {}) {
+function hook(opts: { signed?: boolean; reply?: unknown; status?: number; unreachable?: boolean; payload?: unknown } & Partial<SendSmsDeps> = {}) {
   const sent: URLSearchParams[] = [];
   const deps: SendSmsDeps = {
     verify: (payload: string) => {
@@ -23,7 +23,7 @@ function hook(opts: { signed?: boolean; reply?: unknown; unreachable?: boolean; 
     send: async (form: URLSearchParams) => {
       sent.push(form);
       if (opts.unreachable) throw new Error('connection refused');
-      return opts.reply ?? ACCEPTED;
+      return { status: opts.status ?? 200, body: opts.reply ?? ACCEPTED };
     },
     appSid: KEY,
     sender: undefined,
@@ -67,6 +67,17 @@ test("reading Unifonic's reply: success with the message id, or the error code o
   for (const junk of [null, undefined, 'oops', 42, [], {}, { success: 'false' }, { success: 1 }]) {
     assert.deepEqual(readUnifonic(junk), { ok: false, error: 'unifonic:unknown' }, JSON.stringify(junk));
   }
+});
+
+test('an HTTP status outside 2xx is a failure, whatever the body says', () => {
+  assert.deepEqual(readUnifonic(ACCEPTED, 200), { ok: true, messageId: '42000348806924' });
+  assert.deepEqual(readUnifonic(ACCEPTED, 500), { ok: false, error: 'unifonic:http_500' });
+  assert.deepEqual(readUnifonic(REFUSED, 400), { ok: false, error: 'unifonic:ER-04' });
+  assert.deepEqual(readUnifonic(null, 503), { ok: false, error: 'unifonic:http_503' });
+});
+
+test('the Unifonic call gives up after 3 seconds (Auth allows 5 in all, cold start included)', () => {
+  assert.equal(UNIFONIC_TIMEOUT_MS, 3000);
 });
 
 test("the hook secret: Auth's v1,whsec_ prefix is dropped; empty is no secret", () => {
@@ -126,6 +137,9 @@ test('Unifonic refuses or cannot be reached: an error for Auth, so the app says 
   assert.deepEqual(await hook({ reply: REFUSED }).run(), { status: 500, body: FAILED, reason: 'unifonic:ER-04' });
   assert.deepEqual(await hook({ reply: 'not json' }).run(), { status: 500, body: FAILED, reason: 'unifonic:unknown' });
   assert.deepEqual(await hook({ unreachable: true }).run(), { status: 500, body: FAILED, reason: 'unifonic_unreachable' });
+  assert.deepEqual(await hook({ status: 502, reply: ACCEPTED }).run(), { status: 500, body: FAILED, reason: 'unifonic:http_502' });
+  assert.deepEqual(await hook({ status: 400, reply: REFUSED }).run(), { status: 500, body: FAILED, reason: 'unifonic:ER-04' });
+  assert.deepEqual(await hook({ status: 503, reply: null }).run(), { status: 500, body: FAILED, reason: 'unifonic:http_503' });
 });
 
 test('privacy: no reply or log reason carries the number, the code or the key', async () => {

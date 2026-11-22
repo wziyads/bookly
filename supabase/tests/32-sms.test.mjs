@@ -17,24 +17,24 @@ await db.exec(`
     insert into net.fake_posts (url, body, params, headers, timeout_milliseconds) values ($1, $2, $3, $4, $5) returning id $$;
   create table net._http_response (id bigint primary key, status_code int, content text);
   create schema vault;
-  create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+  create table vault.decrypted_secrets (name text primary key, decrypted_secret text, created_at timestamptz not null default now());
 `);
 const FAKE_POST = (await db.query(`select pg_get_functiondef('net.http_post'::regproc) d`)).rows[0].d;
-await db.query(`update profiles set phone = '+966500000044' where id = $1`, [F.CUST_M]);
+await db.query(`update profiles set phone = '+966512345678' where id = $1`, [F.CUST_M]);
 
 const UNIFONIC = 'https://el.cloud.unifonic.com/rest/SMS/messages';
 const KEY = 'test-app-sid-not-real';
 const TEXT = 'تم تأكيد حجزك: Haircut لدى Barber، الأحد ٦ يناير ٩:٠٠ ص.';
 
-/** An app booking for Customer M on 6 January 2030, 09:00 Riyadh; its confirmation SMS is due now. */
-async function book(start = `'2030-01-06T09:00:00+03:00'::timestamptz`) {
+/** An app booking for Customer M (a real-looking number) on 6 January 2030, 09:00 Riyadh; its confirmation SMS is due now. */
+async function book(start = `'2030-01-06T09:00:00+03:00'::timestamptz`, phone = '+966512345678') {
   const r = await db.query(
     `insert into bookings (business_id, section_id, service_id, staff_id, booked_by, for_self, person_name, person_phone, person_gender,
        source, starts_at, ends_at, busy_until, price, status)
-     values ($1, $2, $3, $4, $5, true, 'Customer M', '+966500000044', 'male', 'app', ${start}, ${start} + interval '30 minutes',
+     values ($1, $2, $3, $4, $5, true, 'Customer M', $6, 'male', 'app', ${start}, ${start} + interval '30 minutes',
        ${start} + interval '30 minutes', 40, 'confirmed')
      returning id`,
-    [F.BARBER, F.BARBER_SECTION, F.HAIRCUT, F.S1, F.CUST_M]);
+    [F.BARBER, F.BARBER_SECTION, F.HAIRCUT, F.S1, F.CUST_M, phone]);
   return r.rows[0].id;
 }
 const sms = async (bookingId) => (await db.query(
@@ -45,7 +45,7 @@ const reply = async (req, status, body) =>
     [req, status, typeof body === 'string' ? body : JSON.stringify(body)]);
 const dispatch = () => db.query('select dispatch_notifications()');
 const collect = async () => (await db.query('select collect_sms_results() n')).rows[0].n;
-const REFUSED = { success: false, message: 'Dest num 966500000044 is too short', errorCode: 'ER-04', data: {} };
+const REFUSED = { success: false, message: 'Dest num 966512345678 is too short', errorCode: 'ER-04', data: {} };
 
 beforeEach(async () => {
   await db.exec(`delete from push_messages; delete from notifications; delete from bookings; delete from push_tokens;
@@ -85,7 +85,7 @@ test('with the key, a booking SMS goes to Unifonic as Bookly and waits for the r
   await dispatch();
   const sent = await posts();
   assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0].params, { AppSid: KEY, SenderID: 'Bookly', Recipient: '966500000044', Body: TEXT, responseType: 'JSON' });
+  assert.deepEqual(sent[0].params, { AppSid: KEY, SenderID: 'Bookly', Recipient: '966512345678', Body: TEXT, responseType: 'JSON' });
   assert.equal(sent[0].headers.Accept, 'application/json');
   const r = await sms(id);
   assert.equal(r.status, 'sending');
@@ -109,7 +109,7 @@ test('Unifonic accepts: the SMS is sent', async () => {
   assert.equal(await collect(), 0, 'no reply yet');
   assert.equal((await sms(id)).status, 'sending');
   await reply((await sms(id)).sms_request, 200,
-    { success: true, message: '', errorCode: 'ER-00', data: { MessageID: 42000348806924, Status: 'Sent', Recipient: '966500000044' } });
+    { success: true, message: '', errorCode: 'ER-00', data: { MessageID: 42000348806924, Status: 'Sent', Recipient: '966512345678' } });
   assert.equal(await collect(), 1);
   const r = await sms(id);
   assert.equal(r.status, 'sent');
@@ -158,11 +158,11 @@ test('no reply for ten minutes, or a server error, is retried', async () => {
 });
 
 test('privacy: no number, text or key in last_error, even when Unifonic or pg_net repeats them', async () => {
-  const leaks = (s) => ['966500000044', KEY, 'Haircut', 'Dest num'].some((x) => s.includes(x));
+  const leaks = (s) => ['966512345678', KEY, 'Haircut', 'Dest num'].some((x) => s.includes(x));
   // An error code that is not a code (here, the number itself) is not stored.
   const a = await book();
   await dispatch();
-  await reply((await sms(a)).sms_request, 400, { ...REFUSED, errorCode: '966500000044' });
+  await reply((await sms(a)).sms_request, 400, { ...REFUSED, errorCode: '966512345678' });
   await collect();
   assert.equal((await sms(a)).last_error, 'http_400');
   // pg_net refusing the request with everything in its message.
@@ -173,7 +173,6 @@ test('privacy: no number, text or key in last_error, even when Unifonic or pg_ne
     const b = await book(`'2030-01-06T10:00:00+03:00'::timestamptz`);
     await dispatch();
     const r = await sms(b);
-    assert.equal(r.status, 'failed');
     assert.equal(r.last_error, 'sms_post_failed');
     assert.equal(leaks(r.last_error), false);
   } finally {
@@ -182,6 +181,78 @@ test('privacy: no number, text or key in last_error, even when Unifonic or pg_ne
   const all = (await db.query(`select last_error from notifications where last_error is not null`)).rows.map((x) => x.last_error);
   assert.ok(all.length >= 2);
   for (const e of all) assert.equal(leaks(e), false, e);
+});
+
+test('a request pg_net cannot take is tried again in five minutes, three attempts in all', async () => {
+  await db.exec(`create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}',
+      headers jsonb default '{}', timeout_milliseconds int default 2000) returns bigint language plpgsql as $$
+    begin raise exception 'busy'; end $$;`);
+  try {
+    const id = await book();
+    for (let i = 1; i <= 3; i++) {
+      await db.query(`update notifications set send_after = now() - interval '1 second' where id = $1`, [(await sms(id)).id]);
+      await dispatch();
+      const r = await sms(id);
+      assert.equal(r.attempts, i);
+      assert.equal(r.status, i < 3 ? 'queued' : 'failed');
+      assert.equal(r.last_error, 'sms_post_failed');
+      assert.equal(r.body, TEXT);
+    }
+  } finally {
+    await db.exec(FAKE_POST);
+  }
+});
+
+test('messages queued before the key was set are never sent; those after it are', async () => {
+  await db.exec('delete from vault.decrypted_secrets');
+  const before = await book();
+  await db.query(`insert into vault.decrypted_secrets (name, decrypted_secret) values ('unifonic_app_sid', $1)`, [KEY]);
+  const after = await book(`'2030-01-06T10:00:00+03:00'::timestamptz`);
+  await dispatch();
+  const r = await sms(before);
+  assert.equal(r.status, 'skipped');
+  assert.equal(r.last_error, 'before_sms_launch');
+  assert.equal((await sms(after)).status, 'sending');
+  assert.equal((await posts()).length, 1);
+  assert.equal((await db.query('select _secret_since($1) s', ['unifonic_app_sid'])).rows[0].s instanceof Date, true);
+  assert.equal((await db.query('select _secret_since($1) s', ['no_such_secret'])).rows[0].s, null);
+});
+
+test('test numbers (+96650000XXXX) never get a real SMS', async () => {
+  for (const phone of ['+966500000101', '+966500000102', '+966500009999']) {
+    const id = await book(`'2030-01-06T09:00:00+03:00'::timestamptz`, phone);
+    await dispatch();
+    const r = await sms(id);
+    assert.equal(r.status, 'skipped', phone);
+    assert.equal(r.last_error, 'test_number', phone);
+    await db.exec('delete from notifications; delete from bookings;');
+  }
+  assert.deepEqual(await posts(), []);
+  const near = await book(`'2030-01-06T09:00:00+03:00'::timestamptz`, '+966500010101'); // just outside the range
+  await dispatch();
+  assert.equal((await sms(near)).status, 'sending');
+});
+
+test('a Vault error other than "not installed" stops the run; the SMS waits for the next minute', async () => {
+  await db.exec(`
+    alter table vault.decrypted_secrets rename to real_secrets;
+    create function vault.busy() returns boolean language plpgsql as $$ begin raise exception 'vault is busy'; end $$;
+    create view vault.decrypted_secrets as select * from vault.real_secrets where vault.busy();
+  `);
+  let id;
+  try {
+    id = await book();
+    await assert.rejects(dispatch(), /vault is busy/);
+    const r = await sms(id);
+    assert.equal(r.status, 'queued');
+    assert.equal(r.attempts, 0);
+    assert.equal(r.body, null);
+  } finally {
+    await db.exec(`drop view vault.decrypted_secrets; drop function vault.busy();
+      alter table vault.real_secrets rename to decrypted_secrets;`);
+  }
+  await dispatch();
+  assert.equal((await sms(id)).status, 'sending');
 });
 
 test('a number that is not a Saudi mobile is refused before Unifonic', async () => {
@@ -222,7 +293,7 @@ test('the dispatch job also collects the SMS replies (where pg_cron exists)', as
 });
 
 test('privileges: the SMS functions are server-only', async () => {
-  for (const sig of ['collect_sms_results()', '_secret(text)', '_sms_post(text,text)', '_retry_sms(uuid,text)']) {
+  for (const sig of ['collect_sms_results()', '_secret(text)', '_secret_since(text)', '_sms_post(text,text)', '_retry_sms(uuid,text)']) {
     for (const role of ['anon', 'authenticated', 'public']) {
       assert.equal((await db.query(`select has_function_privilege($1, $2::regprocedure, 'execute') ok`, [role, sig])).rows[0].ok,
         false, `${role} ${sig}`);
