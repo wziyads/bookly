@@ -195,9 +195,11 @@ test('a client\'s history leaves out group guests: the booker\'s own row only (R
     await expectCode(as(db, F.STAFF_USER, 'select * from client_history($1, $2)', [F.SALON, BOOKER_PHONE]), 'forbidden');
     await expectCode(as(db, null, 'select * from client_history($1, $2)', [F.SALON, BOOKER_PHONE]), 'auth_required');
     const r = await as(db, F.OWNER2, 'select * from client_history($1, $2)', [F.SALON, BOOKER_PHONE]);
+    // 0037 adds the visit's pet at the end (34-pets)
     assert.deepEqual(r.fields.map(f => f.name), [
       'id', 'service_id', 'service_name_ar', 'service_name_en', 'staff_id', 'staff_name', 'room_id', 'starts_at', 'ends_at',
       'busy_until', 'status', 'source', 'person_first_name', 'person_name', 'person_phone', 'person_gender', 'notes', 'price',
-      'late_cancel', 'conflict', 'busy_from', 'at_home', 'travel_fee', 'home_address', 'home_lat', 'home_lng']);
+      'late_cancel', 'conflict', 'busy_from', 'at_home', 'travel_fee', 'home_address', 'home_lat', 'home_lng',
+      'pet_id', 'pet_species']);
   } finally { await reset(); }
 });

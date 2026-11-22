@@ -3,10 +3,12 @@
 -- booker's pets; grooming services may be priced by pet size. Vaccination records and reminders are Plan 14.
 --
 -- Each function below is its latest text with only the pet change: _guard_business (0026; the licence next to the CR,
--- pet clinics serve everyone), create_booking (0034; the pet), business_bookings (0034; the booked pet's basics at the
--- end of each row), my_bookings (0036; pet_id at the end), admin_businesses (0026; vet_licence at the end),
--- _notify_booking (0034; a pet booking messages the booker as their own booking), delete_my_account (0034; the person's
--- pets and their photos go, their bookings keep the pet's name only).
+-- pet clinics serve everyone), _slot_check (0033; the booker's gender plays no part at a pet clinic), create_booking
+-- (0034; the pet), business_bookings (0034; the booked pet's basics at the end of each row), my_bookings (0036; pet_id
+-- at the end), admin_businesses (0026; vet_licence at the end), business_clients (0034; a pet's client is its owner, by
+-- the owner's name), client_history (0036; the visit's pet at the end), _notify_booking (0034; a pet booking messages
+-- the booker as their own booking), delete_my_account (0034; the person's pets and their photos go, their bookings keep
+-- the pet's name only).
 
 -- ---------------------------------------------------------------- category and licence
 insert into categories (slug, name_ar, name_en, sort_order) values
@@ -81,7 +83,7 @@ create table pets (
 );
 create index pets_owner_idx on pets (owner_id);
 alter table pets enable row level security;
-create policy pets_owner on pets for all using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+create policy pets_owner on pets for all using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
 grant select, insert, update, delete on pets to authenticated;
 
 -- Name and breed trimmed (name_required, too_long), no birth date in the future (invalid), the photo only at its own
@@ -139,13 +141,13 @@ on conflict (id) do nothing;
 
 -- The owner alone: reads and removes anything in their folder, writes only their own pets' files.
 create policy pets_read on storage.objects for select
-  using (bucket_id = 'pets' and (storage.foldername(name))[1] = auth.uid()::text);
+  using (bucket_id = 'pets' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy pets_insert on storage.objects for insert
   with check (bucket_id = 'pets' and pet_photo_writable(name));
 create policy pets_update on storage.objects for update
   using (bucket_id = 'pets' and pet_photo_writable(name)) with check (bucket_id = 'pets' and pet_photo_writable(name));
 create policy pets_delete on storage.objects for delete
-  using (bucket_id = 'pets' and (storage.foldername(name))[1] = auth.uid()::text);
+  using (bucket_id = 'pets' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
 -- ---------------------------------------------------------------- size prices
 -- A grooming price per pet size: all three or none, each 0 to 10,000 SAR (at most two decimals).
@@ -186,13 +188,94 @@ create trigger guard_size_prices before insert or update on services
 -- The pet a booking is for; when the pet is deleted the booking keeps its name only.
 alter table bookings add column pet_id uuid references pets(id) on delete set null;
 create index bookings_pet_idx on bookings (pet_id) where pet_id is not null;
+-- A pet booking stores the booker's profile gender, which may be missing (the gender plays no part at a pet clinic).
+-- Every other booking still has one: _slot_check requires it outside pet clinics, and a walk-in takes its section's.
+alter table bookings alter column person_gender drop not null;
+
+-- ---------------------------------------------------------------- slots
+-- 0033's _slot_check: at a pet clinic the booker's gender does not matter. Every service is offered to every booker,
+-- whatever its section, without a gender (no gender_required, gender_section or gender_staff); slots_on_date,
+-- available_slots, next_free_slots, create_booking and group_slots follow. Other categories are unchanged.
+create or replace function _slot_check(p_service_id uuid, p_staff_id uuid, p_start timestamptz, p_person_gender gender,
+                            p_at_home boolean default false)
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+  sv services%rowtype;
+  st staff%rowtype;
+  b businesses%rowtype;
+  v_sec_gender gender;
+  v_end timestamptz;
+  v_busy timestamptz;
+  v_day date;
+  v_home boolean := coalesce(p_at_home, false);
+  v_travel interval := interval '0';
+  v_from timestamptz;
+begin
+  select * into sv from services where id = p_service_id;
+  select * into st from staff where id = p_staff_id;
+  select * into b from businesses where id = sv.business_id;
+  if sv.id is null or st.id is null or b.id is null
+     or not sv.active or not st.active or b.status <> 'approved'
+     or st.business_id <> sv.business_id then
+    return 'unavailable';
+  end if;
+  if v_home then
+    if not (b.home_visits and sv.home_visit) then return 'home_unavailable'; end if;
+    if b.lat is null or b.lng is null then return 'no_location'; end if;
+    v_travel := make_interval(mins => b.home_travel_min);
+  end if;
+  v_from := p_start - v_travel;
+  if not exists (select 1 from staff_services where staff_id = p_staff_id and service_id = p_service_id) then
+    return 'staff_cannot';
+  end if;
+  if b.category_slug <> 'pet_clinic' then
+    if p_person_gender is null then return 'gender_required'; end if;
+    select gender into v_sec_gender from sections where id = sv.section_id;
+    if p_person_gender <> v_sec_gender then return 'gender_section'; end if;
+    if sv.same_gender_staff and st.gender <> p_person_gender then return 'gender_staff'; end if;
+  end if;
+  if v_from < now() + make_interval(mins => b.min_notice_min) then return 'too_soon'; end if;
+  v_day := (p_start at time zone 'Asia/Riyadh')::date;
+  if v_day > (now() at time zone 'Asia/Riyadh')::date + b.max_days_ahead then return 'too_far'; end if;
+  v_end := _booking_end(p_service_id, p_start);
+  if v_end is null then return 'prayer'; end if;
+  v_busy := v_end + make_interval(mins => sv.buffer_min) + v_travel;
+  if not exists (
+    select 1 from (select * from _staff_shifts(p_staff_id, v_day)
+                   union all select * from _staff_shifts(p_staff_id, v_day - 1)) sh
+     where sh.shift_start <= v_from and sh.shift_end >= v_busy) then
+    return 'not_on_shift';
+  end if;
+  if exists (select 1 from time_off t
+              where t.business_id = sv.business_id and (t.staff_id is null or t.staff_id = p_staff_id)
+                and t.starts_at < v_busy and t.ends_at > v_from) then
+    return 'time_off';
+  end if;
+  if exists (select 1 from bookings k
+              where k.staff_id = p_staff_id
+                and k.status in ('pending_payment', 'confirmed', 'completed', 'no_show')
+                and k.busy_from < v_busy and k.busy_until > v_from) then
+    return 'staff_busy';
+  end if;
+  if sv.needs_room and not v_home and not exists (
+    select 1 from rooms r
+     where r.section_id = sv.section_id and r.active
+       and not exists (select 1 from bookings k
+                        where k.room_id = r.id
+                          and k.status in ('pending_payment', 'confirmed', 'completed', 'no_show')
+                          and k.busy_from < v_busy and k.busy_until > p_start)) then
+    return 'no_room';
+  end if;
+  return null;
+end $$;
 
 drop function create_booking(uuid, timestamptz, uuid, text, text, gender, text, boolean, double precision, double precision, text);
 
 -- 0034's create_booking with the pet. A pet clinic's service is booked for a pet (pet_required) of the booker's own
 -- (not_your_pet, also for an unknown id); any other business refuses a pet (invalid). The booking carries the pet's name
--- (not for the booker themself), the booker's phone and the booker's profile gender (the person who comes with the pet;
--- gender_required without one), whatever person fields the caller passes. The same pet cannot hold two overlapping
+-- (not for the booker themself), the booker's phone and the booker's profile gender (null without one: at a pet clinic
+-- _slot_check asks for none), whatever person fields the caller passes. The same pet cannot hold two overlapping
 -- bookings; two pets may. The price is the one for the pet's size when the service has size prices.
 create function create_booking(
   p_service_id uuid, p_start timestamptz, p_staff_id uuid default null,
@@ -486,6 +569,79 @@ begin
             b.name_ar, b.id;
 end $$;
 
+-- 0034's business_clients: a pet's booking carries its owner's number, and the client is the owner, under the name on
+-- the booker's profile (the visit's name, the pet's, when the profile has none or the booker is gone). A client with two
+-- pets is one client. The result columns are unchanged, so it is replaced in place and keeps its grants.
+create or replace function business_clients(p_business_id uuid, p_search text default null, p_limit int default 50, p_offset int default 0)
+returns table (phone text, name text, visits int, no_shows int, upcoming int, last_visit timestamptz, note text)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_q text := nullif(btrim(coalesce(p_search, '')), '');
+  v_digits text;
+begin
+  if auth.uid() is null then raise exception 'APP:auth_required'; end if;
+  if not coalesce(is_business_owner(p_business_id), false) then raise exception 'APP:forbidden'; end if;
+  v_digits := nullif(regexp_replace(translate(coalesce(v_q, ''), '٠١٢٣٤٥٦٧٨٩', '0123456789'), '[^0-9]', '', 'g'), '');
+  return query
+  with g as (
+    select k.person_phone as ph,
+           (array_agg(coalesce(case when k.pet_id is not null
+                                    then (select nullif(btrim(pr.full_name), '') from profiles pr where pr.id = k.booked_by) end,
+                               k.person_name)
+                      order by k.starts_at desc, k.created_at desc))[1] as nm,
+           (count(*) filter (where k.status = 'completed'))::int as v,
+           (count(*) filter (where k.status = 'no_show'))::int as ns,
+           (count(*) filter (where k.status = 'confirmed' and k.starts_at > now()))::int as up,
+           max(k.starts_at) filter (where k.status = 'completed') as lv
+      from bookings k
+     where k.business_id = p_business_id and k.person_phone is not null
+       -- a group's guest carries the booker's number: the booker is the client, through their own row
+       and not (k.group_id is not null and not k.for_self)
+     group by k.person_phone)
+  select g.ph, g.nm, g.v, g.ns, g.up, g.lv, coalesce(n.note, '')
+    from g
+    left join client_notes n on n.business_id = p_business_id and n.phone = g.ph
+   where v_q is null
+      or strpos(lower(g.nm), lower(v_q)) > 0
+      or (v_digits is not null and strpos(g.ph, v_digits) > 0)
+   order by g.lv desc nulls last, g.nm, g.ph
+   limit greatest(1, least(coalesce(p_limit, 50), 100))
+   offset greatest(coalesce(p_offset, 0), 0);
+end $$;
+
+-- 0036's client_history with the visit's pet at the end of each row: pet_id and its species (the row's name is the
+-- pet's). Null for a visit without a pet.
+drop function client_history(uuid, text);
+
+create function client_history(p_business_id uuid, p_phone text)
+returns table (
+  id uuid, service_id uuid, service_name_ar text, service_name_en text, staff_id uuid, staff_name text,
+  room_id uuid, starts_at timestamptz, ends_at timestamptz, busy_until timestamptz, status booking_status,
+  source booking_source, person_first_name text, person_name text, person_phone text, person_gender gender,
+  notes text, price numeric, late_cancel boolean, conflict boolean,
+  busy_from timestamptz, at_home boolean, travel_fee numeric, home_address text, home_lat double precision,
+  home_lng double precision, pet_id uuid, pet_species text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'APP:auth_required'; end if;
+  if not coalesce(is_business_owner(p_business_id), false) then raise exception 'APP:forbidden'; end if;
+  return query
+  select b.id, b.service_id, sv.name_ar, sv.name_en, b.staff_id, st.name, b.room_id,
+         b.starts_at, b.ends_at, b.busy_until, b.status, b.source,
+         split_part(btrim(b.person_name), ' ', 1), b.person_name, b.person_phone, b.person_gender, b.notes,
+         b.price, b.late_cancel,
+         _booking_conflict(b.status, b.source, b.business_id, b.staff_id, st.active, b.busy_from, b.busy_until),
+         b.busy_from, b.at_home, b.travel_fee, b.home_address, b.home_lat, b.home_lng, b.pet_id, pt.species
+    from bookings b
+    join services sv on sv.id = b.service_id
+    join staff st on st.id = b.staff_id
+    left join pets pt on pt.id = b.pet_id
+   where b.business_id = p_business_id and b.person_phone = _client_phone(p_phone)
+     -- a group's guest carries the booker's number: the booker's history shows their own row only
+     and not (b.group_id is not null and not b.for_self)
+   order by b.starts_at desc, b.id;
+end $$;
+
 -- ---------------------------------------------------------------- messages
 -- 0034's _notify_booking: a pet booking carries the booker's phone, so its messages go to the booker as the booker's
 -- (the confirmation, not "booked for you"; reminders and the business's cancellation with their account).
@@ -627,8 +783,10 @@ revoke all on function create_booking(uuid, timestamptz, uuid, text, text, gende
 revoke all on function business_bookings(uuid, timestamptz, timestamptz, uuid, boolean) from public, anon, authenticated;
 revoke all on function my_bookings(boolean, int, int) from public, anon, authenticated;
 revoke all on function admin_businesses(business_status) from public, anon, authenticated;
+revoke all on function client_history(uuid, text) from public, anon, authenticated;
 grant execute on function pet_photo_writable(text) to anon, authenticated;
 grant execute on function create_booking(uuid, timestamptz, uuid, text, text, gender, text, boolean, double precision, double precision, text, uuid) to anon, authenticated;
 grant execute on function business_bookings(uuid, timestamptz, timestamptz, uuid, boolean) to anon, authenticated;
 grant execute on function my_bookings(boolean, int, int) to anon, authenticated;
 grant execute on function admin_businesses(business_status) to anon, authenticated;
+grant execute on function client_history(uuid, text) to anon, authenticated;

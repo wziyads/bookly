@@ -184,6 +184,13 @@ test("someone else's pet cannot be read or changed; a clinic never reads pets di
   for (const who of [VET_OWNER, F.ADMIN, F.OWNER]) {
     assert.equal((await as(db, who, 'select * from pets')).rows.length, 0, who);
   }
+  // the policies read the caller once per statement, not per row
+  const pol = await one(`select qual, with_check from pg_policies where tablename = 'pets' and policyname = 'pets_owner'`);
+  assert.ok(pol.qual.includes('( SELECT auth.uid()') && pol.with_check.includes('( SELECT auth.uid()'), JSON.stringify(pol));
+  for (const p of ['pets_read', 'pets_delete']) {
+    const q = (await one(`select qual from pg_policies where schemaname = 'storage' and policyname = $1`, [p])).qual;
+    assert.ok(q.includes('( SELECT auth.uid()'), `${p}: ${q}`);
+  }
 });
 
 test('pet photos: a private bucket; the owner writes only their own pets\' files and reads only their folder', async () => {
@@ -229,16 +236,38 @@ test("a pet booking stores the pet's name, the booker's phone and the booker's g
     pet_id: CAT, person_name: 'Misho', for_self: false, person_phone: '+966500000044', person_gender: 'male', price: 100,
     status: 'confirmed', notes: '', booked_by: F.CUST_M,
   });
-  // the person who comes is the booker: no gender on the profile, no booking; their gender picks the section
+});
+
+test("at a pet clinic the booker's gender does not matter: every service for every booker; a spa still separates", async () => {
+  const slots = async (svc, g) => (await as(db, F.CUST_F, 'select * from slots_on_date($1, $2, $3)', [svc, '2030-01-06', g])).rows.length;
+  // a service in the men's section is offered to a woman and to a profile without a gender
+  assert.ok(await slots(CHECKUP, 'female') > 0);
+  assert.ok(await slots(CHECKUP, null) > 0);
+  assert.ok(await slots(CHECKUP_F, 'male') > 0);
+  assert.equal(await slots(CHECKUP, 'female'), await slots(CHECKUP, 'male'));
+  const f = await book(F.CUST_F, CHECKUP, '2030-01-06 10:00', { pet: F_PET });
+  assert.equal((await bookingRow(f)).person_gender, 'female');
+  // a profile without a gender books its pet; the booking stores no gender
   const x = (await addPet(F.CUST_NOGENDER, { name: 'Kiki' })).rows[0].id;
   try {
-    await expectCode(book(F.CUST_NOGENDER, CHECKUP, '2030-01-06 10:00', { pet: x, gender: 'male' }), 'gender_required');
-  } finally { await db.query('delete from pets where id = $1', [x]); }
-  await expectCode(book(F.CUST_F, CHECKUP, '2030-01-06 10:00', { pet: F_PET, gender: 'male' }), 'gender_section');
-  assert.equal((await bookingRow(await book(F.CUST_F, CHECKUP_F, '2030-01-06 10:00', { pet: F_PET }))).person_gender, 'female');
-  // slots: the app passes the booker's gender (no new argument)
-  assert.ok((await as(db, F.CUST_M, `select * from slots_on_date($1, '2030-01-06', 'male')`, [CHECKUP])).rows.length > 0);
-  assert.equal((await as(db, F.CUST_M, `select * from slots_on_date($1, '2030-01-06', 'female')`, [CHECKUP])).rows.length, 0);
+    const n = await book(F.CUST_NOGENDER, CHECKUP, '2030-01-06 11:00', { pet: x, gender: 'male' });
+    assert.equal((await bookingRow(n)).person_gender, null);
+  } finally {
+    await db.exec('delete from notifications; delete from bookings;');
+    await db.query('delete from pets where id = $1', [x]);
+  }
+  // nor does a same-gender-staff flag on a clinic's service
+  await db.query('update services set same_gender_staff = true where id = $1', [CHECKUP]);
+  try {
+    assert.ok(await slots(CHECKUP, 'female') > 0);
+    await book(F.CUST_F, CHECKUP, '2030-01-06 12:00', { staff: V1, pet: F_PET });
+  } finally { await db.query('update services set same_gender_staff = false where id = $1', [CHECKUP]); }
+  // other categories are unchanged: a spa's men's-section massage is not offered to a woman, and needs a gender
+  assert.equal(await slots(F.MASSAGE_M, 'female'), 0);
+  assert.equal(await slots(F.MASSAGE_M, null), 0);
+  assert.ok(await slots(F.MASSAGE_M, 'male') > 0);
+  await expectCode(book(F.CUST_F, F.MASSAGE_M, '2030-01-06 11:00'), 'gender_section');
+  await expectCode(book(F.CUST_NOGENDER, F.MASSAGE_M, '2030-01-06 11:00'), 'gender_required');
 });
 
 test('size prices: a small cat and a large dog pay differently for the same grooming; no size prices, the price', async () => {
@@ -319,6 +348,25 @@ test("a pet visit uses the owner's package for that service", async () => {
   await db.query(`update bookings set status = 'completed' where id = $1`, [id]);
   assert.equal((await one('select sessions_used from packages where id = $1', [pkg])).sessions_used, 1);
   assert.equal((await one('select count(*)::int n from package_uses where booking_id = $1', [id])).n, 1);
+});
+
+test("a clinic's client is the owner: two pets, one client under the owner's name; the history keeps each pet", async () => {
+  await book(F.CUST_M, CHECKUP, '2030-01-06 09:00', { pet: CAT });
+  await book(F.CUST_M, GROOM, '2030-01-06 10:00', { pet: DOG });
+  const clients = (await as(db, VET_OWNER, 'select * from business_clients($1)', [CLINIC])).rows;
+  assert.deepEqual(clients.map(c => [c.phone, c.name, c.upcoming]), [['+966500000044', 'Customer M', 2]]);
+  assert.equal((await as(db, VET_OWNER, 'select * from business_clients($1, $2)', [CLINIC, 'customer m'])).rows.length, 1);
+  // each visit keeps the pet's name, with its species
+  const hist = (await as(db, VET_OWNER, 'select person_name, pet_id, pet_species from client_history($1, $2)',
+    [CLINIC, '0500000044'])).rows;
+  assert.deepEqual(hist.map(h => [h.person_name, h.pet_id, h.pet_species]), [['Rex', DOG, 'dog'], ['Misho', CAT, 'cat']]);
+  // without a name on the profile, the client keeps the visit's name (the existing rule)
+  await db.query(`update profiles set full_name = '' where id = $1`, [F.CUST_F]);
+  try {
+    await book(F.CUST_F, CHECKUP_F, '2030-01-06 11:00', { pet: F_PET });
+    const c = (await as(db, VET_OWNER, 'select * from business_clients($1)', [CLINIC])).rows.find(x => x.phone === '+966500000055');
+    assert.equal(c.name, 'Loulou');
+  } finally { await db.query(`update profiles set full_name = 'Customer F' where id = $1`, [F.CUST_F]); }
 });
 
 // ---------------------------------------------------------------- size prices on services
