@@ -48,18 +48,15 @@ for (const slug of Object.keys(CITIES).sort()) {
 }
 
 const years = [...new Set(days.map(d => hijriParts(d).year))].sort((a, b) => a - b);
-const periods = years.flatMap(calendarPeriods);
-const periodRows = periods.map(p => `  ('${p.kind}', '${p.startsOn}', '${p.endsOn}')`).join(',\n');
+// Keyed by Hijri year: a period an admin moved (moon sighting) is kept, never deleted or duplicated.
+const periods = years.flatMap(y => calendarPeriods(y).map(p => ({ ...p, hijriYear: y })));
+const periodRows = periods.map(p => `  ('${p.kind}', ${p.hijriYear}, '${p.startsOn}', '${p.endsOn}')`).join(',\n');
 out.push(
-  `delete from calendar_periods where (kind::text, starts_on) in (`,
-  `  select kind, starts_on::date from (values`,
+  `insert into calendar_periods (kind, hijri_year, starts_on, ends_on)`,
+  `select kind::period_kind, hijri_year, starts_on::date, ends_on::date from (values`,
   periodRows,
-  `  ) as v(kind, starts_on, ends_on)`,
-  `);`,
-  `insert into calendar_periods (kind, starts_on, ends_on)`,
-  `select kind::period_kind, starts_on::date, ends_on::date from (values`,
-  periodRows,
-  `) as v(kind, starts_on, ends_on);`,
+  `) as v(kind, hijri_year, starts_on, ends_on)`,
+  `on conflict (kind, hijri_year) do nothing;`,
   '',
 );
 
