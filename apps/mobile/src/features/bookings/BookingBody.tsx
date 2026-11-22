@@ -14,6 +14,8 @@ import { Button, Card, Screen, Txt } from '@/theme/ui';
 import { Notice } from '@/features/booking/parts';
 
 import { usePassed, useBookingWhen } from './BookingRow';
+import { RateVisit } from '@/features/reviews/RateVisit';
+
 import { CancelBooking } from './CancelBooking';
 import { StatusBadge } from './StatusBadge';
 
@@ -66,6 +68,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
         </View>
       </Card>
       {notice ? <Notice text={notice} /> : null}
+      <RateVisit bookingId={b.id} />
       {canCancel ? <CancelBooking booking={b} onCancelled={() => { setNotice(null); setCancelled(true); }} onNotice={setNotice} /> : null}
       {b.businessPhone ? <Button label={t('bookings.call')} variant="secondary" onPress={call} /> : null}
       {callFailed ? <Txt color={colors.danger}>{t('bookings.callFailed')}</Txt> : null}

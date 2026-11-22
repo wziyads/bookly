@@ -1,6 +1,9 @@
 import { Pressable, View } from 'react-native';
 
-import type { BusinessSummary } from '@/data/types';
+import type { BusinessSummary, ReviewSummary } from '@/data/types';
+import { ratingText } from '@/features/reviews/format';
+import { countText } from '@/i18n/count';
+import { localDigits } from '@/lib/digits';
 import { currentLang, t } from '@/i18n';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
@@ -14,8 +17,8 @@ import { ServesBadge } from './ServesBadge';
 const COVER = 118;
 
 /** A business in a list: its cover (photo or pattern) with the earliest free time, then the facts. */
-export function BusinessCard({ business, onPress, coverUrl, nextSlot }: {
-  business: BusinessSummary; onPress: () => void; coverUrl?: string | null; nextSlot?: string | null;
+export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: {
+  business: BusinessSummary; onPress: () => void; coverUrl?: string | null; nextSlot?: string | null; rating?: ReviewSummary | null;
 }) {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -31,6 +34,7 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot }: {
     business.hasFemaleStaff ? t('card.femaleStaff') : null,
     price ? `${price}${sep}${t('card.vat')}` : null,
     nextSlot ? t('card.nextSlot', { when: nextSlot }) : null,
+    rating ? t('reviews.summaryA11y', { avg: ratingText(rating.average), count: countText('reviews.count', rating.reviews) }) : null,
   ].filter(Boolean).join(sep);
   return (
     <Pressable
@@ -47,6 +51,7 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot }: {
       <Cover url={coverUrl} categorySlug={business.categorySlug} height={COVER} badge={nextSlot} />
       <View style={{ padding: space.md, gap: space.xs }}>
         <Txt variant="heading">{name}</Txt>
+        {rating ? <Txt variant="small" color={colors.gold}>{`★ ${ratingText(rating.average)} (${localDigits(String(rating.reviews), lang)})`}</Txt> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {category ? <Txt variant="small" muted>{localName(category.nameAr, category.nameEn, lang)}</Txt> : null}
           {category && business.district ? <Txt variant="small" muted>{t('card.separator')}</Txt> : null}
