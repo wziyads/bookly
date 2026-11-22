@@ -6,7 +6,7 @@ import type {
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useAuth } from './AuthProvider';
-import type { OwnerReview } from '@/data/types';
+import type { OwnerReview, PetRecord } from '@/data/types';
 
 import { useBackend } from './BackendProvider';
 
@@ -25,6 +25,7 @@ export const bqk = {
   overrides: (id: string, from: string, to: string) => ['biz', id, 'overrides', from, to] as const,
   clients: (id: string, search: string) => ['biz', id, 'clients', search] as const,
   history: (id: string, phone: string) => ['biz', id, 'history', phone] as const,
+  petRecords: (id: string, petId: string) => ['biz', id, 'petRecords', petId] as const,
 };
 
 async function run<T>(f: () => Promise<T>): Promise<T> {
@@ -145,4 +146,10 @@ export function useBizReviews(businessId: string) {
 export function useBizPackages(businessId: string, phone?: string) {
   const b = useBackend();
   return useQuery<ClientPackage[], AppError>({ queryKey: [...bqk.all(businessId), 'packages', phone ?? 'all'], queryFn: () => run(() => b.biz.packages(businessId, phone)) });
+}
+
+/** A pet's health records as the clinic may see them (0039); a write through useBizAction reads them again. */
+export function useClinicRecords(businessId: string, petId: string) {
+  const b = useBackend();
+  return useQuery<PetRecord[], AppError>({ queryKey: bqk.petRecords(businessId, petId), queryFn: () => run(() => b.biz.clinicPetRecords(businessId, petId)) });
 }

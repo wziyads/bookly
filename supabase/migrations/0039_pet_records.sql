@@ -379,7 +379,7 @@ begin
                      else 'موعد ' || pr.name || ' لـ' || pt.name || ' بعد ٧ أيام' end
            else case when en then pr.name || ' for ' || pt.name || ' is due today'
                      else 'موعد ' || pr.name || ' لـ' || pt.name || ' اليوم' end end,
-      '/pets/' || pt.id;
+      '/pet/' || pt.id;
   end if;
 end $$;
 

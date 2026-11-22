@@ -508,18 +508,18 @@ test('the reminder text: Arabic and English by kind, opening the pet page; nothi
   const trt = await put(CAT, { kind: 'treatment', name: 'Deworming', due: D });
   await db.query('select enqueue_pet_reminders($1)', [D]);
   assert.deepEqual(await text(await rowOf(vac, 'pet_due_7d'), at9(D)),
-    { title: 'تذكير بموعد تطعيم', body: 'موعد داء الكلب لـMisho بعد ٧ أيام', open: `/pets/${CAT}` });
+    { title: 'تذكير بموعد تطعيم', body: 'موعد داء الكلب لـMisho بعد ٧ أيام', open: `/pet/${CAT}` });
   assert.deepEqual(await text(await rowOf(chk, 'pet_due_today'), at9(D)),
-    { title: 'تذكير بموعد فحص', body: 'موعد فحص سنوي لـMisho اليوم', open: `/pets/${CAT}` });
+    { title: 'تذكير بموعد فحص', body: 'موعد فحص سنوي لـMisho اليوم', open: `/pet/${CAT}` });
   assert.deepEqual(await text(await rowOf(trt, 'pet_due_today'), at9(D)),
-    { title: 'تذكير بموعد علاج', body: 'موعد Deworming لـMisho اليوم', open: `/pets/${CAT}` });
+    { title: 'تذكير بموعد علاج', body: 'موعد Deworming لـMisho اليوم', open: `/pet/${CAT}` });
   assert.deepEqual(await text(await rowOf(vac, 'pet_due_7d', 'sms'), at9(D)),
-    { title: 'تذكير بموعد تطعيم', body: 'موعد داء الكلب لـMisho بعد ٧ أيام', open: `/pets/${CAT}` });
+    { title: 'تذكير بموعد تطعيم', body: 'موعد داء الكلب لـMisho بعد ٧ أيام', open: `/pet/${CAT}` });
   await db.query(`update profiles set locale = 'en' where id = $1`, [F.CUST_M]);
   assert.deepEqual(await text(await rowOf(vac, 'pet_due_7d'), at9(D)),
-    { title: 'Vaccine reminder', body: 'داء الكلب for Misho is due in 7 days', open: `/pets/${CAT}` });
+    { title: 'Vaccine reminder', body: 'داء الكلب for Misho is due in 7 days', open: `/pet/${CAT}` });
   assert.deepEqual(await text(await rowOf(chk, 'pet_due_today'), at9(D)),
-    { title: 'Check-up reminder', body: 'فحص سنوي for Misho is due today', open: `/pets/${CAT}` });
+    { title: 'Check-up reminder', body: 'فحص سنوي for Misho is due today', open: `/pet/${CAT}` });
   assert.deepEqual((await text(await rowOf(trt, 'pet_due_today'), at9(D))).title, 'Treatment reminder');
   // from current data: the pet's new name
   await db.query(`update pets set name = 'Mishmish' where id = $1`, [CAT]);
@@ -570,7 +570,7 @@ test('dispatch sends the reminder push with the pet page and records the SMS; a 
   assert.equal(reqs.length, 1);
   assert.equal(reqs[0].url, 'https://exp.host/--/api/v2/push/send');
   assert.deepEqual(reqs[0].body, [{
-    to: TOKEN, title: 'تذكير بموعد تطعيم', body: 'موعد داء الكلب لـMisho بعد ٧ أيام', sound: 'default', data: { open: `/pets/${CAT}` },
+    to: TOKEN, title: 'تذكير بموعد تطعيم', body: 'موعد داء الكلب لـMisho بعد ٧ أيام', sound: 'default', data: { open: `/pet/${CAT}` },
   }]);
   assert.deepEqual(await one(`select status, body from notifications where pet_record_id = $1 and channel = 'sms'`, [r]),
     { status: 'recorded', body: 'موعد داء الكلب لـMisho بعد ٧ أيام' });
