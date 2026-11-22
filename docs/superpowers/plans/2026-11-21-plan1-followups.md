@@ -366,6 +366,9 @@ adds (labelled «أضافها المالك»), edits their own and deletes any r
 booking for the pet (not cancelled before the visit) and always its own, adds after a visit, corrects its own within 7
 days; reminders at 09:00 Riyadh 7 days before and on the day (push, and SMS when the number is on the profile).
 
+Live (2026-11-23, owner's yes): `0039_pet_records.sql` pushed; the `pet-reminders` job is scheduled at 06:00 UTC;
+live tests 32/32 (record checks on).
+
 Review fixes (before live): the reminder SMS names only the kind and the pet («موعد تطعيم لولو بعد ٧ أيام»), never the
 record's free text; names and notes refuse control and direction-override characters; at most 200 records per pet; at
 most 10 reminder pushes and 3 reminder SMS per owner a day (the day's own reminders first).
