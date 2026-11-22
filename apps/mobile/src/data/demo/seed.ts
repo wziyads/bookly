@@ -26,7 +26,7 @@ export const CATEGORIES: Category[] = [
 const shifts = (): BusinessDetail['shifts'] =>
   [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '23:00', schedule: 'regular' as const }));
 
-const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0, maxDaysAhead: 30, cancelFreeHours: 2, shifts: shifts(), photos: [] as string[] };
+const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0, maxDaysAhead: 30, cancelFreeHours: 2, shifts: shifts(), photos: [] as string[], coverPath: null };
 
 export const BUSINESSES: BusinessDetail[] = [
   {

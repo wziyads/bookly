@@ -7,7 +7,7 @@ import { renderWithProviders } from '@/test/render';
 
 import { useSearchPages } from './queries';
 
-const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `n${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: '', serves: 'men', minPrice: 1, hasFemaleStaff: false });
+const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `n${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: '', serves: 'men', minPrice: 1, hasFemaleStaff: false, coverPath: null });
 const rows = (from: number, count: number) => Array.from({ length: count }, (_, i) => row(from + i));
 
 function backendWith(total: number) {

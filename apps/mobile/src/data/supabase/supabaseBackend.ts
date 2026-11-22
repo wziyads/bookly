@@ -125,7 +125,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       if (f.day !== undefined && !isDay(f.day)) throw new AppError('invalid');
       const rows = ok(await db.rpc('search_businesses', {
         p_category: f.category, p_city_id: f.cityId, p_person_gender: f.gender, p_female_staff: f.femaleStaff,
-        p_max_price: f.maxPrice, p_day: f.day, p_limit: f.limit, p_offset: f.offset,
+        p_max_price: f.maxPrice, p_day: f.day, p_limit: f.limit, p_offset: f.offset, p_query: f.query?.trim() || undefined,
       }));
       return (rows as SearchRow[]).map(toBusinessSummary);
     }),
@@ -181,6 +181,12 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     myBookings: (upcoming) => guard(async () => {
       const rows = ok(await db.rpc('my_bookings', { p_upcoming: upcoming }));
       return (rows as MyBookingRow[]).map(toMyBooking);
+    }),
+
+    nextFreeSlots: (ids, gender) => guard(async () => {
+      if (ids.length === 0) return {};
+      const rows = ok(await (db as unknown as SupabaseClient).rpc('next_free_slots', { p_business_ids: ids.slice(0, 50), p_person_gender: gender }));
+      return Object.fromEntries((rows as { business_id: string; slot_start: string }[]).map((r) => [r.business_id, new Date(r.slot_start).toISOString()]));
     }),
 
     photoUrls: (paths) => guard(async () => {

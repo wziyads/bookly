@@ -33,7 +33,7 @@ test('the category from the route is applied', async () => {
 
 test('load more appends the next page', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   const spy = jest.fn(async (f: { offset?: number; limit?: number }) =>
     Array.from({ length: 45 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20)));
   backend.searchBusinesses = spy;
@@ -47,7 +47,7 @@ test('load more appends the next page', async () => {
 
 test('a failed load more keeps the list and retries the same page', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   let failSecond = true;
   const spy = jest.fn(async (f: { offset?: number; limit?: number }) => {
     if (f.offset === 20 && failSecond) throw new AppError('network');
@@ -87,7 +87,7 @@ test('a price of 0 means no maximum', async () => {
 
 test('the total is not claimed while more pages exist', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   backend.searchBusinesses = async (f) => Array.from({ length: 25 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20));
   await renderWithProviders(<Search />, { backend });
   expect(await screen.findByText('٢٠+ نتيجة')).toBeTruthy();

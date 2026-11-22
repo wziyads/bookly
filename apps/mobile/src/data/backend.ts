@@ -1,6 +1,6 @@
 import type { BusinessBackend } from './bizBackend';
 import type {
-  BookingInput, BusinessDetail, BusinessSummary, Category, City, MyBooking, Profile, ProfilePatch,
+  BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, MyBooking, Profile, ProfilePatch,
   SearchFilters, Session, Slot, SlotQuery,
 } from './types';
 
@@ -26,4 +26,6 @@ export interface Backend {
   cancelBooking(id: string): Promise<void>;
   /** Viewable URLs for photo paths (signed, short-lived in live mode); a path that cannot be read is left out. */
   photoUrls(paths: string[]): Promise<Record<string, string>>;
+  /** Each business's earliest bookable start (ISO) for that gender within 7 days; businesses without one are left out. */
+  nextFreeSlots(businessIds: string[], gender: Gender): Promise<Record<string, string>>;
 }

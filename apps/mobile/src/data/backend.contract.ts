@@ -28,6 +28,14 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       expect(found.some((b) => b.serves === 'men')).toBe(false);
     });
 
+    test('search by name finds a business by its own name; no ids, no earliest times', async () => {
+      const { backend } = await make();
+      const [first] = await backend.searchBusinesses({});
+      const found = await backend.searchBusinesses({ query: first.nameAr });
+      expect(found.some((b) => b.id === first.id)).toBe(true);
+      expect(await backend.nextFreeSlots([], 'male')).toEqual({});
+    });
+
     test('unknown business is not_found', async () => {
       const { backend } = await make();
       expect(await code(backend.getBusiness('00000000-0000-0000-0000-000000000000'))).toBe('not_found');
