@@ -1,0 +1,56 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+
+import type { Category } from '@/data/types';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errorText';
+import { useAdminAction } from '@/state/adminQueries';
+import { useBackend } from '@/state/BackendProvider';
+import { useCategories } from '@/state/queries';
+import { Banner } from '@/theme/Banner';
+import { useTheme } from '@/theme/tokens';
+import { Button, Card, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+
+function CategoryCard({ c }: { c: Category }) {
+  const { colors } = useTheme();
+  const backend = useBackend();
+  const [nameAr, setNameAr] = useState(c.nameAr);
+  const [nameEn, setNameEn] = useState(c.nameEn);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const save = useAdminAction(() => backend.admin.saveCategory(c.slug, nameAr, nameEn));
+  const submit = async () => {
+    setMessage(null);
+    try {
+      await save.mutateAsync(undefined);
+      setMessage({ ok: true, text: t('admin.cats.saved') });
+    } catch (e) {
+      setMessage({ ok: false, text: errorText(e) });
+    }
+  };
+  return (
+    <Card>
+      <Field label={t('admin.cats.nameArOf', { name: c.nameAr })} value={nameAr} onChangeText={setNameAr} maxLength={60} />
+      <Field label={t('admin.cats.nameEnOf', { name: c.nameAr })} value={nameEn} onChangeText={setNameEn} maxLength={60} />
+      {message ? <Txt color={message.ok ? colors.primary : colors.danger}>{message.text}</Txt> : null}
+      <Button label={t('admin.cats.saveNamed', { name: c.nameAr })} variant="secondary" loading={save.isPending} onPress={() => void submit()} />
+    </Card>
+  );
+}
+
+/** Category names in both languages; the categories themselves are fixed. */
+export function AdminCategories() {
+  const router = useRouter();
+  const categories = useCategories();
+  const body = () => {
+    if (categories.isPending) return <Loading />;
+    if (categories.isError) return <ErrorState code={categories.error.code} onRetry={() => void categories.refetch()} />;
+    return categories.data.map((c) => <CategoryCard key={c.slug} c={c} />);
+  };
+  return (
+    <Screen scroll>
+      <Button label={t('admin.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin'))} />
+      <Banner title={t('admin.categories')} subtitle={t('admin.cats.hint')} />
+      {body()}
+    </Screen>
+  );
+}

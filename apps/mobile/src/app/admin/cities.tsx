@@ -1,6 +1,5 @@
-import { BizPlaceholder as Placeholder } from '@/features/biz/Placeholder';
-import { t } from '@/i18n';
+import { AdminCities } from '@/features/admin/AdminCities';
 
 export default function Route() {
-  return <Placeholder title={t('admin.cities')} />;
+  return <AdminCities />;
 }

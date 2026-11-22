@@ -1,6 +1,5 @@
-import { BizPlaceholder as Placeholder } from '@/features/biz/Placeholder';
-import { t } from '@/i18n';
+import { AdminCategories } from '@/features/admin/AdminCategories';
 
 export default function Route() {
-  return <Placeholder title={t('admin.categories')} />;
+  return <AdminCategories />;
 }
