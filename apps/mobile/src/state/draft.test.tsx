@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { clearDraft, emptyDraft, getDraft, resetDraftsForTests, setDraft, useDraft } from './draft';
+import {
+  clearAllDrafts, clearDraft, clearGroupDraft, emptyDraft, getDraft, getGroupDraft, resetDraftsForTests, setDraft, setGroupDraft, useDraft,
+} from './draft';
 
 const SLOT = { start: '2026-11-22T06:30:00.000Z', end: '2026-11-22T07:00:00.000Z', staffIds: ['s1'] };
 
@@ -51,4 +53,18 @@ test('resetDraftsForTests empties every service', () => {
   resetDraftsForTests();
   expect(getDraft('a').notes).toBe('');
   expect(getDraft('b').notes).toBe('');
+});
+
+test('a group draft is kept per business: it starts with me and one guest, together; sign-out clears it', () => {
+  const first = getGroupDraft('biz');
+  expect(first).toMatchObject({ arrangement: 'together', day: null, start: null, notes: '' });
+  expect(first.people.map((p) => [p.self, p.name, p.gender, p.serviceId])).toEqual([[true, '', null, null], [false, '', null, null]]);
+  setGroupDraft('biz', { notes: 'x' });
+  expect(getGroupDraft('other').notes).toBe('');
+  expect(getGroupDraft('biz').notes).toBe('x');
+  clearGroupDraft('biz');
+  expect(getGroupDraft('biz').notes).toBe('');
+  setGroupDraft('biz', { notes: 'y' });
+  clearAllDrafts();
+  expect(getGroupDraft('biz').notes).toBe('');
 });

@@ -23,6 +23,8 @@ import { parsePrice, parseWhole } from '../editors/numbers';
 const INTERVALS = [5, 10, 15, 20, 30, 60];
 /** Only these may offer home visits (spec 8.4); the database refuses the rest. */
 const HOME_CATEGORIES = ['barber', 'event_service'];
+/** Only event services may take group bookings (spec 8.4). */
+const GROUP_CATEGORY = 'event_service';
 const localPhone = (p: string | null) => (p && /^\+9665\d{8}$/.test(p) ? `0${p.slice(4)}` : p ?? '');
 /** A typed coordinate ("26.33", "٢٦٫٣٣", "-1") inside ±limit; '' means none; undefined means not a number. */
 function parseCoord(s: string, limit: number): number | null | undefined {
@@ -67,6 +69,8 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   });
   const homeAllowed = HOME_CATEGORIES.includes(initial.categorySlug);
   const [homeVisits, setHomeVisits] = useState(initial.homeVisits);
+  const groupAllowed = initial.categorySlug === GROUP_CATEGORY;
+  const [groupBookings, setGroupBookings] = useState(initial.groupBookings);
   const [closesForPrayer, setClosesForPrayer] = useState(initial.closesForPrayer);
   const [interval, setInterval] = useState(initial.slotIntervalMin);
   const [hidePhotos, setHidePhotos] = useState(initial.hideStaffPhotos);
@@ -122,6 +126,8 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
         closesForPrayer, prayerMinutes: prayer as number, jumuahMinutes: jumuah as number, slotIntervalMin: interval,
         minNoticeMin: notice as number, maxDaysAhead: days as number, cancelFreeHours: hours as number, hideStaffPhotos: hidePhotos,
         ...home,
+        // Sent only once changed, so saving other settings never depends on group bookings being available.
+        ...(groupAllowed && groupBookings !== initial.groupBookings ? { groupBookings } : null),
       });
       setSaved(true);
     } catch (err) {
@@ -188,6 +194,13 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
               <Field label={t('bizSet.homeTravel')} value={f.homeTravel} onChangeText={set('homeTravel')} keyboardType="number-pad" error={errors.homeTravel} />
             </>
           ) : null}
+        </>
+      ) : null}
+
+      {groupAllowed ? (
+        <>
+          <Txt variant="heading">{t('bizSet.groupBookings')}</Txt>
+          <Toggle label={t('bizSet.groupBookingsOn')} value={groupBookings} onChange={(v) => { setSaved(false); setGroupBookings(v); }} hint={t('bizSet.groupBookingsHint')} />
         </>
       ) : null}
 

@@ -1,0 +1,84 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import type { MyBooking } from '@/data/types';
+import { ar } from '@/i18n/ar';
+import { makeBooking, riyadhAt, stubBookings } from '@/test/bookings';
+import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+
+import { BookingDetail } from './BookingDetail';
+import { MyBookings } from './MyBookings';
+
+const newBackend = () => createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+const group = (o: Partial<MyBooking> = {}) => makeBooking({ groupId: 'g1', groupSize: 3, groupArrangement: 'sequence', businessNameAr: 'لمسة عروس', ...o });
+/** A group of three one after another from 13:00 today, and a single booking at 18:00. */
+const rows = () => [
+  group({ id: 'g-1', serviceNameAr: 'مكياج عروس', personName: 'تجربة', forSelf: true, staffName: 'ريم الشمري', start: riyadhAt(13), end: riyadhAt(16), price: 1500 }),
+  group({ id: 'g-2', serviceNameAr: 'مكياج سهرة', personName: 'نورة', forSelf: false, staffName: 'لمى العنزي', start: riyadhAt(16), end: riyadhAt(17), price: 400 }),
+  group({ id: 'g-3', serviceNameAr: 'مكياج سهرة', personName: 'هيا', forSelf: false, staffName: 'لمى العنزي', start: riyadhAt(17), end: riyadhAt(18), price: 400 }),
+  makeBooking({ id: 'single', start: riyadhAt(18), end: riyadhAt(19) }),
+];
+const GROUP_OF_3 = ar.bookings.groupOf.replace('{{people}}', '٣ أشخاص');
+const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+
+test('My Bookings shows a group as one card, and it opens the group', async () => {
+  const backend = newBackend();
+  stubBookings(backend, rows());
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  const list = await screen.findByTestId('bookings-list');
+  expect(await within(list).findByText(GROUP_OF_3)).toBeTruthy();
+  expect(within(list).getAllByText('لمسة عروس')).toHaveLength(1);
+  expect(within(list).getByText('صالون الأناقة')).toBeTruthy();
+  // One card for the group, from its first start to its last end.
+  expect(within(list).getByText('١:٠٠ م – ٦:٠٠ م')).toBeTruthy();
+  await fireEvent.press(within(list).getByText(GROUP_OF_3));
+  expect(mockRouter.push).toHaveBeenCalledWith('/booking/g-1');
+});
+
+test('the group detail lists each person with their service, staff and time, and the total', async () => {
+  const backend = newBackend();
+  stubBookings(backend, rows());
+  setMockParams({ id: 'g-2' });
+  await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+  expect(await screen.findByText(ar.bookings.groupDetailTitle)).toBeTruthy();
+  expect(screen.getByText(GROUP_OF_3)).toBeTruthy();
+  expect(screen.getByText(ar.group.sequence)).toBeTruthy();
+  for (const id of ['g-1', 'g-2', 'g-3']) expect(screen.getByTestId(`person-${id}`)).toBeTruthy();
+  const second = screen.getByTestId('person-g-2');
+  expect(within(second).getByText('نورة')).toBeTruthy();
+  expect(within(second).getByText('مكياج سهرة')).toBeTruthy();
+  expect(within(second).getByText('لمى العنزي')).toBeTruthy();
+  expect(within(second).getByText('٤:٠٠ م – ٥:٠٠ م')).toBeTruthy();
+  expect(within(screen.getByTestId('person-g-1')).getByText(ar.bookings.you)).toBeTruthy();
+  expect(screen.getByText('٢٬٣٠٠ ر.س')).toBeTruthy();
+});
+
+test('cancelling says it cancels the whole group, warns from the first start, and cancels once', async () => {
+  const backend = newBackend();
+  const list = rows();
+  const { cancelBooking } = stubBookings(backend, list);
+  // The free window is 2 hours; the group's first person starts at 13:00 (now is 09:00), so no warning…
+  setMockParams({ id: 'g-3' });
+  await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+  await screen.findByText(ar.bookings.groupCancel);
+  await press(ar.bookings.groupCancel);
+  expect(screen.getByText(ar.bookings.groupCancelTitle)).toBeTruthy();
+  expect(screen.getByText(ar.bookings.groupCancelBody.replace('{{people}}', '٣ أشخاص'))).toBeTruthy();
+  expect(screen.queryByText(/إلغاء متأخر/)).toBeNull();
+  await press(ar.bookings.groupCancelConfirm);
+  await waitFor(() => expect(cancelBooking).toHaveBeenCalledTimes(1));
+  expect(cancelBooking).toHaveBeenCalledWith('g-1');
+});
+
+test('the late warning counts from the group\'s first start', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [
+    group({ id: 'g-1', start: riyadhAt(10), end: riyadhAt(11), groupSize: 2 }),
+    group({ id: 'g-2', forSelf: false, personName: 'نورة', start: riyadhAt(11), end: riyadhAt(12), groupSize: 2 }),
+  ]);
+  setMockParams({ id: 'g-2' });
+  await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+  await screen.findByText(ar.bookings.groupCancel);
+  await press(ar.bookings.groupCancel);
+  expect(screen.getByText(ar.bookings.lateCancelWarning.replace('{{hours}}', 'ساعتين'))).toBeTruthy();
+});

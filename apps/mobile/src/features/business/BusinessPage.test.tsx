@@ -327,3 +327,17 @@ test('reviews: the average, the count, the latest reviews and the business reply
   expect(screen.getByText('شكرًا لزيارتك يا خالد، ننتظرك دائمًا.')).toBeTruthy();
   expect(screen.getAllByText(ar.reviews.reply).length).toBeGreaterThan(0);
 });
+
+test('a business that takes groups offers booking for a group; one that does not, does not', async () => {
+  setMockParams({ id: ids.events });
+  const first = await renderWithProviders(<BusinessPage />);
+  await fireEvent.press(await screen.findByRole('button', { name: ar.business.bookGroup }));
+  expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/group/[businessId]', params: { businessId: ids.events } });
+  expect(screen.getByText(ar.business.bookGroupHint)).toBeTruthy();
+  await first.unmount();
+
+  setMockParams({ id: ids.barber });
+  await renderWithProviders(<BusinessPage />);
+  await screen.findByText(ar.business.services);
+  expect(screen.queryByRole('button', { name: ar.business.bookGroup })).toBeNull();
+});

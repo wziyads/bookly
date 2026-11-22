@@ -8,7 +8,8 @@ import { Banner } from '@/theme/Banner';
 import { space } from '@/theme/tokens';
 import { EmptyState, ErrorState, Loading, Screen, Segmented } from '@/theme/ui';
 
-import { BookingRow } from './BookingRow';
+import { BookingRow, GroupRow } from './BookingRow';
+import { byGroup, itemKey } from './groups';
 import { SignInPrompt } from './SignInPrompt';
 
 function List() {
@@ -41,9 +42,9 @@ function List() {
       ) : (
         <FlatList
           testID="bookings-list"
-          data={query.data}
-          keyExtractor={(b) => b.id}
-          renderItem={({ item }) => <BookingRow booking={item} />}
+          data={byGroup(query.data)}
+          keyExtractor={itemKey}
+          renderItem={({ item }) => (item.kind === 'single' ? <BookingRow booking={item.booking} /> : <GroupRow rows={item.rows} />)}
           contentContainerStyle={{ gap: space.md, flexGrow: 1 }}
           refreshing={refreshing}
           onRefresh={() => void refresh()}

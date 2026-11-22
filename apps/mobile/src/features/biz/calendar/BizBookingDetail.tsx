@@ -4,8 +4,10 @@ import { View } from 'react-native';
 
 import type { BizStatus } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
+import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
+import { localDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
 import { mapsUrl } from '@/lib/maps';
 import { formatSar } from '@/lib/money';
@@ -84,6 +86,7 @@ export function BizBookingDetail() {
         <BizStatusBadge status={b.status} />
         {b.source === 'walk_in' ? <Badge icon="person" label={t('bizCal.walkInBadge')} color={colors.muted} /> : null}
         {b.atHome ? <Badge icon="home" label={t('bizCal.homeVisit')} color={colors.primary} /> : null}
+        {b.groupId ? <Badge icon="people" label={t('bizCal.group', { n: localDigits(String(b.groupSize ?? 0), lang) })} color={colors.accent} /> : null}
         {b.conflict ? <Badge icon="alert" label={t('bizCal.attention')} color={colors.danger} /> : null}
       </View>
       <Card>
@@ -135,7 +138,8 @@ export function BizBookingDetail() {
         loading={action.isPending}
         onConfirm={() => void run('cancelled_by_business')}
         onCancel={() => setConfirmCancel(false)}>
-        <Txt>{t('bizCal.cancelBody')}</Txt>
+        {/* A group is one booking: the people still to come are cancelled with this one. */}
+        <Txt>{b.groupId ? t('bizCal.cancelGroupBody', { people: countText('group.people', b.groupSize ?? 0) }) : t('bizCal.cancelBody')}</Txt>
       </ConfirmDialog>
     </Screen>
   );

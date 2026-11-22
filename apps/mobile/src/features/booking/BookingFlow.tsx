@@ -1,23 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
 
 import type { BusinessDetail, Service } from '@/data/types';
-import { currentLang, t } from '@/i18n';
+import { t } from '@/i18n';
 import { dayChips } from '@/lib/dates';
-import { localDigits } from '@/lib/digits';
 import type { AppErrorCode } from '@/lib/errors';
 import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
 import { clearDraft, getDraft, useDraft } from '@/state/draft';
 import { qk, useBusiness } from '@/state/queries';
-import { Icon } from '@/theme/Icon';
-import { minTouch, space, useTheme } from '@/theme/tokens';
-import { Button, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, EmptyState, ErrorState, Loading, Screen } from '@/theme/ui';
 
 import { ConfirmStep } from './ConfirmStep';
 import { Done } from './Done';
+import { StepHeader } from './parts';
 import { PersonStep } from './PersonStep';
 import { firstIncomplete, isPlaceProblem, offersHome, sectionProblem, stepsFor, type Step } from './rules';
 import { StaffStep } from './StaffStep';
@@ -38,33 +35,7 @@ function Unavailable() {
 }
 
 function Header({ step, steps, onBack }: { step: Step; steps: Step[]; onBack: () => void }) {
-  const { colors } = useTheme();
-  const lang = currentLang();
-  const n = steps.indexOf(step) + 1;
-  return (
-    <View style={{ gap: space.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('booking.back')}
-          onPress={onBack}
-          hitSlop={space.sm}
-          style={{ minHeight: minTouch, minWidth: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-          <Icon name="chevron-back" color={colors.primary} />
-          <Txt color={colors.primary}>{t('booking.back')}</Txt>
-        </Pressable>
-        <Txt variant="small" muted>
-          {t('booking.progress', { n: localDigits(String(n), lang), total: localDigits(String(steps.length), lang) })}
-        </Txt>
-      </View>
-      <View style={{ flexDirection: 'row', gap: space.xs }}>
-        {steps.map((s, i) => (
-          <View key={s} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < n - 1 ? colors.primary : i === n - 1 ? colors.gold : colors.border }} />
-        ))}
-      </View>
-      <Txt variant="title" heading>{t(`booking.steps.${step}`)}</Txt>
-    </View>
-  );
+  return <StepHeader title={t(`booking.steps.${step}`)} n={steps.indexOf(step) + 1} total={steps.length} onBack={onBack} />;
 }
 
 function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; service: Service; openOnConfirm: boolean }) {
