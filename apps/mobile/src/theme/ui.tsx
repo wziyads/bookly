@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -104,9 +104,12 @@ export function Field({
   onChangeText,
   error,
   style,
+  onFocus,
+  onBlur,
   ...rest
 }: TextInputProps & { label: string; value: string; onChangeText: (text: string) => void; error?: string }) {
   const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: space.xs }}>
       <Txt variant="small" muted>
@@ -118,14 +121,16 @@ export function Field({
         {...rest}
         value={value}
         onChangeText={onChangeText}
+        onFocus={(e) => { setFocused(true); onFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); onBlur?.(e); }}
         style={[
           {
             ...type.body,
             minHeight: minTouch,
             paddingHorizontal: space.md,
             borderRadius: radius.md,
-            borderWidth: 1,
-            borderColor: error ? colors.danger : colors.border,
+            borderColor: error ? colors.danger : focused ? colors.gold : colors.border,
+            borderWidth: focused ? 1.5 : 1,
             backgroundColor: colors.surface,
             color: colors.text,
             textAlign: 'auto',
@@ -153,7 +158,7 @@ export function Chip({ label, selected, onPress, tone = 'default' }: { label: st
       accessibilityState={{ selected }}
       onPress={onPress}
       style={{
-        minHeight: hero ? minTouch - 8 : minTouch,
+        minHeight: minTouch,
         paddingHorizontal: space.lg,
         borderRadius: radius.lg,
         borderWidth: hero ? 0 : 1,
@@ -225,7 +230,7 @@ export function Segmented<T extends string | number>({
             onPress={() => onChange(o.value)}
             style={{
               flex: 1,
-              minHeight: minTouch - 4,
+              minHeight: minTouch,
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: radius.lg - 3,

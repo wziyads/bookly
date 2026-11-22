@@ -34,3 +34,9 @@ test('cancelling (even a failed one) refreshes search too', async () => {
   await act(async () => { await hooks.cancel.mutateAsync('missing').catch((e) => expect(e).toBeInstanceOf(AppError)); });
   expect(keys()).toContain(JSON.stringify(qk.searchAll));
 });
+
+test('a booking change also refreshes the earliest free times on cards', async () => {
+  const { hooks, keys } = await setup();
+  await act(async () => { await hooks.create.mutateAsync({ serviceId: SEED.ids.barberHaircut, start: '2026-11-22T06:30:00.000Z' }); });
+  expect(keys()).toContain(JSON.stringify(qk.nextFreeAll));
+});

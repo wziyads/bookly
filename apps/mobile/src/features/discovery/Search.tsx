@@ -95,7 +95,10 @@ export function Search() {
     return (
       <>
         <Txt variant="small" muted>{t(search.hasNextPage ? 'search.resultsMore' : rows.length === 1 ? 'search.resultsOne' : 'search.results', { count: localDigits(String(rows.length), currentLang()) })}</Txt>
-        <BusinessList businesses={rows} />
+        {/* One list per page: each page fetches its own earliest times and covers once, and loading more leaves them be. */}
+        <View style={{ gap: space.md }}>
+          {(search.data?.pages ?? []).map((page, i) => <BusinessList key={i} businesses={page} />)}
+        </View>
         {search.isFetchNextPageError ? <ErrorState code={search.error?.code ?? 'unknown'} onRetry={() => search.fetchNextPage()} /> : null}
         {search.hasNextPage && !search.isFetchNextPageError ? (
           <Button label={t('search.loadMore')} onPress={() => search.fetchNextPage()} loading={search.isFetchingNextPage} variant="secondary" />

@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Image, View } from 'react-native';
 
 import { categoryIcon } from '@/lib/categoryLook';
@@ -16,10 +16,14 @@ import { Txt } from './ui';
 export function Cover({ url, categorySlug, height, badge, children }: { url?: string | null; categorySlug: string; height: number; badge?: string | null; children?: ReactNode }) {
   const { colors } = useTheme();
   const icon = categoryIcon(categorySlug);
+  // A photo that signs but will not load (expired link, offline, broken file) falls back to the pattern; a new url tries again.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showPhoto = Boolean(url) && url !== failedUrl;
   return (
     <View style={{ height, overflow: 'hidden', backgroundColor: colors.heroEnd }}>
-      {url ? (
-        <Image testID="cover-image" accessibilityIgnoresInvertColors source={{ uri: url }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      {showPhoto ? (
+        <Image testID="cover-image" accessibilityIgnoresInvertColors source={{ uri: url as string }} style={{ width: '100%', height: '100%' }} resizeMode="cover"
+          onError={() => setFailedUrl(url ?? null)} />
       ) : (
         <LinearGradient testID="cover-pattern" colors={[colors.heroStart, colors.heroEnd]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

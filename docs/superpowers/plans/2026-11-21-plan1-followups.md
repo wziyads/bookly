@@ -131,7 +131,11 @@ Fixed on the branch: the inactive tabs could not be seen in dark mode (customer 
 Still open:
 
 - **Live database:** migration `0025_discovery.sql` (name search, cover photo and earliest free time) is not on
-  the live project yet. Until it is pushed, live search ignores the typed name and cards show no time badge.
+  the live project yet. Push it **before** any app build with the new look reaches people: against the old
+  database, searching with a typed name fails with an error (search without a name still works) and cards show
+  no time badge. The old app keeps working after the push.
+- After the push: measure `next_free_slots` on real businesses (it checks up to 7 days for up to 20 businesses per
+  call); regenerate the database types and drop the untyped cast in `supabaseBackend.nextFreeSlots`.
 - Expo Go's own gear button sits over the top corner where the business page's round back button and the screen
   titles are; check the corner in a development build, where the gear is not shown.
 - Not seen on the simulator: a booking card in my bookings (the demo customer has none, and tapping through a

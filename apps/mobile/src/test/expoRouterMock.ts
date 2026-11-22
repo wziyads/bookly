@@ -37,3 +37,4 @@ export function Redirect({ href }: { href: unknown }) {
   mockRouter.replace(hrefOf(href));
   return null;
 }
+export const useIsFocused = () => true;

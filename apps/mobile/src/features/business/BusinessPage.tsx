@@ -1,6 +1,7 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import { useContext } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -46,6 +47,7 @@ function Details({ business }: { business: BusinessDetail }) {
   const city = useCities().data?.find((c) => c.id === business.cityId);
   const name = localName(business.nameAr, business.nameEn, lang);
   const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  const focused = useIsFocused();
 
   const genders = sectionsOf(business.serves);
   // A business serving both asks for a section; the choice is the saved browse gender.
@@ -67,6 +69,7 @@ function Details({ business }: { business: BusinessDetail }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      {focused ? <StatusBar style="light" /> : null}
       <Cover url={photos[0] ? urls[photos[0]] : null} categorySlug={business.categorySlug} height={HERO + top}>
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={{ position: 'absolute', start: 0, end: 0, bottom: 0, padding: space.lg, paddingTop: space.xxl, gap: space.xs }}>
           <Txt variant="title" heading color="#FFFFFF">{name}</Txt>

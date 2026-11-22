@@ -14,7 +14,7 @@ import { useSearch } from '@/state/queries';
 import { HeroHeader } from '@/theme/HeroHeader';
 import { IconTile } from '@/theme/IconTile';
 import { SearchBar } from '@/theme/SearchBar';
-import { space, useTheme } from '@/theme/tokens';
+import { minTouch, space, useTheme } from '@/theme/tokens';
 import { ErrorState, Loading, Screen, Txt } from '@/theme/ui';
 
 import { BusinessList } from './BusinessList';
@@ -31,7 +31,7 @@ function Section({ title, action, children }: { title: string; action?: { label:
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
         <Txt variant="heading" heading>{title}</Txt>
         {action ? (
-          <Pressable accessibilityRole="link" onPress={action.onPress} hitSlop={12}>
+          <Pressable accessibilityRole="link" onPress={action.onPress} hitSlop={8} style={{ minHeight: minTouch, justifyContent: 'center' }}>
             <Txt variant="small" color={colors.primary}>{action.label}</Txt>
           </Pressable>
         ) : null}

@@ -1,4 +1,6 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { StyleSheet } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { AppError } from '@/lib/errors';
@@ -88,4 +90,26 @@ test('no badge when there is no free time to show', async () => {
 test('the greeting uses the customer\'s first name', async () => {
   await renderWithProviders(<Home />, { signedIn: true, profile: { fullName: 'خالد العتيبي', gender: 'male', consentedAt: '2026-11-01T00:00:00Z' } });
   expect(await screen.findByText(ar.home.greetName.replace('{{greeting}}', ar.home.morning).replace('{{name}}', 'خالد'))).toBeTruthy();
+});
+
+test('the earliest free times refresh every minute while Home stays open', async () => {
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+  try {
+    const backend = createDemoBackend();
+    const spy = jest.spyOn(backend, 'nextFreeSlots');
+    await renderWithProviders(<Home />, { backend, signedIn: true });
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    await act(async () => { jest.advanceTimersByTime(61_000); });
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('"see all" is at least 44 points tall and opens today\'s search', async () => {
+  await renderWithProviders(<Home />, { signedIn: true });
+  const link = await screen.findByRole('link', { name: ar.home.seeAll });
+  expect((StyleSheet.flatten(link.props.style).minHeight ?? 0)).toBeGreaterThanOrEqual(44);
+  await fireEvent.press(link);
+  expect(mockRouter.push).toHaveBeenCalledWith('/search?today=1');
 });
