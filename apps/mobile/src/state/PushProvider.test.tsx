@@ -1,0 +1,32 @@
+import { waitFor } from '@testing-library/react-native';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import { Text } from 'react-native';
+
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
+
+jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: { eas: { projectId: 'proj-123' } } } } }));
+const device = Device as { isDevice: boolean };
+afterEach(() => { device.isDevice = false; });
+
+test('tapping a notification opens the screen it points to', async () => {
+  await renderWithProviders(<Text>app</Text>, { signedIn: true });
+  const listener = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls.at(-1)![0];
+  listener({ notification: { request: { content: { data: { open: '/booking/abc' } } } } } as never);
+  expect(mockRouter.push).toHaveBeenCalledWith('/booking/abc');
+  listener({ notification: { request: { content: { data: { open: 'https://elsewhere.example' } } } } } as never);
+  expect(mockRouter.push).toHaveBeenCalledTimes(1);
+});
+
+test('signed in with permission already given, the device registers by itself; signing out removes it', async () => {
+  device.isDevice = true;
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ status: 'granted' } as never);
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+  const register = jest.spyOn(backend, 'registerPushToken');
+  const unregister = jest.spyOn(backend, 'unregisterPushToken');
+  await renderWithProviders(<Text>app</Text>, { backend, signedIn: true });
+  await waitFor(() => expect(register).toHaveBeenCalledWith('ExponentPushToken[test-token-0001]', 'ios'));
+  await backend.signOut();
+  expect(unregister).toHaveBeenCalledWith('ExponentPushToken[test-token-0001]');
+});

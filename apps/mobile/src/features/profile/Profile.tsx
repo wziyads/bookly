@@ -15,6 +15,7 @@ import { space, useTheme } from '@/theme/tokens';
 import { Button, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { NameAndGender } from './NameAndGender';
+import { NotificationsCard } from './NotificationsCard';
 
 const LANGS: { value: Lang; label: string }[] = [
   { value: 'ar', label: 'profile.arabic' },
@@ -103,6 +104,7 @@ export function Profile() {
           onChange={(v) => void changeDateOrder(v === 'hijri')}
         />
       </View>
+      <NotificationsCard />
       <AdminEntry />
       <BusinessEntry />
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
