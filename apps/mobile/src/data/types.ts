@@ -4,7 +4,7 @@ export type Gender = 'male' | 'female';
 export type Serves = 'men' | 'women' | 'both';
 export type BookingStatus = 'pending_payment' | 'confirmed' | 'completed' | 'no_show' | 'cancelled_by_customer' | 'cancelled_by_business';
 export interface Session { userId: string; phone: string }
-export interface Profile { id: string; fullName: string; phone: string | null; gender: Gender | null; locale: Lang; hijriFirst: boolean; consentedAt: string | null }
+export interface Profile { id: string; fullName: string; phone: string | null; gender: Gender | null; locale: Lang; hijriFirst: boolean; consentedAt: string | null; isAdmin: boolean }
 export type ProfilePatch = Partial<Pick<Profile, 'fullName' | 'gender' | 'locale' | 'hijriFirst' | 'consentedAt'>>;
 export interface City { id: string; slug: string; nameAr: string; nameEn: string }
 export interface Category { slug: string; nameAr: string; nameEn: string }

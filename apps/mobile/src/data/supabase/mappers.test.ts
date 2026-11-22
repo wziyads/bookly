@@ -104,10 +104,10 @@ describe('profile mappers', () => {
   test('toProfile', () => {
     expect(toProfile({
       id: 'u1', full_name: 'سارة', phone: '+966500000101', gender: 'female', locale: 'en', hijri_first: false,
-      consented_at: '2026-11-21T10:00:00+00:00',
+      consented_at: '2026-11-21T10:00:00+00:00', is_admin: true,
     })).toEqual({
       id: 'u1', fullName: 'سارة', phone: '+966500000101', gender: 'female', locale: 'en', hijriFirst: false,
-      consentedAt: '2026-11-21T10:00:00.000Z',
+      consentedAt: '2026-11-21T10:00:00.000Z', isAdmin: true,
     });
   });
   test('toProfile falls back to ar for an unknown locale and keeps nulls', () => {

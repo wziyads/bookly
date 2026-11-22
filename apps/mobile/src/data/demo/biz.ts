@@ -23,7 +23,7 @@ export interface StoredBizBooking {
   start: string; end: string; busyUntil: string; status: BookingStatus; source: 'app' | 'walk_in';
   personName: string; personPhone: string | null; personGender: Gender; notes: string; price: number; lateCancel: boolean;
 }
-type Biz = BizSettings & { ownerId: string };
+type Biz = BizSettings & { ownerId: string; statusNote?: string };
 type Svc = BizService & { businessId: string };
 type Stf = BizStaff & { businessId: string; profileId: string | null; declined: boolean };
 type Rm = BizRoom & { businessId: string };
@@ -147,9 +147,9 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     async myBusinesses() {
       const { b, uid } = await open();
       const own = b.businesses.filter((x) => x.ownerId === uid)
-        .map((x) => ({ id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'owner' as const, staffId: null }));
+        .map((x) => ({ id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'owner' as const, staffId: null, statusNote: x.statusNote ?? '' }));
       const linked = b.staff.filter((s) => s.profileId === uid && s.active && findBiz(b, s.businessId)?.ownerId !== uid)
-        .map((s) => { const x = findBiz(b, s.businessId)!; return { id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'staff' as const, staffId: s.id }; });
+        .map((s) => { const x = findBiz(b, s.businessId)!; return { id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'staff' as const, staffId: s.id, statusNote: x.statusNote ?? '' }; });
       const byName = (p: { nameAr: string }, q: { nameAr: string }) => p.nameAr.localeCompare(q.nameAr);
       return [...own.sort(byName), ...linked.sort(byName)];
     },

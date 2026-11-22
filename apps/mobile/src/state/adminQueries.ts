@@ -1,0 +1,55 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import type { AdminBusiness, AdminCity, AdminPeriod } from '@/data/adminTypes';
+import type { BusinessStatus } from '@/data/bizTypes';
+import { toAppError, type AppError } from '@/lib/errors';
+
+import { useBackend } from './BackendProvider';
+import { qk } from './queries';
+
+async function run<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch (e) {
+    throw toAppError(e);
+  }
+}
+
+export const aqk = {
+  all: ['admin'] as const,
+  businesses: (status?: BusinessStatus) => ['admin', 'businesses', status ?? 'all'] as const,
+  periods: ['admin', 'periods'] as const,
+  cities: ['admin', 'cities'] as const,
+};
+
+export function useAdminBusinesses(status?: BusinessStatus) {
+  const b = useBackend();
+  return useQuery<AdminBusiness[], AppError>({ queryKey: aqk.businesses(status), queryFn: () => run(() => b.admin.listBusinesses(status)) });
+}
+
+export function useAdminPeriods() {
+  const b = useBackend();
+  return useQuery<AdminPeriod[], AppError>({ queryKey: aqk.periods, queryFn: () => run(() => b.admin.listPeriods()) });
+}
+
+export function useAdminCities() {
+  const b = useBackend();
+  return useQuery<AdminCity[], AppError>({ queryKey: aqk.cities, queryFn: () => run(() => b.admin.listCities()) });
+}
+
+/** Any admin change: admin lists, and what customers see (search, cities, categories, business pages). */
+export function useAdminAction<A, R>(fn: (args: A) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation<R, AppError, A>({
+    mutationFn: (args) => run(() => fn(args)),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: aqk.all }),
+        qc.invalidateQueries({ queryKey: qk.searchAll }),
+        qc.invalidateQueries({ queryKey: qk.cities }),
+        qc.invalidateQueries({ queryKey: qk.categories }),
+        qc.invalidateQueries({ queryKey: ['business'] }),
+      ]);
+    },
+  });
+}

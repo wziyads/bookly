@@ -42,6 +42,29 @@ begin
   return new;
 end $$;
 
+-- The owner's list carries the reason, so business mode can show why a business is not listed.
+drop function my_businesses();
+create function my_businesses()
+returns table (business_id uuid, name_ar text, name_en text, status business_status, role text, staff_id uuid, status_note text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'APP:auth_required'; end if;
+  return query
+  select x.bid, x.nar, x.nen, x.st, x.rl, x.sid, x.note
+    from (
+      select b.id as bid, b.name_ar as nar, b.name_en as nen, b.status as st, 'owner'::text as rl, null::uuid as sid,
+             b.status_note as note
+        from businesses b where b.owner_id = auth.uid()
+      union all
+      select b.id, b.name_ar, b.name_en, b.status, 'staff'::text, s.id, b.status_note
+        from staff s join businesses b on b.id = s.business_id
+       where s.profile_id = auth.uid() and s.active and b.owner_id <> auth.uid()
+    ) x
+   order by (x.rl <> 'owner'), x.nar, x.bid;
+end $$;
+revoke all on function my_businesses() from public, anon, authenticated;
+grant execute on function my_businesses() to anon, authenticated;
+
 -- 2. Business decisions.
 drop function admin_set_business_status(uuid, business_status);
 

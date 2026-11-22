@@ -102,18 +102,19 @@ export function toMyBooking(r: MyBookingRow): MyBooking {
 export interface ProfileRow {
   id: string; full_name: string; phone: string | null; gender: Gender | null; locale: string; hijri_first: boolean;
   consented_at: string | null;
+  is_admin?: boolean | null;
 }
 export function toProfile(r: ProfileRow): Profile {
   const locale: Lang = r.locale === 'en' ? 'en' : 'ar';
   return {
     id: r.id, fullName: r.full_name, phone: r.phone, gender: r.gender, locale, hijriFirst: r.hijri_first,
-    consentedAt: r.consented_at === null ? null : iso(r.consented_at),
+    consentedAt: r.consented_at === null ? null : iso(r.consented_at), isAdmin: r.is_admin === true,
   };
 }
 
 /** Only the fields present in the patch; phone is never written. */
-export function toProfileRow(p: ProfilePatch): Partial<Omit<ProfileRow, 'id' | 'phone'>> {
-  const row: Partial<Omit<ProfileRow, 'id' | 'phone'>> = {};
+export function toProfileRow(p: ProfilePatch): Partial<Omit<ProfileRow, 'id' | 'phone' | 'is_admin'>> {
+  const row: Partial<Omit<ProfileRow, 'id' | 'phone' | 'is_admin'>> = {};
   if (p.fullName !== undefined) row.full_name = p.fullName;
   if (p.gender !== undefined) row.gender = p.gender;
   if (p.locale !== undefined) row.locale = p.locale;

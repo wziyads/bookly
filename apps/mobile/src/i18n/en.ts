@@ -544,5 +544,8 @@ export const en = {
     photo_consent: 'Only the staff member can make their own photo public.',
     shift_overlap: 'Two shifts on the same day overlap. Change the times so they do not.',
     too_many_photos: 'You can add up to 6 photos. Delete one first.',
+    note_required: 'Write the reason; the owner will see it.',
+    period_overlap: 'These dates overlap another period.',
+    duplicate: 'This short name is already used by another city.',
   },
 };

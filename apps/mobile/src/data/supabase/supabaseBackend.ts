@@ -5,13 +5,14 @@ import { AppError, toAppError } from '@/lib/errors';
 import type { Backend } from '../backend';
 import type { Profile, Session } from '../types';
 import { createSupabaseBusinessBackend } from './biz';
+import { createSupabaseAdminBackend } from './admin';
 import { createSupabaseClient, type Client } from './client';
 import {
   authError, toBusinessDetail, toBusinessSummary, toMyBooking, toProfile, toProfileRow, toSlot,
   type BusinessParts, type MyBookingRow, type ProfileRow, type SearchRow,
 } from './mappers';
 
-const PROFILE_COLS = 'id, full_name, phone, gender, locale, hijri_first, consented_at';
+const PROFILE_COLS = 'id, full_name, phone, gender, locale, hijri_first, consented_at, is_admin';
 const BUSINESS_COLS = 'id, name_ar, name_en, category_slug, city_id, district, serves, description, address, phone, lat, lng, closes_for_prayer, prayer_minutes, max_days_ahead, cancel_free_hours';
 const isDay = (d: unknown): d is string =>
   typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
@@ -55,6 +56,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
   const api: Backend = {
     mode: 'live',
     biz: createSupabaseBusinessBackend(db, userId),
+    admin: createSupabaseAdminBackend(db, userId),
 
     getSession: () => guard(async () => {
       const { data, error } = await db.auth.getSession();

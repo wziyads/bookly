@@ -19,8 +19,10 @@ test('Postgres errors become app codes; APP codes pass through', () => {
 });
 
 test('my_businesses rows', () => {
-  expect(toMyBusiness({ business_id: 'b', name_ar: 'ص', name_en: 'S', status: 'pending', role: 'staff', staff_id: 's' }))
-    .toEqual({ id: 'b', nameAr: 'ص', nameEn: 'S', status: 'pending', role: 'staff', staffId: 's' });
+  expect(toMyBusiness({ business_id: 'b', name_ar: 'ص', name_en: 'S', status: 'pending', role: 'staff', staff_id: 's', status_note: '' }))
+    .toEqual({ id: 'b', nameAr: 'ص', nameEn: 'S', status: 'pending', role: 'staff', staffId: 's', statusNote: '' });
+  expect(toMyBusiness({ business_id: 'b', name_ar: 'ص', name_en: 'S', status: 'rejected', role: 'owner', staff_id: null, status_note: 'ناقص' }).statusNote)
+    .toBe('ناقص');
 });
 
 test('settings rows and patches', () => {
