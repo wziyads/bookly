@@ -10,6 +10,7 @@ import type {
 } from '../bizTypes';
 import type { BookingStatus, Gender, Session } from '../types';
 import { buildSample } from './bizSample';
+import { ensureReviews, sorted, toOwnerReview, type ReviewHost } from './reviews';
 
 const MIN = 60_000;
 const DAY_MS = 86_400_000;
@@ -38,7 +39,7 @@ export const emptyBiz = (): BizState => ({
   businesses: [], services: [], staff: [], rooms: [], shifts: [], overrides: [], timeOff: [], bookings: [], notes: [], seq: 0, photos: [],
 });
 
-interface Host { biz?: BizState }
+interface Host extends ReviewHost { biz?: BizState }
 export interface DemoBizContext {
   now(): Date;
   need(): Promise<{ st: Host; session: Session }>;
@@ -495,6 +496,33 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         fail('too_early');
       }
       k.status = status;
+      await ctx.save(st);
+    },
+
+    async reviews(id, offset = 0) {
+      const { st, b, uid } = await open();
+      member(b, id, uid);
+      const all = ensureReviews(st);
+      if (!all.some((r) => r.businessId === id) && findBiz(b, id)) {
+        // A business registered in demo gets two sample reviews so its screen is not empty.
+        const at = ctx.now().getTime();
+        for (const [n, author, rating, body] of [[1, 'ريم', 5, 'تجربة رائعة، شكرًا لكم.'], [2, 'عبدالله', 4, 'خدمة جيدة وسأعود.']] as const) {
+          all.push({ id: newId(b)('r'), bookingId: null, businessId: id, authorId: null, author, rating, body, serviceNameAr: '', serviceNameEn: '',
+            reply: null, repliedAt: null, hidden: false, createdAt: new Date(at - n * 86_400_000).toISOString() });
+        }
+        await ctx.save(st);
+      }
+      return copy(sorted(all.filter((r) => r.businessId === id)).slice(offset, offset + 50).map(toOwnerReview));
+    },
+
+    async replyToReview(reviewId, reply) {
+      const { st, b, uid } = await open();
+      const r = ensureReviews(st).find((x) => x.id === reviewId) ?? fail('not_found');
+      owned(b, r.businessId, uid);
+      const text = (reply ?? '').trim();
+      if (!text) fail('invalid');
+      if (text.length > 500) fail('too_long');
+      Object.assign(r, { reply: text, repliedAt: ctx.now().toISOString() });
       await ctx.save(st);
     },
 

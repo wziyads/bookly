@@ -14,6 +14,7 @@ import {
 } from './rules';
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
+import { ensureReviews, summaries, toReview, visibleFor, type StoredReview } from './reviews';
 import { BUSINESSES } from './seed';
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
@@ -30,6 +31,7 @@ interface Storage { getItem(k: string): Promise<string | null>; setItem(k: strin
 interface State {
   session: Session | null; profile: Profile | null; bookings: StoredBooking[]; biz?: BizState; admin?: AdminState;
   pushTokens?: { token: string; platform: 'ios' | 'android'; userId: string }[];
+  reviews?: StoredReview[];
 }
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
@@ -48,7 +50,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
   const load = (): Promise<State> => (loaded ??= storage.getItem(KEY).then((raw) => {
     try {
       const p = raw ? (JSON.parse(raw) as Partial<State>) : {};
-      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens };
+      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens, reviews: p.reviews };
     } catch {
       return { session: null, profile: null, bookings: [] };
     }
@@ -70,6 +72,11 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     if (!st.profile) throw new AppError('auth_required');
     return { ...st.profile, isAdmin };
   };
+
+  // Demo has no "completed" step: a confirmed visit that has ended counts, for 30 days.
+  const reviewable = (st: State, uid: string) => st.bookings.filter((b) => b.userId === uid && b.status === 'confirmed'
+    && Date.parse(b.end) <= now().getTime() && Date.parse(b.end) >= now().getTime() - 30 * 86_400_000
+    && !(st.reviews ?? []).some((r) => r.bookingId === b.id));
 
   const toMine = (b: StoredBooking): MyBooking => {
     const business = BUSINESSES.find((x) => x.id === b.businessId)!;
@@ -236,6 +243,31 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       await save(st);
       sessionToken = token;
     },
+    async businessReviews(id, offset = 0) {
+      return copy(visibleFor(await load(), id).slice(offset, offset + 20).map(toReview));
+    },
+    reviewSummaries: async (ids) => summaries(await load(), ids),
+    async reviewableBookings() {
+      const { st, session } = await need();
+      return reviewable(st, session.userId).map((b) => b.id);
+    },
+    async submitReview(bookingId, rating, body) {
+      const { st, session } = await need();
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new AppError('invalid');
+      const text = (body ?? '').trim();
+      if (text.length > 500) throw new AppError('too_long');
+      const all = ensureReviews(st);
+      if (all.some((r) => r.bookingId === bookingId)) throw new AppError('already_reviewed');
+      const b = reviewable(st, session.userId).find((x) => x.id === bookingId) ?? null;
+      if (!b) throw new AppError('not_reviewable');
+      const svc = BUSINESSES.find((x) => x.id === b.businessId)?.services.find((x) => x.id === b.serviceId);
+      all.push({
+        id: `41000000-0000-4000-8000-${String(all.length + 1).padStart(12, '0')}`, bookingId, businessId: b.businessId, authorId: session.userId,
+        author: (profileOf(st).fullName.trim().split(/\s+/)[0] ?? ''), rating, body: text, serviceNameAr: svc?.nameAr ?? '',
+        serviceNameEn: svc?.nameEn ?? '', reply: null, repliedAt: null, hidden: false, createdAt: now().toISOString(),
+      });
+      await save(st);
+    },
     async deleteAccount() {
       const { st, session } = await need();
       if (st.biz?.businesses.some((x) => x.ownerId === session.userId)) throw new AppError('owns_business');
@@ -244,6 +276,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       st.profile = null;
       st.biz = undefined;
       st.pushTokens = (st.pushTokens ?? []).filter((x) => x.userId !== session.userId);
+      st.reviews = (st.reviews ?? []).filter((r) => r.authorId !== session.userId);
       sessionToken = null;
       await setSession(st, null);
     },

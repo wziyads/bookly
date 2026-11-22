@@ -88,5 +88,14 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
     async saveCategory(slug, nameAr, nameEn) {
       await rpc('admin_save_category', { p_slug: slug, p_name_ar: nameAr, p_name_en: nameEn });
     },
+    async listReviews(hidden) {
+      const rows = await rpc<{ review_id: string; business_id: string; business_name_ar: string; business_name_en: string; rating: number; body: string;
+        author: string; created_at: string; reply: string | null; hidden: boolean }[]>('admin_reviews', hidden === undefined ? {} : { p_hidden: hidden });
+      return rows.map((r) => ({ id: r.review_id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en,
+        rating: r.rating, body: r.body, author: r.author, createdAt: iso(r.created_at), reply: r.reply, hidden: r.hidden }));
+    },
+    async setReviewHidden(id, hidden) {
+      await rpc('admin_set_review_hidden', { p_review_id: id, p_hidden: hidden });
+    },
   };
 }

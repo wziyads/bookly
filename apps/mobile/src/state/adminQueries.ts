@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { AdminBusiness, AdminCity, AdminPeriod } from '@/data/adminTypes';
+import type { AdminBusiness, AdminCity, AdminPeriod, AdminReview } from '@/data/adminTypes';
 import type { BusinessStatus } from '@/data/bizTypes';
 import { toAppError, type AppError } from '@/lib/errors';
 
@@ -52,4 +52,9 @@ export function useAdminAction<A, R>(fn: (args: A) => Promise<R>) {
       ]);
     },
   });
+}
+
+export function useAdminReviews(hidden?: boolean) {
+  const b = useBackend();
+  return useQuery<AdminReview[], AppError>({ queryKey: ['admin', 'reviews', hidden ?? 'all'], queryFn: () => run(() => b.admin.listReviews(hidden)) });
 }

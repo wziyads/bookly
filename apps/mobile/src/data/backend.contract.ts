@@ -102,5 +102,15 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       // A session that expired before sign-out must not keep the device receiving the old person's notifications.
       expect(await code(backend.unregisterPushToken('ExponentPushToken[contract-0001]'))).toBe('resolved');
     });
+
+    test('reviews: public reads work signed out; a booking that is not yours or not completed cannot be reviewed', async () => {
+      const { backend, signIn } = await make();
+      const [first] = await backend.searchBusinesses({ limit: 1 });
+      expect(Array.isArray(await backend.businessReviews(first.id))).toBe(true);
+      expect(await backend.reviewSummaries([])).toEqual({});
+      await signIn();
+      expect(Array.isArray(await backend.reviewableBookings())).toBe(true);
+      expect(await code(backend.submitReview('00000000-0000-4000-8000-000000000000', 5, ''))).toBe('not_reviewable');
+    });
   });
 }

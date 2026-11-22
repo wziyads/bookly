@@ -1,7 +1,7 @@
 import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Backend } from '@/data/backend';
-import type { BookingInput, BusinessSummary, Gender, MyBooking, SearchFilters, SlotQuery } from '@/data/types';
+import type { BookingInput, BusinessSummary, Gender, MyBooking, Review, ReviewSummary, SearchFilters, SlotQuery } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useBackend } from './BackendProvider';
@@ -22,6 +22,10 @@ export const qk = {
   myBookingsList: (upcoming: boolean) => ['myBookings', upcoming] as const,
   photoUrls: (paths: string[]) => ['photoUrls', paths] as const,
   nextFreeAll: ['nextFree'] as const,
+  reviewsAll: ['reviews'] as const,
+  businessReviews: (id: string) => ['reviews', 'business', id] as const,
+  reviewSummaries: (ids: string[]) => ['reviews', 'summaries', ids] as const,
+  reviewable: ['reviews', 'reviewable'] as const,
   nextFree: (gender: string, ids: string[]) => ['nextFree', gender, ids] as const,
 };
 
@@ -149,5 +153,42 @@ export function useNextFreeSlots(ids: string[], gender: Gender | null) {
     staleTime: 60_000,
     // Home is a tab that stays mounted: without this a time already past would stay on the card.
     refetchInterval: 60_000,
+  });
+}
+
+const REVIEW_PAGE = 20;
+/** Visible reviews of a business, 20 at a time. */
+export function useBusinessReviews(businessId: string) {
+  const b = useBackend();
+  return useInfiniteQuery<Review[], AppError, InfiniteData<Review[], number>, readonly unknown[], number>({
+    queryKey: qk.businessReviews(businessId),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => run(() => b.businessReviews(businessId, pageParam)),
+    getNextPageParam: (last, pages) => (last.length < REVIEW_PAGE ? undefined : pages.length * REVIEW_PAGE),
+  });
+}
+
+/** Average and count per business, fetched once for a whole list (like the earliest free times). */
+export function useReviewSummaries(ids: string[]) {
+  const b = useBackend();
+  return useQuery<Record<string, ReviewSummary>, AppError>({
+    queryKey: qk.reviewSummaries(ids),
+    queryFn: () => run(() => b.reviewSummaries(ids)),
+    enabled: ids.length > 0,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useReviewableBookings(enabled: boolean) {
+  const b = useBackend();
+  return useQuery<string[], AppError>({ queryKey: qk.reviewable, queryFn: () => run(() => b.reviewableBookings()), enabled });
+}
+
+export function useSubmitReview() {
+  const b = useBackend();
+  const qc = useQueryClient();
+  return useMutation<void, AppError, { bookingId: string; rating: number; body: string }>({
+    mutationFn: (v) => run(() => b.submitReview(v.bookingId, v.rating, v.body)),
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: qk.reviewsAll }); },
   });
 }

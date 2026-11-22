@@ -606,6 +606,8 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     failed: 'Could not turn on notifications. Try again.',
   },
   errors: {
+    not_reviewable: 'This visit cannot be rated now.',
+    already_reviewed: 'You already rated this visit.',
     owns_business: 'You own a business that is approved or has bookings, so the account cannot be deleted in the app. Contact the app team to close it or hand it over.',
     auth_required: 'Please sign in first, then continue booking.',
     booking_limit: 'You already have three upcoming bookings here. Cancel one or wait until one has passed.',
