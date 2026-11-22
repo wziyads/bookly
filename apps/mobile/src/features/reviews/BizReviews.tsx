@@ -47,14 +47,20 @@ export function BizReviews() {
   const body = () => {
     if (reviews.isPending) return <Loading />;
     if (reviews.isError) return <ErrorState code={reviews.error.code} onRetry={() => void reviews.refetch()} />;
-    if (reviews.data.length === 0) return <EmptyState title={t('reviews.none')} />;
-    return reviews.data.map((r) => (
-      <Card key={r.id}>
-        {r.hidden ? <Txt variant="small" color={colors.accent}>{t('reviews.hiddenTag')}</Txt> : null}
-        <ReviewItem r={r} />
-        {isOwner ? <Reply review={r} businessId={business.id} /> : null}
-      </Card>
-    ));
+    const rows = reviews.data.pages.flat();
+    if (rows.length === 0) return <EmptyState title={t('reviews.none')} />;
+    return (
+      <>
+        {rows.map((r) => (
+          <Card key={r.id}>
+            {r.hidden ? <Txt variant="small" color={colors.accent}>{t('reviews.hiddenTag')}</Txt> : null}
+            <ReviewItem r={r} />
+            {isOwner ? <Reply review={r} businessId={business.id} /> : null}
+          </Card>
+        ))}
+        {reviews.hasNextPage ? <Button label={t('reviews.more')} variant="secondary" loading={reviews.isFetchingNextPage} onPress={() => void reviews.fetchNextPage()} /> : null}
+      </>
+    );
   };
   return (
     <Screen scroll>

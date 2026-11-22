@@ -131,5 +131,10 @@ export function useBizAction<A, R>(businessId: string | null, fn: (args: A) => P
 /** Every review of the business (owner and linked staff). */
 export function useBizReviews(businessId: string) {
   const b = useBackend();
-  return useQuery<OwnerReview[], AppError>({ queryKey: [...bqk.all(businessId), 'reviews'], queryFn: () => run(() => b.biz.reviews(businessId)) });
+  return useInfiniteQuery<OwnerReview[], AppError, InfiniteData<OwnerReview[], number>, readonly unknown[], number>({
+    queryKey: [...bqk.all(businessId), 'reviews'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => run(() => b.biz.reviews(businessId, pageParam)),
+    getNextPageParam: (last, pages) => (last.length < 50 ? undefined : pages.length * 50),
+  });
 }

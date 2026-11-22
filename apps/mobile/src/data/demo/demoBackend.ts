@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppError, toAppError } from '@/lib/errors';
 import { matchesName } from '@/lib/arabicSearch';
 import { addDays, riyadhDay } from '@/lib/dates';
+import { firstName } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
@@ -263,7 +264,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const svc = BUSINESSES.find((x) => x.id === b.businessId)?.services.find((x) => x.id === b.serviceId);
       all.push({
         id: `41000000-0000-4000-8000-${String(all.length + 1).padStart(12, '0')}`, bookingId, businessId: b.businessId, authorId: session.userId,
-        author: (profileOf(st).fullName.trim().split(/\s+/)[0] ?? ''), rating, body: text, serviceNameAr: svc?.nameAr ?? '',
+        author: firstName(profileOf(st).fullName), rating, body: text, serviceNameAr: svc?.nameAr ?? '',
         serviceNameEn: svc?.nameEn ?? '', reply: null, repliedAt: null, hidden: false, createdAt: now().toISOString(),
       });
       await save(st);

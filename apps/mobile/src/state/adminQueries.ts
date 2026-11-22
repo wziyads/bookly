@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
 import type { AdminBusiness, AdminCity, AdminPeriod, AdminReview } from '@/data/adminTypes';
 import type { BusinessStatus } from '@/data/bizTypes';
@@ -54,7 +54,13 @@ export function useAdminAction<A, R>(fn: (args: A) => Promise<R>) {
   });
 }
 
+/** Newest reviews, 50 at a time. */
 export function useAdminReviews(hidden?: boolean) {
   const b = useBackend();
-  return useQuery<AdminReview[], AppError>({ queryKey: ['admin', 'reviews', hidden ?? 'all'], queryFn: () => run(() => b.admin.listReviews(hidden)) });
+  return useInfiniteQuery<AdminReview[], AppError, InfiniteData<AdminReview[], number>, readonly unknown[], number>({
+    queryKey: ['admin', 'reviews', hidden ?? 'all'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => run(() => b.admin.listReviews(hidden, pageParam)),
+    getNextPageParam: (last, pages) => (last.length < 50 ? undefined : pages.length * 50),
+  });
 }

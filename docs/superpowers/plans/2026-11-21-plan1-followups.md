@@ -241,3 +241,6 @@ Still open:
 - The rating filter in search (spec §8.6) — needs another change to `search_businesses`.
 - Editing or deleting one's own review; a business reporting a review to the admins.
 - Not seen on a device: the reviews section and the rating form (no screen control in this session).
+- From the Plan 7 review (minor): two simultaneous submits give "unknown"; the reviews section shows "no reviews yet"
+  while loading; a review request still goes out when a visit is marked completed after 30 days or the business is
+  suspended; admin rows lack the date, service and reply; the reply field starts empty when a reply exists.

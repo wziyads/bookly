@@ -96,3 +96,23 @@ test("deleting an account deletes that person's reviews", async () => {
   await as(db, F.CUST_M, 'select delete_my_account()');
   assert.equal((await db.query('select count(*)::int n from reviews where author_id = $1', [F.CUST_M])).rows[0].n, 0);
 });
+
+test("an owner or linked staff member cannot review their own business", async () => {
+  const own = await book({ by: F.OWNER, start: `now() - interval '4 days'` });
+  await expectCode(submit(F.OWNER, own, 5), 'not_reviewable');
+  assert.ok(!(await as(db, F.OWNER, 'select my_reviewable_bookings() id')).rows.some((r) => r.id === own));
+  await db.query('update staff set profile_id = $1 where id = $2', [F.STAFF_USER, F.S2]);
+  const staffVisit = await book({ by: F.STAFF_USER, start: `now() - interval '5 days'` });
+  await expectCode(submit(F.STAFF_USER, staffVisit, 5), 'not_reviewable');
+  await db.query('update staff set profile_id = null where id = $1', [F.S2]);
+});
+
+test('compound first names stay whole; any whitespace separates names', async () => {
+  const first = async (s) => (await db.query('select _first_name($1) n', [s])).rows[0].n;
+  assert.equal(await first('عبد الرحمن القحطاني'), 'عبد الرحمن');
+  assert.equal(await first('أبو بكر الصديق'), 'أبو بكر');
+  assert.equal(await first('سارة\tالعتيبي'), 'سارة');
+  assert.equal(await first('  نورة  '), 'نورة');
+  assert.equal(await first(''), '');
+  assert.equal(await first(null), '');
+});

@@ -20,6 +20,15 @@ create index reviews_business_idx on reviews (business_id, created_at desc);
 revoke all on reviews from anon, authenticated;
 alter table reviews enable row level security;
 
+-- The public first name: the first word, or the first two when the first is part of a compound name
+-- (عبد الرحمن، أبو بكر، أم كلثوم، بن …); any whitespace separates words.
+create function _first_name(p text) returns text
+language sql immutable as $$
+  select case when w[1] in ('عبد', 'أبو', 'ابو', 'أم', 'ام', 'بن') and coalesce(w[2], '') <> '' then w[1] || ' ' || w[2]
+              else coalesce(w[1], '') end
+    from (select regexp_split_to_array(btrim(coalesce(p, '')), '\s+') as w) x
+$$;
+
 create function submit_review(p_booking_id uuid, p_rating int, p_body text default '') returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
@@ -33,6 +42,10 @@ begin
   select * into k from bookings
    where id = p_booking_id and booked_by = auth.uid() and status = 'completed' and ends_at >= now() - interval '30 days';
   if not found then raise exception 'APP:not_reviewable'; end if;
+  -- No reviews of one's own business (owner or linked staff).
+  if coalesce(is_business_owner(k.business_id), false) or coalesce(is_business_staff(k.business_id), false) then
+    raise exception 'APP:not_reviewable';
+  end if;
   if exists (select 1 from reviews where booking_id = k.id) then raise exception 'APP:already_reviewed'; end if;
   insert into reviews (booking_id, business_id, author_id, rating, body)
   values (k.id, k.business_id, auth.uid(), p_rating, v_body) returning id into v_id;
@@ -46,7 +59,8 @@ begin
   return query
   select k.id from bookings k
    where k.booked_by = auth.uid() and k.status = 'completed' and k.ends_at >= now() - interval '30 days'
-     and not exists (select 1 from reviews r where r.booking_id = k.id);
+     and not exists (select 1 from reviews r where r.booking_id = k.id)
+     and not coalesce(is_business_owner(k.business_id), false) and not coalesce(is_business_staff(k.business_id), false);
 end $$;
 
 -- Public: visible reviews of a listed business, newest first; the author's first name only.
@@ -54,7 +68,7 @@ create function business_reviews(p_business_id uuid, p_limit int default 20, p_o
 returns table (review_id uuid, rating int, body text, author text, service_name_ar text, service_name_en text,
                created_at timestamptz, reply text, replied_at timestamptz)
 language sql stable security definer set search_path = public as $$
-  select r.id, r.rating, r.body, coalesce(split_part(btrim(p.full_name), ' ', 1), ''), s.name_ar, s.name_en,
+  select r.id, r.rating, r.body, _first_name(p.full_name), s.name_ar, s.name_en,
          r.created_at, r.reply, r.replied_at
     from reviews r
     join businesses b on b.id = r.business_id and b.status = 'approved'
@@ -85,7 +99,7 @@ begin
     raise exception 'APP:forbidden';
   end if;
   return query
-  select r.id, r.rating, r.body, coalesce(split_part(btrim(p.full_name), ' ', 1), ''), s.name_ar, s.name_en,
+  select r.id, r.rating, r.body, _first_name(p.full_name), s.name_ar, s.name_en,
          r.created_at, r.reply, r.replied_at, r.hidden
     from reviews r
     join bookings k on k.id = r.booking_id
@@ -119,7 +133,7 @@ begin
   if auth.uid() is null then raise exception 'APP:auth_required'; end if;
   if not coalesce(is_admin(), false) then raise exception 'APP:forbidden'; end if;
   return query
-  select r.id, r.business_id, b.name_ar, b.name_en, r.rating, r.body, coalesce(split_part(btrim(p.full_name), ' ', 1), ''),
+  select r.id, r.business_id, b.name_ar, b.name_en, r.rating, r.body, _first_name(p.full_name),
          r.created_at, r.reply, r.hidden
     from reviews r join businesses b on b.id = r.business_id left join profiles p on p.id = r.author_id
    where p_hidden is null or r.hidden = p_hidden
@@ -302,6 +316,7 @@ begin
   end if;
 end $$;
 
+revoke all on function _first_name(text) from public, anon, authenticated;
 revoke all on function submit_review(uuid, int, text) from public, anon, authenticated;
 revoke all on function my_reviewable_bookings() from public, anon, authenticated;
 revoke all on function business_reviews(uuid, int, int) from public, anon, authenticated;

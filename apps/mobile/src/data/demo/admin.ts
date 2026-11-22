@@ -160,9 +160,9 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
       await ctx.save(st);
     },
 
-    async listReviews(hidden) {
+    async listReviews(hidden, offset = 0) {
       const { st } = await open();
-      return copy(sorted(ensureReviews(st)).filter((r) => hidden === undefined || r.hidden === hidden).map(toAdminReview));
+      return copy(sorted(ensureReviews(st)).filter((r) => hidden === undefined || r.hidden === hidden).slice(offset, offset + 50).map(toAdminReview));
     },
 
     async setReviewHidden(id, hidden) {

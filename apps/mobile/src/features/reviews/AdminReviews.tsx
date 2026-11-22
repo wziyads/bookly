@@ -35,8 +35,14 @@ export function AdminReviews() {
   const body = () => {
     if (reviews.isPending) return <Loading />;
     if (reviews.isError) return <ErrorState code={reviews.error.code} onRetry={() => void reviews.refetch()} />;
-    if (reviews.data.length === 0) return <EmptyState title={t('reviews.none')} />;
-    return reviews.data.map((r) => <Row key={r.id} r={r} />);
+    const rows = reviews.data.pages.flat();
+    if (rows.length === 0) return <EmptyState title={t('reviews.none')} />;
+    return (
+      <>
+        {rows.map((r) => <Row key={r.id} r={r} />)}
+        {reviews.hasNextPage ? <Button label={t('reviews.more')} variant="secondary" loading={reviews.isFetchingNextPage} onPress={() => void reviews.fetchNextPage()} /> : null}
+      </>
+    );
   };
   return (
     <Screen scroll>

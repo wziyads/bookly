@@ -17,6 +17,6 @@ export interface AdminBackend {
   /** Names only; the three categories are fixed. */
   saveCategory(slug: string, nameAr: string, nameEn: string): Promise<void>;
   /** Newest first; `hidden` narrows to hidden or shown ones. */
-  listReviews(hidden?: boolean): Promise<AdminReview[]>;
+  listReviews(hidden?: boolean, offset?: number): Promise<AdminReview[]>;
   setReviewHidden(id: string, hidden: boolean): Promise<void>;
 }
