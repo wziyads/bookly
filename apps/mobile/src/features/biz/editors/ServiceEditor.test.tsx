@@ -71,3 +71,36 @@ test('an unused service can be deleted', async () => {
   await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
   expect((await backend.biz.listServices(businessId)).some((s) => s.id === svc.id)).toBe(false);
 });
+
+describe('home visits', () => {
+  test('with home visits on, a service can be offered as a home visit', async () => {
+    const { backend, businessId, render } = await businessSetup();
+    await backend.biz.updateSettings(businessId, { homeVisits: true });
+    const [service] = await backend.biz.listServices(businessId);
+    const save = jest.spyOn(backend.biz, 'saveService');
+    setMockParams({ id: service.id });
+    await render(<BizGate><ServiceEditor /></BizGate>);
+    const sw = await screen.findByRole('switch', { name: ar.bizEd.homeVisit });
+    expect(sw.props.value).toBe(false);
+    await fireEvent(sw, 'valueChange', true);
+    await press(ar.bizEd.save);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(save).toHaveBeenCalledWith(businessId, expect.objectContaining({ id: service.id, homeVisit: true }));
+    expect((await backend.biz.listServices(businessId)).find((s) => s.id === service.id)?.homeVisit).toBe(true);
+  });
+
+  test('with home visits off, the switch is hidden and the saved choice is kept', async () => {
+    const { backend, businessId, render } = await businessSetup();
+    const [first] = await backend.biz.listServices(businessId);
+    await backend.biz.saveService(businessId, { ...first, homeVisit: true });
+    const save = jest.spyOn(backend.biz, 'saveService');
+    setMockParams({ id: first.id });
+    await render(<BizGate><ServiceEditor /></BizGate>);
+    await screen.findByLabelText(ar.bizEd.nameAr);
+    expect(screen.queryByRole('switch', { name: ar.bizEd.homeVisit })).toBeNull();
+    await press(ar.bizEd.save);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(save.mock.calls[0][1]).not.toHaveProperty('homeVisit');
+    expect((await backend.biz.listServices(businessId)).find((s) => s.id === first.id)?.homeVisit).toBe(true);
+  });
+});

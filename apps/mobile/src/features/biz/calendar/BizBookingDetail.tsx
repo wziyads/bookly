@@ -7,6 +7,7 @@ import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
 import { toAppError } from '@/lib/errors';
+import { mapsUrl } from '@/lib/maps';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useOpenLink } from '@/lib/useOpenLink';
@@ -82,6 +83,7 @@ export function BizBookingDetail() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
         <BizStatusBadge status={b.status} />
         {b.source === 'walk_in' ? <Badge icon="person" label={t('bizCal.walkInBadge')} color={colors.muted} /> : null}
+        {b.atHome ? <Badge icon="home" label={t('bizCal.homeVisit')} color={colors.primary} /> : null}
         {b.conflict ? <Badge icon="alert" label={t('bizCal.attention')} color={colors.danger} /> : null}
       </View>
       <Card>
@@ -92,9 +94,19 @@ export function BizBookingDetail() {
         {b.personPhone ? <Row label={t('bizCal.phone')} value={b.personPhone} ltr /> : null}
         <Row label={t('bizCal.staff')} value={b.staffName} />
         <Row label={t('bizCal.price')} value={formatSar(b.price, lang)} />
+        {b.atHome ? <Row label={t('bizCal.travelFee')} value={formatSar(b.travelFee, lang)} /> : null}
+        {b.atHome && b.homeAddress ? <Row label={t('bizCal.address')} value={b.homeAddress} /> : null}
         {b.notes ? <Row label={t('bizCal.notes')} value={b.notes} /> : null}
       </Card>
       {b.personPhone ? <Button label={t('bizCal.call')} variant="secondary" onPress={() => open(`tel:${b.personPhone}`)} /> : null}
+      {/* The location is only sent to the owner and the booking's staff member. */}
+      {b.atHome && b.homeLat !== null && b.homeLng !== null ? (
+        <Button
+          label={t('bizCal.openMap')}
+          variant="secondary"
+          onPress={() => open(mapsUrl(b.homeLat as number, b.homeLng as number, b.personName || b.personFirstName || t('bizCal.homeVisit')))}
+        />
+      ) : null}
       {failed ? <Txt color={colors.danger}>{t('errors.unknown')}</Txt> : null}
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
       {b.status === 'confirmed' && started ? (

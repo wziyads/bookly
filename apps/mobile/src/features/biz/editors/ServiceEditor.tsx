@@ -47,6 +47,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
   const [sameGender, setSameGender] = useState(existing?.sameGenderStaff ?? spa);
   const [prayer, setPrayer] = useState<boolean | null>(existing ? existing.throughPrayer : null); // null: follow the duration
   const [needsRoom, setNeedsRoom] = useState(existing?.needsRoom ?? false);
+  const [homeVisit, setHomeVisit] = useState(existing?.homeVisit ?? false);
   const [staffIds, setStaffIds] = useState<string[]>(existing?.staffIds ?? []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const saving = useRef(false);
@@ -77,6 +78,8 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
         id: existing?.id, sectionId, nameAr: nameAr.trim(), nameEn: nameEn.trim(), durationMin: minutes as number,
         bufferMin: buf as number, price: amount as number, sameGenderStaff: spa || sameGender, throughPrayer, needsRoom,
         staffIds: staffIds.filter((s) => sectionStaff.some((m) => m.id === s)),
+        // Only while the business offers home visits; otherwise the saved choice is left as it is.
+        ...(settings.homeVisits ? { homeVisit } : null),
       });
       back();
     } catch (err) {
@@ -98,6 +101,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
       <Toggle label={t('bizEd.sameGender')} value={spa || sameGender} onChange={setSameGender} disabled={spa} hint={spa ? t('bizEd.sameGenderSpa') : undefined} />
       <Toggle label={t('bizEd.throughPrayer')} value={throughPrayer} onChange={setPrayer} hint={t('bizEd.throughPrayerHint')} />
       <Toggle label={t('bizEd.needsRoom')} value={needsRoom} onChange={setNeedsRoom} />
+      {settings.homeVisits ? <Toggle label={t('bizEd.homeVisit')} value={homeVisit} onChange={setHomeVisit} hint={t('bizEd.homeVisitHint')} /> : null}
       <Txt variant="small" muted>{t('bizEd.whoDoesIt')}</Txt>
       {sectionStaff.length === 0 ? <Txt muted>{t('bizEd.noStaffInSection')}</Txt> : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>

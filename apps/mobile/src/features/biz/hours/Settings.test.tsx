@@ -51,3 +51,55 @@ test('a bad latitude is refused', async () => {
   expect(await screen.findByText(ar.bizSet.latRange)).toBeTruthy();
   expect(update).not.toHaveBeenCalled();
 });
+
+describe('home visits', () => {
+  test('a barber turns them on with a radius, a travel fee and a travel time', async () => {
+    const { backend, businessId, update } = await open();
+    expect(screen.getByText(ar.bizSet.homeVisits)).toBeTruthy();
+    expect(screen.queryByLabelText(ar.bizSet.homeRadius)).toBeNull();
+    await fireEvent(screen.getByRole('switch', { name: ar.bizSet.homeVisitsOn }), 'valueChange', true);
+    expect(screen.getByLabelText(ar.bizSet.homeRadius).props.value).toBe('10');
+    // The sample business has no location yet: customers could not book, so the owner is told.
+    expect(screen.getByText(ar.bizSet.homeNeedsLocation)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.homeRadius), '١٥');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.homeFee), '٢٠٫٥');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.homeTravel), '٤٥');
+    await press(ar.bizSet.save);
+    expect(await screen.findByText(ar.bizSet.saved)).toBeTruthy();
+    expect(update).toHaveBeenCalledWith(businessId, expect.objectContaining({ homeVisits: true, homeRadiusKm: 15, homeFee: 20.5, homeTravelMin: 45 }));
+    expect(await backend.biz.getSettings(businessId)).toMatchObject({ homeVisits: true, homeRadiusKm: 15, homeFee: 20.5, homeTravelMin: 45 });
+  });
+
+  test('out-of-range values are shown under their fields and nothing is saved', async () => {
+    const { update } = await open();
+    await fireEvent(screen.getByRole('switch', { name: ar.bizSet.homeVisitsOn }), 'valueChange', true);
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.homeRadius), '٦٠');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.homeFee), '٥٠١');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.homeTravel), '١٣٠');
+    await press(ar.bizSet.save);
+    expect(await screen.findByText(ar.bizSet.homeRadiusRange)).toBeTruthy();
+    expect(screen.getByText(ar.bizSet.homeFeeRange)).toBeTruthy();
+    expect(screen.getByText(ar.bizSet.homeTravelRange)).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  test('with a location set there is no warning', async () => {
+    const { backend, businessId, render } = await businessSetup();
+    await backend.biz.updateSettings(businessId, { lat: 26.33, lng: 43.97, homeVisits: true });
+    await render(<BizGate><Settings /></BizGate>);
+    await screen.findByLabelText(ar.bizSet.homeRadius);
+    expect(screen.queryByText(ar.bizSet.homeNeedsLocation)).toBeNull();
+  });
+
+  test('a spa has no home-visit section and saving leaves them alone', async () => {
+    const { backend, render } = await businessSetup({ categorySlug: 'spa', serves: 'both' });
+    const update = jest.spyOn(backend.biz, 'updateSettings');
+    await render(<BizGate><Settings /></BizGate>);
+    await screen.findByLabelText(ar.bizSet.prayerMinutes);
+    expect(screen.queryByText(ar.bizSet.homeVisits)).toBeNull();
+    expect(screen.queryByRole('switch', { name: ar.bizSet.homeVisitsOn })).toBeNull();
+    await press(ar.bizSet.save);
+    expect(await screen.findByText(ar.bizSet.saved)).toBeTruthy();
+    expect(update.mock.calls[0][1]).not.toHaveProperty('homeVisits');
+  });
+});
