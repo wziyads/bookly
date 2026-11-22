@@ -7,6 +7,7 @@ import { errorText } from '@/i18n/errorText';
 import { currentLang, t } from '@/i18n';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
+import { Banner } from '@/theme/Banner';
 import { safeReturnTo } from '@/state/useRequireAuth';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Button, Field, Screen, Segmented, Txt } from '@/theme/ui';
@@ -58,7 +59,7 @@ export function Onboarding() {
 
   return (
     <Screen scroll>
-      <Txt variant="title">{t('auth.onboardingTitle')}</Txt>
+      <Banner title={t('auth.onboardingTitle')} />
       <Field label={t('auth.fullName')} value={fullName} onChangeText={setFullName} textContentType="name" autoComplete="name" />
       <View style={{ gap: space.xs }}>
         <Txt variant="small" muted>{t('auth.gender')}</Txt>

@@ -12,7 +12,7 @@ import { useClock } from '@/state/clock';
 import { clearDraft, useDraft } from '@/state/draft';
 import { useBusiness } from '@/state/queries';
 import { Icon } from '@/theme/Icon';
-import { minTouch, radius, space, useTheme } from '@/theme/tokens';
+import { minTouch, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
 
 import { ConfirmStep } from './ConfirmStep';
@@ -57,7 +57,7 @@ function Header({ step, onBack }: { step: Step; onBack: () => void }) {
       </View>
       <View style={{ flexDirection: 'row', gap: space.xs }}>
         {STEPS.map((s, i) => (
-          <View key={s} style={{ flex: 1, height: 4, borderRadius: radius.sm, backgroundColor: i < n ? colors.primary : colors.border }} />
+          <View key={s} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < n - 1 ? colors.primary : i === n - 1 ? colors.gold : colors.border }} />
         ))}
       </View>
       <Txt variant="title" heading>{t(`booking.steps.${step}`)}</Txt>

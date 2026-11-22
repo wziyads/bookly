@@ -310,3 +310,11 @@ test('a range ending exactly at midnight is marked as past midnight', async () =
   expect(within(row).getByText('٦:٠٠ م – ١٢:٠٠ ص')).toBeTruthy();
   expect(within(row).getByText(ar.business.pastMidnight)).toBeTruthy();
 });
+
+test('without photos the page opens on the green pattern cover with the category icon', async () => {
+  setMockParams({ id: ids.spa });
+  await renderWithProviders(<BusinessPage />);
+  expect(await screen.findByTestId('cover-pattern')).toBeTruthy();
+  expect(screen.getByTestId('cover-icon-leaf')).toBeTruthy();
+  expect(screen.getByRole('button', { name: ar.business.back })).toBeTruthy();
+});
