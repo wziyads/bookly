@@ -1,10 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { riyadhDay } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 
 import type { BusinessBackend } from '../bizBackend';
 import { cleanLicence } from '../bizTypes';
+import { cleanRecord, recordProblem } from '../pets';
 import { PET_CLINIC } from '../types';
+import { toPetRecord, type PetRecordRow } from './mappers';
 import { toOwnerReview, type ReviewRow } from './reviewRows';
 import type { Client } from './client';
 import {
@@ -369,6 +372,22 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
       }
       one(ok<{ id: string }[]>(await db.from('staff').update({ photo_path: path }).eq('id', staffId).select('id')));
       if (before && before !== path) await db.storage.from('photos').remove([before]);
+    },
+
+    // Pet records (0039): only through these functions, which apply the access rules; checked here first, as the database does.
+    async clinicPetRecords(businessId, petId) {
+      return (await rpc<PetRecordRow[]>('clinic_pet_records', { p_business_id: businessId, p_pet_id: petId })).map(toPetRecord);
+    },
+
+    async saveClinicRecord(businessId, petId, input) {
+      await userId();
+      const problem = recordProblem(input, riyadhDay(new Date()));
+      if (problem) throw new AppError(problem);
+      const r = cleanRecord(input);
+      return rpc<string>('save_clinic_record', {
+        p_business_id: businessId, p_pet_id: petId, p_kind: r.kind, p_name: r.name, p_given_on: r.givenOn, p_next_due: r.nextDue,
+        p_note: r.note, p_id: input.id ?? null,
+      });
     },
   };
 

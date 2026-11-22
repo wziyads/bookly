@@ -4,7 +4,7 @@ import { riyadhDay } from '@/lib/dates';
 import { AppError, toAppError } from '@/lib/errors';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
-import { cleanPet, petProblem } from '../pets';
+import { cleanPet, cleanRecord, petProblem, recordProblem } from '../pets';
 import { isPetClinic, type Profile, type Session } from '../types';
 import { createSupabaseBusinessBackend } from './biz';
 import { pgError } from './bizMappers';
@@ -12,8 +12,8 @@ import { createSupabaseAdminBackend } from './admin';
 import { toReview, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
 import {
-  authError, PET_COLS, toBusinessDetail, toBusinessSummary, toMyBooking, toPet, toProfile, toProfileRow, toSlot,
-  type BusinessParts, type MyBookingRow, type PetRow, type ProfileRow, type SearchRow,
+  authError, PET_COLS, toBusinessDetail, toBusinessSummary, toMyBooking, toPet, toPetRecord, toProfile, toProfileRow, toSlot,
+  type BusinessParts, type MyBookingRow, type PetRecordRow, type PetRow, type ProfileRow, type SearchRow,
 } from './mappers';
 
 const PROFILE_COLS = 'id, full_name, phone, gender, locale, hijri_first, consented_at, is_admin';
@@ -358,6 +358,28 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         one(okPg<{ id: string }[]>(await raw.from(PETS).update({ photo_path: null }).eq('id', petId).select('id')));
         try { await raw.storage.from(PETS).remove([path]); } catch { /* best effort */ }
       }
+    }, pgError),
+
+    // Pet records (0039): through the untyped client until the generated types have them; checked here first, as the
+    // database does.
+    petRecords: (petId) => guard(async () => {
+      await userId();
+      return okPg<PetRecordRow[]>(await raw.rpc('my_pet_records', { p_pet_id: petId })).map(toPetRecord);
+    }, pgError),
+
+    savePetRecord: (petId, input) => guard(async () => {
+      await userId();
+      const problem = recordProblem(input, riyadhDay(new Date()));
+      if (problem) throw new AppError(problem);
+      const r = cleanRecord(input);
+      return okPg<string>(await raw.rpc('save_pet_record', {
+        p_pet_id: petId, p_kind: r.kind, p_name: r.name, p_given_on: r.givenOn, p_next_due: r.nextDue, p_note: r.note, p_id: input.id ?? null,
+      }));
+    }, pgError),
+
+    deletePetRecord: (id) => guard(async () => {
+      await userId();
+      okPg(await raw.rpc('delete_pet_record', { p_id: id }));
     }, pgError),
 
     // Works signed out too: a session that expired before sign-out still lets the device remove its token.

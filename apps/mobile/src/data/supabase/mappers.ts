@@ -3,9 +3,9 @@ import { AppError, toAppError } from '@/lib/errors';
 
 import { toSizePrices } from '../pets';
 import {
-  PET_SEXES, PET_SIZES, PET_SPECIES,
-  type BookingStatus, type BusinessDetail, type BusinessSummary, type Gender, type GroupArrangement, type MyBooking, type Pet, type PetSex,
-  type PetSize, type PetSpecies, type Profile, type ProfilePatch, type Serves, type Slot,
+  PET_RECORD_KINDS, PET_SEXES, PET_SIZES, PET_SPECIES,
+  type BookingStatus, type BusinessDetail, type BusinessSummary, type Gender, type GroupArrangement, type MyBooking, type Pet, type PetRecord,
+  type PetRecordKind, type PetSex, type PetSize, type PetSpecies, type Profile, type ProfilePatch, type Serves, type Slot,
 } from '../types';
 
 type Num = number | string;
@@ -136,6 +136,20 @@ export function toPet(r: PetRow, photoUrl: string | null): Pet {
   };
 }
 
+/** A row of my_pet_records or clinic_pet_records (0039). */
+export interface PetRecordRow {
+  id: string; pet_id: string; kind: string; name: string; given_on: string; next_due: string | null; note: string | null;
+  added_by_owner: boolean; business_id: string | null; clinic_name_ar: string | null; clinic_name_en: string | null; editable: boolean;
+  created_at: string; updated_at: string;
+}
+export function toPetRecord(r: PetRecordRow): PetRecord {
+  return {
+    id: r.id, petId: r.pet_id, kind: oneOf<PetRecordKind>(PET_RECORD_KINDS, r.kind, 'treatment'), name: r.name, givenOn: r.given_on,
+    nextDue: r.next_due ?? null, note: r.note ?? '', addedByOwner: r.added_by_owner === true, businessId: r.business_id ?? null,
+    clinicNameAr: r.clinic_name_ar ?? null, clinicNameEn: r.clinic_name_en ?? null, editable: r.editable === true,
+    createdAt: iso(r.created_at), updatedAt: iso(r.updated_at),
+  };
+}
 
 export interface ProfileRow {
   id: string; full_name: string; phone: string | null; gender: Gender | null; locale: string; hijri_first: boolean;

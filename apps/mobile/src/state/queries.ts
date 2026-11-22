@@ -2,7 +2,7 @@ import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryCli
 
 import type { Backend } from '@/data/backend';
 import type {
-  BookingInput, BusinessSummary, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Pet, Review, ReviewSummary, SearchFilters, SlotQuery,
+  BookingInput, BusinessSummary, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Pet, PetRecord, Review, ReviewSummary, SearchFilters, SlotQuery,
 } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
@@ -31,6 +31,7 @@ export const qk = {
   reviewable: ['reviews', 'reviewable'] as const,
   nextFree: (gender: string, ids: string[]) => ['nextFree', gender, ids] as const,
   pets: ['pets'] as const,
+  petRecords: (petId: string) => ['petRecords', petId] as const,
 };
 
 /** Only a dropped connection is worth retrying; every other AppError would fail again. */
@@ -233,5 +234,20 @@ export function usePetAction<V, R>(fn: (v: V) => Promise<R>) {
     onSettled: async () => {
       await Promise.all([qc.invalidateQueries({ queryKey: qk.pets }), qc.invalidateQueries({ queryKey: qk.myBookings })]);
     },
+  });
+}
+
+/** The health records of one of the person's pets (0039). */
+export function usePetRecords(petId: string, enabled: boolean) {
+  const b = useBackend();
+  return useQuery<PetRecord[], AppError>({ queryKey: qk.petRecords(petId), queryFn: () => run(() => b.petRecords(petId)), enabled });
+}
+
+/** A change to one pet's records; its list is read again after it. */
+export function usePetRecordAction<V, R>(petId: string, fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation<R, AppError, V>({
+    mutationFn: (v) => run(() => fn(v)),
+    onSettled: async () => { await qc.invalidateQueries({ queryKey: qk.petRecords(petId) }); },
   });
 }

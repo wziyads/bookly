@@ -20,10 +20,12 @@ const HOUR = 3_600_000;
 /**
  * `groups`: the backend has group bookings (0034). Its case changes the switch only on an event service, and puts it back.
  * `pets`: the backend has pet clinics (0037). Its case only tries changes the database refuses.
+ * `records`: the backend has pet records (0039). Its case only reads and tries what the database refuses.
  */
-export function bizContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean } = {}): void {
+export function bizContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean; records?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
+  const recordTest = opts.records ? test : test.skip;
   describe(`${name} business backend contract`, () => {
     test('the owner sees their business with the owner role', async () => {
       const { backend, businessId } = await make();
@@ -91,6 +93,15 @@ export function bizContract(name: string, make: () => Promise<Made>, opts: { gro
       expect(await code(backend.biz.updateSettings(businessId, { vetLicence: 'VET-123' }))).toBe('invalid');
       const [service] = (await backend.biz.listServices(businessId)).filter((x) => x.active);
       expect(await code(backend.biz.saveService(businessId, { ...service, sizePrices: { small: 10, medium: 20, large: 30 } }))).toBe('invalid');
+    });
+
+    recordTest('pet records: a business without a booking for the pet reads none and cannot add or correct one', async () => {
+      const { backend, businessId } = await make();
+      const pet = '00000000-0000-4000-8000-000000000000';
+      const input = { kind: 'vaccine' as const, name: 'Rabies', givenOn: '2026-01-01' };
+      expect(await backend.biz.clinicPetRecords(businessId, pet)).toEqual([]);
+      expect(await code(backend.biz.saveClinicRecord(businessId, pet, input))).toBe('no_visit');
+      expect(await code(backend.biz.saveClinicRecord(businessId, pet, { ...input, id: pet }))).toBe('not_found');
     });
 
     test('overlapping shifts on one day are refused', async () => {

@@ -32,6 +32,9 @@ const glyphs = {
   sparkles: 'sparkles',
   paw: 'paw',
   pin: 'location',
+  medkit: 'medkit',
+  pulse: 'pulse',
+  bandage: 'bandage',
 } as const;
 
 export type IconName = keyof typeof glyphs;
