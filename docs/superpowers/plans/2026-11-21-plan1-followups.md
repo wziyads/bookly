@@ -301,3 +301,20 @@ Still open:
   show each person's time (the app does not know buffers).
 - A group that has partly ended can show in both upcoming and past.
 - Not seen on a device.
+
+## Plan 11 — real SMS through Unifonic (2026-11-22)
+
+Built: booking SMS go through Unifonic (sender "Bookly") once the owner's key is in Vault; sign-in codes go through the
+`send-sms` Edge Function via Supabase's Send SMS hook. Without the key nothing changes. Messages queued before the key
+and the reserved test range `+96650000XXXX` are never sent. Owner's guide: `docs/sms-setup.md`.
+
+Live (2026-11-22, owner's yes): `0035_sms_unifonic.sql` pushed and `send-sms` deployed (`--no-verify-jwt`); an unsigned
+call is refused (`sms_failed`, nothing sent); `notify-dispatch` now also runs `collect_sms_results()`.
+
+Still open (the owner's steps, in the guide): open the Unifonic account, register the sender name "Bookly" with the
+commercial registration, set the secrets, turn on the Send SMS hook, sign in with a real number (step 8 is also the
+first check that Unifonic accepts the booking-SMS request form), then remove the test numbers before launch.
+
+From the Plan 11 review (minor): a pg_net timeout after Unifonic accepted a message can resend it up to twice; a
+non-JSON 502 waits 10 minutes before the retry; permanent refusals are retried three times; the key, number and text
+sit briefly in pg_net's request queue and Unifonic's reply in `net._http_response` (not client-readable).
