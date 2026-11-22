@@ -238,6 +238,7 @@ request push two hours after a visit is marked completed; deleting an account de
 
 Still open:
 
+- Migration `0031_reviews.sql` is live (pushed 2026-11-22, owner's yes; live tests 20/20, smoke ok).
 - The rating filter in search (spec §8.6) — needs another change to `search_businesses`.
 - Editing or deleting one's own review; a business reporting a review to the admins.
 - Not seen on a device: the reviews section and the rating form (no screen control in this session).

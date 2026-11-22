@@ -55,7 +55,6 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
   };
 
   let sessionToken: string | null = null; // the token registered by this app session, removed on sign-out
-  const untypedDb = db as unknown as SupabaseClient; // review functions: until the database types include them
 
   const api: Backend = {
     mode: 'live',
@@ -220,24 +219,24 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     }),
 
     businessReviews: (businessId, offset = 0) => guard(async () => {
-      const rows = ok(await untypedDb.rpc('business_reviews', { p_business_id: businessId, p_limit: 20, p_offset: offset })) as ReviewRow[];
+      const rows = ok(await db.rpc('business_reviews', { p_business_id: businessId, p_limit: 20, p_offset: offset })) as ReviewRow[];
       return rows.map(toReview);
     }),
 
     reviewSummaries: (ids) => guard(async () => {
       if (ids.length === 0) return {};
-      const rows = ok(await untypedDb.rpc('review_summaries', { p_business_ids: ids.slice(0, 50) })) as { business_id: string; average: number | string; reviews: number }[];
+      const rows = ok(await db.rpc('review_summaries', { p_business_ids: ids.slice(0, 50) })) as { business_id: string; average: number | string; reviews: number }[];
       return Object.fromEntries(rows.map((r) => [r.business_id, { average: Number(r.average), reviews: r.reviews }]));
     }),
 
     reviewableBookings: () => guard(async () => {
       await userId();
-      return (ok(await untypedDb.rpc('my_reviewable_bookings', {})) as string[]) ?? [];
+      return (ok(await db.rpc('my_reviewable_bookings')) as string[]) ?? [];
     }),
 
     submitReview: (bookingId, rating, body) => guard(async () => {
       await userId();
-      ok(await untypedDb.rpc('submit_review', { p_booking_id: bookingId, p_rating: rating, p_body: body }));
+      ok(await db.rpc('submit_review', { p_booking_id: bookingId, p_rating: rating, p_body: body }));
     }),
 
     deleteAccount: () => guard(async () => {

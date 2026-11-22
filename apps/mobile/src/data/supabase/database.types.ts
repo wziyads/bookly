@@ -613,6 +613,67 @@ export type Database = {
           },
         ]
       }
+      reviews: {
+        Row: {
+          author_id: string
+          body: string
+          booking_id: string
+          business_id: string
+          created_at: string
+          hidden: boolean
+          id: string
+          rating: number
+          replied_at: string | null
+          reply: string | null
+        }
+        Insert: {
+          author_id: string
+          body?: string
+          booking_id: string
+          business_id: string
+          created_at?: string
+          hidden?: boolean
+          id?: string
+          rating: number
+          replied_at?: string | null
+          reply?: string | null
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          booking_id?: string
+          business_id?: string
+          created_at?: string
+          hidden?: boolean
+          id?: string
+          rating?: number
+          replied_at?: string | null
+          reply?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reviews_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rooms: {
         Row: {
           active: boolean
@@ -1037,6 +1098,7 @@ export type Database = {
         Returns: string
       }
       _client_phone: { Args: { p: string }; Returns: string }
+      _first_name: { Args: { p: string }; Returns: string }
       _free_room: {
         Args: { p_busy_until: string; p_section_id: string; p_start: string }
         Returns: string
@@ -1137,6 +1199,21 @@ export type Database = {
           upcoming: number
         }[]
       }
+      admin_reviews: {
+        Args: { p_hidden?: boolean; p_limit?: number; p_offset?: number }
+        Returns: {
+          author: string
+          body: string
+          business_id: string
+          business_name_ar: string
+          business_name_en: string
+          created_at: string
+          hidden: boolean
+          rating: number
+          reply: string
+          review_id: string
+        }[]
+      }
       admin_save_category: {
         Args: { p_name_ar: string; p_name_en: string; p_slug: string }
         Returns: undefined
@@ -1163,6 +1240,10 @@ export type Database = {
       }
       admin_set_period: {
         Args: { p_ends_on: string; p_id: string; p_starts_on: string }
+        Returns: undefined
+      }
+      admin_set_review_hidden: {
+        Args: { p_hidden: boolean; p_review_id: string }
         Returns: undefined
       }
       answer_staff_invite: {
@@ -1228,6 +1309,20 @@ export type Database = {
           phone: string
           upcoming: number
           visits: number
+        }[]
+      }
+      business_reviews: {
+        Args: { p_business_id: string; p_limit?: number; p_offset?: number }
+        Returns: {
+          author: string
+          body: string
+          created_at: string
+          rating: number
+          replied_at: string
+          reply: string
+          review_id: string
+          service_name_ar: string
+          service_name_en: string
         }[]
       }
       cleanup_notifications: { Args: never; Returns: number }
@@ -1322,6 +1417,7 @@ export type Database = {
           status_note: string
         }[]
       }
+      my_reviewable_bookings: { Args: never; Returns: string[] }
       my_staff_invites: {
         Args: never
         Returns: {
@@ -1344,12 +1440,39 @@ export type Database = {
         }[]
       }
       normalize_phone: { Args: { p: string }; Returns: string }
+      owner_reviews: {
+        Args: { p_business_id: string; p_limit?: number; p_offset?: number }
+        Returns: {
+          author: string
+          body: string
+          created_at: string
+          hidden: boolean
+          rating: number
+          replied_at: string
+          reply: string
+          review_id: string
+          service_name_ar: string
+          service_name_en: string
+        }[]
+      }
       photo_insertable: { Args: { p_path: string }; Returns: boolean }
       photo_readable: { Args: { p_path: string }; Returns: boolean }
       photo_writable: { Args: { p_path: string }; Returns: boolean }
       register_push_token: {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
+      }
+      reply_to_review: {
+        Args: { p_reply: string; p_review_id: string }
+        Returns: undefined
+      }
+      review_summaries: {
+        Args: { p_business_ids: string[] }
+        Returns: {
+          average: number
+          business_id: string
+          reviews: number
+        }[]
       }
       search_businesses: {
         Args: {
@@ -1413,6 +1536,10 @@ export type Database = {
         }[]
       }
       staff_business_id: { Args: { p_staff_id: string }; Returns: string }
+      submit_review: {
+        Args: { p_body?: string; p_booking_id: string; p_rating: number }
+        Returns: string
+      }
       unregister_push_token: { Args: { p_token: string }; Returns: undefined }
     }
     Enums: {
@@ -1438,6 +1565,7 @@ export type Database = {
         | "business_approved"
         | "business_rejected"
         | "business_suspended"
+        | "review_request"
       period_kind: "ramadan" | "eid_fitr" | "eid_adha"
       schedule_kind: "regular" | "ramadan"
       serves: "men" | "women" | "both"
@@ -1594,6 +1722,7 @@ export const Constants = {
         "business_approved",
         "business_rejected",
         "business_suspended",
+        "review_request",
       ],
       period_kind: ["ramadan", "eid_fitr", "eid_adha"],
       schedule_kind: ["regular", "ramadan"],
