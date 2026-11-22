@@ -77,7 +77,7 @@ function toClientPackage(b: BizState, p: StoredPackage): ClientPackage {
     createdAt: p.createdAt, closed: p.closedAt !== null };
 }
 /** Mirrors the database trigger: completing uses a session of the oldest open package; undoing gives it back. */
-function usePackage(b: BizState, k: StoredBizBooking, before: BookingStatus) {
+function applyPackageUse(b: BizState, k: StoredBizBooking, before: BookingStatus) {
   const all = b.packages ?? [];
   if (k.status === 'completed' && before !== 'completed') {
     if (!k.personPhone || all.some((p) => p.uses.includes(k.id))) return;
@@ -523,7 +523,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       }
       const before = k.status;
       k.status = status;
-      usePackage(b, k, before);
+      applyPackageUse(b, k, before);
       await ctx.save(st);
     },
 
