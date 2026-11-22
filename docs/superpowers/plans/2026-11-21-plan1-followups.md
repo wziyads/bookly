@@ -138,3 +138,20 @@ Still open:
   booking needs screen control), and typing in the name field (the screenshots used a link; the tests cover typing).
 - Idea: the time step opens with no day chosen; it could open on the day of the earliest free time the card showed.
 - Search has no link parameter for a typed name (`/search?q=`); handy for sharing or a widget later.
+
+## Plan 4a — admin mode inside the app (2026-11-22)
+
+Checked on the iPhone simulator in demo mode (Arabic): the admin home with the waiting business, a business review,
+Ramadan and Eid dates, the new-city form and category names. Fixed on the branch: the "waiting" tab label wrapped.
+
+Still open:
+
+- A web admin panel (Next.js, spec §10) for wave 1b, when disputes and refunds need a bigger screen.
+- Before the pilot, make the owner's own account an admin (`update profiles set is_admin = true where phone = …`)
+  once real SMS sign-in works; until then the `+966500000101` test account can be the admin.
+- Prayer data for the three seeded cities ends on 2028-12-31; a city added in the app gets about two years from the
+  day it is added. Before then, re-run `generate-calendar.ts` with a later `--to` and save added cities again.
+- `prayer_times.isha` is no longer read (Isha is derived from Maghrib and the Ramadan period); drop it later.
+- The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b (notifications).
+- Not seen on the simulator (no screen control): the Profile entry, the reject dialog, and the owner's banner after
+  a decision. The tests cover each.
