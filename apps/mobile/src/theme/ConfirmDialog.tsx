@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, Modal, Platform, View } from 'react-native';
+import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, View } from 'react-native';
 
 import { radius, space, useTheme } from './tokens';
 import { Button, Txt } from './ui';
@@ -36,6 +36,8 @@ export function ConfirmDialog({
   }, [visible, title]);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={loading ? undefined : onCancel}>
+      {/* A text field in the dialog (a reason, say) must not hide the buttons under the keyboard. */}
+      <KeyboardAvoidingView testID="confirm-dialog-keyboard" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <View
         accessibilityViewIsModal
         style={{ flex: 1, justifyContent: 'center', padding: space.xl, backgroundColor: colors.scrim }}>
@@ -56,6 +58,7 @@ export function ConfirmDialog({
           </View>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

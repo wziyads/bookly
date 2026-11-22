@@ -151,7 +151,13 @@ Still open:
   once real SMS sign-in works; until then the `+966500000101` test account can be the admin.
 - Prayer data for the three seeded cities ends on 2028-12-31; a city added in the app gets about two years from the
   day it is added. Before then, re-run `generate-calendar.ts` with a later `--to` and save added cities again.
-- `prayer_times.isha` is no longer read (Isha is derived from Maghrib and the Ramadan period); drop it later.
+- `prayer_times.isha` is no longer read (Isha is derived from Maghrib and the Ramadan period). Keep it until the
+  Ramadan periods cover every year that has prayer rows (a Ramadan without a period would get the 90-minute Isha).
+- Check the reject/suspend reason box with the on-screen keyboard on a device (it now moves up with the keyboard).
+- From the final review (minor): repeated period saves can drift past three days; the generator's "do nothing" also
+  blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; linked staff see the
+  reason; a rejected owner gets no next step; Arabic plurals for a count of one ("١ حجوزات"); the live admin test
+  suspends a real listed business for a moment (use a dedicated test business before the pilot).
 - The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b (notifications).
 - Not seen on the simulator (no screen control): the Profile entry, the reject dialog, and the owner's banner after
   a decision. The tests cover each.

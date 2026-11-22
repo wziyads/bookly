@@ -4,6 +4,7 @@ import { createDemoBackend } from '@/data/demo/demoBackend';
 import { PENDING_SAMPLE } from '@/data/demo/admin';
 import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
+import { AppError } from '@/lib/errors';
 import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { AdminBusinessDetail } from './AdminBusinessDetail';
@@ -49,4 +50,29 @@ test('the suspend dialog says how many upcoming bookings stay booked', async () 
   await backend.createBooking({ serviceId: SEED.ids.barberHaircut, start: '2026-11-22T13:00:00.000Z' });
   await fireEvent.press(await screen.findByRole('button', { name: ar.admin.suspend }));
   expect(await screen.findByText(ar.admin.suspendBookings.replace('{{count}}', '١'))).toBeTruthy();
+});
+
+test('the reason field closes the keyboard on Return, and cancelling clears the error', async () => {
+  setMockParams({ id: PENDING_SAMPLE.id });
+  await renderWithProviders(<AdminBusinessDetail />, { signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.admin.reject }));
+  expect(screen.getByLabelText(ar.admin.reason).props.submitBehavior).toBe('blurAndSubmit');
+  await fireEvent.press(screen.getByRole('button', { name: ar.admin.rejectConfirm }));
+  expect(await screen.findByText(ar.errors.note_required)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: ar.admin.keep }));
+  expect(screen.queryByText(ar.errors.note_required)).toBeNull();
+});
+
+test('a business that is gone, or whose status just changed, gets an admin message', async () => {
+  setMockParams({ id: '00000000-0000-4000-8000-b00000009999' });
+  const first = await renderWithProviders(<AdminBusinessDetail />, { signedIn: true });
+  expect(await screen.findByText(ar.admin.notFound)).toBeTruthy();
+  first.unmount();
+
+  setMockParams({ id: PENDING_SAMPLE.id });
+  const backend = newBackend();
+  jest.spyOn(backend.admin, 'setBusinessStatus').mockRejectedValue(new AppError('invalid_transition'));
+  await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
+  expect(await screen.findByText(ar.admin.staleStatus)).toBeTruthy();
 });

@@ -8,6 +8,7 @@ import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
+import { toAppError } from '@/lib/errors';
 import { localName } from '@/lib/names';
 import { useAdminAction, useAdminBusinesses } from '@/state/adminQueries';
 import { useAuth } from '@/state/AuthProvider';
@@ -47,15 +48,20 @@ export function AdminBusinessDetail() {
   if (list.isPending) return <Loading />;
   if (list.isError) return <ErrorState code={list.error.code} onRetry={() => void list.refetch()} />;
   const b = list.data.find((x) => x.id === id);
-  if (!b) return <ErrorState code="not_found" />;
+  if (!b) return <Screen><Txt color={colors.danger}>{t('admin.notFound')}</Txt><Button label={t('admin.back')} variant="secondary" onPress={back} /></Screen>;
 
   const category = categories?.find((c) => c.slug === b.categorySlug);
   const city = cities?.find((c) => c.id === b.cityId);
   const n = (v: number) => localDigits(String(v), lang);
+  // Booking-worded codes read wrong here; say what happened to the business.
+  const message = (e: unknown) => {
+    const code = toAppError(e).code;
+    return code === 'invalid_transition' ? t('admin.staleStatus') : code === 'not_found' ? t('admin.notFound') : errorText(e);
+  };
 
   const approve = async () => {
     setError(null);
-    try { await decide.mutateAsync({ status: 'approved' }); } catch (e) { setError(errorText(e)); }
+    try { await decide.mutateAsync({ status: 'approved' }); } catch (e) { setError(message(e)); }
   };
   const open = (kind: 'rejected' | 'suspended') => {
     setNote('');
@@ -71,7 +77,7 @@ export function AdminBusinessDetail() {
       await decide.mutateAsync({ status: dialog, note: note.trim() });
       setDialog(null);
     } catch (e) {
-      setError(errorText(e));
+      setError(message(e));
     }
   };
 
@@ -115,10 +121,11 @@ export function AdminBusinessDetail() {
         destructive
         loading={decide.isPending}
         onConfirm={() => void confirm()}
-        onCancel={() => setDialog(null)}>
+        onCancel={() => { setDialog(null); setError(null); }}>
         <Txt muted>{t('admin.reasonHint')}</Txt>
         {dialog === 'suspended' && b.upcoming > 0 ? <Txt>{t('admin.suspendBookings', { count: n(b.upcoming) })}</Txt> : null}
-        <Field label={t('admin.reason')} value={note} onChangeText={setNote} maxLength={ADMIN_LIMITS.noteMax} multiline />
+        <Field label={t('admin.reason')} value={note} onChangeText={setNote} maxLength={ADMIN_LIMITS.noteMax} multiline
+          submitBehavior="blurAndSubmit" returnKeyType="done" />
         {error ? <Txt color={colors.danger}>{error}</Txt> : null}
       </ConfirmDialog>
     </Screen>

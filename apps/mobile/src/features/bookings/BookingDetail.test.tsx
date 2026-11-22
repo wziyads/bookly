@@ -221,7 +221,9 @@ describe('cancelling', () => {
     const tap = () => b.props.onClick({ nativeEvent: {}, persist() {} });
     await act(async () => { tap(); tap(); });
     expect(cancelBooking).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: ar.bookings.cancelConfirm }).props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    // React Query reports the pending state on its next tick.
+    await waitFor(() => expect(screen.getByRole('button', { name: ar.bookings.cancelConfirm }).props.accessibilityState).toMatchObject({ busy: true, disabled: true }));
+    expect(cancelBooking).toHaveBeenCalledTimes(1);
     finish();
     await waitFor(() => expect(screen.queryByText(ar.bookings.cancelTitle)).toBeNull());
   });

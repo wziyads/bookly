@@ -21,12 +21,19 @@ test('moving Ramadan a day earlier saves the new dates and marks it adjusted', a
   expect(await screen.findByText(ar.admin.cal.adjusted)).toBeTruthy();
 });
 
-test('a move of four days shows why it was refused', async () => {
+test('the day buttons stop at three days', async () => {
   await renderWithProviders(<AdminCalendar />, { signedIn: true });
-  for (let i = 0; i < 4; i++) {
-    await fireEvent.press(await screen.findByRole('button', { name: move('start', 'earlier') }));
-    await fireEvent.press(screen.getByRole('button', { name: move('end', 'earlier') }));
-  }
+  for (let i = 0; i < 3; i++) await fireEvent.press(await screen.findByRole('button', { name: move('start', 'earlier') }));
+  expect(screen.getByRole('button', { name: move('start', 'earlier') }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+  expect(screen.getByRole('button', { name: move('start', 'later') }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
+});
+
+test('a Ramadan of the wrong length, or one running into Eid, says what to do', async () => {
+  await renderWithProviders(<AdminCalendar />, { signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: move('start', 'later') }));
   await fireEvent.press(screen.getByRole('button', { name: save }));
-  expect(await screen.findByText(ar.errors.invalid)).toBeTruthy();
+  expect(await screen.findByText(ar.admin.cal.invalid)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: move('end', 'later') }));
+  await fireEvent.press(screen.getByRole('button', { name: save }));
+  expect(await screen.findByText(ar.admin.cal.overlap)).toBeTruthy();
 });

@@ -44,3 +44,9 @@ test('coordinates outside Saudi Arabia show the error and stay on the form', asy
   expect(await screen.findByText(ar.errors.invalid)).toBeTruthy();
   expect(mockRouter.back).not.toHaveBeenCalled();
 });
+
+test('a city that is gone gets an admin message', async () => {
+  setMockParams({ id: '30000000-0000-4000-8000-c99999999999' });
+  await renderWithProviders(<CityEditor />, { signedIn: true });
+  expect(await screen.findByText(ar.admin.city.notFound)).toBeTruthy();
+});
