@@ -399,6 +399,88 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          attempts: number
+          body: string | null
+          booking_id: string | null
+          business_id: string | null
+          channel: string
+          claimed_at: string | null
+          created_at: string
+          data: Json
+          id: string
+          kind: Database["public"]["Enums"]["notification_kind"]
+          last_error: string | null
+          phone: string | null
+          push_request: number | null
+          send_after: string
+          sent_at: string | null
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          attempts?: number
+          body?: string | null
+          booking_id?: string | null
+          business_id?: string | null
+          channel: string
+          claimed_at?: string | null
+          created_at?: string
+          data?: Json
+          id?: string
+          kind: Database["public"]["Enums"]["notification_kind"]
+          last_error?: string | null
+          phone?: string | null
+          push_request?: number | null
+          send_after?: string
+          sent_at?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          body?: string | null
+          booking_id?: string | null
+          business_id?: string | null
+          channel?: string
+          claimed_at?: string | null
+          created_at?: string
+          data?: Json
+          id?: string
+          kind?: Database["public"]["Enums"]["notification_kind"]
+          last_error?: string | null
+          phone?: string | null
+          push_request?: number | null
+          send_after?: string
+          sent_at?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prayer_times: {
         Row: {
           asr: string
@@ -472,6 +554,64 @@ export type Database = {
           phone?: string | null
         }
         Relationships: []
+      }
+      push_messages: {
+        Row: {
+          idx: number
+          notification_id: string
+          request_id: number
+          token: string
+        }
+        Insert: {
+          idx: number
+          notification_id: string
+          request_id: number
+          token: string
+        }
+        Update: {
+          idx?: number
+          notification_id?: string
+          request_id?: number
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_messages_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_tokens: {
+        Row: {
+          platform: string
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          platform: string
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          platform?: string
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       rooms: {
         Row: {
@@ -863,6 +1003,7 @@ export type Database = {
       }
     }
     Functions: {
+      _ar_appointments: { Args: { n: number }; Returns: string }
       _ar_norm: { Args: { p: string }; Returns: string }
       _booking_conflict: {
         Args: {
@@ -885,6 +1026,26 @@ export type Database = {
         Args: { p_busy_until: string; p_section_id: string; p_start: string }
         Returns: string
       }
+      _http_post: { Args: { p_body: Json; p_url: string }; Returns: number }
+      _http_response: {
+        Args: { p_id: number }
+        Returns: {
+          body: Json
+          status_code: number
+        }[]
+      }
+      _notif_text: {
+        Args: { p_id: string; p_now: string }
+        Returns: {
+          body: string
+          open: string
+          title: string
+        }[]
+      }
+      _notif_when: {
+        Args: { p_at: string; p_locale: string; p_now: string }
+        Returns: string
+      }
       _on_grid: {
         Args: { p_interval_min: number; p_staff_id: string; p_start: string }
         Returns: boolean
@@ -903,6 +1064,23 @@ export type Database = {
           win_end: string
           win_start: string
         }[]
+      }
+      _queue: {
+        Args: {
+          p_after: string
+          p_booking: string
+          p_business: string
+          p_channel: string
+          p_data?: Json
+          p_kind: Database["public"]["Enums"]["notification_kind"]
+          p_phone: string
+          p_user: string
+        }
+        Returns: undefined
+      }
+      _retry_push: {
+        Args: { p_error: string; p_req: number }
+        Returns: undefined
       }
       _slot_check: {
         Args: {
@@ -1062,6 +1240,7 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"]
         }[]
       }
+      collect_push_results: { Args: never; Returns: number }
       create_booking: {
         Args: {
           p_notes?: string
@@ -1084,6 +1263,8 @@ export type Database = {
         }
         Returns: string
       }
+      dispatch_notifications: { Args: { p_limit?: number }; Returns: number }
+      enqueue_daily_agenda: { Args: { p_day: string }; Returns: number }
       is_admin: { Args: never; Returns: boolean }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }
       is_business_staff: { Args: { p_business_id: string }; Returns: boolean }
@@ -1149,6 +1330,10 @@ export type Database = {
       photo_insertable: { Args: { p_path: string }; Returns: boolean }
       photo_readable: { Args: { p_path: string }; Returns: boolean }
       photo_writable: { Args: { p_path: string }; Returns: boolean }
+      register_push_token: {
+        Args: { p_platform: string; p_token: string }
+        Returns: undefined
+      }
       search_businesses: {
         Args: {
           p_category?: string
@@ -1211,6 +1396,7 @@ export type Database = {
         }[]
       }
       staff_business_id: { Args: { p_staff_id: string }; Returns: string }
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
     }
     Enums: {
       booking_source: "app" | "walk_in"
@@ -1223,6 +1409,18 @@ export type Database = {
         | "cancelled_by_business"
       business_status: "pending" | "approved" | "rejected" | "suspended"
       gender: "male" | "female"
+      notification_kind:
+        | "booking_confirmed"
+        | "guest_booked"
+        | "reminder_24h"
+        | "reminder_2h"
+        | "cancelled_by_business"
+        | "new_booking"
+        | "cancelled_by_customer"
+        | "daily_agenda"
+        | "business_approved"
+        | "business_rejected"
+        | "business_suspended"
       period_kind: "ramadan" | "eid_fitr" | "eid_adha"
       schedule_kind: "regular" | "ramadan"
       serves: "men" | "women" | "both"
@@ -1367,6 +1565,19 @@ export const Constants = {
       ],
       business_status: ["pending", "approved", "rejected", "suspended"],
       gender: ["male", "female"],
+      notification_kind: [
+        "booking_confirmed",
+        "guest_booked",
+        "reminder_24h",
+        "reminder_2h",
+        "cancelled_by_business",
+        "new_booking",
+        "cancelled_by_customer",
+        "daily_agenda",
+        "business_approved",
+        "business_rejected",
+        "business_suspended",
+      ],
       period_kind: ["ramadan", "eid_fitr", "eid_adha"],
       schedule_kind: ["regular", "ramadan"],
       serves: ["men", "women", "both"],

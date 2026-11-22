@@ -54,7 +54,6 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
   };
 
   let sessionToken: string | null = null; // the token registered by this app session, removed on sign-out
-  const untyped = db as unknown as SupabaseClient; // until the database types include the push functions
 
   const api: Backend = {
     mode: 'live',
@@ -214,13 +213,13 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     registerPushToken: (token, platform) => guard(async () => {
       await userId();
       if (!PUSH_TOKEN.test(token ?? '') || (platform !== 'ios' && platform !== 'android')) throw new AppError('invalid');
-      ok(await untyped.rpc('register_push_token', { p_token: token, p_platform: platform }));
+      ok(await db.rpc('register_push_token', { p_token: token, p_platform: platform }));
       sessionToken = token;
     }),
 
     // Works signed out too: a session that expired before sign-out still lets the device remove its token.
     unregisterPushToken: (token) => guard(async () => {
-      ok(await untyped.rpc('unregister_push_token', { p_token: token }));
+      ok(await db.rpc('unregister_push_token', { p_token: token }));
     }),
   };
   return api;

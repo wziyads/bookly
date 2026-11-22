@@ -175,6 +175,9 @@ Profile shows the card (push itself cannot reach a simulator).
 Still open:
 
 - The app is linked to the Expo project `@wziyas/mobile` (2026-11-22, `eas-cli init`; project id in `app.json`).
+- Migrations `0027_notifications.sql` and `0028_notification_jobs.sql` are live (pushed 2026-11-22, owner's yes):
+  `pg_cron` and `pg_net` are on, `notify-dispatch` runs every minute and `notify-agenda` daily at 04:00 UTC; live
+  tests 19/19, smoke ok; the first runs skipped the live tests' cancelled bookings as expected.
 - **Try it on a phone:** iPhone with Expo Go receives push once the project is linked; Android needs a development
   build (Expo Go dropped Android push in SDK 53).
 - **SMS:** messages are written to the outbox as `recorded` and never sent. Sending needs a Saudi provider
