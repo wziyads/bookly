@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { Pattern } from './Pattern';
 import { radius, space, useTheme } from './tokens';
@@ -12,14 +12,15 @@ import { radius, space, useTheme } from './tokens';
  */
 export function HeroHeader({ children, overlap = 0, rounded = true }: { children: ReactNode; overlap?: number; rounded?: boolean }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  // The router provides safe-area insets in the app; without a provider (tests) there is no inset.
+  const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
   return (
     <LinearGradient
       colors={[colors.heroStart, colors.heroEnd]}
       start={{ x: 1, y: 0 }}
       end={{ x: 0, y: 1 }}
       style={{
-        paddingTop: insets.top + space.md,
+        paddingTop: top + space.md,
         paddingHorizontal: space.lg,
         paddingBottom: space.xl + overlap,
         borderBottomLeftRadius: rounded ? radius.xl : 0,

@@ -1,0 +1,37 @@
+import { router } from 'expo-router';
+import { View } from 'react-native';
+
+import type { BusinessSummary } from '@/data/types';
+import { currentLang } from '@/i18n';
+import { nextSlotLabel } from '@/lib/nextSlot';
+import { useBrowse } from '@/state/browse';
+import { useClock } from '@/state/clock';
+import { useNextFreeSlots, usePhotoUrls } from '@/state/queries';
+import { space } from '@/theme/tokens';
+
+import { BusinessCard } from './BusinessCard';
+
+/** Cards for a list of businesses, with covers and earliest free times fetched once for the whole list. */
+export function BusinessList({ businesses }: { businesses: BusinessSummary[] }) {
+  const { gender } = useBrowse();
+  const now = useClock()();
+  const lang = currentLang();
+  const free = useNextFreeSlots(businesses.map((b) => b.id), gender);
+  const covers = usePhotoUrls(businesses.flatMap((b) => (b.coverPath ? [b.coverPath] : [])));
+  return (
+    <View style={{ gap: space.md }}>
+      {businesses.map((b) => {
+        const at = free.data?.[b.id];
+        return (
+          <BusinessCard
+            key={b.id}
+            business={b}
+            coverUrl={b.coverPath ? covers.data?.[b.coverPath] : null}
+            nextSlot={at ? nextSlotLabel(at, now, lang) : null}
+            onPress={() => router.push(`/business/${b.id}`)}
+          />
+        );
+      })}
+    </View>
+  );
+}

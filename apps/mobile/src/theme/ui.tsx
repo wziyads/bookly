@@ -142,25 +142,28 @@ export function Field({
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function Chip({ label, selected, onPress, tone = 'default' }: { label: string; selected: boolean; onPress: () => void; tone?: 'default' | 'hero' }) {
   const { colors } = useTheme();
+  const hero = tone === 'hero';
+  const bg = hero ? (selected ? colors.gold : 'rgba(255,255,255,0.14)') : selected ? colors.primary : colors.surface;
+  const fg = hero ? (selected ? colors.onGold : colors.onHero) : selected ? colors.onPrimary : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
       style={{
-        minHeight: minTouch,
+        minHeight: hero ? minTouch - 8 : minTouch,
         paddingHorizontal: space.lg,
         borderRadius: radius.lg,
-        borderWidth: 1,
+        borderWidth: hero ? 0 : 1,
         borderColor: selected ? colors.primary : colors.border,
-        backgroundColor: selected ? colors.primary : colors.surface,
-        ...(selected ? raised(colors) : null),
+        backgroundColor: bg,
         alignItems: 'center',
         justifyContent: 'center',
+        ...(selected && !hero ? raised(colors) : null),
       }}>
-      <Txt color={selected ? colors.onPrimary : colors.text}>{label}</Txt>
+      <Txt color={fg} style={selected ? { fontFamily: 'IBMPlexSansArabic_600SemiBold' } : undefined}>{label}</Txt>
     </Pressable>
   );
 }
@@ -191,13 +194,16 @@ export function Segmented<T extends string | number>({
   value,
   onChange,
   label,
+  tone = 'default',
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
   label?: string;
+  tone?: 'default' | 'hero';
 }) {
   const { colors } = useTheme();
+  const hero = tone === 'hero';
   return (
     <View
       accessibilityRole="radiogroup"
@@ -207,7 +213,7 @@ export function Segmented<T extends string | number>({
         borderRadius: radius.lg,
         padding: 3,
         gap: 3,
-        backgroundColor: colors.border,
+        backgroundColor: hero ? 'rgba(255,255,255,0.14)' : colors.border,
       }}>
       {options.map((o) => {
         const selected = o.value === value;
@@ -223,10 +229,10 @@ export function Segmented<T extends string | number>({
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: radius.lg - 3,
-              backgroundColor: selected ? colors.primary : 'transparent',
+              backgroundColor: selected ? (hero ? colors.gold : colors.primary) : 'transparent',
               ...(selected ? raised(colors) : null),
             }}>
-            <Txt color={selected ? colors.onPrimary : colors.text}>{o.label}</Txt>
+            <Txt color={selected ? (hero ? colors.onGold : colors.onPrimary) : hero ? colors.onHero : colors.text}>{o.label}</Txt>
           </Pressable>
         );
       })}

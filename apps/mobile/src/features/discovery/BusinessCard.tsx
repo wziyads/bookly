@@ -5,13 +5,18 @@ import { currentLang, t } from '@/i18n';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useCategories } from '@/state/queries';
-import { Icon } from '@/theme/Icon';
-import { minTouch, radius, space, useTheme } from '@/theme/tokens';
+import { Cover } from '@/theme/Cover';
+import { radius, raised, space, useTheme } from '@/theme/tokens';
 import { Txt } from '@/theme/ui';
 
 import { ServesBadge } from './ServesBadge';
 
-export function BusinessCard({ business, onPress }: { business: BusinessSummary; onPress: () => void }) {
+const COVER = 118;
+
+/** A business in a list: its cover (photo or pattern) with the earliest free time, then the facts. */
+export function BusinessCard({ business, onPress, coverUrl, nextSlot }: {
+  business: BusinessSummary; onPress: () => void; coverUrl?: string | null; nextSlot?: string | null;
+}) {
   const { colors } = useTheme();
   const lang = currentLang();
   const category = useCategories().data?.find((c) => c.slug === business.categorySlug);
@@ -25,6 +30,7 @@ export function BusinessCard({ business, onPress }: { business: BusinessSummary;
     t(`serves.${business.serves}`),
     business.hasFemaleStaff ? t('card.femaleStaff') : null,
     price ? `${price}${sep}${t('card.vat')}` : null,
+    nextSlot || null,
   ].filter(Boolean).join(sep);
   return (
     <Pressable
@@ -32,18 +38,14 @@ export function BusinessCard({ business, onPress }: { business: BusinessSummary;
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: minTouch,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.md,
-        padding: space.lg,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: colors.border,
+        borderRadius: radius.lg,
         backgroundColor: colors.surface,
-        opacity: pressed ? 0.85 : 1,
+        overflow: 'hidden',
+        opacity: pressed ? 0.9 : 1,
+        ...raised(colors),
       })}>
-      <View style={{ flex: 1, gap: space.sm }}>
+      <Cover url={coverUrl} categorySlug={business.categorySlug} height={COVER} badge={nextSlot} />
+      <View style={{ padding: space.md, gap: space.xs }}>
         <Txt variant="heading">{name}</Txt>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {category ? <Txt variant="small" muted>{localName(category.nameAr, category.nameEn, lang)}</Txt> : null}
@@ -65,7 +67,6 @@ export function BusinessCard({ business, onPress }: { business: BusinessSummary;
           </View>
         ) : null}
       </View>
-      <Icon name="chevron-forward" color={colors.muted} />
     </Pressable>
   );
 }

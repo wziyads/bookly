@@ -1,17 +1,19 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { SearchFilters } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { useBrowse } from '@/state/browse';
+import { useClock } from '@/state/clock';
 import { useCategories, useSearchPages } from '@/state/queries';
 import { Icon } from '@/theme/Icon';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
-import { Button, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, EmptyState, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
-import { BusinessCard } from './BusinessCard';
+import { BusinessList } from './BusinessList';
 import { emptyFilters, maxPriceNumber, type FilterState } from './filterState';
 import { Filters } from './Filters';
 import { GenderPicker } from './GenderPicker';
@@ -20,9 +22,20 @@ const PRICE_DEBOUNCE_MS = 400;
 
 export function Search() {
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ category?: string }>();
+  const params = useLocalSearchParams<{ category?: string; focus?: string; today?: string }>();
+  const today = riyadhDay(useClock()());
   const { cityId, gender, ready, setCity } = useBrowse();
-  const [filters, setFilters] = useState<FilterState>(() => emptyFilters(typeof params.category === 'string' ? params.category : null));
+  const [filters, setFilters] = useState<FilterState>(() => ({
+    ...emptyFilters(typeof params.category === 'string' ? params.category : null),
+    ...(params.today === '1' ? { day: today } : null),
+  }));
+  // The name search waits a moment after the last keystroke, like the price field.
+  const [typed, setTyped] = useState('');
+  const [name, setName] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setName(typed.trim()), PRICE_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [typed]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const categories = useCategories();
 
@@ -41,6 +54,7 @@ export function Search() {
   // The database refuses a day without a gender, so wait until one is chosen.
   const needsGender = filters.day !== null && gender === null;
   const query: SearchFilters | null = ready && !needsGender && !waitingForCategories ? {
+    query: name || undefined,
     category: category ?? undefined,
     cityId: cityId ?? undefined,
     gender: gender ?? undefined,
@@ -54,6 +68,8 @@ export function Search() {
   const clear = () => {
     setFilters(emptyFilters(null));
     setPrice('');
+    setTyped('');
+    setName('');
     setCity(null);
   };
 
@@ -79,9 +95,7 @@ export function Search() {
     return (
       <>
         <Txt variant="small" muted>{t(search.hasNextPage ? 'search.resultsMore' : rows.length === 1 ? 'search.resultsOne' : 'search.results', { count: localDigits(String(rows.length), currentLang()) })}</Txt>
-        {rows.map((b) => (
-          <BusinessCard key={b.id} business={b} onPress={() => router.push(`/business/${b.id}`)} />
-        ))}
+        <BusinessList businesses={rows} />
         {search.isFetchNextPageError ? <ErrorState code={search.error?.code ?? 'unknown'} onRetry={() => search.fetchNextPage()} /> : null}
         {search.hasNextPage && !search.isFetchNextPageError ? (
           <Button label={t('search.loadMore')} onPress={() => search.fetchNextPage()} loading={search.isFetchingNextPage} variant="secondary" />
@@ -103,6 +117,15 @@ export function Search() {
           <Txt color={colors.primary}>{t('search.filters')}</Txt>
         </Pressable>
       </View>
+      <Field
+        label={t('search.byName')}
+        placeholder={t('search.byNameHint')}
+        value={typed}
+        onChangeText={setTyped}
+        autoFocus={params.focus === '1'}
+        returnKeyType="search"
+        clearButtonMode="while-editing"
+      />
       {body()}
       <Filters
         visible={sheetOpen}

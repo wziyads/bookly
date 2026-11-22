@@ -133,3 +133,19 @@ test('a card opens the business', async () => {
   await fireEvent.press(await screen.findByText('سبا الواحة'));
   expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/business\//));
 });
+
+test('typing a name searches by name after a short pause', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await fireEvent.changeText(await screen.findByLabelText(ar.search.byName), 'اناقه');
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ query: 'اناقه' })));
+  expect(await screen.findByText('صالون الأناقة للرجال')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText('سبا الواحة')).toBeNull());
+});
+
+test('opened from the Home search bar, the name field is focused', async () => {
+  setMockParams({ focus: '1' });
+  await renderWithProviders(<Search />);
+  expect((await screen.findByLabelText(ar.search.byName)).props.autoFocus).toBe(true);
+});

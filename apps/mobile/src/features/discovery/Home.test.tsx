@@ -63,3 +63,29 @@ test('a failure loading cities and categories shows the error, and retry recover
   expect((await screen.findAllByText('سبا')).length).toBeGreaterThan(0);
   expect(screen.queryByText(ar.errors.network)).toBeNull();
 });
+
+test('the search bar opens search, ready to type', async () => {
+  await renderWithProviders(<Home />);
+  await fireEvent.press(await screen.findByRole('button', { name: ar.home.search }));
+  expect(mockRouter.push).toHaveBeenCalledWith('/search?focus=1');
+});
+
+test('a business card shows its earliest free time', async () => {
+  const backend = createDemoBackend();
+  jest.spyOn(backend, 'nextFreeSlots').mockImplementation(async (ids) => (ids.length ? { [ids[0]]: '2026-11-22T13:00:00Z' } : {}));
+  await renderWithProviders(<Home />, { backend, signedIn: true });
+  expect(await screen.findByText('اليوم ٤:٠٠ م')).toBeTruthy();
+});
+
+test('no badge when there is no free time to show', async () => {
+  const backend = createDemoBackend();
+  jest.spyOn(backend, 'nextFreeSlots').mockResolvedValue({});
+  await renderWithProviders(<Home />, { backend, signedIn: true });
+  await screen.findByText('صالون الأناقة للرجال');
+  expect(screen.queryByText(/^اليوم /)).toBeNull();
+});
+
+test('the greeting uses the customer\'s first name', async () => {
+  await renderWithProviders(<Home />, { signedIn: true, profile: { fullName: 'خالد العتيبي', gender: 'male', consentedAt: '2026-11-01T00:00:00Z' } });
+  expect(await screen.findByText(ar.home.greetName.replace('{{greeting}}', ar.home.morning).replace('{{name}}', 'خالد'))).toBeTruthy();
+});
