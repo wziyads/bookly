@@ -245,3 +245,15 @@ Still open:
 - From the Plan 7 review (minor): two simultaneous submits give "unknown"; the reviews section shows "no reviews yet"
   while loading; a review request still goes out when a visit is marked completed after 30 days or the business is
   suspended; admin rows lack the date, service and reply; the reply field starts empty when a reply exists.
+
+## Plan 8 — package tracking (2026-11-22)
+
+Built: the owner records a package on a client's page (service, sessions, optional expiry, note) and can end it;
+completing a visit for that number and service uses a session of the oldest open package, and correcting the visit
+gives it back; the customer sees "باقاتي" on Profile; deleting an account removes the person from packages.
+
+Still open:
+
+- Selling packages in the app (spec: "later"); adding sessions to an existing package; showing the remaining sessions
+  on the business's booking screen; a package covering several services.
+- Not seen on a device (no screen control in this session).
