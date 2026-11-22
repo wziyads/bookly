@@ -236,6 +236,17 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       await save(st);
       sessionToken = token;
     },
+    async deleteAccount() {
+      const { st, session } = await need();
+      if (st.biz?.businesses.some((x) => x.ownerId === session.userId)) throw new AppError('owns_business');
+      // Demo keeps one person's data: it all goes.
+      st.bookings = [];
+      st.profile = null;
+      st.biz = undefined;
+      st.pushTokens = (st.pushTokens ?? []).filter((x) => x.userId !== session.userId);
+      sessionToken = null;
+      await setSession(st, null);
+    },
     async unregisterPushToken(token) {
       // Signed out, the device may still remove its own token (as in live mode).
       const st = await load();

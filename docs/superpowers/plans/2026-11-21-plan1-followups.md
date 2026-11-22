@@ -207,3 +207,16 @@ From the Plan 5 review (minor, left): the agenda's Arabic count and the gender-c
 100+; the walk-in phone still rejects "+966 05…"; the guest-name filter drops accented Latin letters and joins words
 split by a line break; clean-up keys on `created_at`; check on the first native build that the Arabic photo text
 appears (Expo may need `CFBundleAllowMixedLocalizations`); the suspend notice reads awkwardly for one booking.
+
+## Plan 6 — account deletion (2026-11-22)
+
+Built: Profile → "حذف الحساب" with one confirmation; the database cancels upcoming bookings (the business is told),
+removes the person's name and number from past appointments, deletes businesses' notes about them, unlinks a staff
+entry (photo hidden), and deletes the sign-in account with its profile, device tokens and messages.
+
+Still open:
+
+- A business owner cannot delete the account; there is no way yet to close a business or hand it to someone else.
+  Until there is, the team does it by hand.
+- The privacy text must describe deletion and what businesses keep (part of the lawyer review).
+- Deletion is final and immediate; no grace period or export of one's data yet.

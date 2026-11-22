@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
+import { DeleteAccount } from './DeleteAccount';
 import { NameAndGender } from './NameAndGender';
 import { NotificationsCard } from './NotificationsCard';
 
@@ -109,6 +110,7 @@ export function Profile() {
       <BusinessEntry />
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
       <Button label={t('profile.signOut')} variant="secondary" onPress={() => setConfirmOut(true)} />
+      <DeleteAccount />
       <ConfirmDialog
         visible={confirmOut}
         title={t('profile.signOutTitle')}
