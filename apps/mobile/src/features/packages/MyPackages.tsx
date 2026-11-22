@@ -1,3 +1,6 @@
+import { useIsFocused } from 'expo-router';
+import { useEffect, useRef } from 'react';
+
 import { currentLang, t } from '@/i18n';
 import { dualDate } from '@/lib/dates';
 import { localName } from '@/lib/names';
@@ -7,11 +10,22 @@ import { Card, Txt } from '@/theme/ui';
 
 import { sessionsLeftText } from './PackagesSection';
 
-/** Profile: the customer's open packages, when there are any. */
+/**
+ * Profile: the customer's open packages, when there are any. The Profile tab stays mounted, so the list is read again
+ * each time the screen comes back into focus (a visit completed or a package recorded meanwhile).
+ */
 export function MyPackages() {
   const lang = currentLang();
   const { status, profile } = useAuth();
-  const packages = useMyPackages(status === 'ready');
+  const ready = status === 'ready';
+  const packages = useMyPackages(ready);
+  const { refetch } = packages;
+  const focused = useIsFocused();
+  const wasFocused = useRef(focused);
+  useEffect(() => {
+    if (focused && !wasFocused.current && ready) void refetch();
+    wasFocused.current = focused;
+  }, [focused, ready, refetch]);
   if (!packages.data?.length) return null;
   return (
     <Card>

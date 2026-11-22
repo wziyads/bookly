@@ -11,9 +11,9 @@ import { resetDraftsForTests } from '@/state/draft';
 import { notifyManager, QueryClient } from '@tanstack/react-query';
 import { act } from 'react';
 
-import { mockRouter, resetRouterMock, setMockParams } from './expoRouterMock';
+import { mockRouter, resetRouterMock, setMockFocused, setMockParams } from './expoRouterMock';
 
-export { mockRouter, setMockParams };
+export { mockRouter, setMockFocused, setMockParams };
 
 // React Query tells components about late results from a timer. Wrapping that in act keeps a query that
 // resolves after a test's last assertion (cities, categories) from logging "not wrapped in act".

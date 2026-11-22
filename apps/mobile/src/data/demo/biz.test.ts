@@ -63,6 +63,27 @@ describe('demo business backend', () => {
     expect(clients[1]).toMatchObject({ visits: 0, upcoming: 1, lastVisit: null });
   });
 
+  test('a client\'s history and the client list leave out group guests, as the database does', async () => {
+    const { businessId, storage } = await owner();
+    // Demo business mode makes no groups: a group of two (the booker and a guest, both under her number) is stored directly.
+    const raw = JSON.parse((await storage.getItem('demo-state'))!);
+    const sample = raw.biz.bookings.find((k: { businessId: string; status: string; source: string }) =>
+      k.businessId === businessId && k.status === 'confirmed' && k.source === 'app');
+    const phone = '+966500000301';
+    const at = (h: number) => new Date(Date.parse(sample.start) + h * 86_400_000).toISOString();
+    raw.biz.bookings.push(
+      { ...sample, id: 'g-self', personName: 'هند', personPhone: phone, groupId: 'g1', forSelf: true, start: at(2), end: at(2.01), busyUntil: at(2.01) },
+      { ...sample, id: 'g-guest', personName: 'لمى', personPhone: phone, groupId: 'g1', forSelf: false, start: at(3), end: at(3.01), busyUntil: at(3.01) },
+    );
+    await storage.setItem('demo-state', JSON.stringify(raw));
+    const again = createDemoBackend({ now: () => NOW, storage });
+    const history = await again.biz.clientHistory(businessId, phone);
+    expect(history.map((k) => k.id)).toEqual(['g-self']);
+    expect(history.map((k) => k.personName)).not.toContain('لمى');
+    const client = (await again.biz.clients(businessId)).find((c) => c.phone === phone);
+    expect(client).toMatchObject({ name: 'هند', upcoming: 1 });
+  });
+
   test('CR numbers accept Arabic digits and spaces; anything else is bad_cr', async () => {
     const { backend } = await owner();
     expect(typeof await backend.biz.registerBusiness({ ...BARBER, crNumber: '١٠١٠ ١٢٣ ٤٥٦' })).toBe('string');

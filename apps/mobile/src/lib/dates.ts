@@ -36,6 +36,13 @@ export function addDays(isoDay: string, n: number): string {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
+/** The same day `n` calendar months later; a day the month does not have becomes its last day (31 Jan + 1 → 28/29 Feb). */
+export function addMonths(isoDay: string, n: number): string {
+  const [y, m, d] = isoDay.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
 /** Today (Riyadh) and the following days, at most 14 chips. */
 export function dayChips(now: Date, maxDaysAhead: number): string[] {
   const today = riyadhDay(now);

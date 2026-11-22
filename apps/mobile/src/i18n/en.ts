@@ -746,6 +746,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     closeConfirm: 'Yes, end it',
     closeKeep: 'Keep package',
     closed: 'Ended',
+    expired: 'Expired',
     expires: 'Expires {{date}}',
     none: 'No packages for this client.',
     hint: 'Packages are sold at the business; the app takes a session when a visit for this service is completed.',

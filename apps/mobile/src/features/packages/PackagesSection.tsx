@@ -6,7 +6,7 @@ import { useBiz } from '@/features/biz/BizGate';
 import { countText } from '@/i18n/count';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
-import { addDays, dualDate, riyadhDay } from '@/lib/dates';
+import { addMonths, dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits, toLatinDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
@@ -17,8 +17,9 @@ import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, Chip, Field, Txt } from '@/theme/ui';
 
-const EXPIRY: { key: 'expiryNone' | 'expiry1' | 'expiry3' | 'expiry6'; days: number | null }[] = [
-  { key: 'expiryNone', days: null }, { key: 'expiry1', days: 30 }, { key: 'expiry3', days: 90 }, { key: 'expiry6', days: 180 },
+/** Calendar months from today in Riyadh (31 January + 1 month is the last day of February). */
+const EXPIRY: { key: 'expiryNone' | 'expiry1' | 'expiry3' | 'expiry6'; months: number | null }[] = [
+  { key: 'expiryNone', months: null }, { key: 'expiry1', months: 1 }, { key: 'expiry3', months: 3 }, { key: 'expiry6', months: 6 },
 ];
 
 /** "٣ جلسات متبقية من ٤". */
@@ -26,22 +27,40 @@ export function sessionsLeftText(left: number, total: number): string {
   return t('packages.leftOf', { left: countText('packages.left', left), total: localDigits(String(total), currentLang()) });
 }
 
+/**
+ * One package: ended by the owner («أُنهيت») or past its expiry day in Riyadh («انتهت صلاحيتها»); "end" only for a
+ * package still in use (open, sessions left, not expired). A failed end keeps the dialog open with the reason.
+ */
 function PackageCard({ p, canClose }: { p: ClientPackage; canClose: boolean }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const backend = useBackend();
   const { business } = useBiz();
+  const today = riyadhDay(useClock()());
   const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const close = useBizAction(business.id, (id: string) => backend.biz.closePackage(id));
+  const expired = !p.closed && p.expiresOn !== null && p.expiresOn < today;
+  const inUse = !p.closed && !expired && p.sessionsLeft > 0;
+  const end = async () => {
+    setError(null);
+    try {
+      await close.mutateAsync(p.id);
+      setConfirm(false);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
   return (
     <Card>
       <Txt variant="heading">{localName(p.serviceNameAr, p.serviceNameEn, lang)}</Txt>
       {p.closed ? <Txt variant="small" color={colors.accent}>{t('packages.closed')}</Txt> : null}
+      {expired ? <Txt variant="small" color={colors.accent}>{t('packages.expired')}</Txt> : null}
       <Txt>{sessionsLeftText(p.sessionsLeft, p.sessionsTotal)}</Txt>
       {p.expiresOn ? <Txt variant="small" muted>{t('packages.expires', { date: dualDate(p.expiresOn, lang, hijriFirst) })}</Txt> : null}
       {p.note ? <Txt variant="small" muted>{p.note}</Txt> : null}
-      {canClose && !p.closed ? <Button label={t('packages.close')} variant="secondary" onPress={() => setConfirm(true)} /> : null}
+      {canClose && inUse ? <Button label={t('packages.close')} variant="secondary" onPress={() => { setError(null); setConfirm(true); }} /> : null}
       <ConfirmDialog
         visible={confirm}
         title={t('packages.closeTitle')}
@@ -49,9 +68,10 @@ function PackageCard({ p, canClose }: { p: ClientPackage; canClose: boolean }) {
         cancelLabel={t('packages.closeKeep')}
         destructive
         loading={close.isPending}
-        onConfirm={() => void close.mutateAsync(p.id).then(() => setConfirm(false), () => setConfirm(false))}
-        onCancel={() => setConfirm(false)}>
+        onConfirm={() => void end()}
+        onCancel={() => { setConfirm(false); setError(null); }}>
         <Txt>{t('packages.closeBody')}</Txt>
+        {error ? <Txt color={colors.danger}>{error}</Txt> : null}
       </ConfirmDialog>
     </Card>
   );
@@ -66,7 +86,7 @@ function AddPackage({ phone, name, onDone }: { phone: string; name: string; onDo
   const services = (useBizServices(business.id).data ?? []).filter((s) => s.active);
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [sessions, setSessions] = useState('');
-  const [days, setDays] = useState<number | null>(null);
+  const [months, setMonths] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const save = useBizAction(business.id, (input: Parameters<typeof backend.biz.savePackage>[1]) => backend.biz.savePackage(business.id, input));
@@ -75,7 +95,7 @@ function AddPackage({ phone, name, onDone }: { phone: string; name: string; onDo
     const n = Number(toLatinDigits(sessions).trim());
     if (!serviceId || !Number.isInteger(n) || n < 1 || n > 50) { setError(t('errors.invalid')); return; }
     try {
-      await save.mutateAsync({ phone, name, serviceId, sessions: n, expiresOn: days === null ? null : addDays(today, days), note: note.trim() });
+      await save.mutateAsync({ phone, name, serviceId, sessions: n, expiresOn: months === null ? null : addMonths(today, months), note: note.trim() });
       onDone();
     } catch (e) {
       setError(errorText(e));
@@ -92,7 +112,7 @@ function AddPackage({ phone, name, onDone }: { phone: string; name: string; onDo
       <Field label={t('packages.sessionsLabel')} value={sessions} onChangeText={setSessions} keyboardType="number-pad" maxLength={2} />
       <Txt variant="small" muted>{t('packages.expiry')}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {EXPIRY.map((e) => <Chip key={e.key} label={t(`packages.${e.key}`)} selected={days === e.days} onPress={() => setDays(e.days)} />)}
+        {EXPIRY.map((e) => <Chip key={e.key} label={t(`packages.${e.key}`)} selected={months === e.months} onPress={() => setMonths(e.months)} />)}
       </View>
       <Field label={t('packages.note')} value={note} onChangeText={setNote} maxLength={200} />
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
