@@ -347,3 +347,14 @@ records and reminders (Plan 14); minors from the review — a walk-in on a size-
 clinic changed to another category keeps size prices; the clinic reads pet details through cancelled bookings; the
 owner's chosen size sets the price; «اختر الموظف» at a clinic; the signed-out pet editor shows a bare error; photo path
 always `.jpg`. Approve the first real clinic only with this app build or later.
+
+## Plan 15 — database hardening (2026-11-22)
+
+Live (owner's yes, with 0037): `0038_hardening.sql` — eight RLS policies use `(select auth.uid())`, two functions have a
+fixed `search_path`, 15 foreign-key indexes. Advisor after the push: auth RLS initplan 8 → 0, unindexed foreign keys
+17 → 2 (`businesses.category_slug`, `businesses.city_id`, skipped on purpose).
+
+Left as designed: RLS with no policy on closed tables; the `staff_public` definer view; security-definer functions that
+check the caller; extensions in `public`; leaked-password protection (no passwords). Revisit with real traffic:
+multiple permissive SELECT policies (admin + read) and unused indexes. Minors: `alter policy` instead of drop/create
+next time; a `lock_timeout` for future migrations that touch hot tables.
