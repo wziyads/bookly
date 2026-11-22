@@ -49,6 +49,8 @@ test('a home visit says so, with the address, the travel fee and the total', asy
   expect(screen.getByText('٥٠ ر.س')).toBeTruthy();
   expect(screen.getByText(ar.bookings.total)).toBeTruthy();
   expect(screen.getByText('٧٥ ر.س')).toBeTruthy();
+  expect(screen.getByText(ar.bookings.payAtVisit)).toBeTruthy();
+  expect(screen.queryByText(ar.bookings.payAtBusiness)).toBeNull();
 });
 
 test('a booking without staff or notes leaves those lines out', async () => {

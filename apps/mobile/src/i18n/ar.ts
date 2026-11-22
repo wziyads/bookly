@@ -78,6 +78,7 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     price: 'السعر',
     vat: 'شامل الضريبة',
     payAtBusiness: 'الدفع عند المنشأة',
+    payAtVisit: 'الدفع عند الزيارة',
     notes: 'ملاحظاتك',
     place: 'المكان',
     atHome: 'في منزلك',
@@ -239,6 +240,7 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     timeRange: '{{start}} – {{end}}',
     vat: 'شامل الضريبة',
     payAtBusiness: 'الدفع عند المنشأة',
+    payAtVisit: 'الدفع عند الزيارة',
     cancelRule: 'إلغاء مجاني حتى {{hours}} قبل الموعد',
     notes: 'ملاحظات للمنشأة (اختياري)',
     confirm: 'تأكيد الحجز',
@@ -512,6 +514,7 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     homeTravel: 'وقت الانتقال لكل اتجاه (بالدقائق)',
     homeTravelRange: 'من ٠ إلى ١٢٠ دقيقة.',
     homeNeedsLocation: 'أضف موقع المنشأة (خط العرض وخط الطول) ليتمكن العملاء من حجز زيارة منزلية.',
+    homeLocationRequired: 'مطلوب للزيارات المنزلية',
   },
   bizClients: {
     search: 'ابحث بالاسم أو الجوال',

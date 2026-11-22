@@ -61,6 +61,11 @@ describe('home visits', () => {
     expect(screen.getByLabelText(ar.bizSet.homeRadius).props.value).toBe('10');
     // The sample business has no location yet: customers could not book, so the owner is told.
     expect(screen.getByText(ar.bizSet.homeNeedsLocation)).toBeTruthy();
+    await press(ar.bizSet.save);
+    expect(await screen.findAllByText(ar.bizSet.homeLocationRequired)).toHaveLength(2);
+    expect(update).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.lat), '26.33');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.lng), '43.97');
     await fireEvent.changeText(screen.getByLabelText(ar.bizSet.homeRadius), '١٥');
     await fireEvent.changeText(screen.getByLabelText(ar.bizSet.homeFee), '٢٠٫٥');
     await fireEvent.changeText(screen.getByLabelText(ar.bizSet.homeTravel), '٤٥');

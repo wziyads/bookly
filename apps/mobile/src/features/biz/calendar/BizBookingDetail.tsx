@@ -104,7 +104,7 @@ export function BizBookingDetail() {
         <Button
           label={t('bizCal.openMap')}
           variant="secondary"
-          onPress={() => open(mapsUrl(b.homeLat as number, b.homeLng as number, b.personName || b.personFirstName || t('bizCal.homeVisit')))}
+          onPress={() => open(mapsUrl(b.homeLat as number, b.homeLng as number, t('bizCal.homeVisit')))}
         />
       ) : null}
       {failed ? <Txt color={colors.danger}>{t('errors.unknown')}</Txt> : null}

@@ -277,3 +277,7 @@ Still open:
 - Distance is a straight line, not driving distance; no per-staff home-visit availability.
 - The day's income ignores travel fees.
 - Not seen on a device (no screen control in this session), including the location permission prompt.
+- From the Plan 9 review (minor): out of area is found only at Confirm; the business calendar does not draw travel time
+  (a walk-in just before a home visit is refused while the slot looks free); a home visit can be cancelled until its
+  start, after the staff member has left; the business detail has no total with the fee; reading the location has no
+  timeout; the privacy line does not mention admins.

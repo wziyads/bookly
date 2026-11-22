@@ -89,6 +89,12 @@ test('a business with home visits off never asks, even for a service marked for 
   expect(screen.getByText(progress('١', '٤'))).toBeTruthy();
 });
 
+test('home visits on but no business location: never asks (no home time could be found)', async () => {
+  await renderFlow(HOME_SERVICE, (b) => ({ ...b, lat: null, lng: null }));
+  await screen.findByText(ar.booking.steps.who);
+  expect(screen.getByText(progress('١', '٤'))).toBeTruthy();
+});
+
 test('a home-visit service asks where after the staff step; at the business is the default and books as before', async () => {
   const { create, slots } = await renderFlow();
   await screen.findByText(ar.booking.steps.who);
@@ -137,6 +143,8 @@ test('at home: location only on tap, an address, slots with travel time, the fee
   expect(screen.getByText('٦٠ ر.س')).toBeTruthy();
   expect(screen.getByText(ar.booking.summary.total)).toBeTruthy();
   expect(screen.getByText('٨٥ ر.س')).toBeTruthy();
+  expect(screen.getByText(ar.booking.payAtVisit)).toBeTruthy();
+  expect(screen.queryByText(ar.booking.payAtBusiness)).toBeNull();
 
   await press(ar.booking.confirm);
   expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();

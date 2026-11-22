@@ -53,7 +53,8 @@ test('the detail shows the home visit, the address, the travel fee, and opens th
   expect(screen.getByText(ar.bizCal.travelFee)).toBeTruthy();
   expect(screen.getByText('٢٥ ر.س')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.openMap }));
-  expect(openURL).toHaveBeenCalledWith(mapsUrl(26.335, 43.98, visit.personName!));
+  // A generic label: the customer's name does not go to the maps provider with their home location.
+  expect(openURL).toHaveBeenCalledWith(mapsUrl(26.335, 43.98, ar.bizCal.homeVisit));
 });
 
 test('without the address and location (not theirs to see), the detail still says home visit but offers no map', async () => {

@@ -78,6 +78,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     price: 'Price',
     vat: 'VAT included',
     payAtBusiness: 'Pay at the business',
+    payAtVisit: 'Pay at the visit',
     notes: 'Your notes',
     place: 'Place',
     atHome: 'At your home',
@@ -239,6 +240,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     timeRange: '{{start}} – {{end}}',
     vat: 'VAT included',
     payAtBusiness: 'Pay at the business',
+    payAtVisit: 'Pay at the visit',
     cancelRule: 'Free cancellation up to {{hours}} before the appointment',
     notes: 'Notes for the business (optional)',
     confirm: 'Confirm booking',
@@ -512,6 +514,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     homeTravel: 'Travel time each way (minutes)',
     homeTravelRange: 'From 0 to 120 minutes.',
     homeNeedsLocation: 'Add the business location (latitude and longitude) so customers can book a home visit.',
+    homeLocationRequired: 'Needed for home visits',
   },
   bizClients: {
     search: 'Search by name or mobile',

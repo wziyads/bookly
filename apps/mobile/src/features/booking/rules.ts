@@ -11,7 +11,9 @@ export const NOTES_MAX = 500;
 export const ADDRESS_MAX = 300;
 
 /** The customer may choose a home visit: the business has them on and the service is offered at home. */
-export const offersHome = (business: BusinessDetail, service: Service): boolean => business.homeVisits && service.homeVisit;
+/** Offered only when it can be booked: without the business's location no home time is ever free. */
+export const offersHome = (business: BusinessDetail, service: Service): boolean =>
+  business.homeVisits && service.homeVisit && business.lat !== null && business.lng !== null;
 
 /** The steps of this booking: "where" only when a home visit is on offer. */
 export const stepsFor = (homeOffered: boolean): Step[] => (homeOffered ? STEPS_WITH_WHERE : STEPS);

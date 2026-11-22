@@ -81,7 +81,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
               </View>
             </>
           )}
-          <Txt color={colors.accent}>{t('bookings.payAtBusiness')}</Txt>
+          <Txt color={colors.accent}>{t(b.atHome ? 'bookings.payAtVisit' : 'bookings.payAtBusiness')}</Txt>
         </View>
       </Card>
       {notice ? <Notice text={notice} /> : null}

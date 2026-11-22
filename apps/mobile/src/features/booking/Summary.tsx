@@ -66,7 +66,7 @@ export function Summary({ data }: { data: SummaryData }) {
             </View>
           </>
         )}
-        <Txt color={colors.accent}>{t('booking.payAtBusiness')}</Txt>
+        <Txt color={colors.accent}>{t(home ? 'booking.payAtVisit' : 'booking.payAtBusiness')}</Txt>
         <Txt variant="small" muted>{t('booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
       </View>
     </Card>

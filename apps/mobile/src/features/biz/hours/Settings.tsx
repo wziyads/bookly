@@ -105,6 +105,9 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
       if (fee === null || fee > 500) e.homeFee = t('bizSet.homeFeeRange');
       const travel = parseWhole(f.homeTravel, 0, 120);
       if (travel === null) e.homeTravel = t('bizSet.homeTravelRange');
+      // Without the business's location no home time can be offered (the customer would find none).
+      if (lat === null) e.lat = t('bizSet.homeLocationRequired');
+      if (lng === null) e.lng = t('bizSet.homeLocationRequired');
       home = { homeVisits: true, homeRadiusKm: radius as number, homeFee: fee as number, homeTravelMin: travel as number };
     } else if (homeAllowed) {
       home = { homeVisits: false };
