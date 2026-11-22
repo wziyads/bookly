@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppError, toAppError } from '@/lib/errors';
 import { matchesName } from '@/lib/arabicSearch';
 import { addDays, riyadhDay } from '@/lib/dates';
+import { distanceKm, isLatLng } from '@/lib/geo';
 import { firstName } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 
@@ -11,12 +12,12 @@ import type {
   BookingInput, BusinessDetail, BusinessSummary, MyBooking, Profile, SearchFilters, Session,
 } from '../types';
 import {
-  endOf, eligibleStaff, findService, leastBusy, overlaps, personKey, slotsFor, startProblem, type StoredBooking,
+  endOf, eligibleStaff, findService, homeTravel, leastBusy, overlaps, personKey, slotsFor, startProblem, type StoredBooking,
 } from './rules';
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
 import { ensureReviews, summaries, toReview, visibleFor, type StoredReview } from './reviews';
-import { BUSINESSES } from './seed';
+import { BUSINESSES, DEMO_HOME } from './seed';
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const isDay = (d: unknown): d is string =>
@@ -27,6 +28,8 @@ const KEY = 'demo-state';
 const CODE = '123456';
 const USER_ID = '00000000-0000-4000-8000-f00000000001';
 const BOOKING_LIMIT = 3;
+const MIN = 60_000;
+const ADDRESS_MAX = 300;
 
 interface Storage { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> }
 interface State {
@@ -89,6 +92,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       staffName: business.staff.find((m) => m.id === b.staffId)?.name ?? '',
       start: b.start, end: b.end, price: b.price, status: b.status, forSelf: b.forSelf, personName: b.personName,
       lateCancel: now().getTime() >= Date.parse(b.start) - business.cancelFreeHours * 3_600_000, notes: b.notes,
+      atHome: b.atHome ?? false, travelFee: b.travelFee ?? 0, homeAddress: b.home?.address ?? null,
     };
   };
 
@@ -171,9 +175,25 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       if (!personName) throw new AppError('name_required');
       if (input.guest?.phone && !normalizeSaPhone(input.guest.phone)) throw new AppError('invalid_phone');
 
+      // A home visit, checked in the database's order: offered, the business's location, the address, the customer's location.
+      let travel = 0;
+      let home: StoredBooking['home'];
+      if (input.home) {
+        const t = homeTravel(business, service);
+        if (typeof t === 'string') throw new AppError(t);
+        const address = (input.home.address ?? '').trim();
+        if (!address) throw new AppError('address_required');
+        if (address.length > ADDRESS_MAX) throw new AppError('too_long');
+        const { lat, lng } = input.home;
+        if (!isLatLng(lat, lng)) throw new AppError('invalid');
+        if (distanceKm(business.lat as number, business.lng as number, lat, lng) > DEMO_HOME.radiusKm) throw new AppError('out_of_area');
+        travel = t;
+        home = { lat, lng, address };
+      }
+
       const startMs = Date.parse(input.start);
       if (Number.isNaN(startMs)) throw new AppError('invalid');
-      const problem = startProblem(service, startMs, now());
+      const problem = startProblem(service, startMs, now(), travel);
       if (problem) throw new AppError(problem);
       const endMs = startMs + service.durationMin * 60_000;
 
@@ -191,7 +211,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
         if (!chosen || chosen.sectionId !== service.sectionId || !chosen.serviceIds.includes(service.id)) throw new AppError('staff_cannot');
         if (service.sameGenderStaff && chosen.gender !== personGender) throw new AppError('gender_staff');
       }
-      const staff = leastBusy(input.staffId ? doers.filter((m) => m.id === input.staffId) : doers, startMs, endMs, st.bookings);
+      const staff = leastBusy(input.staffId ? doers.filter((m) => m.id === input.staffId) : doers, startMs, endMs, st.bookings, travel);
       if (!staff) throw new AppError('staff_busy');
 
       const id = `10000000-0000-4000-8000-${String(st.bookings.length + 1).padStart(12, '0')}`;
@@ -199,6 +219,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
         id, userId, businessId: business.id, serviceId: service.id, staffId: staff.id,
         start: new Date(startMs).toISOString(), end: endOf(startMs, service), status: 'confirmed',
         forSelf, personName, personGender, price: service.price, notes: input.notes ?? '',
+        busyFrom: new Date(startMs - travel * MIN).toISOString(), busyUntil: new Date(endMs + travel * MIN).toISOString(),
+        atHome: home !== undefined, travelFee: home ? business.homeFee : 0, ...(home ? { home } : null),
       });
       await save(st);
       return id;

@@ -95,3 +95,46 @@ test('deleting the account: one database call, then a local sign-out whose failu
   expect(client.rpc).toHaveBeenCalledWith('delete_my_account');
   expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
 });
+
+describe('home visits', () => {
+  const signedIn = () => {
+    const f = fakeClient({ getSession: async () => ({ data: { session: sess('u1') }, error: null }) });
+    (f.client.rpc as jest.Mock).mockResolvedValue({ data: [], error: null });
+    return f;
+  };
+
+  test('slots at home ask the database with p_at_home; slots at the business send exactly what they did before', async () => {
+    const { client } = signedIn();
+    const b = make(client);
+    await b.slotsOnDate({ serviceId: 's', day: '2026-11-23', gender: 'male' });
+    expect(client.rpc).toHaveBeenLastCalledWith('slots_on_date', { p_service_id: 's', p_date: '2026-11-23', p_person_gender: 'male', p_staff_id: undefined });
+    await b.slotsOnDate({ serviceId: 's', day: '2026-11-23', gender: 'male', staffId: 'm', atHome: true });
+    expect(client.rpc).toHaveBeenLastCalledWith('slots_on_date', {
+      p_service_id: 's', p_date: '2026-11-23', p_person_gender: 'male', p_staff_id: 'm', p_at_home: true,
+    });
+    await b.slotsOnDate({ serviceId: 's', day: '2026-11-23', gender: 'male', atHome: false });
+    expect((client.rpc as jest.Mock).mock.lastCall[1]).not.toHaveProperty('p_at_home');
+  });
+
+  test('a home booking sends the location and the address; a booking at the business does not mention them', async () => {
+    const { client } = signedIn();
+    (client.rpc as jest.Mock).mockResolvedValue({ data: 'booking-1', error: null });
+    const b = make(client);
+    await b.createBooking({ serviceId: 's', start: '2026-11-23T10:00:00.000Z' });
+    expect((client.rpc as jest.Mock).mock.lastCall[1]).not.toHaveProperty('p_at_home');
+    expect(await b.createBooking({ serviceId: 's', start: '2026-11-23T10:00:00.000Z', home: { lat: 26.33, lng: 43.97, address: ' حي الريان ' } }))
+      .toBe('booking-1');
+    expect(client.rpc).toHaveBeenLastCalledWith('create_booking', expect.objectContaining({
+      p_service_id: 's', p_at_home: true, p_home_lat: 26.33, p_home_lng: 43.97, p_home_address: 'حي الريان',
+    }));
+  });
+
+  test('the database refusals arrive as their own codes', async () => {
+    const { client } = signedIn();
+    const b = make(client);
+    for (const c of ['home_unavailable', 'no_location', 'address_required', 'out_of_area'] as const) {
+      (client.rpc as jest.Mock).mockResolvedValueOnce({ data: null, error: { message: `APP:${c}` }, status: 400 });
+      expect(await codeOf(b.createBooking({ serviceId: 's', start: '2026-11-23T10:00:00.000Z', home: { lat: 26.3, lng: 43.9, address: 'x' } }))).toBe(c);
+    }
+  });
+});

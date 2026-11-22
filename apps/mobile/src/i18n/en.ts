@@ -691,5 +691,9 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     note_required: 'Write the reason; the owner will see it.',
     period_overlap: 'These dates overlap another period.',
     duplicate: 'This short name is already used by another city.',
+    home_unavailable: 'Home visits are no longer offered for this service. Book at the business instead.',
+    no_location: 'The business has not set its location yet, so a home visit cannot be booked now. Book at the business instead.',
+    address_required: 'Enter your home address.',
+    out_of_area: "Your location is outside this business's home-visit area. Book at the business instead.",
   },
 };

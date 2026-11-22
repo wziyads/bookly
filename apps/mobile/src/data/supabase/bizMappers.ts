@@ -33,12 +33,13 @@ export const toMyBusiness = (r: MyBusinessRow): MyBusiness => ({
 
 export const SETTINGS_COLS = 'id, name_ar, name_en, description, district, address, phone, lat, lng, category_slug, city_id, serves, '
   + 'cr_number, status, hide_staff_photos, closes_for_prayer, prayer_minutes, jumuah_minutes, slot_interval_min, min_notice_min, '
-  + 'max_days_ahead, cancel_free_hours';
+  + 'max_days_ahead, cancel_free_hours, home_visits, home_radius_km, home_fee, home_travel_min';
 export interface SettingsRow {
   id: string; name_ar: string; name_en: string; description: string; district: string; address: string; phone: string | null;
   lat: number | null; lng: number | null; category_slug: string; city_id: string; serves: string; cr_number: string; status: string;
   hide_staff_photos: boolean; closes_for_prayer: boolean; prayer_minutes: number; jumuah_minutes: number; slot_interval_min: number;
   min_notice_min: number; max_days_ahead: number; cancel_free_hours: number;
+  home_visits: boolean; home_radius_km: number; home_fee: number | string; home_travel_min: number;
 }
 export const toSettings = (r: SettingsRow, sections: { id: string; gender: string }[]): BizSettings => ({
   id: r.id, nameAr: r.name_ar, nameEn: r.name_en, description: r.description, district: r.district, address: r.address,
@@ -46,6 +47,7 @@ export const toSettings = (r: SettingsRow, sections: { id: string; gender: strin
   crNumber: r.cr_number, status: r.status as BusinessStatus, hideStaffPhotos: r.hide_staff_photos, closesForPrayer: r.closes_for_prayer,
   prayerMinutes: r.prayer_minutes, jumuahMinutes: r.jumuah_minutes, slotIntervalMin: r.slot_interval_min, minNoticeMin: r.min_notice_min,
   maxDaysAhead: r.max_days_ahead, cancelFreeHours: r.cancel_free_hours,
+  homeVisits: r.home_visits, homeRadiusKm: r.home_radius_km, homeFee: num(r.home_fee), homeTravelMin: r.home_travel_min,
   sections: sections.map((s) => ({ id: s.id, gender: s.gender as Gender })),
 });
 
@@ -54,6 +56,7 @@ const SETTINGS_KEYS: Record<keyof SettingsPatch, string> = {
   hideStaffPhotos: 'hide_staff_photos', closesForPrayer: 'closes_for_prayer', prayerMinutes: 'prayer_minutes',
   jumuahMinutes: 'jumuah_minutes', slotIntervalMin: 'slot_interval_min', minNoticeMin: 'min_notice_min',
   maxDaysAhead: 'max_days_ahead', cancelFreeHours: 'cancel_free_hours',
+  homeVisits: 'home_visits', homeRadiusKm: 'home_radius_km', homeFee: 'home_fee', homeTravelMin: 'home_travel_min',
 };
 /** Only the fields an owner may change; an empty phone clears it. */
 export function toSettingsRow(p: SettingsPatch): Record<string, unknown> {
@@ -67,20 +70,22 @@ export function toSettingsRow(p: SettingsPatch): Record<string, unknown> {
 }
 
 export const SERVICE_COLS = 'id, section_id, name_ar, name_en, duration_min, buffer_min, price, same_gender_staff, through_prayer, '
-  + 'needs_room, active, staff_services(staff_id)';
+  + 'needs_room, active, home_visit, staff_services(staff_id)';
 export interface ServiceRow {
   id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; buffer_min: number; price: number | string;
-  same_gender_staff: boolean; through_prayer: boolean; needs_room: boolean; active: boolean; staff_services: { staff_id: string }[];
+  same_gender_staff: boolean; through_prayer: boolean; needs_room: boolean; active: boolean; home_visit: boolean;
+  staff_services: { staff_id: string }[];
 }
 export const toBizService = (r: ServiceRow): BizService => ({
   id: r.id, sectionId: r.section_id, nameAr: r.name_ar, nameEn: r.name_en, durationMin: r.duration_min, bufferMin: r.buffer_min,
   price: num(r.price), sameGenderStaff: r.same_gender_staff, throughPrayer: r.through_prayer, needsRoom: r.needs_room,
-  active: r.active, staffIds: (r.staff_services ?? []).map((x) => x.staff_id),
+  active: r.active, homeVisit: r.home_visit === true, staffIds: (r.staff_services ?? []).map((x) => x.staff_id),
 });
-/** The writable columns of a service (section and business are set on insert only). */
+/** The writable columns of a service (section and business are set on insert only); no `homeVisit` leaves it as saved. */
 export const toServiceRow = (s: ServiceInput) => ({
   name_ar: s.nameAr.trim(), name_en: (s.nameEn ?? '').trim(), duration_min: s.durationMin, buffer_min: s.bufferMin, price: s.price,
   same_gender_staff: s.sameGenderStaff, through_prayer: s.throughPrayer, needs_room: s.needsRoom,
+  ...(s.homeVisit === undefined ? null : { home_visit: s.homeVisit }),
 });
 
 export const STAFF_COLS = 'id, section_id, name, title, phone, gender, show_photo, photo_path, active, profile_id, staff_services(service_id)';
@@ -110,6 +115,7 @@ export interface BizBookingRow {
   room_id: string | null; starts_at: string; ends_at: string; busy_until: string; status: string; source: string;
   person_first_name: string; person_name: string | null; person_phone: string | null; person_gender: string; notes: string | null;
   price: number | string; late_cancel: boolean; conflict: boolean;
+  busy_from?: string; at_home: boolean; travel_fee: number | string; home_address?: string | null; home_lat?: number | null; home_lng?: number | null;
 }
 export const toBizBooking = (r: BizBookingRow): BizBooking => ({
   id: r.id, serviceId: r.service_id, serviceNameAr: r.service_name_ar, serviceNameEn: r.service_name_en, staffId: r.staff_id,
@@ -117,6 +123,8 @@ export const toBizBooking = (r: BizBookingRow): BizBooking => ({
   status: r.status as BookingStatus, source: r.source === 'walk_in' ? 'walk_in' : 'app', personFirstName: r.person_first_name,
   personName: r.person_name, personPhone: r.person_phone, personGender: r.person_gender as Gender, notes: r.notes,
   price: num(r.price), lateCancel: r.late_cancel, conflict: r.conflict,
+  atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
+  homeLat: r.home_lat ?? null, homeLng: r.home_lng ?? null,
 });
 
 export interface ClientRow { phone: string; name: string; visits: number; no_shows: number; upcoming: number; last_visit: string | null; note: string }

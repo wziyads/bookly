@@ -38,6 +38,22 @@ export function bizContract(name: string, make: () => Promise<Made>): void {
       }
     });
 
+    test('home-visit settings round-trip, and out-of-range values are invalid', async () => {
+      const { backend, businessId } = await make();
+      const before = await backend.biz.getSettings(businessId);
+      try {
+        const after = await backend.biz.updateSettings(businessId, { homeRadiusKm: 7, homeFee: 12.5, homeTravelMin: 25 });
+        expect(after).toMatchObject({ homeRadiusKm: 7, homeFee: 12.5, homeTravelMin: 25 });
+        expect(await code(backend.biz.updateSettings(businessId, { homeRadiusKm: 0 }))).toBe('invalid');
+        expect(await code(backend.biz.updateSettings(businessId, { homeFee: 501 }))).toBe('invalid');
+        expect(await code(backend.biz.updateSettings(businessId, { homeTravelMin: 121 }))).toBe('invalid');
+      } finally {
+        await backend.biz.updateSettings(businessId, {
+          homeRadiusKm: before.homeRadiusKm, homeFee: before.homeFee, homeTravelMin: before.homeTravelMin,
+        });
+      }
+    });
+
     test('overlapping shifts on one day are refused', async () => {
       const { backend, businessId } = await make();
       const [staff] = (await backend.biz.listStaff(businessId)).filter((s) => s.active);
@@ -55,11 +71,11 @@ export function bizContract(name: string, make: () => Promise<Made>): void {
         sectionId: staff.sectionId, nameAr, nameEn: '', durationMin: 30, bufferMin: 0, price: 50,
         sameGenderStaff: false, throughPrayer: false, needsRoom: false, staffIds: [staff.id],
       });
-      expect(created).toMatchObject({ nameAr, price: 50, active: true, staffIds: [staff.id] });
+      expect(created).toMatchObject({ nameAr, price: 50, active: true, staffIds: [staff.id], homeVisit: false });
       expect(settings.sections.some((s) => s.id === created.sectionId)).toBe(true);
-      const updated = await backend.biz.saveService(businessId, { ...created, price: 55 });
+      const updated = await backend.biz.saveService(businessId, { ...created, price: 55, homeVisit: true });
       expect(updated.id).toBe(created.id);
-      expect((await backend.biz.listServices(businessId)).find((s) => s.id === created.id)?.price).toBe(55);
+      expect((await backend.biz.listServices(businessId)).find((s) => s.id === created.id)).toMatchObject({ price: 55, homeVisit: true });
 
       // a quiet minute far ahead, so a real calendar is not disturbed
       const start = new Date(Math.floor((Date.now() + 40 * 24 * HOUR) / (15 * 60_000)) * 15 * 60_000 + 3 * 60_000);

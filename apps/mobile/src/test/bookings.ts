@@ -26,6 +26,9 @@ export const makeBooking = (o: Partial<MyBooking> = {}): MyBooking => ({
   personName: 'تجربة',
   lateCancel: false,
   notes: '',
+  atHome: false,
+  travelFee: 0,
+  homeAddress: null,
   ...o,
 });
 

@@ -20,7 +20,7 @@ const NAMES: Record<Gender, { staff: [string, string][]; clients: [string, strin
 };
 
 function servicesFor(category: string, section: Section): Omit<BizService, 'id' | 'staffIds'>[] {
-  const base = { sectionId: section.id, bufferMin: 0, needsRoom: false, active: true };
+  const base = { sectionId: section.id, bufferMin: 0, needsRoom: false, active: true, homeVisit: false };
   if (category === 'barber') {
     return BARBER_PRESETS.map((p) => ({ ...base, ...p, sameGenderStaff: false, throughPrayer: false }));
   }

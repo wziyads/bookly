@@ -31,9 +31,10 @@ describe('toBusinessDetail', () => {
       id: BIZ, name_ar: 'ص', name_en: 'S', category_slug: 'barber', city_id: 'c1', district: 'د', serves: 'men' as const,
       description: 'وصف', address: 'عنوان', phone: '+966551110001', lat: 26.3, lng: 43.9,
       closes_for_prayer: true, prayer_minutes: 30, max_days_ahead: 60, cancel_free_hours: 2,
+      home_visits: true, home_fee: '25.00',
     },
     sections: [{ id: SEC, gender: 'male' as const }],
-    services: [{ id: SVC, section_id: SEC, name_ar: 'قص', name_en: 'Cut', duration_min: 30, price: '45.50', same_gender_staff: false }],
+    services: [{ id: SVC, section_id: SEC, name_ar: 'قص', name_en: 'Cut', duration_min: 30, price: '45.50', same_gender_staff: false, home_visit: true }],
     staff: [{ id: STF, section_id: SEC, name: 'خالد', title: 'حلاق', gender: 'male' as const, photo_path: null }],
     staffServices: [{ staff_id: STF, service_id: SVC }],
     shifts: [
@@ -46,7 +47,8 @@ describe('toBusinessDetail', () => {
       id: BIZ, nameAr: 'ص', nameEn: 'S', categorySlug: 'barber', cityId: 'c1', district: 'د', serves: 'men',
       minPrice: 45.5, hasFemaleStaff: false, description: 'وصف', address: 'عنوان', phone: '+966551110001',
       lat: 26.3, lng: 43.9, closesForPrayer: true, prayerMinutes: 30, maxDaysAhead: 60, cancelFreeHours: 2,
-      services: [{ id: SVC, sectionId: SEC, gender: 'male', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, price: 45.5, sameGenderStaff: false }],
+      homeVisits: true, homeFee: 25,
+      services: [{ id: SVC, sectionId: SEC, gender: 'male', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, price: 45.5, sameGenderStaff: false, homeVisit: true }],
       staff: [{ id: STF, sectionId: SEC, name: 'خالد', title: 'حلاق', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [SVC] }],
       shifts: [{ weekday: 0, start: '09:00', end: '23:00', schedule: 'regular' }],
       photos: [],
@@ -76,6 +78,11 @@ describe('toBusinessDetail', () => {
     expect(r.staff.map((s) => s.id)).toEqual([STF]);
     expect(r.shifts).toHaveLength(1);
   });
+  test('a business without home visits and a service not offered at home', () => {
+    const r = toBusinessDetail({ ...parts, business: { ...parts.business, home_visits: false, home_fee: 0 }, services: [{ ...parts.services[0], home_visit: false }] });
+    expect(r).toMatchObject({ homeVisits: false, homeFee: 0 });
+    expect(r.services[0].homeVisit).toBe(false);
+  });
   test('no services gives null minPrice', () => {
     expect(toBusinessDetail({ ...parts, services: [], staffServices: [] }).minPrice).toBeNull();
   });
@@ -86,17 +93,25 @@ test('toSlot', () => {
     .toEqual({ start: '2026-11-22T09:00:00.000Z', end: '2026-11-22T09:30:00.000Z', staffIds: [STF] });
 });
 
-test('toMyBooking', () => {
-  expect(toMyBooking({
+describe('toMyBooking', () => {
+  const row = {
     id: 'k1', business_id: BIZ, business_name_ar: 'ص', business_name_en: 'S', business_phone: null, district: 'د',
     cancel_free_hours: 2, service_name_ar: 'قص', service_name_en: 'Cut', staff_name: 'خالد',
     starts_at: '2026-11-22T09:00:00+00:00', ends_at: '2026-11-22T09:30:00+00:00', price: '45.00',
-    status: 'confirmed', for_self: true, person_name: 'سارة', late_cancel: false, notes: '',
-  })).toEqual({
-    id: 'k1', businessId: BIZ, businessNameAr: 'ص', businessNameEn: 'S', businessPhone: null, district: 'د',
-    cancelFreeHours: 2, serviceNameAr: 'قص', serviceNameEn: 'Cut', staffName: 'خالد',
-    start: '2026-11-22T09:00:00.000Z', end: '2026-11-22T09:30:00.000Z', price: 45, status: 'confirmed',
-    forSelf: true, personName: 'سارة', lateCancel: false, notes: '',
+    status: 'confirmed' as const, for_self: true, person_name: 'سارة', late_cancel: false, notes: '',
+    at_home: false, travel_fee: '0.00', home_address: null, home_lat: null, home_lng: null,
+  };
+  test('a visit at the business', () => {
+    expect(toMyBooking(row)).toEqual({
+      id: 'k1', businessId: BIZ, businessNameAr: 'ص', businessNameEn: 'S', businessPhone: null, district: 'د',
+      cancelFreeHours: 2, serviceNameAr: 'قص', serviceNameEn: 'Cut', staffName: 'خالد',
+      start: '2026-11-22T09:00:00.000Z', end: '2026-11-22T09:30:00.000Z', price: 45, status: 'confirmed',
+      forSelf: true, personName: 'سارة', lateCancel: false, notes: '', atHome: false, travelFee: 0, homeAddress: null,
+    });
+  });
+  test('a home visit carries the travel fee and the address', () => {
+    expect(toMyBooking({ ...row, at_home: true, travel_fee: '25.50', home_address: 'حي الريان، شارع ٥', home_lat: 26.3, home_lng: 43.9 }))
+      .toMatchObject({ atHome: true, travelFee: 25.5, homeAddress: 'حي الريان، شارع ٥' });
   });
 });
 

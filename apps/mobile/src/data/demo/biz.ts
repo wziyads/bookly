@@ -17,12 +17,17 @@ const DAY_MS = 86_400_000;
 const MAX_RANGE = 31 * DAY_MS;
 const CORRECTION_MS = 7 * DAY_MS;
 const SLOT_INTERVALS = [5, 10, 15, 20, 30, 60];
+const HOME_CATEGORIES = ['barber', 'event_service'];
+/** The database defaults, also for businesses saved before home visits. */
+const HOME_DEFAULTS = { homeVisits: false, homeRadiusKm: 10, homeFee: 0, homeTravelMin: 30 };
 const ACTIVE: BookingStatus[] = ['pending_payment', 'confirmed', 'completed', 'no_show'];
 
 export interface StoredBizBooking {
   id: string; businessId: string; serviceId: string; staffId: string; roomId: string | null;
   start: string; end: string; busyUntil: string; status: BookingStatus; source: 'app' | 'walk_in';
   personName: string; personPhone: string | null; personGender: Gender; notes: string; price: number; lateCancel: boolean;
+  /** A home visit (state saved before home visits has none): busy from start − travel, with the fee and the place. */
+  busyFrom?: string; atHome?: boolean; travelFee?: number; homeLat?: number; homeLng?: number; homeAddress?: string;
 }
 type Biz = BizSettings & { ownerId: string; statusNote?: string };
 type Svc = BizService & { businessId: string };
@@ -69,6 +74,7 @@ function optionalPhone(s: string | null | undefined): string | null {
   return normalizeSaPhone(s) ?? fail('invalid_phone');
 }
 const isInt = (n: unknown, min: number, max = Number.MAX_SAFE_INTEGER) => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+const inRange = (n: unknown, min: number, max: number) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 
 function toClientPackage(b: BizState, p: StoredPackage): ClientPackage {
   const s = b.services.find((x) => x.id === p.serviceId);
@@ -131,7 +137,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
   };
   const conflict = (b: BizState, k: StoredBizBooking): boolean => {
     if (k.status !== 'confirmed' || k.source !== 'app') return false;
-    const s = Date.parse(k.start);
+    const s = Date.parse(k.busyFrom ?? k.start);
     const e = Date.parse(k.busyUntil);
     const staff = b.staff.find((m) => m.id === k.staffId);
     if (!staff?.active) return true;
@@ -149,12 +155,14 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       personFirstName: k.personName.trim().split(' ')[0] ?? '', personName: full ? k.personName : null,
       personPhone: full ? k.personPhone : null, personGender: k.personGender, notes: full ? k.notes : null,
       price: k.price, lateCancel: k.lateCancel, conflict: conflict(b, k),
+      atHome: k.atHome ?? false, travelFee: k.travelFee ?? 0, homeAddress: full ? k.homeAddress ?? null : null,
+      homeLat: full ? k.homeLat ?? null : null, homeLng: full ? k.homeLng ?? null : null,
     };
   };
-  const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy(s);
+  const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy({ ...s, homeVisit: s.homeVisit ?? false });
   const publicStaff = ({ businessId: _b, profileId, declined: _d, ...s }: Stf): BizStaff => copy({ ...s, linked: profileId !== null });
   const publicRoom = ({ businessId: _b, ...r }: Rm): BizRoom => copy(r);
-  const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy(s);
+  const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy({ ...HOME_DEFAULTS, ...s });
 
   const validateServiceStaff = (b: BizState, businessId: string, sectionId: string, staffIds: string[]) => {
     for (const id of staffIds) {
@@ -199,7 +207,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         id, ownerId: uid, nameAr, nameEn, description: '', district: (input.district ?? '').trim(), address: (input.address ?? '').trim(),
         phone, lat: null, lng: null, categorySlug: input.categorySlug, cityId: input.cityId, serves: input.serves, crNumber: cr,
         status: 'approved', hideStaffPhotos: false, closesForPrayer: true, prayerMinutes: 30, jumuahMinutes: 60,
-        slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60, cancelFreeHours: 2, sections,
+        slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60, cancelFreeHours: 2, ...HOME_DEFAULTS, sections,
       });
       const sample = buildSample(input.categorySlug, id, sections, ctx.now(), newId(b));
       b.services.push(...sample.services);
@@ -218,9 +226,12 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     async updateSettings(id, patch) {
       const { st, b, uid } = await open();
       const biz = owned(b, id, uid);
-      const next = { ...biz, ...patch };
+      const next = { ...HOME_DEFAULTS, ...biz, ...patch };
       if (!isInt(next.prayerMinutes, 10, 60) || !isInt(next.jumuahMinutes, 30, 120) || !SLOT_INTERVALS.includes(next.slotIntervalMin)
         || !isInt(next.minNoticeMin, 0) || !isInt(next.maxDaysAhead, 1) || !isInt(next.cancelFreeHours, 0)) fail('invalid');
+      if (!isInt(next.homeRadiusKm, 1, 50) || !inRange(next.homeFee, 0, 500) || !isInt(next.homeTravelMin, 0, 120)) fail('invalid');
+      if (next.homeVisits && !HOME_CATEGORIES.includes(next.categorySlug)) fail('invalid'); // barbers and event services only
+      next.homeFee = Math.round(next.homeFee * 100) / 100;
       if ('phone' in patch) next.phone = optionalPhone(patch.phone);
       Object.assign(biz, next);
       await ctx.save(st);
@@ -249,9 +260,9 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (input.id) {
         svc = b.services.find((s) => s.id === input.id && s.businessId === businessId) ?? fail('not_found');
         if (svc.sectionId !== input.sectionId) fail('forbidden');
-        Object.assign(svc, fields);
+        Object.assign(svc, fields, { homeVisit: input.homeVisit ?? svc.homeVisit ?? false });
       } else {
-        svc = { ...fields, id: newId(b)('d'), businessId, active: true };
+        svc = { ...fields, homeVisit: input.homeVisit ?? false, id: newId(b)('d'), businessId, active: true };
         b.services.push(svc);
       }
       for (const m of b.staff.filter((s) => s.businessId === businessId)) {
@@ -489,14 +500,14 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (Number.isNaN(s)) fail('invalid');
       const end = s + sv.durationMin * MIN;
       const busy = end + sv.bufferMin * MIN;
-      if (b.bookings.some((k) => k.staffId === staff.id && ACTIVE.includes(k.status) && Date.parse(k.start) < busy && Date.parse(k.busyUntil) > s)) {
+      if (b.bookings.some((k) => k.staffId === staff.id && ACTIVE.includes(k.status) && Date.parse(k.busyFrom ?? k.start) < busy && Date.parse(k.busyUntil) > s)) {
         fail('staff_busy');
       }
       let roomId: string | null = null;
       if (sv.needsRoom) {
         const free = b.rooms.filter((r) => r.sectionId === sv.sectionId && r.active)
           .sort((p, q) => p.name.localeCompare(q.name) || p.id.localeCompare(q.id))
-          .find((r) => !b.bookings.some((k) => k.roomId === r.id && ACTIVE.includes(k.status) && Date.parse(k.start) < busy && Date.parse(k.busyUntil) > s));
+          .find((r) => !b.bookings.some((k) => k.roomId === r.id && ACTIVE.includes(k.status) && Date.parse(k.busyFrom ?? k.start) < busy && Date.parse(k.busyUntil) > s));
         roomId = free?.id ?? fail('no_room');
       }
       const id = newId(b)('f');
