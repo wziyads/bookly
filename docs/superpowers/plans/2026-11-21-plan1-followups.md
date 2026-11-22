@@ -282,3 +282,20 @@ Still open:
   (a walk-in just before a home visit is refused while the slot looks free); a home visit can be cancelled until its
   start, after the staff member has left; the business detail has no total with the fee; reading the location has no
   timeout; the privacy line does not mention admins.
+
+## Plan 10 — group bookings (2026-11-22)
+
+Built: event services turn on «حجوزات المجموعات»; a customer books 2–6 people (each with a name, gender and service;
+«أنا» for one) together (a different staff member each) or one after another; all or nothing; one booking for the
+three-booking limit, one cancellation, one set of customer messages, one review, and a guest never uses the booker's
+package. My Bookings shows one card; the business calendar tags each person «مجموعة · N».
+
+Still open:
+
+- After 0034 is live: fold `group_bookings` into the business and settings selects, drop the separate read
+  (`groupColumn.ts`), regenerate types, and turn on the `groups` contract flag for the live runners.
+- Home visits for groups; deposits for groups when payments arrive; editing a group (adding or removing a person).
+- In "one after another" the same staff member may take everyone even when another is free; the confirm step does not
+  show each person's time (the app does not know buffers).
+- A group that has partly ended can show in both upcoming and past.
+- Not seen on a device.
