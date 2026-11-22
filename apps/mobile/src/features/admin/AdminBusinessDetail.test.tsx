@@ -1,0 +1,52 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import { PENDING_SAMPLE } from '@/data/demo/admin';
+import { SEED } from '@/data/demo/seed';
+import { ar } from '@/i18n/ar';
+import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+
+import { AdminBusinessDetail } from './AdminBusinessDetail';
+
+const newBackend = () => createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+
+test('shows who owns the business and what it has', async () => {
+  setMockParams({ id: PENDING_SAMPLE.id });
+  await renderWithProviders(<AdminBusinessDetail />, { signedIn: true });
+  expect(await screen.findByText(PENDING_SAMPLE.ownerName)).toBeTruthy();
+  expect(screen.getByText(PENDING_SAMPLE.ownerPhone)).toBeTruthy();
+  expect(screen.getByText(PENDING_SAMPLE.crNumber)).toBeTruthy();
+  expect(screen.getByText(ar.serves.men)).toBeTruthy();
+});
+
+test('approving a pending business moves it to approved', async () => {
+  setMockParams({ id: PENDING_SAMPLE.id });
+  const backend = newBackend();
+  await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
+  await waitFor(async () => expect((await backend.admin.listBusinesses('approved')).some((b) => b.id === PENDING_SAMPLE.id)).toBe(true));
+  expect(await screen.findByRole('button', { name: ar.admin.suspend })).toBeTruthy();
+});
+
+test('rejecting without a reason is stopped before reaching the server', async () => {
+  setMockParams({ id: PENDING_SAMPLE.id });
+  const backend = newBackend();
+  const spy = jest.spyOn(backend.admin, 'setBusinessStatus');
+  await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.admin.reject }));
+  await fireEvent.press(screen.getByRole('button', { name: ar.admin.rejectConfirm }));
+  expect(await screen.findByText(ar.errors.note_required)).toBeTruthy();
+  expect(spy).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText(ar.admin.reason), 'السجل التجاري لا يطابق الاسم');
+  await fireEvent.press(screen.getByRole('button', { name: ar.admin.rejectConfirm }));
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(PENDING_SAMPLE.id, 'rejected', 'السجل التجاري لا يطابق الاسم'));
+});
+
+test('the suspend dialog says how many upcoming bookings stay booked', async () => {
+  setMockParams({ id: SEED.ids.barber });
+  const backend = newBackend();
+  await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+  await backend.createBooking({ serviceId: SEED.ids.barberHaircut, start: '2026-11-22T13:00:00.000Z' });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.admin.suspend }));
+  expect(await screen.findByText(ar.admin.suspendBookings.replace('{{count}}', '١'))).toBeTruthy();
+});

@@ -277,3 +277,16 @@ describe('changing gender with upcoming bookings', () => {
     expect(await screen.findByText(ar.profile.saved)).toBeTruthy();
   });
 });
+
+test('admins see the way into the admin panel; other customers do not', async () => {
+  await renderWithProviders(<Profile />, { signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.admin.entry }));
+  expect(mockRouter.push).toHaveBeenCalledWith('/admin');
+});
+
+test('a customer who is not an admin sees no admin entry', async () => {
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage(), admin: false });
+  await renderWithProviders(<Profile />, { backend, signedIn: true });
+  await screen.findByText(ar.profile.title);
+  expect(screen.queryByRole('button', { name: ar.admin.entry })).toBeNull();
+});
