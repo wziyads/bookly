@@ -10,7 +10,10 @@ import { useAuth } from '@/state/AuthProvider';
 import { space, useTheme } from '@/theme/tokens';
 import { Card, Txt } from '@/theme/ui';
 
-export interface SummaryData { business: BusinessDetail; service: Service; slot: Slot; person: string; staff: string }
+import { HomePrice } from './parts';
+
+/** `home`: a home visit's address line and travel fee. */
+export interface SummaryData { business: BusinessDetail; service: Service; slot: Slot; person: string; staff: string; home?: { address: string; fee: number } | null }
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -21,12 +24,12 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-/** Who, what, where, when (both calendars) and the price: what the customer commits to. */
+/** Who, what, where, when (both calendars) and the price (with the travel fee for a home visit): what the customer commits to. */
 export function Summary({ data }: { data: SummaryData }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
-  const { business, service, slot } = data;
+  const { business, service, slot, home } = data;
   return (
     <Card style={{ gap: space.md }}>
       <View style={{ gap: space.xs, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -40,12 +43,29 @@ export function Summary({ data }: { data: SummaryData }) {
       <Row label={t('booking.summary.business')} value={localName(business.nameAr, business.nameEn, lang)} />
       <Row label={t('booking.summary.person')} value={data.person} />
       <Row label={t('booking.summary.staff')} value={data.staff} />
-      <View style={{ gap: space.xs, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border }}>
-        <Txt variant="small" muted>{t('booking.summary.price')}</Txt>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm }}>
-          <Txt variant="title">{formatSar(service.price, lang)}</Txt>
-          <Txt variant="small" muted>{t('booking.vat')}</Txt>
+      {home ? (
+        <View style={{ gap: space.xs }}>
+          <Txt variant="small" muted>{t('booking.summary.place')}</Txt>
+          <Txt variant="heading">{t('booking.atYourHome')}</Txt>
+          <Txt>{home.address}</Txt>
         </View>
+      ) : null}
+      <View style={{ gap: space.xs, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border }}>
+        {home ? (
+          <HomePrice
+            price={service.price}
+            fee={home.fee}
+            labels={{ service: t('booking.summary.servicePrice'), fee: t('booking.summary.travelFee'), total: t('booking.summary.total'), vat: t('booking.vat') }}
+          />
+        ) : (
+          <>
+            <Txt variant="small" muted>{t('booking.summary.price')}</Txt>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm }}>
+              <Txt variant="title">{formatSar(service.price, lang)}</Txt>
+              <Txt variant="small" muted>{t('booking.vat')}</Txt>
+            </View>
+          </>
+        )}
         <Txt color={colors.accent}>{t('booking.payAtBusiness')}</Txt>
         <Txt variant="small" muted>{t('booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
       </View>

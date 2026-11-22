@@ -20,3 +20,11 @@ jest.mock('expo-notifications', () => ({
   getLastNotificationResponseAsync: jest.fn(async () => null),
   AndroidImportance: { DEFAULT: 3, HIGH: 4 },
 }));
+
+// Location needs a device. By default permission is granted and the device is about 1 km from the demo barber;
+// a test can refuse permission or move the device.
+jest.mock('expo-location', () => ({
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted', granted: true, canAskAgain: true })),
+  getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 26.335, longitude: 43.98, accuracy: 20 }, timestamp: 0 })),
+  Accuracy: { Lowest: 1, Low: 2, Balanced: 3, High: 4, Highest: 5, BestForNavigation: 6 },
+}));

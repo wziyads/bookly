@@ -10,10 +10,15 @@ export interface Draft {
   who: 'me' | 'guest';
   guest: { name: string; gender: Gender | null; phone: string };
   notes: string;
+  /** At the business, or at home (only when the business and the service offer it). */
+  where: 'shop' | 'home';
+  /** For a home visit: the device location (null until the customer shares it) and the address line. */
+  home: { lat: number | null; lng: number | null; address: string };
 }
 
 export const emptyDraft = (): Draft => ({
   staffId: 'any', day: null, slot: null, who: 'me', guest: { name: '', gender: null, phone: '' }, notes: '',
+  where: 'shop', home: { lat: null, lng: null, address: '' },
 });
 
 const EMPTY: Draft = emptyDraft(); // one stable value for services with no draft

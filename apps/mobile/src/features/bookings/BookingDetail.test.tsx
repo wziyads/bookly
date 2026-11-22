@@ -36,6 +36,19 @@ test('shows everything about the booking', async () => {
   expect(screen.getByText(ar.bookings.vat)).toBeTruthy();
   expect(screen.getByText(ar.bookings.payAtBusiness)).toBeTruthy();
   expect(screen.getByText(ar.bookings.status.confirmed)).toBeTruthy();
+  expect(screen.queryByText(ar.bookings.atHome)).toBeNull();
+  expect(screen.queryByText(ar.bookings.travelFee)).toBeNull();
+});
+
+test('a home visit says so, with the address, the travel fee and the total', async () => {
+  await open([makeBooking({ atHome: true, travelFee: 25, homeAddress: 'حي الريان، شارع ١٢', price: 50 })]);
+  expect(await screen.findByText(ar.bookings.atHome)).toBeTruthy();
+  expect(screen.getByText('حي الريان، شارع ١٢')).toBeTruthy();
+  expect(screen.getByText(ar.bookings.travelFee)).toBeTruthy();
+  expect(screen.getByText('٢٥ ر.س')).toBeTruthy();
+  expect(screen.getByText('٥٠ ر.س')).toBeTruthy();
+  expect(screen.getByText(ar.bookings.total)).toBeTruthy();
+  expect(screen.getByText('٧٥ ر.س')).toBeTruthy();
 });
 
 test('a booking without staff or notes leaves those lines out', async () => {

@@ -40,6 +40,14 @@ test('signed out, my bookings is never requested', async () => {
   expect(myBookings).not.toHaveBeenCalled();
 });
 
+test('a home visit row says it is at your home', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [makeBooking({ id: 'bk-1' }), makeBooking({ id: 'bk-2', start: riyadhAt(16), end: riyadhAt(17), atHome: true, travelFee: 25, homeAddress: 'حي الريان' })]);
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  await screen.findAllByText('صالون الأناقة');
+  expect(screen.getAllByText(ar.bookings.atHome)).toHaveLength(1);
+});
+
 test('a row shows business, service, guest, both calendars, the time range and the status', async () => {
   const backend = newBackend();
   stubBookings(backend, [makeBooking({ forSelf: false, personName: 'سارة' })]);

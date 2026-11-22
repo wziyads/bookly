@@ -56,6 +56,7 @@ export function BookingRow({ booking: b }: { booking: MyBooking }) {
         <Txt variant="heading">{localName(b.businessNameAr, b.businessNameEn, lang)}</Txt>
         <Txt>{localName(b.serviceNameAr, b.serviceNameEn, lang)}</Txt>
         {b.forSelf ? null : <Txt muted>{t('bookings.forPerson', { name: b.personName })}</Txt>}
+        {b.atHome ? <Txt variant="small" color={colors.accent}>{t('bookings.atHome')}</Txt> : null}
         <Txt variant="small" muted>{when.date}</Txt>
         <Txt variant="small" muted>{when.time}</Txt>
         <View style={{ paddingTop: space.xs }}>

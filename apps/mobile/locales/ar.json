@@ -1,3 +1,4 @@
 {
-  "NSPhotoLibraryUsageDescription": "يستخدم التطبيق صورك لتضيف صور منشأتك وفريقك."
+  "NSPhotoLibraryUsageDescription": "يستخدم التطبيق صورك لتضيف صور منشأتك وفريقك.",
+  "NSLocationWhenInUseUsageDescription": "يستخدم التطبيق موقعك فقط عندما تختار زيارة منزلية، ليتأكد أنك داخل نطاق خدمة المنشأة."
 }
