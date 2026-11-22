@@ -257,3 +257,6 @@ Still open:
 - Selling packages in the app (spec: "later"); adding sessions to an existing package; showing the remaining sessions
   on the business's booking screen; a package covering several services.
 - Not seen on a device (no screen control in this session).
+- From the Plan 8 review (minor): an expired package shows no tag and "منتهية" (ended) reads like "expired"; a used-up
+  package still offers "إنهاء"; the close dialog closes silently on failure; expiry presets are 30/90/180 days rather
+  than calendar months; the customer's packages on Profile refresh only when the screen remounts.

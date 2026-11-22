@@ -43,7 +43,7 @@ export interface BusinessBackend {
   reviews(businessId: string, offset?: number): Promise<OwnerReview[]>;
   /** Owner only; replaces an earlier reply. */
   replyToReview(reviewId: string, reply: string): Promise<void>;
-  /** Packages of the business (owner and linked staff), optionally for one client number, newest first. */
+  /** Packages of the business (owner only), optionally for one client number, newest first. */
   packages(businessId: string, phone?: string): Promise<ClientPackage[]>;
   /** Owner only: 1–50 sessions, an optional expiry not in the past, a note of at most 200 characters. */
   savePackage(businessId: string, input: PackageInput): Promise<string>;

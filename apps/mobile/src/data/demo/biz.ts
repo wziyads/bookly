@@ -83,7 +83,9 @@ function applyPackageUse(b: BizState, k: StoredBizBooking, before: BookingStatus
     if (!k.personPhone || all.some((p) => p.uses.includes(k.id))) return;
     const day = riyadhDay(new Date(k.start));
     const p = all.filter((x) => x.businessId === k.businessId && x.phone === k.personPhone && x.serviceId === k.serviceId && !x.closedAt
-      && x.sessionsUsed < x.sessionsTotal && (!x.expiresOn || x.expiresOn >= day)).sort((x, y) => x.createdAt.localeCompare(y.createdAt))[0];
+      && x.sessionsUsed < x.sessionsTotal && (!x.expiresOn || x.expiresOn >= day)
+      && day >= riyadhDay(new Date(x.createdAt))) // a visit from before the package was sold never uses it
+      .sort((x, y) => x.createdAt.localeCompare(y.createdAt) || x.id.localeCompare(y.id))[0];
     if (p) { p.uses.push(k.id); p.sessionsUsed += 1; }
   } else if (before === 'completed' && k.status !== 'completed') {
     const p = all.find((x) => x.uses.includes(k.id));
@@ -273,6 +275,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const svc = b.services.find((s) => s.id === serviceId) ?? fail('not_found');
       owned(b, svc.businessId, uid);
       refuseIfBooked(b, (k) => k.serviceId === serviceId);
+      if ((b.packages ?? []).some((p) => p.serviceId === serviceId)) fail('in_use');
       b.services = b.services.filter((s) => s.id !== serviceId);
       b.staff.forEach((m) => { m.serviceIds = m.serviceIds.filter((x) => x !== serviceId); });
       await ctx.save(st);
@@ -556,7 +559,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
 
     async packages(id, phone) {
       const { b, uid } = await open();
-      member(b, id, uid);
+      owned(b, id, uid); // owner only: clients' names and numbers (spec decision 10)
       const want = phone ? normalizeSaPhone(phone) : null;
       return copy((b.packages ?? []).filter((p) => p.businessId === id && (!want || p.phone === want))
         .sort((x, y) => y.createdAt.localeCompare(x.createdAt)).map((p) => toClientPackage(b, p)));

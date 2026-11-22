@@ -63,9 +63,8 @@ language plpgsql stable security definer set search_path = public as $$
 declare v_phone text := nullif(normalize_phone(translate(coalesce(p_phone, ''), '٠١٢٣٤٥٦٧٨٩', '0123456789')), '');
 begin
   if auth.uid() is null then raise exception 'APP:auth_required'; end if;
-  if not (coalesce(is_business_owner(p_business_id), false) or coalesce(is_business_staff(p_business_id), false)) then
-    raise exception 'APP:forbidden';
-  end if;
+  -- Owner only: clients' names and numbers are for the owner (and the assigned staff member per booking), spec decision 10.
+  if not coalesce(is_business_owner(p_business_id), false) then raise exception 'APP:forbidden'; end if;
   return query
   select p.id, p.phone, p.person_name, p.service_id, s.name_ar, s.name_en, p.sessions_total, p.sessions_used,
          p.sessions_total - p.sessions_used, p.expires_on, p.note, p.created_at, p.closed_at is not null
@@ -103,6 +102,8 @@ begin
      where p.business_id = new.business_id and p.phone = new.person_phone and p.service_id = new.service_id
        and p.closed_at is null and p.sessions_used < p.sessions_total
        and (p.expires_on is null or p.expires_on >= (new.starts_at at time zone 'Asia/Riyadh')::date)
+       -- A visit from before the day the package was sold never uses it.
+       and (new.starts_at at time zone 'Asia/Riyadh')::date >= (p.created_at at time zone 'Asia/Riyadh')::date
      order by p.created_at, p.id
      limit 1
      for update;
@@ -121,6 +122,19 @@ exception when others then
 end $$;
 create trigger use_package after update of status on bookings
   for each row execute function _use_package();
+
+-- A service with a package cannot be deleted either (deactivate it instead); 0019 plus the packages check.
+create or replace function _refuse_delete_if_booked() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (tg_table_name = 'staff' and exists (select 1 from bookings where staff_id = old.id))
+     or (tg_table_name = 'services' and (exists (select 1 from bookings where service_id = old.id)
+                                         or exists (select 1 from packages where service_id = old.id)))
+     or (tg_table_name = 'rooms' and exists (select 1 from bookings where room_id = old.id)) then
+    raise exception 'APP:in_use';
+  end if;
+  return old;
+end $$;
 
 -- Account deletion also removes the person from packages (0030 plus one step).
 create or replace function delete_my_account() returns void
