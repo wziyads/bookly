@@ -6,6 +6,7 @@ export function categoryIcon(slug: string): IconName {
   if (slug === 'barber') return 'cut';
   if (slug === 'spa') return 'leaf';
   if (slug === 'pet_clinic') return 'paw';
+  if (slug === 'venue') return 'venue';
   return 'sparkles';
 }
 

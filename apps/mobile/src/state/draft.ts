@@ -111,12 +111,47 @@ export function useGroupDraft(businessId: string): [GroupDraft, (patch: Partial<
   return [draft, update];
 }
 
+/**
+ * The choices of a venue booking in progress, per venue: the date, the session, its sections, the guests (as typed), the
+ * add-ons, the terms version accepted (null until accepted) and notes.
+ */
+export interface VenueDraft {
+  day: string | null; sessionId: string | null; sectionIds: string[]; guests: string; addonIds: string[]; termsId: string | null; notes: string;
+}
+export const emptyVenueDraft = (): VenueDraft => ({ day: null, sessionId: null, sectionIds: [], guests: '', addonIds: [], termsId: null, notes: '' });
+const EMPTY_VENUE: VenueDraft = emptyVenueDraft();
+const venueDrafts = new Map<string, VenueDraft>();
+export const getVenueDraft = (businessId: string): VenueDraft => venueDrafts.get(businessId) ?? EMPTY_VENUE;
+export function setVenueDraft(businessId: string, patch: Partial<VenueDraft>): void {
+  venueDrafts.set(businessId, { ...getVenueDraft(businessId), ...patch });
+  emit();
+}
+/** A venue request whose answer was lost: its date and session, checked against My Bookings before asking again. */
+export interface VenueAttempt { day: string; sessionId: string }
+const venueAttempts = new Map<string, VenueAttempt>();
+export const getVenueAttempt = (businessId: string): VenueAttempt | null => venueAttempts.get(businessId) ?? null;
+export const setVenueAttempt = (businessId: string, a: VenueAttempt): void => { venueAttempts.set(businessId, a); };
+export const clearVenueAttempt = (businessId: string): void => { venueAttempts.delete(businessId); };
+/** Clears one venue's draft and its unconfirmed attempt (after the booking succeeded). */
+export function clearVenueDraft(businessId: string): void {
+  venueAttempts.delete(businessId);
+  if (venueDrafts.delete(businessId)) emit();
+}
+/** The venue draft for a business and an updater that merges a change into it. */
+export function useVenueDraft(businessId: string): [VenueDraft, (patch: Partial<VenueDraft>) => void] {
+  const draft = useSyncExternalStore(subscribe, () => getVenueDraft(businessId), () => getVenueDraft(businessId));
+  const update = useCallback((patch: Partial<VenueDraft>) => setVenueDraft(businessId, patch), [businessId]);
+  return [draft, update];
+}
+
 /** Forgets every draft and attempt: another customer must never see them (sign-out, a different user). */
 export function clearAllDrafts(): void {
   attempts.clear();
   drafts.clear();
   groupAttempts.clear();
   groupDrafts.clear();
+  venueAttempts.clear();
+  venueDrafts.clear();
   emit();
 }
 

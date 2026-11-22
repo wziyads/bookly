@@ -57,3 +57,10 @@ test('the pet record codes are known (Plan 14)', () => {
   expect(toAppError(new Error('APP:no_visit')).code).toBe('no_visit');
   expect(toAppError(new Error('APP:too_many_records')).code).toBe('too_many_records');
 });
+test('the venue codes are known (Plan 17)', () => {
+  for (const c of ['over_capacity', 'section_busy', 'terms_required', 'terms_changed', 'price_changed', 'closed', 'addon_unavailable',
+    'body_required', 'overlap', 'too_many']) {
+    expect(toAppError(new Error(`APP:${c}`)).code).toBe(c);
+    expect((APP_ERROR_CODES as readonly string[]).includes(c)).toBe(true);
+  }
+});

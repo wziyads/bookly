@@ -19,11 +19,14 @@ async function code(p: Promise<unknown>): Promise<string> {
  * `pets`: the backend has pets (0037). Its case adds one pet and deletes it again, so it is safe on the live project.
  * `records`: the backend has pet records (0039). Its case adds a pet with one record and deletes both again, so it is safe
  * on the live project once 0039 is there.
+ * `venues`: the backend has venues (0041). Its case only reads and tries bookings the database refuses, so it is safe on the
+ * live project once 0041 is there.
  */
-export function backendContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean; records?: boolean } = {}): void {
+export function backendContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
+  const venueTest = opts.venues ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -159,6 +162,44 @@ export function backendContract(name: string, make: () => Promise<Made>, opts: {
       } finally {
         await backend.deletePet(pet.id);
       }
+    });
+
+    // Answered before the database is asked, so safe on a project without venues too.
+    test('venue bookings need sign-in', async () => {
+      const { backend, day } = await make();
+      expect(await code(backend.myVenueBookings(true))).toBe('auth_required');
+      expect(await code(backend.cancelVenueBooking('00000000-0000-4000-8000-000000000000'))).toBe('auth_required');
+      expect(await code(backend.createVenueBooking({
+        businessId: '00000000-0000-4000-8000-000000000000', day, sessionId: '00000000-0000-4000-8000-000000000000',
+        sectionIds: ['00000000-0000-4000-8000-000000000000'], guests: 1, addonIds: [], termsId: null, expectedTotal: 0,
+      }))).toBe('auth_required');
+    });
+
+    venueTest('venues: a listed venue shows its sessions and a date\'s prices; too many guests and missing terms are refused, nothing is stored', async () => {
+      const { backend, signIn, day } = await make();
+      const [venue] = await backend.searchBusinesses({ category: 'venue', limit: 1 });
+      expect(venue).toBeDefined();
+      const v = await backend.getVenue(venue.id);
+      expect(v.sections.length).toBeGreaterThan(0);
+      for (const s of v.sessions) expect(s.start).toMatch(/^\d\d:\d\d$/);
+      const date = addDays(day, 3);
+      const rows = await backend.venueAvailability(venue.id, date);
+      expect(rows.map((r) => r.startTime)).toEqual([...rows.map((r) => r.startTime)].sort());
+      for (const r of rows) {
+        expect(['weekday', 'weekend', 'override', 'closed']).toContain(r.priceKind);
+        expect(r.free).toBe(r.reason === null);
+        expect(Date.parse(r.end)).toBeGreaterThan(Date.parse(r.start));
+      }
+      expect(await backend.venueAvailability('00000000-0000-4000-8000-000000000000', date)).toEqual([]);
+      await signIn();
+      expect(Array.isArray(await backend.myVenueBookings(true))).toBe(true);
+      const free = rows.find((r) => r.free);
+      if (free) {
+        const base = { businessId: venue.id, day: date, sessionId: free.sessionId, sectionIds: [free.sectionId], addonIds: [], expectedTotal: free.price ?? 0 };
+        expect(await code(backend.createVenueBooking({ ...base, guests: free.capacity + 1, termsId: v.terms?.id ?? null }))).toBe('over_capacity');
+        if (v.terms) expect(await code(backend.createVenueBooking({ ...base, guests: 1, termsId: null }))).toBe('terms_required');
+      }
+      expect(await backend.myVenueBookings(true)).toEqual([]);
     });
 
     test('signed out createBooking is auth_required', async () => {

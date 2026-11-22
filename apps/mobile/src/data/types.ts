@@ -50,7 +50,9 @@ export interface BusinessDetail extends BusinessSummary { description: string; a
   /** Home visits on, the travel fee (SAR) added to a home visit, and how far from the business (km, straight line) they go. */
   homeVisits: boolean; homeFee: number; homeRadiusKm: number;
   /** Takes group bookings (event services only). */
-  groupBookings: boolean }
+  groupBookings: boolean;
+  /** A venue's type (null until it says) and amenities; left out for every other category. */
+  venueType?: VenueType | null; amenities?: Amenity[] }
 /** A public review: the author's first name only. */
 export interface Review { id: string; rating: number; body: string; author: string; serviceNameAr: string; serviceNameEn: string; createdAt: string; reply: string | null; repliedAt: string | null }
 export interface OwnerReview extends Review { hidden: boolean }
@@ -80,3 +82,57 @@ export interface GroupBookingInput { businessId: string; start: string; arrangem
  */
 export interface MyBooking { id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string; cancelFreeHours: number; serviceNameAr: string; serviceNameEn: string; staffName: string; start: string; end: string; price: number; status: BookingStatus; forSelf: boolean; personName: string; lateCancel: boolean; notes: string; atHome: boolean; travelFee: number; homeAddress: string | null;
   groupId: string | null; groupSize: number | null; groupArrangement: GroupArrangement | null; busyFrom: string; petId: string | null }
+
+/** The category booked as a session on a date (0041): wedding halls, istirahas and chalets. */
+export const VENUE = 'venue';
+export const isVenue = (b: { categorySlug: string }): boolean => b.categorySlug === VENUE;
+export type VenueType = 'hall' | 'istiraha' | 'chalet';
+export const VENUE_TYPES: readonly VenueType[] = ['hall', 'istiraha', 'chalet'];
+/** The fixed amenity tags (0041), in the order the app lists them. */
+export type Amenity = 'parking' | 'kitchen' | 'pool' | 'play_area' | 'prayer_room' | 'stage' | 'sound_system' | 'wifi' | 'private_entrance';
+export const AMENITIES: readonly Amenity[] = ['parking', 'kitchen', 'pool', 'play_area', 'prayer_room', 'stage', 'sound_system', 'wifi', 'private_entrance'];
+/** Weekday or weekend base price, a dated override, or closed that date. */
+export type VenuePriceKind = 'weekday' | 'weekend' | 'override' | 'closed';
+/** A venue's section (its men's or women's hall) and how many guests it holds; null capacity: not offered yet. */
+export interface VenueSection { id: string; gender: Gender; capacity: number | null }
+/** A section's base prices in a session (SAR, VAT included). */
+export interface VenueSessionPrice { sectionId: string; weekday: number; weekend: number }
+/**
+ * A named session with Riyadh wall-clock times (HH:MM); an end not after the start is the next day (equal: 24 hours).
+ * `prices`: the sections offered in it; `fromPrice`: the lowest base price of an offered section (null when none).
+ */
+export interface VenueSession { id: string; nameAr: string; nameEn: string; start: string; end: string; active: boolean; prices: VenueSessionPrice[]; fromPrice: number | null }
+/** An add-on, priced per booking or per guest (SAR, VAT included). */
+export interface VenueAddon { id: string; nameAr: string; nameEn: string; price: number; perGuest: boolean; active: boolean }
+/** One version of a venue's terms; the newest is current, and a version never changes. */
+export interface VenueTerms { id: string; version: number; body: string; createdAt: string }
+/** What the business page and the booking flow show of a venue: its sections, active sessions and add-ons, current terms. */
+export interface VenueDetails { sections: VenueSection[]; sessions: VenueSession[]; addons: VenueAddon[]; terms: VenueTerms | null }
+/** Why a section is not free in a session on a date. */
+export type VenueUnavailableReason = 'unavailable' | 'too_soon' | 'too_far' | 'closed' | 'taken';
+/** One offered section in one active session on a date: its price that day and whether it is free. Times are ISO. */
+export interface VenueAvailabilityRow {
+  sessionId: string; sessionNameAr: string; sessionNameEn: string; startTime: string; endTime: string; start: string; end: string;
+  sectionId: string; sectionGender: Gender; capacity: number; price: number | null; priceKind: VenuePriceKind; free: boolean;
+  reason: VenueUnavailableReason | null;
+}
+/** A line of a venue booking's price, as stored with it (it never follows later changes). */
+export type VenuePriceLine =
+  | { type: 'section'; sectionId: string; gender: Gender; priceKind: VenuePriceKind; amount: number }
+  | { type: 'addon'; addonId: string; nameAr: string; nameEn: string; unitPrice: number; perGuest: boolean; quantity: number; amount: number };
+/**
+ * A session to book: one date, one or more of its free sections, the guests (at most their capacity), add-ons, the current
+ * terms (null only when the venue has none) and the total the customer was shown (refused when it changed: price_changed).
+ */
+export interface VenueBookingInput {
+  businessId: string; day: string; sessionId: string; sectionIds: string[]; guests: number; addonIds: string[]; termsId: string | null;
+  notes?: string; expectedTotal: number;
+}
+/** One of the signed-in person's venue bookings. `day` is the session's date (it may end the next day). */
+export interface VenueBooking {
+  id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string;
+  venueType: VenueType | null; cancelFreeHours: number; sessionId: string; sessionNameAr: string; sessionNameEn: string; day: string;
+  start: string; end: string; status: BookingStatus; guests: number; priceLines: VenuePriceLine[]; total: number; notes: string;
+  termsId: string | null; termsVersion: number | null; termsAcceptedAt: string | null; lateCancel: boolean; cancelledAt: string | null;
+  createdAt: string;
+}

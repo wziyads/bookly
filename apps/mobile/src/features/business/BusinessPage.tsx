@@ -6,7 +6,7 @@ import { useContext } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { isPetClinic, type BusinessDetail, type Gender } from '@/data/types';
+import { isPetClinic, isVenue, type BusinessDetail, type Gender } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { localName } from '@/lib/names';
 import { mapsUrl } from '@/lib/maps';
@@ -20,6 +20,7 @@ import { minTouch, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { ReviewsSection } from '@/features/reviews/ReviewsSection';
+import { VenueInfo } from '@/features/venue/VenueInfo';
 
 import { HoursTable } from './HoursTable';
 import { ServiceList } from './ServiceList';
@@ -53,6 +54,7 @@ function Details({ business }: { business: BusinessDetail }) {
 
   // A pet clinic serves everyone alike: every service and team member, no section to choose.
   const petClinic = isPetClinic(business);
+  const venue = isVenue(business);
   const genders = petClinic ? [] : sectionsOf(business.serves);
   // A business serving both asks for a section; the choice is the saved browse gender.
   const section: Gender | null = genders.length === 1 ? genders[0] : gender !== null && genders.includes(gender) ? gender : null;
@@ -97,7 +99,7 @@ function Details({ business }: { business: BusinessDetail }) {
         </Pressable>
       </Cover>
       <View style={{ padding: space.lg, gap: space.xl }}>
-      {petClinic ? null : (
+      {petClinic || venue ? null : (
         <View style={{ gap: space.sm }}>
           <ServesBadge serves={business.serves} />
         </View>
@@ -105,6 +107,9 @@ function Details({ business }: { business: BusinessDetail }) {
       {photos.length > 1 ? <PhotoStrip photos={photos.slice(1)} urls={urls} /> : null}
       {business.description ? <Txt>{business.description}</Txt> : null}
 
+      {/* A venue is booked as a session on a date, per section: no services, team or opening hours. */}
+      {venue ? <VenueInfo business={business} /> : (
+      <>
       <Section title={t('business.services')}>
         {genders.length > 1 ? (
           <Segmented<Gender | ''>
@@ -132,6 +137,8 @@ function Details({ business }: { business: BusinessDetail }) {
       <Section title={t('business.hours')}>
         <HoursTable business={business} />
       </Section>
+      </>
+      )}
 
       <Section title={t('reviews.title')}>
         <ReviewsSection businessId={business.id} />
