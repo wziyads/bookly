@@ -30,6 +30,6 @@ test('different guests may overlap, the same guest may not', async () => {
 });
 
 test('create_booking takes the per-account advisory lock', async () => {
-  const r = await db.query(`select pg_get_functiondef('create_booking(uuid,timestamptz,uuid,text,text,gender,text)'::regprocedure) as def`);
+  const r = await db.query(`select pg_get_functiondef('create_booking(uuid,timestamptz,uuid,text,text,gender,text,boolean,double precision,double precision,text)'::regprocedure) as def`);
   assert.match(r.rows[0].def, /pg_advisory_xact_lock/);
 });
