@@ -147,8 +147,10 @@ Ramadan and Eid dates, the new-city form and category names. Fixed on the branch
 Still open:
 
 - A web admin panel (Next.js, spec §10) for wave 1b, when disputes and refunds need a bigger screen.
+- Migration `0026_admin.sql` is live (pushed 2026-11-22; live tests 18/18 including the admin contract, smoke ok).
+  The `+966500000101` test account is an admin on the live project (owner's yes, 2026-11-22).
 - Before the pilot, make the owner's own account an admin (`update profiles set is_admin = true where phone = …`)
-  once real SMS sign-in works; until then the `+966500000101` test account can be the admin.
+  once real SMS sign-in works, and take admin away from the `+966500000101` test account with the other test data.
 - Prayer data for the three seeded cities ends on 2028-12-31; a city added in the app gets about two years from the
   day it is added. Before then, re-run `generate-calendar.ts` with a later `--to` and save added cities again.
 - `prayer_times.isha` is no longer read (Isha is derived from Maghrib and the Ramadan period). Keep it until the
