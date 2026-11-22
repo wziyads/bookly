@@ -7,8 +7,9 @@
 --     its state) unless that booking was cancelled before its visit, and always the records it created; it adds a record
 --     after a visit (a completed booking, or a confirmed one from its day on) and corrects its own within 7 days.
 -- A daily job at 09:00 Riyadh queues a push and an SMS to the owner 7 days before a record's next due date and on the
--- day, through the notifications outbox; the text is rendered at send time from current data, so a record changed or
--- replaced since is skipped, and a deleted record or pet takes its queued reminders with it.
+-- day, through the notifications outbox (at most 10 pushes and 3 SMS per owner a day; the SMS names the kind and the pet,
+-- never the record's free text); the text is rendered at send time from current data, so a record changed or replaced
+-- since is skipped, and a deleted record or pet takes its queued reminders with it. At most 200 records per pet.
 --
 -- One function is redefined: _notif_text (0034), its latest text with only the two pet reminder kinds added.
 -- Account deletion needs no change: delete_my_account (0037) deletes the person's pets, and their records go with them.
@@ -36,19 +37,28 @@ create index pet_records_due_idx on pet_records (next_due) where next_due is not
 revoke all on pet_records from anon, authenticated;
 alter table pet_records enable row level security;
 
--- A known kind (invalid), name and note trimmed (name_required; too_long over 80 and 300), given on a day that is not
--- in the future in Riyadh (invalid), next due after it when set (invalid).
+-- A known kind (invalid), name and note trimmed (name_required; too_long over 80 and 300), no control or direction
+-- override characters (invalid; a note keeps its line breaks: the name is shown in notifications and lists), given on a
+-- day that is not in the future in Riyadh (invalid), next due after it when set (invalid); at most 200 records per pet
+-- (too_many_records, counted with the pet locked so two saves cannot both take the last place).
 create function _guard_pet_record() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.kind is null or new.kind not in ('vaccine', 'checkup', 'treatment') then raise exception 'APP:invalid'; end if;
   new.name := btrim(coalesce(new.name, ''));
   if new.name = '' then raise exception 'APP:name_required'; end if;
-  if char_length(new.name) > 80 then raise exception 'APP:too_long'; end if;
   new.note := btrim(coalesce(new.note, ''));
-  if char_length(new.note) > 300 then raise exception 'APP:too_long'; end if;
+  if char_length(new.name) > 80 or char_length(new.note) > 300 then raise exception 'APP:too_long'; end if;
+  if new.name ~ '[\x01-\x1f\x7f-\x9f‪-‮⁦-⁩]'
+     or new.note ~ '[\x01-\x09\x0b\x0c\x0e-\x1f\x7f-\x9f‪-‮⁦-⁩]' then
+    raise exception 'APP:invalid';
+  end if;
   if new.given_on is null or new.given_on > (now() at time zone 'Asia/Riyadh')::date then raise exception 'APP:invalid'; end if;
   if new.next_due <= new.given_on then raise exception 'APP:invalid'; end if;
+  if tg_op = 'INSERT' then
+    perform 1 from pets where id = new.pet_id for update;
+    if (select count(*) from pet_records where pet_id = new.pet_id) >= 200 then raise exception 'APP:too_many_records'; end if;
+  end if;
   if tg_op = 'UPDATE' then new.updated_at := now(); end if;
   return new;
 end $$;
@@ -208,7 +218,8 @@ create unique index notifications_pet_record_once on notifications (pet_record_i
   where pet_record_id is not null;
 
 -- For the Riyadh day p_day: a push to the pet's owner, and an SMS to the number on their profile when there is one, for
--- each record due 7 days later or that day and not replaced by a later record. Returns the rows queued.
+-- each record due 7 days later or that day and not replaced by a later record; at most 10 pushes and 3 SMS per owner
+-- that day, the day's own reminders first. Returns the rows queued.
 create function enqueue_pet_reminders(p_day date) returns int
 language plpgsql security definer set search_path = public as $$
 declare v int;
@@ -221,11 +232,30 @@ begin
       join profiles pr on pr.id = p.owner_id
      where r.next_due in (p_day, p_day + 7)
        and not _pet_record_superseded(r.id)
-  ), ins as (
-    insert into notifications (kind, channel, user_id, phone, pet_record_id, data)
-    select d.kind, c.channel, d.uid, case when c.channel = 'sms' then d.phone end, d.rid, jsonb_build_object('due', d.next_due)
+  ), fresh as (
+    -- Not queued yet, ranked per owner and channel: the day's own reminders first, then by due date.
+    select d.rid, d.uid, d.phone, d.next_due, d.kind, c.channel,
+           row_number() over (partition by d.uid, c.channel
+                              order by d.kind = 'pet_due_today' desc, d.next_due, d.rid) as rn
       from due d cross join (values ('push'), ('sms')) as c(channel)
-     where c.channel = 'push' or d.phone is not null
+     where (c.channel = 'push' or d.phone is not null)
+       and not exists (select 1 from notifications n
+                        where n.pet_record_id = d.rid and n.kind = d.kind and n.channel = c.channel
+                          and n.data ->> 'due' = d.next_due::text)
+  ), queued as (
+    -- Already queued for this day (an earlier run): they count toward the day's limits.
+    select n.user_id, n.channel, count(*)::int as cnt
+      from notifications n
+     where n.pet_record_id is not null
+       and (n.data ->> 'due')::date - (case when n.kind = 'pet_due_7d' then 7 else 0 end) = p_day
+     group by n.user_id, n.channel
+  ), ins as (
+    -- At most 10 pushes and 3 SMS per owner a day: records are written by clinics too, and an SMS costs money.
+    insert into notifications (kind, channel, user_id, phone, pet_record_id, data)
+    select f.kind, f.channel, f.uid, case when f.channel = 'sms' then f.phone end, f.rid, jsonb_build_object('due', f.next_due)
+      from fresh f
+      left join queued q on q.user_id = f.uid and q.channel = f.channel
+     where f.rn + coalesce(q.cnt, 0) <= (case when f.channel = 'sms' then 3 else 10 end)
     on conflict (pet_record_id, kind, channel, (data ->> 'due')) where pet_record_id is not null do nothing
     returning 1
   )
@@ -234,7 +264,8 @@ begin
 end $$;
 
 -- 0034's _notif_text with the two pet reminder kinds: the record's kind in the title, «موعد {{record}} لـ{{pet}} بعد ٧
--- أيام» / «… اليوم» (English alike), opening the pet's page; nothing when it is no longer true (skipped as not_current).
+-- أيام» / «… اليوم» (English alike) in the push and «موعد تطعيم {{pet}} بعد ٧ أيام» (the kind, not the record's name) in
+-- the SMS, opening the pet's page; nothing when it is no longer true (skipped as not_current).
 create or replace function _notif_text(p_id uuid, p_now timestamptz) returns table (title text, body text, open text)
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -374,7 +405,15 @@ begin
       case pr.kind when 'vaccine' then case when en then 'Vaccine reminder' else 'تذكير بموعد تطعيم' end
                    when 'checkup' then case when en then 'Check-up reminder' else 'تذكير بموعد فحص' end
                    else case when en then 'Treatment reminder' else 'تذكير بموعد علاج' end end,
-      case when n.kind = 'pet_due_7d'
+      -- The SMS names only the kind and the pet: a record's name is free text a clinic writes, and must not carry a
+      -- link, a number or a message to the customer's phone under the Bookly sender.
+      case when n.channel = 'sms'
+           then case when en then (case pr.kind when 'vaccine' then 'Vaccine' when 'checkup' then 'Check-up' else 'Treatment' end)
+                                  || ' for ' || pt.name
+                                  || (case when n.kind = 'pet_due_7d' then ' is due in 7 days' else ' is due today' end)
+                     else 'موعد ' || (case pr.kind when 'vaccine' then 'تطعيم' when 'checkup' then 'فحص' else 'علاج' end)
+                                  || ' ' || pt.name || (case when n.kind = 'pet_due_7d' then ' بعد ٧ أيام' else ' اليوم' end) end
+           when n.kind = 'pet_due_7d'
            then case when en then pr.name || ' for ' || pt.name || ' is due in 7 days'
                      else 'موعد ' || pr.name || ' لـ' || pt.name || ' بعد ٧ أيام' end
            else case when en then pr.name || ' for ' || pt.name || ' is due today'

@@ -64,7 +64,11 @@ export function petAge(birthDate: string | null, today: string): { years: number
 }
 
 /** The limits the database keeps for pet records (0039); a clinic corrects its own record for 7 days. */
-export const RECORD_LIMITS = { nameMax: 80, noteMax: 300, correctionDays: 7 } as const;
+export const RECORD_LIMITS = { nameMax: 80, noteMax: 300, correctionDays: 7, maxPerPet: 200 } as const;
+
+/** Control and direction-override characters: never in a name (shown in notifications); a note keeps its line breaks. */
+const BAD_NAME_CHARS = /[\u0001-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+const BAD_NOTE_CHARS = /[\u0001-\u0009\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
 
 /** What is stored for a record: name and note trimmed, no next due day and an empty note when left out. */
 export interface CleanRecord { kind: PetRecordKind; name: string; givenOn: string; nextDue: string | null; note: string }
@@ -74,13 +78,15 @@ export const cleanRecord = (r: PetRecordInput): CleanRecord => ({
 
 /**
  * Why the database would refuse this record, in its words and order, or null: a known kind, a name (at most 80), a note
- * of at most 300, a real day not after `today` (Riyadh), a next due day after it.
+ * of at most 300, no control or direction-override characters, a real day not after `today` (Riyadh), a next due day
+ * after it.
  */
 export function recordProblem(input: PetRecordInput, today: string): AppErrorCode | null {
   const r = cleanRecord(input);
   if (!PET_RECORD_KINDS.includes(r.kind)) return 'invalid';
   if (!r.name) return 'name_required';
   if (r.name.length > RECORD_LIMITS.nameMax || r.note.length > RECORD_LIMITS.noteMax) return 'too_long';
+  if (BAD_NAME_CHARS.test(r.name) || BAD_NOTE_CHARS.test(r.note)) return 'invalid';
   if (!isDay(r.givenOn) || r.givenOn > today) return 'invalid';
   if (r.nextDue !== null && (!isDay(r.nextDue) || r.nextDue <= r.givenOn)) return 'invalid';
   return null;

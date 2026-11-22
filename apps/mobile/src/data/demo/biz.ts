@@ -820,6 +820,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         const visited = petBookings(b, businessId, petId).some((k) => k.status === 'completed'
           || (k.status === 'confirmed' && riyadhDay(new Date(k.start)) <= today));
         if (!visited) fail('no_visit');
+        if (list.filter((x) => x.petId === petId).length >= RECORD_LIMITS.maxPerPet) fail('too_many_records');
         id = newId(b)('r');
       }
       writeRecord(list, input, { id, petId, businessId, clinicNameAr: biz.nameAr, clinicNameEn: biz.nameEn }, now);

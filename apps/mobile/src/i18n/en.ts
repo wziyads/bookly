@@ -926,5 +926,6 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     not_your_pet: 'This pet is not among your pets. Choose one from your list.',
     too_many_pets: 'You can add at most 20 pets. Delete one first.',
     no_visit: 'A record can be added after the visit.',
+    too_many_records: 'This pet has 200 records, the most allowed. Delete an old one first.',
   },
 };

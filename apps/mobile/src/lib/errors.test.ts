@@ -53,6 +53,7 @@ test('the pet clinic codes are known (Plan 13)', () => {
     expect(toAppError(new Error(`APP:${c}`)).code).toBe(c);
   }
 });
-test('the pet record code is known (Plan 14)', () => {
+test('the pet record codes are known (Plan 14)', () => {
   expect(toAppError(new Error('APP:no_visit')).code).toBe('no_visit');
+  expect(toAppError(new Error('APP:too_many_records')).code).toBe('too_many_records');
 });

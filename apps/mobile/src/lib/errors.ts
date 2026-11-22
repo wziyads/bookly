@@ -4,7 +4,7 @@ export const APP_ERROR_CODES = ['auth_required','booking_limit','forbidden','gen
   'too_far','too_late','too_long','too_soon','unavailable','bad_code','rate_limited','network','unknown',
   'bad_cr','in_use','photo_consent','shift_overlap','too_many_photos','note_required','period_overlap','duplicate','owns_business','not_reviewable','already_reviewed',
   'home_unavailable','no_location','address_required','out_of_area','group_unavailable',
-  'invalid_licence','pet_required','not_your_pet','too_many_pets','no_visit'] as const;
+  'invalid_licence','pet_required','not_your_pet','too_many_pets','no_visit','too_many_records'] as const;
 export type AppErrorCode = typeof APP_ERROR_CODES[number];
 
 export class AppError extends Error {

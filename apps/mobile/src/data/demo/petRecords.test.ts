@@ -78,6 +78,27 @@ describe('demo pet records for the owner', () => {
     expect(await code(b.savePetRecord(RAAD, { ...VACCINE, name: 'ا'.repeat(80), note: 'ب'.repeat(300), nextDue: addDays(DAY, 1) }))).toBe('resolved');
   });
 
+  test('names and notes refuse control and direction-override characters; a note keeps its line breaks', async () => {
+    const b = await customer();
+    for (const name of ['داء\nالكلب', 'a\tb', 'a\u202Eb', 'a\u2066b']) expect(await code(b.savePetRecord(RAAD, { ...VACCINE, name }))).toBe('invalid');
+    for (const note of ['a\u0007b', 'a\tb', 'a\u202Eb']) expect(await code(b.savePetRecord(RAAD, { ...VACCINE, note }))).toBe('invalid');
+    const id = await b.savePetRecord(RAAD, { ...VACCINE, name: 'داء الكلب (DHPP-3)', note: 'سطر\nسطر\r\nسطر' });
+    expect((await b.petRecords(RAAD)).find((r) => r.id === id)).toMatchObject({ name: 'داء الكلب (DHPP-3)', note: 'سطر\nسطر\r\nسطر' });
+  });
+
+  test('at most 200 records per pet; correcting one still works and deleting one makes room', async () => {
+    const b = await customer();
+    const start = (await b.petRecords(RAAD)).length;
+    let last = '';
+    for (let i = start; i < 200; i += 1) last = await b.savePetRecord(RAAD, { ...VACCINE, name: `R${i}` });
+    expect(await code(b.savePetRecord(RAAD, VACCINE))).toBe('too_many_records');
+    expect(await code(b.savePetRecord(RAAD, { ...VACCINE, id: last, name: 'Fixed' }))).toBe('resolved');
+    expect(await code(b.savePetRecord(LULU, VACCINE))).toBe('resolved');
+    await b.deletePetRecord(last);
+    expect(await code(b.savePetRecord(RAAD, VACCINE))).toBe('resolved');
+    expect((await b.petRecords(RAAD)).length).toBe(200);
+  });
+
   test('records need sign-in; an unknown pet is not_your_pet; deleting the pet, or the account, deletes its records', async () => {
     const signedOut = createDemoBackend({ now: () => NOW, storage: memoryStorage() });
     expect(await code(signedOut.petRecords(LULU))).toBe('auth_required');
@@ -144,6 +165,15 @@ describe('demo pet records at a clinic', () => {
     });
     expect(await code(at(NOW.toISOString()).biz.saveClinicRecord(businessId, raad, VACCINE))).toBe('no_visit');
     expect(await code(backend.biz.saveClinicRecord(businessId, UNKNOWN, VACCINE))).toBe('no_visit');
+  });
+
+  test('a clinic too adds at most 200 records per pet', async () => {
+    const { backend, businessId, lulu } = await clinicOwner();
+    for (let i = (await backend.biz.clinicPetRecords(businessId, lulu)).length; i < 200; i += 1) {
+      await backend.biz.saveClinicRecord(businessId, lulu, { ...VACCINE, name: `R${i}` });
+    }
+    expect(await code(backend.biz.saveClinicRecord(businessId, lulu, VACCINE))).toBe('too_many_records');
+    expect((await backend.biz.clinicPetRecords(businessId, lulu)).length).toBe(200);
   });
 
   test("the clinic corrects its own record within 7 days, never the owner's or another clinic's", async () => {

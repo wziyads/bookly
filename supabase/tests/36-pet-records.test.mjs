@@ -183,6 +183,36 @@ test('values are checked: kind, name up to 80, note up to 300, given on not in t
   await assert.rejects(put(CAT, { name: 'x'.repeat(81) }));
 });
 
+test('names and notes refuse control and direction-override characters; a note keeps its line breaks (review I1)', async () => {
+  for (const name of ['Rabies\nbit.ly/x', 'Rabies\n', 'a\tb', 'abc‮def', 'a⁦b⁩', 'a\u0085b']) {
+    await expectCode(saveOwner(F.CUST_M, CAT, { name }), 'invalid');
+  }
+  for (const note of ['a\u0007b', 'a\tb', 'x‮y', 'x⁧y']) await expectCode(saveOwner(F.CUST_M, CAT, { note }), 'invalid');
+  assert.equal((await one('select count(*)::int n from pet_records')).n, 0);
+  const ok = await saveOwner(F.CUST_M, CAT, { name: 'داء الكلب (DHPP-3)', note: 'السطر الأول\nالسطر الثاني\r\nالثالث' });
+  assert.deepEqual([(await recordRow(ok)).name, (await recordRow(ok)).note],
+    ['داء الكلب (DHPP-3)', 'السطر الأول\nالسطر الثاني\r\nالثالث']);
+  await visit(A, CAT, `now() - interval '1 day'`);
+  await expectCode(saveClinic(VET_OWNER, A, CAT, { name: 'خصم\nاتصل' }), 'invalid');
+  await assert.rejects(put(CAT, { name: 'a‮b' }), /APP:invalid/);
+});
+
+test('at most 200 records per pet, from the owner and clinics alike (review I2)', async () => {
+  await db.query(`insert into pet_records (pet_id, kind, name, given_on)
+    select $1, 'vaccine', 'R' || g, '2026-01-01' from generate_series(1, 199) g`, [CAT]);
+  await visit(A, CAT, `now() - interval '1 day'`);
+  const last = await saveClinic(VET_OWNER, A, CAT, {}); // the 200th
+  await expectCode(saveOwner(F.CUST_M, CAT, {}), 'too_many_records');
+  await expectCode(saveClinic(VET_OWNER, A, CAT, {}), 'too_many_records');
+  await assert.rejects(put(CAT), /APP:too_many_records/);
+  // correcting a record still works, another pet is not affected, and deleting one makes room
+  await saveClinic(VET_OWNER, A, CAT, { name: 'Fixed' }, last);
+  await saveOwner(F.CUST_M, DOG, {});
+  await as(db, F.CUST_M, 'select delete_pet_record($1)', [last]);
+  await saveOwner(F.CUST_M, CAT, {});
+  assert.equal((await one('select count(*)::int n from pet_records where pet_id = $1', [CAT])).n, 200);
+});
+
 test('the owner edits their own records, never a clinic\'s; nobody else reads or writes their pet\'s records', async () => {
   const mine = await saveOwner(F.CUST_M, CAT, { name: 'Rabies', given: '2025-01-10' });
   await db.exec('alter table pet_records disable trigger guard_pet_record');
@@ -514,7 +544,7 @@ test('the reminder text: Arabic and English by kind, opening the pet page; nothi
   assert.deepEqual(await text(await rowOf(trt, 'pet_due_today'), at9(D)),
     { title: 'تذكير بموعد علاج', body: 'موعد Deworming لـMisho اليوم', open: `/pet/${CAT}` });
   assert.deepEqual(await text(await rowOf(vac, 'pet_due_7d', 'sms'), at9(D)),
-    { title: 'تذكير بموعد تطعيم', body: 'موعد داء الكلب لـMisho بعد ٧ أيام', open: `/pet/${CAT}` });
+    { title: 'تذكير بموعد تطعيم', body: 'موعد تطعيم Misho بعد ٧ أيام', open: `/pet/${CAT}` });
   await db.query(`update profiles set locale = 'en' where id = $1`, [F.CUST_M]);
   assert.deepEqual(await text(await rowOf(vac, 'pet_due_7d'), at9(D)),
     { title: 'Vaccine reminder', body: 'داء الكلب for Misho is due in 7 days', open: `/pet/${CAT}` });
@@ -558,6 +588,41 @@ test('reminders follow Riyadh\'s calendar, not UTC\'s (Review Focus 4)', async (
   assert.equal(await text(await rowOf(r, 'pet_due_today'), '2030-01-01T21:00:00Z'), undefined);
 });
 
+test('the reminder SMS names only the kind and the pet: a clinic\'s free text never reaches the phone (review I1)', async () => {
+  const spam = await put(CAT, { name: 'خصم ٥٠٪ bit.ly/abc اتصل 0551234567', biz: A.id, due: '2030-01-08' });
+  const chk = await put(CAT, { kind: 'checkup', name: 'www.example.com', biz: A.id, due: D });
+  const trt = await put(DOG, { kind: 'treatment', name: '0551234567', due: D });
+  await db.query('select enqueue_pet_reminders($1)', [D]);
+  assert.equal((await text(await rowOf(spam, 'pet_due_7d', 'sms'), at9(D))).body, 'موعد تطعيم Misho بعد ٧ أيام');
+  assert.equal((await text(await rowOf(chk, 'pet_due_today', 'sms'), at9(D))).body, 'موعد فحص Misho اليوم');
+  assert.equal((await text(await rowOf(trt, 'pet_due_today', 'sms'), at9(D))).body, 'موعد علاج Rex اليوم');
+  // the push, inside the app where the record shows anyway, keeps the record's name
+  assert.equal((await text(await rowOf(spam, 'pet_due_7d'), at9(D))).body, 'موعد خصم ٥٠٪ bit.ly/abc اتصل 0551234567 لـMisho بعد ٧ أيام');
+  await db.query(`update profiles set locale = 'en' where id = $1`, [F.CUST_M]);
+  assert.equal((await text(await rowOf(spam, 'pet_due_7d', 'sms'), at9(D))).body, 'Vaccine for Misho is due in 7 days');
+  assert.equal((await text(await rowOf(chk, 'pet_due_today', 'sms'), at9(D))).body, 'Check-up for Misho is due today');
+  assert.equal((await text(await rowOf(trt, 'pet_due_today', 'sms'), at9(D))).body, 'Treatment for Rex is due today');
+});
+
+test('at most 10 reminder pushes and 3 reminder SMS per owner a day, the day\'s own reminders first (review I2)', async () => {
+  const today = await put(DOG, { kind: 'checkup', name: 'Today', due: D });
+  for (let i = 1; i <= 12; i += 1) await put(CAT, { name: `V${String(i).padStart(2, '0')}`, due: '2030-01-08' });
+  const birdy = await put(F_PET, { due: '2030-01-08' });
+  assert.equal((await one('select enqueue_pet_reminders($1) n', [D])).n, 14); // 10 push and 3 SMS for M, 1 push for F
+  const mine = (await reminders()).filter(r => r.user_id === F.CUST_M);
+  assert.equal(mine.filter(r => r.channel === 'push').length, 10);
+  assert.equal(mine.filter(r => r.channel === 'sms').length, 3);
+  assert.ok(mine.some(r => r.pet_record_id === today && r.channel === 'sms'));
+  assert.ok(mine.some(r => r.pet_record_id === today && r.channel === 'push'));
+  assert.ok((await reminders()).some(r => r.pet_record_id === birdy));
+  // a second run that day adds nothing past the limits, even for a record added since
+  await put(CAT, { name: 'Late', due: '2030-01-08' });
+  assert.equal((await one('select enqueue_pet_reminders($1) n', [D])).n, 0);
+  // the next day has its own limits
+  for (let i = 1; i <= 4; i += 1) await put(DOG, { name: `W${i}`, due: '2030-01-09' });
+  assert.equal((await one('select enqueue_pet_reminders($1) n', ['2030-01-02'])).n, 7);
+});
+
 test('dispatch sends the reminder push with the pet page and records the SMS; a record changed since is skipped as not_current', async () => {
   const TOKEN = 'ExponentPushToken[pppppppppppppppppppppp]';
   await db.query(`insert into push_tokens (token, user_id, platform) values ($1, $2, 'ios')`, [TOKEN, F.CUST_M]);
@@ -573,7 +638,7 @@ test('dispatch sends the reminder push with the pet page and records the SMS; a 
     to: TOKEN, title: 'تذكير بموعد تطعيم', body: 'موعد داء الكلب لـMisho بعد ٧ أيام', sound: 'default', data: { open: `/pet/${CAT}` },
   }]);
   assert.deepEqual(await one(`select status, body from notifications where pet_record_id = $1 and channel = 'sms'`, [r]),
-    { status: 'recorded', body: 'موعد داء الكلب لـMisho بعد ٧ أيام' });
+    { status: 'recorded', body: 'موعد تطعيم Misho بعد ٧ أيام' });
   assert.deepEqual((await db.query(`select status, last_error from notifications where pet_record_id = $1`, [moved])).rows,
     [{ status: 'skipped', last_error: 'not_current' }, { status: 'skipped', last_error: 'not_current' }]);
 });

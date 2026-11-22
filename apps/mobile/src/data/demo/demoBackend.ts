@@ -8,7 +8,7 @@ import { firstName } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
-import { cleanPet, PET_LIMITS, petProblem, priceFor, recordProblem } from '../pets';
+import { cleanPet, PET_LIMITS, petProblem, priceFor, RECORD_LIMITS, recordProblem } from '../pets';
 import {
   isPetClinic, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type Profile, type SearchFilters,
   type Session,
@@ -506,6 +506,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
         if (!r) throw new AppError('not_found');
         if (r.businessId !== null) throw new AppError('forbidden'); // a clinic's record is the clinic's
       } else {
+        if (list.filter((x) => x.petId === petId).length >= RECORD_LIMITS.maxPerPet) throw new AppError('too_many_records');
         st.recordSeq = (st.recordSeq ?? 10) + 1;
         id = `33000000-0000-4000-8000-${String(st.recordSeq).padStart(12, '0')}`;
       }
