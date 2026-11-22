@@ -106,7 +106,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     you: 'You',
     groupCancel: 'Cancel group booking',
     groupCancelTitle: 'Cancel the group booking?',
-    groupCancelBody: 'The whole group ({{people}}) will be cancelled and cannot be restored.',
+    groupCancelBody: 'Everyone in the group still to come will be cancelled, and this cannot be undone.',
     groupCancelConfirm: 'Yes, cancel the group',
   },
   profile: {
