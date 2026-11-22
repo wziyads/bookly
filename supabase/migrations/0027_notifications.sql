@@ -63,13 +63,18 @@ begin
   end if;
   insert into push_tokens (token, user_id, platform, updated_at) values (p_token, auth.uid(), p_platform, now())
   on conflict (token) do update set user_id = excluded.user_id, platform = excluded.platform, updated_at = now();
+  -- Keep the ten most recent devices per person (Expo takes at most 100 messages per request).
+  delete from push_tokens
+   where user_id = auth.uid()
+     and token not in (select t.token from push_tokens t where t.user_id = auth.uid() order by t.updated_at desc, t.token desc limit 10);
 end $$;
 
+-- Signed in: only one's own token. Signed out (a session that expired before sign-out), whoever holds the token —
+-- the device itself — may remove it, so the device stops receiving the previous person's notifications.
 create function unregister_push_token(p_token text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is null then raise exception 'APP:auth_required'; end if;
-  delete from push_tokens where token = p_token and user_id = auth.uid();
+  delete from push_tokens where token = p_token and (auth.uid() is null or user_id = auth.uid());
 end $$;
 
 -- Queueing -------------------------------------------------------------------------------------------------------
@@ -129,6 +134,10 @@ begin
     end if;
   end if;
   return new;
+exception when others then
+  -- A notification must never undo the booking or the cancellation itself.
+  raise warning 'notify_booking %: %', new.id, sqlerrm;
+  return new;
 end $$;
 create trigger notify_booking after insert or update of status on bookings
   for each row execute function _notify_booking();
@@ -140,6 +149,10 @@ begin
     perform _queue(('business_' || new.status)::notification_kind, 'push', new.owner_id, null, null, new.id, now(),
                    jsonb_build_object('note', new.status_note));
   end if;
+  return new;
+exception when others then
+  -- A notification must never undo the admin's decision.
+  raise warning 'notify_business_status %: %', new.id, sqlerrm;
   return new;
 end $$;
 create trigger notify_business_status after update of status on businesses
@@ -185,7 +198,7 @@ declare
   m int := extract(minute from l)::int;
   dow int := extract(dow from l)::int;
   en boolean := p_locale = 'en';
-  ar_days text[] := array['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  ar_days text[] := array['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   en_days text[] := array['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   ar_months text[] := array['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   en_months text[] := array['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -276,7 +289,7 @@ begin
     return query select
       case when en then 'Booking cancelled' else 'أُلغي حجزك' end,
       case when en then biz || ' cancelled your booking ' || w || ' (' || svc || '). Sorry about that.'
-           else 'ألغت ' || biz || ' حجزك ' || w || ' (' || svc || '). نعتذر عن ذلك.' end,
+           else 'أُلغي حجزك لدى ' || biz || ' ' || w || ' (' || svc || '). نعتذر عن ذلك.' end,
       '/booking/' || k.id;
   elsif n.kind = 'new_booking' then
     if k.status <> 'confirmed' then return; end if;
@@ -305,11 +318,11 @@ begin
                   when 'business_rejected' then case when en then 'Your business was not approved' else 'لم تُعتمد منشأتك' end
                   else case when en then 'Your business is suspended' else 'أُوقفت منشأتك مؤقتًا' end end,
       case n.kind when 'business_approved' then case when en then biz || ' is approved and now visible to customers.'
-                                                     else 'اعتُمدت ' || biz || ' وتظهر الآن للعملاء.' end
+                                                     else 'تم اعتماد ' || biz || '، ويمكن للعملاء الآن الحجز لديك.' end
                   when 'business_rejected' then case when en then biz || ' was not approved. Reason: ' || coalesce(n.data ->> 'note', '')
-                                                     else 'لم تُعتمد ' || biz || '. السبب: ' || coalesce(n.data ->> 'note', '') end
+                                                     else 'لم يتم اعتماد ' || biz || '. السبب: ' || coalesce(n.data ->> 'note', '') end
                   else case when en then biz || ' is suspended and hidden from customers. Reason: ' || coalesce(n.data ->> 'note', '')
-                            else 'أُوقفت ' || biz || ' مؤقتًا ولا تظهر للعملاء. السبب: ' || coalesce(n.data ->> 'note', '') end end,
+                            else 'تم إيقاف ' || biz || ' مؤقتًا عن الظهور للعملاء. السبب: ' || coalesce(n.data ->> 'note', '') end end,
       '/profile'::text;
   end if;
 end $$;
@@ -340,11 +353,9 @@ language plpgsql security definer set search_path = public as $$
 declare
   r notifications%rowtype;
   t record;
-  tok text;
   tokens text[];
-  msgs jsonb := '[]';
-  staged_ids uuid[] := '{}';
-  staged_tokens text[] := '{}';
+  msgs jsonb;
+  extra jsonb;
   req bigint;
   handled int := 0;
 begin
@@ -355,43 +366,38 @@ begin
     returning *
   loop
     handled := handled + 1;
-    select * into t from _notif_text(r.id, now());
-    if not found or t.body is null then
-      update notifications set status = 'skipped', last_error = 'not_current' where id = r.id;
-      continue;
-    end if;
-    if r.channel = 'sms' then
-      -- No SMS provider yet (spec §13): keep the text so it can be checked, and send nothing.
-      update notifications set status = 'recorded', body = t.body, sent_at = now() where id = r.id;
-      continue;
-    end if;
-    tokens := array(select p.token from push_tokens p where p.user_id = r.user_id order by p.token);
-    if cardinality(tokens) = 0 then
-      update notifications set status = 'skipped', last_error = 'no_token', body = t.body where id = r.id;
-      continue;
-    end if;
-    -- Expo takes up to 100 messages per request.
-    if cardinality(staged_tokens) > 0 and cardinality(staged_tokens) + cardinality(tokens) > 100 then
+    begin
+      select * into t from _notif_text(r.id, now());
+      if not found or t.body is null then
+        update notifications set status = 'skipped', last_error = 'not_current' where id = r.id;
+        continue;
+      end if;
+      if r.channel = 'sms' then
+        -- No SMS provider yet (spec §13): keep the text so it can be checked, and send nothing.
+        update notifications set status = 'recorded', body = t.body, sent_at = now() where id = r.id;
+        continue;
+      end if;
+      tokens := array(select p.token from push_tokens p where p.user_id = r.user_id order by p.updated_at desc limit 100);
+      if cardinality(tokens) = 0 then
+        update notifications set status = 'skipped', last_error = 'no_token', body = t.body where id = r.id;
+        continue;
+      end if;
+      -- Business messages say which business, so the app can switch to it before opening the screen.
+      extra := case when r.kind in ('new_booking', 'cancelled_by_customer', 'daily_agenda') and r.business_id is not null
+                    then jsonb_build_object('business', r.business_id) else '{}'::jsonb end;
+      select jsonb_agg(jsonb_build_object('to', tok, 'title', t.title, 'body', t.body, 'sound', 'default',
+                                          'data', jsonb_build_object('open', t.open) || extra) order by o)
+        into msgs from unnest(tokens) with ordinality as u(tok, o);
+      -- One request per notification: a request Expo refuses then fails only this notification.
       req := _http_post('https://exp.host/--/api/v2/push/send', msgs);
       insert into push_messages (request_id, idx, notification_id, token)
-      select req, (o - 1)::int, staged_ids[o], staged_tokens[o] from generate_series(1, cardinality(staged_tokens)) o;
-      update notifications set push_request = req where id = any(staged_ids);
-      msgs := '[]'; staged_ids := '{}'; staged_tokens := '{}';
-    end if;
-    foreach tok in array tokens loop
-      msgs := msgs || jsonb_build_array(jsonb_build_object('to', tok, 'title', t.title, 'body', t.body, 'sound', 'default',
-                                                           'data', jsonb_build_object('open', t.open)));
-      staged_ids := staged_ids || r.id;
-      staged_tokens := staged_tokens || tok;
-    end loop;
-    update notifications set body = t.body where id = r.id;
+      select req, (o - 1)::int, r.id, tok from unnest(tokens) with ordinality as u(tok, o);
+      update notifications set push_request = req, body = t.body where id = r.id;
+    exception when others then
+      -- One broken row must not stop every other notification, every minute.
+      update notifications set status = 'failed', last_error = left(sqlerrm, 200) where id = r.id;
+    end;
   end loop;
-  if cardinality(staged_tokens) > 0 then
-    req := _http_post('https://exp.host/--/api/v2/push/send', msgs);
-    insert into push_messages (request_id, idx, notification_id, token)
-    select req, (o - 1)::int, staged_ids[o], staged_tokens[o] from generate_series(1, cardinality(staged_tokens)) o;
-    update notifications set push_request = req where id = any(staged_ids);
-  end if;
   return handled;
 end $$;
 
@@ -421,7 +427,14 @@ begin
       continue;
     end if;
     handled := handled + 1;
-    if resp.status_code <> 200 or resp.body is null or jsonb_typeof(resp.body -> 'data') <> 'array' then
+    if resp.status_code = 400 and resp.body -> 'errors' -> 0 ->> 'code' = 'PUSH_TOO_MANY_EXPERIENCE_IDS' then
+      -- Tokens from more than one Expo project: retrying cannot help; drop them (the app registers again).
+      delete from push_tokens where token in (select pm.token from push_messages pm where pm.request_id = q.req);
+      update notifications set status = 'failed', last_error = 'PUSH_TOO_MANY_EXPERIENCE_IDS', sent_at = now()
+       where push_request = q.req and status = 'sending';
+      continue;
+    end if;
+    if resp.status_code <> 200 or resp.body is null or jsonb_typeof(resp.body -> 'data') is distinct from 'array' then
       perform _retry_push(q.req, 'http_' || resp.status_code);
       continue;
     end if;

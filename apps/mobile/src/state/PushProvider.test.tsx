@@ -1,4 +1,5 @@
-import { waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, waitFor } from '@testing-library/react-native';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Text } from 'react-native';
@@ -29,4 +30,16 @@ test('signed in with permission already given, the device registers by itself; s
   await waitFor(() => expect(register).toHaveBeenCalledWith('ExponentPushToken[test-token-0001]', 'ios'));
   await backend.signOut();
   expect(unregister).toHaveBeenCalledWith('ExponentPushToken[test-token-0001]');
+});
+
+test('tapping a business notification switches to that business before opening the screen', async () => {
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+  await renderWithProviders(<Text>app</Text>, { backend, signedIn: true });
+  const listener = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls.at(-1)![0];
+  const businessId = '00000000-0000-4000-8000-b00000000001';
+  await act(async () => {
+    listener({ notification: { request: { content: { data: { open: '/biz/booking/xyz', business: businessId } } } } } as never);
+  });
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/biz/booking/xyz'));
+  expect(JSON.parse((await AsyncStorage.getItem('mode')) ?? '{}').businessId).toBe(businessId);
 });

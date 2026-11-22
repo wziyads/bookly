@@ -237,8 +237,10 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       sessionToken = token;
     },
     async unregisterPushToken(token) {
-      const { st, session } = await need();
-      st.pushTokens = (st.pushTokens ?? []).filter((x) => !(x.token === token && x.userId === session.userId));
+      // Signed out, the device may still remove its own token (as in live mode).
+      const st = await load();
+      const uid = st.session?.userId ?? null;
+      st.pushTokens = (st.pushTokens ?? []).filter((x) => !(x.token === token && (uid === null || x.userId === uid)));
       await save(st);
     },
   };

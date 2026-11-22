@@ -218,8 +218,8 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       sessionToken = token;
     }),
 
+    // Works signed out too: a session that expired before sign-out still lets the device remove its token.
     unregisterPushToken: (token) => guard(async () => {
-      await userId();
       ok(await untyped.rpc('unregister_push_token', { p_token: token }));
     }),
   };

@@ -6,6 +6,7 @@ import { getPushToken, type PushProblem } from '@/lib/push';
 
 import { useAuth } from './AuthProvider';
 import { useBackend } from './BackendProvider';
+import { useMode } from './mode';
 
 export type PushState = 'off' | 'on' | PushProblem | 'failed';
 interface PushValue { state: PushState; enable(): Promise<void> }
@@ -16,6 +17,11 @@ const openPath = (data: unknown): string | null => {
   const open = (data as { open?: unknown } | null)?.open;
   return typeof open === 'string' && /^\/[A-Za-z0-9/_-]*$/.test(open) ? open : null;
 };
+/** Business messages name their business; its screens only open in business mode for that business. */
+const businessOf = (data: unknown): string | null => {
+  const b = (data as { business?: unknown } | null)?.business;
+  return typeof b === 'string' && /^[0-9a-f-]{36}$/.test(b) ? b : null;
+};
 
 /**
  * Push on this device: shows notifications that arrive while the app is open, opens the screen a tapped one points
@@ -25,6 +31,9 @@ const openPath = (data: unknown): string | null => {
 export function PushProvider({ children }: { children: ReactNode }) {
   const backend = useBackend();
   const { status, session } = useAuth();
+  const { enterBusiness } = useMode();
+  const enterRef = useRef(enterBusiness);
+  useEffect(() => { enterRef.current = enterBusiness; }, [enterBusiness]);
   // The state belongs to the person it was worked out for; anyone else (or nobody) starts at 'off'.
   const [result, setResult] = useState<{ user: string | null; state: PushState }>({ user: null, state: 'off' });
   const registeredFor = useRef<string | null>(null);
@@ -36,8 +45,16 @@ export function PushProvider({ children }: { children: ReactNode }) {
       handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
     });
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const path = openPath(response.notification.request.content.data);
-      if (path) router.push(path as never);
+      const data = response.notification.request.content.data;
+      const path = openPath(data);
+      if (!path) return;
+      const business = businessOf(data);
+      void (async () => {
+        if (business) {
+          try { await enterRef.current(business); } catch { /* the business screens send the person home if this fails */ }
+        }
+        router.push(path as never);
+      })();
     });
     return () => sub.remove();
   }, []);

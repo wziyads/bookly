@@ -184,3 +184,9 @@ Still open:
 - Old outbox rows are never cleaned up; add a monthly job that deletes rows older than 90 days.
 - No per-person notification preferences yet (all or nothing per device); WhatsApp comes in wave 1b.
 - A booking's reminders are fixed at booking time; if bookings can be moved later, re-queue them on a move.
+- From the final review (minor): a late daily agenda still says "today"; the guest SMS carries the booker's own
+  wording for their name (limit it before an SMS provider is wired); a pending-payment booking that becomes
+  confirmed queues nothing (payments plan); a booking made just over 24 h ahead gets its 24 h reminder minutes after
+  the confirmation; clean up `push_messages` and `cron.job_run_details` too; check on a phone that tapping a
+  notification that starts the app opens the right screen; create the Android channel before asking permission and
+  give it an Arabic name; the card could open the device settings when notifications are refused.

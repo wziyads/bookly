@@ -98,6 +98,9 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       expect(await code(backend.registerPushToken('ExponentPushToken[contract-0001]', 'ios'))).toBe('resolved');
       expect(await code(backend.registerPushToken('ExponentPushToken[contract-0001]', 'ios'))).toBe('resolved');
       expect(await code(backend.unregisterPushToken('ExponentPushToken[contract-0001]'))).toBe('resolved');
+      await backend.signOut();
+      // A session that expired before sign-out must not keep the device receiving the old person's notifications.
+      expect(await code(backend.unregisterPushToken('ExponentPushToken[contract-0001]'))).toBe('resolved');
     });
   });
 }

@@ -169,6 +169,7 @@ test('the time words: today, tomorrow, a weekday, then the date; Arabic and Engl
   assert.equal(await when('2026-11-23T07:00:00Z', 'ar'), 'غدًا ١٠:٠٠ ص');
   assert.equal(await when('2026-11-26T06:00:00Z', 'ar'), 'الخميس ٩:٠٠ ص');
   assert.equal(await when('2026-12-06T06:00:00Z', 'ar'), 'الأحد ٦ ديسمبر ٩:٠٠ ص');
+  assert.equal(await when('2026-11-30T06:00:00Z', 'ar'), 'الاثنين ٣٠ نوفمبر ٩:٠٠ ص');
   assert.equal(await when('2026-11-22T21:30:00Z', 'ar'), 'غدًا ١٢:٣٠ ص');
   assert.equal(await when('2026-11-22T13:00:00Z', 'en'), 'Today 4:00 PM');
   assert.equal(await when('2026-11-23T07:00:00Z', 'en'), 'Tomorrow 10:00 AM');
@@ -183,7 +184,7 @@ test("an admin's decision is pushed to the owner, with the reason", async () => 
   assert.deepEqual(n, [{ kind: 'business_rejected', user_id: F.OWNER2 }]);
   await db.query('select dispatch_notifications()');
   const msg = (await db.query('select body from fake_requests order by id desc limit 1')).rows[0].body[0];
-  assert.equal(msg.body, 'لم تُعتمد Pending. السبب: السجل التجاري غير صحيح');
+  assert.equal(msg.body, 'لم يتم اعتماد Pending. السبب: السجل التجاري غير صحيح');
   assert.deepEqual(msg.data, { open: '/profile' });
   await db.query(`update businesses set status = 'pending', status_note = '' where id = $1`, [F.PENDING_BIZ]);
 });
@@ -229,4 +230,96 @@ test('the job schedule migration is there, and does nothing where pg_cron is mis
   const { migrationFiles } = await import('./helpers.mjs');
   assert.ok(migrationFiles().includes('0028_notification_jobs.sql'));
   assert.equal((await db.query(`select count(*)::int n from pg_namespace where nspname = 'cron'`)).rows[0].n, 0);
+});
+
+test('business pushes carry the business, so the app can open business mode', async () => {
+  await db.query(`insert into push_tokens (token, user_id, platform) values ($1, $2, 'ios')`, [TOKEN_A, F.OWNER]);
+  const id = await book({ start: `'2030-01-06T09:00:00+03:00'::timestamptz` });
+  await db.query(`update notifications set status = 'skipped' where booking_id = $1 and kind <> 'new_booking'`, [id]);
+  await db.query('select dispatch_notifications()');
+  const msg = (await db.query('select body from fake_requests order by id desc limit 1')).rows[0].body[0];
+  assert.deepEqual(msg.data, { open: `/biz/booking/${id}`, business: F.BARBER });
+  assert.equal(msg.body, 'Customer M: Haircut، الأحد ٦ يناير ٩:٠٠ ص.');
+});
+
+test('each notification is its own Expo request; one Expo refuses fails only itself', async () => {
+  await db.query(`insert into push_tokens (token, user_id, platform) values ($1, $2, 'ios'), ($3, $4, 'ios')`, [TOKEN_A, F.CUST_M, TOKEN_B, F.OWNER]);
+  const id = await book({ start: `'2030-01-06T09:00:00+03:00'::timestamptz` });
+  await db.query(`update notifications set status = 'skipped' where booking_id = $1 and not (channel = 'push' and kind in ('booking_confirmed', 'new_booking'))`, [id]);
+  await db.query('select dispatch_notifications()');
+  assert.equal((await db.query('select count(*)::int n from fake_requests')).rows[0].n, 2);
+  const byKind = async (k) => (await db.query(`select * from notifications where booking_id = $1 and kind = $2 and channel = 'push'`, [id, k])).rows[0];
+  const c = await byKind('booking_confirmed');
+  const nb = await byKind('new_booking');
+  await db.query('insert into fake_responses (id, status_code, body) values ($1, 400, $2)',
+    [c.push_request, JSON.stringify({ errors: [{ code: 'PUSH_TOO_MANY_EXPERIENCE_IDS', message: 'mixed projects' }] })]);
+  await db.query('insert into fake_responses (id, status_code, body) values ($1, 200, $2)', [nb.push_request, JSON.stringify({ data: [{ status: 'ok' }] })]);
+  await db.query('select collect_push_results()');
+  assert.equal((await byKind('booking_confirmed')).status, 'failed');
+  assert.equal((await byKind('new_booking')).status, 'sent');
+  assert.deepEqual((await db.query('select user_id from push_tokens')).rows, [{ user_id: F.OWNER }]);
+});
+
+test('a reply without tickets is retried, not failed', async () => {
+  await db.query(`insert into push_tokens (token, user_id, platform) values ($1, $2, 'ios')`, [TOKEN_A, F.CUST_M]);
+  const id = await book({ start: `'2030-01-06T09:00:00+03:00'::timestamptz` });
+  await db.query(`update notifications set status = 'skipped' where booking_id = $1 and not (kind = 'booking_confirmed' and channel = 'push')`, [id]);
+  await db.query('select dispatch_notifications()');
+  const n = (await db.query(`select * from notifications where booking_id = $1 and kind = 'booking_confirmed' and channel = 'push'`, [id])).rows[0];
+  await db.query('insert into fake_responses (id, status_code, body) values ($1, 200, $2)', [n.push_request, JSON.stringify({ unexpected: true })]);
+  await db.query('select collect_push_results()');
+  assert.equal((await row(n.id)).status, 'queued');
+});
+
+test('one broken row fails alone; the rest are still sent', async () => {
+  await db.query(`insert into push_tokens (token, user_id, platform) values ($1, $2, 'ios')`, [TOKEN_A, F.OWNER]);
+  const bad = (await db.query(`insert into notifications (kind, channel, user_id, business_id, data) values ('daily_agenda', 'push', $1, $2, '{"count": "x"}') returning id`,
+    [F.OWNER, F.BARBER])).rows[0].id;
+  const id = await book({ start: `'2030-01-06T09:00:00+03:00'::timestamptz` });
+  await db.query(`update notifications set status = 'skipped' where booking_id = $1 and kind <> 'booking_confirmed'`, [id]);
+  await db.query('select dispatch_notifications()');
+  assert.equal((await row(bad)).status, 'failed');
+  assert.deepEqual((await db.query(`select distinct status from notifications where booking_id = $1 and kind = 'booking_confirmed'`, [id])).rows.map((r) => r.status).sort(),
+    ['recorded', 'skipped']);
+});
+
+test('a failure while queueing never blocks the booking or the admin decision', async () => {
+  const original = (await db.query(`select pg_get_functiondef('_queue'::regproc) d`)).rows[0].d;
+  await db.exec(`create or replace function _queue(p_kind notification_kind, p_channel text, p_user uuid, p_phone text, p_booking uuid,
+    p_business uuid, p_after timestamptz, p_data jsonb default '{}') returns void language plpgsql as $$ begin raise exception 'boom'; end $$;`);
+  try {
+    const id = await book({ start: `'2030-01-06T09:00:00+03:00'::timestamptz` });
+    assert.ok(id);
+    await db.query(`update bookings set status = 'cancelled_by_customer' where id = $1`, [id]);
+    await as(db, F.ADMIN, `select admin_set_business_status($1, 'approved')`, [F.PENDING_BIZ]);
+    assert.equal((await db.query('select status from businesses where id = $1', [F.PENDING_BIZ])).rows[0].status, 'approved');
+  } finally {
+    await db.exec(original);
+    await db.query(`update businesses set status = 'pending', status_note = '' where id = $1`, [F.PENDING_BIZ]);
+  }
+});
+
+test('Arabic texts read right for any business name', async () => {
+  await db.query(`insert into push_tokens (token, user_id, platform) values ($1, $2, 'ios'), ($3, $4, 'ios')`, [TOKEN_A, F.CUST_M, TOKEN_B, F.OWNER2]);
+  const id = await book({ start: `'2030-01-06T09:00:00+03:00'::timestamptz` });
+  await db.query(`update bookings set status = 'cancelled_by_business' where id = $1`, [id]);
+  await db.query(`update notifications set status = 'skipped' where booking_id = $1 and not (kind = 'cancelled_by_business' and channel = 'push')`, [id]);
+  await as(db, F.ADMIN, `select admin_set_business_status($1, 'approved')`, [F.PENDING_BIZ]);
+  await db.query('select dispatch_notifications()');
+  const bodies = (await db.query('select body from fake_requests order by id')).rows.map((r) => r.body[0].body);
+  assert.ok(bodies.includes('أُلغي حجزك لدى Barber الأحد ٦ يناير ٩:٠٠ ص (Haircut). نعتذر عن ذلك.'), bodies.join(' | '));
+  assert.ok(bodies.includes('تم اعتماد Pending، ويمكن للعملاء الآن الحجز لديك.'), bodies.join(' | '));
+  await db.query(`update businesses set status = 'pending', status_note = '' where id = $1`, [F.PENDING_BIZ]);
+});
+
+test('a person keeps at most ten devices; signed out, a device can still remove its own token', async () => {
+  for (let i = 0; i < 12; i++) {
+    await as(db, F.CUST_M, 'select register_push_token($1, $2)', [`ExponentPushToken[device-${String(i).padStart(4, '0')}]`, 'ios']);
+  }
+  const left = (await db.query('select token from push_tokens where user_id = $1 order by token', [F.CUST_M])).rows.map((r) => r.token);
+  assert.equal(left.length, 10);
+  assert.ok(left.includes('ExponentPushToken[device-0011]'));
+  assert.ok(!left.includes('ExponentPushToken[device-0000]'));
+  await as(db, null, 'select unregister_push_token($1)', ['ExponentPushToken[device-0011]']);
+  assert.ok(!(await db.query('select token from push_tokens')).rows.some((r) => r.token === 'ExponentPushToken[device-0011]'));
 });
