@@ -91,6 +91,8 @@ export function useBizClients(id: string, search: string, enabled: boolean) {
     queryFn: ({ pageParam }) => run(() => b.biz.clients(id, search || undefined, pageParam)),
     getNextPageParam: (last, pages) => (last.length < 50 ? undefined : pages.length * 50),
     enabled,
+    // Keep the last results on screen while a new search loads, instead of flashing a spinner on every keystroke.
+    placeholderData: (previous) => previous,
   });
 }
 
