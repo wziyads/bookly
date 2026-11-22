@@ -30,7 +30,11 @@ export interface VenueModel {
   terms: VenueTerms[];
 }
 /** A venue booking as far as the rules need it: who, which sections, when, and its state. */
-export interface HeldVenueBooking { businessId: string; userId: string | null; sectionIds: string[]; start: string; end: string; status: BookingStatus }
+export interface HeldVenueBooking {
+  businessId: string; userId: string | null; sectionIds: string[]; start: string; end: string; status: BookingStatus;
+  /** The session and event date, where known (the booker's own bookings): another section of the same night is no clash. */
+  sessionId?: string; day?: string;
+}
 
 const MIN = 60_000;
 const DAY_MS = 86_400_000;
@@ -75,9 +79,10 @@ export function fromPrice(session: Pick<VenueSession, 'prices'>, sections: Venue
 }
 
 /**
- * A section's price in a session on a date: the most specific override (one session over all sessions, then one section
- * over all sections; closed has no price), else the weekend price on a Thursday, Friday or Saturday, else the weekday
- * price. Null when the section has no base price in the session (it is not offered there).
+ * A section's price in a session on a date: closed when any override that applies closes it (a closure wins over any
+ * price), else the most specific price override (one session over all sessions, then one section over all sections),
+ * else the weekend price on a Thursday, Friday or Saturday, else the weekday price. Null when the section has no base
+ * price in the session (it is not offered there).
  */
 export function venuePriceOn(m: Pick<VenueModel, 'sessions' | 'overrides'>, sessionId: string, sectionId: string, day: string):
   { price: number | null; kind: VenuePriceKind } | null {
@@ -86,7 +91,8 @@ export function venuePriceOn(m: Pick<VenueModel, 'sessions' | 'overrides'>, sess
   const o = m.overrides
     .filter((x) => day >= x.startsOn && day <= x.endsOn && (x.sessionId === null || x.sessionId === sessionId)
       && (x.sectionId === null || x.sectionId === sectionId))
-    .sort((a, b) => Number(b.sessionId !== null) - Number(a.sessionId !== null) || Number(b.sectionId !== null) - Number(a.sectionId !== null))[0];
+    .sort((a, b) => Number(b.closed) - Number(a.closed) || Number(b.sessionId !== null) - Number(a.sessionId !== null)
+      || Number(b.sectionId !== null) - Number(a.sectionId !== null))[0];
   if (o?.closed) return { price: null, kind: 'closed' };
   if (o) return { price: o.price, kind: 'override' };
   return isWeekendDay(day) ? { price: base.weekend, kind: 'weekend' } : { price: base.weekday, kind: 'weekday' };
@@ -153,7 +159,8 @@ export const currentTerms = (m: Pick<VenueModel, 'terms'>): VenueTerms | null =>
  * As create_venue_booking, in its order: invalid; too_long (notes); unavailable (the venue, then the session); too_soon;
  * too_far; invalid (a section not this venue's); unavailable (no capacity or price); closed; over_capacity;
  * addon_unavailable; terms_required; terms_changed; price_changed; name_required / too_long (the profile's name); then
- * booking_limit (three upcoming at this venue), person_busy (an overlapping venue booking anywhere) and section_busy.
+ * booking_limit (three upcoming at this venue), person_busy (an overlapping venue booking anywhere but another section
+ * of this venue's same session and date) and section_busy.
  * `mine`: the booker's venue bookings everywhere; `held`: every booking at this venue.
  */
 export function checkVenueBooking(m: VenueModel, input: VenueBookingInput, ctx: {
@@ -198,7 +205,8 @@ export function checkVenueBooking(m: VenueModel, input: VenueBookingInput, ctx: 
   if (ctx.mine.filter((b) => b.businessId === m.businessId && UPCOMING.includes(b.status) && Date.parse(b.start) > nowMs).length >= VENUE_LIMITS.bookingLimit) {
     fail('booking_limit');
   }
-  if (ctx.mine.some((b) => UPCOMING.includes(b.status) && overlaps(b, startMs, endMs))) fail('person_busy');
+  const sameNight = (b: HeldVenueBooking) => b.businessId === m.businessId && b.sessionId === s.id && b.day === input.day;
+  if (ctx.mine.some((b) => UPCOMING.includes(b.status) && overlaps(b, startMs, endMs) && !sameNight(b))) fail('person_busy');
   if (ids.some((id) => !sectionFree(ctx.held, id, times.start, times.end))) fail('section_busy');
   return { ...times, lines, total, notes, termsId: terms?.id ?? null };
 }

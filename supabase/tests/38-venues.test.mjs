@@ -76,7 +76,7 @@ const override = (o, who = V_OWNER) => call(who, 'select save_venue_override($1,
 await override({ from: '2030-01-14', to: '2030-01-16', session: EVENING, price: 15000, label: 'عيد الأضحى' });
 await override({ from: '2030-01-14', to: '2030-01-16', session: EVENING, section: WOMEN, price: 18000, label: 'عيد الأضحى' });
 await override({ from: '2030-01-15', session: FULL_DAY, closed: true, label: 'عيد الأضحى' });
-// 20 and 21 January: everything closed, but the evening on the 20th opens at 20,000.
+// 20 and 21 January: everything closed; the evening's own price on the 20th does not reopen it (a closure wins).
 await override({ from: '2030-01-20', to: '2030-01-21', closed: true, label: 'صيانة' });
 await override({ from: '2030-01-20', session: EVENING, price: 20000 });
 
@@ -320,9 +320,9 @@ test('venue_availability: each session’s offered sections with the date’s pr
     [null, 'closed', false, 'closed'], [null, 'closed', false, 'closed'],
     [2000, 'weekday', true, null], [2000, 'weekday', true, null],
   ]);
-  // all closed on the 20th, but the evening's own override opens it; all closed on the 21st
+  // all closed on the 20th, the evening's own price notwithstanding, and on the 21st
   const d20 = await avail(null, V, '2030-01-20');
-  assert.deepEqual(d20.filter(r => r.free).map(r => [r.session_id, Number(r.price)]), [[EVENING, 20000], [EVENING, 20000]]);
+  assert.ok(d20.length === 6 && d20.every(r => !r.free && r.price_kind === 'closed' && r.reason === 'closed'));
   assert.equal((await avail(null, V, '2030-01-21')).filter(r => r.free).length, 0);
   // too soon (today) or too far: shown with prices, not free
   const today = await avail(null, V, await dayPlus(0));
@@ -441,18 +441,53 @@ test('RF3 price for the date: weekday, weekend, an override or closed; the store
     // Eid evening: 15,000 for the men's section (session-wide), 18,000 for the women's (its own)
     assert.equal((await vb(await book(F.CUST_M, { date: '2030-01-14', sections: [MEN, WOMEN] }))).total, 33000);
     await clean();
-    // closed, and the more specific override that reopens the evening on the 20th
+    // closed: a closure wins over any price that applies that day, the evening's own price on the 20th too
     await expectCode(book(F.CUST_M, { date: '2030-01-15', session: FULL_DAY }), 'closed');
     await expectCode(book(F.CUST_M, { date: '2030-01-21' }), 'closed');
     await expectCode(book(F.CUST_M, { date: '2030-01-20', session: EARLY }), 'closed');
-    const id = await book(F.CUST_M, { date: '2030-01-20' });
-    assert.equal((await vb(id)).total, 20000);
+    await expectCode(book(F.CUST_M, { date: '2030-01-20' }), 'closed');
+    const id = await book(F.CUST_M, { date: '2030-01-16' }); // the Eid evening's session-wide price
+    assert.equal((await vb(id)).total, 15000);
     assert.equal((await vb(id)).price_lines[0].price_kind, 'override');
     // the total the customer was shown, when given, must still be the price
     await expectCode(book(F.CUST_F, { date: '2030-01-09', expected: 4999 }), 'price_changed');
     // a later price change leaves a booking's price alone
     await price(EVENING, MEN, 5500, 8500);
-    try { assert.equal((await vb(id)).total, 20000); } finally { await price(EVENING, MEN, 5000, 8000); }
+    try { assert.equal((await vb(id)).total, 15000); } finally { await price(EVENING, MEN, 5000, 8000); }
+  } finally { await clean(); }
+});
+
+test('a closure wins over any price that applies that day, however narrow the price (review I1)', async () => {
+  const season = await override({ from: '2030-06-01', to: '2030-08-31', session: EVENING, price: 9000, label: 'الصيف' });
+  const shut = await override({ from: '2030-07-10', to: '2030-07-12', closed: true, label: 'صيانة' });
+  const narrow = await override({ from: '2030-07-11', session: EVENING, section: WOMEN, price: 9500 });
+  try {
+    const d = await avail(null, V, '2030-07-11');
+    assert.ok(d.length === 6 && d.every(r => !r.free && r.price === null && r.price_kind === 'closed' && r.reason === 'closed'));
+    await expectCode(book(F.CUST_M, { date: '2030-07-11', sections: [WOMEN] }), 'closed');
+    await expectCode(book(F.CUST_M, { date: '2030-07-10', sections: [MEN] }), 'closed');
+    // outside the closure the seasonal price stands
+    const after = await avail(null, V, '2030-07-13');
+    assert.deepEqual([Number(cell(after, EVENING, MEN).price), cell(after, EVENING, MEN).price_kind, cell(after, EVENING, MEN).free],
+      [9000, 'override', true]);
+  } finally {
+    for (const o of [narrow, shut, season]) await call(V_OWNER, 'select delete_venue_override($1)', [o]);
+    await clean();
+  }
+});
+
+test('a customer may add another section to their own night at the venue, never the same section twice (review I3)', async () => {
+  try {
+    await book(F.CUST_M, { date: '2030-01-08', sections: [MEN] });
+    const second = await book(F.CUST_M, { date: '2030-01-08', sections: [WOMEN], guests: 50 });
+    assert.equal((await vb(second)).status, 'confirmed');
+    await expectCode(book(F.CUST_M, { date: '2030-01-08', sections: [MEN] }), 'section_busy');
+    // another session overlapping the night, or another venue at the same time, is still a clash
+    await expectCode(book(F.CUST_M, { date: '2030-01-08', session: FULL_DAY, sections: [MEN] }), 'person_busy');
+    await expectCode(bookV2(F.CUST_M, { date: '2030-01-08' }), 'person_busy');
+    // and the limit of three upcoming bookings at the venue still counts each one
+    await book(F.CUST_M, { date: '2030-01-09' });
+    await expectCode(book(F.CUST_M, { date: '2030-01-10' }), 'booking_limit');
   } finally { await clean(); }
 });
 
@@ -761,9 +796,12 @@ test('notifications: the confirmation, a reminder the day before and the owner�
     assert.equal(n.open, `/biz/venue-booking/${id}`);
     assert.equal(await text(id, 'reminder_24h', 'push'), undefined); // not yet a day before
     await db.query(`update profiles set locale = 'en' where id = $1`, [F.CUST_M]);
-    assert.equal((await text(id, 'reminder_24h', 'sms', new Date(k.starts_at.getTime() - 24 * 3600e3))).body,
+    assert.equal((await text(id, 'reminder_24h', 'push', new Date(k.starts_at.getTime() - 24 * 3600e3))).body,
       'Reminder: your booking is Tomorrow 7:00 PM at Al Rayyan Hall (Evening).');
-    assert.match((await text(id, 'booking_confirmed', 'sms')).body, /^Booking confirmed: Evening at Al Rayyan Hall, .+ 7:00 PM\.$/);
+    assert.equal((await text(id, 'reminder_24h', 'sms', new Date(k.starts_at.getTime() - 24 * 3600e3))).body,
+      'Reminder: your booking is Tomorrow 7:00 PM at Al Rayyan Hall.');
+    assert.match((await text(id, 'booking_confirmed', 'push')).body, /^Booking confirmed: Evening at Al Rayyan Hall, .+ 7:00 PM\.$/);
+    assert.match((await text(id, 'booking_confirmed', 'sms')).body, /^Booking confirmed at Al Rayyan Hall, .+ 7:00 PM\.$/);
     // the customer cancels: the owner hears; the confirmation and the reminder are no longer true
     await status(F.CUST_M, id, 'cancelled_by_customer');
     const cc = (await queued(id)).filter(r => r.kind === 'cancelled_by_customer');
@@ -776,13 +814,38 @@ test('notifications: the confirmation, a reminder the day before and the owner�
     await status(V_OWNER, id2, 'cancelled_by_business');
     assert.deepEqual((await queued(id2)).filter(r => r.kind === 'cancelled_by_business').map(r => [r.channel, r.user_id, r.phone]),
       [['push', F.CUST_F, null], ['sms', F.CUST_F, '+966500000055']]);
-    assert.match((await text(id2, 'cancelled_by_business', 'sms')).body, /^أُلغي حجزك لدى قاعة الريان للاحتفالات .+ \(سهرة\)\. نعتذر عن ذلك\.$/);
+    assert.match((await text(id2, 'cancelled_by_business', 'push')).body, /^أُلغي حجزك لدى قاعة الريان للاحتفالات .+ \(سهرة\)\. نعتذر عن ذلك\.$/);
+    assert.match((await text(id2, 'cancelled_by_business', 'sms')).body, /^أُلغي حجزك لدى قاعة الريان للاحتفالات [^()]+\. نعتذر عن ذلك\.$/);
     // barely a day away: no reminder
     const soon = await raw({ by: F.CUST_M, start: await at(`now() + interval '20 hours'`), end: await at(`now() + interval '25 hours'`), phone: '+966500000044' });
     assert.ok(!(await queued(soon)).some(r => r.kind === 'reminder_24h'));
     assert.ok((await queued(soon)).some(r => r.kind === 'booking_confirmed'));
   } finally {
     await db.query(`update profiles set locale = 'ar' where id = $1`, [F.CUST_M]);
+    await clean();
+  }
+});
+
+test('a venue SMS never carries the owner-written session name; the push keeps it (review I2)', async () => {
+  const SPAM = 'للدفع واتساب 0551234567 wa.me/x';
+  const text = async (id, kind, channel, when = null) => (await rows(
+    `select t.* from notifications n, _notif_text(n.id, coalesce($4::timestamptz, now())) t
+      where n.venue_booking_id = $1 and n.kind = $2 and n.channel = $3`, [id, kind, channel, when]))[0];
+  try {
+    const id = await book(F.CUST_M, { date: await dayPlus(5) });
+    const k = await vb(id);
+    await db.query('update venue_sessions set name_ar = $2 where id = $1', [EVENING, SPAM]); // renamed after the booking
+    const day = new Date(k.starts_at.getTime() - 24 * 3600e3);
+    for (const [kind, when] of [['booking_confirmed', null], ['reminder_24h', day]]) {
+      const sms = (await text(id, kind, 'sms', when)).body;
+      assert.ok(!sms.includes('0551234567') && !sms.includes('wa.me') && sms.includes('قاعة الريان للاحتفالات'), sms);
+      assert.ok((await text(id, kind, 'push', when)).body.includes(SPAM), kind);
+    }
+    await status(V_OWNER, id, 'cancelled_by_business');
+    const sms = (await text(id, 'cancelled_by_business', 'sms')).body;
+    assert.ok(!sms.includes('0551234567') && sms.startsWith('أُلغي حجزك لدى قاعة الريان للاحتفالات'), sms);
+  } finally {
+    await db.query(`update venue_sessions set name_ar = 'سهرة' where id = $1`, [EVENING]);
     await clean();
   }
 });

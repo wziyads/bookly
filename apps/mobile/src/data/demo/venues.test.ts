@@ -1,5 +1,5 @@
 import type { VenueBookingInput } from '../types';
-import { checkVenueBooking, venueAvailability, venueTimes, type HeldVenueBooking, type VenueModel } from '../venue';
+import { checkVenueBooking, venueAvailability, venuePriceOn, venueTimes, type HeldVenueBooking, type VenueModel } from '../venue';
 import { createDemoBackend } from './demoBackend';
 import { SEED } from './seed';
 import { demoVenueModel, nextEidAdha } from './venueSeed';
@@ -159,6 +159,21 @@ describe('demo venue: Review Focus', () => {
   });
 });
 
+describe('demo venue: a closure wins (review I1)', () => {
+  test('a closure that applies wins over any price, however narrow; outside it the seasonal price stands', () => {
+    const m = demoVenueModel(NOW);
+    const over = (o: Partial<VenueModel['overrides'][number]>) => ({ id: `o${m.overrides.length}`, startsOn: '2027-06-01', endsOn: '2027-08-31',
+      sessionId: null, sectionId: null, closed: false, price: null, label: '', ...o });
+    m.overrides = [...m.overrides,
+      over({ sessionId: I.venueEvening, price: 9000 }),
+      over({ startsOn: '2027-07-10', endsOn: '2027-07-12', closed: true }),
+      over({ startsOn: '2027-07-11', endsOn: '2027-07-11', sessionId: I.venueEvening, sectionId: I.venueWomen, price: 9500 })];
+    expect(venuePriceOn(m, I.venueEvening, I.venueWomen, '2027-07-11')).toEqual({ price: null, kind: 'closed' });
+    expect(venuePriceOn(m, I.venueEvening, I.venueMen, '2027-07-10')).toEqual({ price: null, kind: 'closed' });
+    expect(venuePriceOn(m, I.venueEvening, I.venueMen, '2027-07-13')).toEqual({ price: 9000, kind: 'override' });
+  });
+});
+
 describe('demo venue: the other rules, in the database\'s order', () => {
   test('min notice of one day, up to 365 days ahead; closed before capacity; capacity before add-ons and terms', async () => {
     const b = await customer();
@@ -185,10 +200,12 @@ describe('demo venue: the other rules, in the database\'s order', () => {
     expect(await code(b.createVenueBooking(input()))).toBe('name_required');
     await b.updateProfile({ fullName: 'سارة' });
     await b.createVenueBooking(input());
-    expect(await code(b.createVenueBooking(input({ sectionIds: [I.venueWomen], expectedTotal: 6000 })))).toBe('person_busy');
+    // another section of the same night is the same event; the same section again is taken; another session overlapping it clashes
+    expect(await code(b.createVenueBooking(input({ sectionIds: [I.venueWomen], expectedTotal: 6000 })))).toBe('resolved');
+    expect(await code(b.createVenueBooking(input()))).toBe('section_busy');
+    expect(await code(b.createVenueBooking(input({ sessionId: I.venueFullDay, expectedTotal: undefined })))).toBe('person_busy');
     await b.createVenueBooking(input({ day: '2026-11-24' }));
-    await b.createVenueBooking(input({ day: '2026-11-25' }));
-    expect(await code(b.createVenueBooking(input({ day: '2026-11-29' })))).toBe('booking_limit');
+    expect(await code(b.createVenueBooking(input({ day: '2026-11-25' })))).toBe('booking_limit');
   });
 
   test('the customer cancels before the start, late inside the free-cancel hours; the list moves it to past', async () => {

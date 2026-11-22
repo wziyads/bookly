@@ -1056,7 +1056,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     price: 'Price (SAR, VAT included)',
     label: 'Label (optional)',
     labelPlaceholder: 'e.g. Eid al-Adha',
-    specificWins: 'The more specific wins: one session over all sessions, then one section over all sections.',
+    specificWins: 'A closure wins over any price on its days. Between prices the more specific wins: one session over all sessions, then one section over all sections.',
     delete: 'Delete',
     deleteTitle: 'Delete this special price?',
     deleteBody: 'The usual prices apply to these dates again. Earlier bookings do not change.',

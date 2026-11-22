@@ -13,8 +13,9 @@
 --     version, and the newest version is current.
 --   * Weekend = Thursday, Friday and Saturday dates (the plan's call). An override applies to a date range, one session
 --     or all, one section or all (the section choice is ours: one price for the men's and the women's hall rarely fits);
---     the most specific applicable override wins (session over all sessions, then section over all sections), closed
---     included, so "closed on Eid" can still open one session at its own price. Two overrides of the same scope never
+--     a closure that applies wins over any price (a seasonal price never reopens a day shut for maintenance; to open one
+--     session the owner narrows the closure), otherwise the most specific price override wins (session over all
+--     sessions, then section over all sections). Two overrides of the same scope never
 --     overlap (an exclusion constraint), so the winner is always one row. An override never offers a section the session
 --     has no base price for.
 --   * A section is offered for a session when it has a capacity and a base price for that session. Booking requires the
@@ -29,7 +30,7 @@
 --     no-show frees the section, and turning it back into completed over a booking made since is refused (section_busy).
 --   * Limits: at most three upcoming venue bookings per venue and account (venue bookings counted on their own), and one
 --     account cannot hold two overlapping venue bookings anywhere (person_busy), which stops one person holding several
---     halls for the same night. Lock order as create_booking: the venue's row, then the account's advisory lock; every
+--     halls for the same night; another section of the same venue, date and session is the same event and allowed. Lock order as create_booking: the venue's row, then the account's advisory lock; every
 --     config saver takes the same row lock, so a booking sees one consistent config.
 --   * Status: the customer cancels before the start (late_cancel inside the venue's cancel_free_hours); the owner cancels;
 --     the owner or the venue's active staff mark completed or no-show after the start, correctable for 7 days. Staff read
@@ -37,6 +38,7 @@
 --   * Notifications reuse the booking kinds with venue texts, through the outbox: the confirmation (push and SMS), a
 --     reminder 24 hours before (the day before; not for a booking barely a day away), the owner's push for a new booking
 --     and a customer's cancellation, the customer's push and SMS when the venue cancels. Rows name venue_booking_id.
+--     The SMS names the venue, the day and the time, never the session's name (free text the owner writes).
 --   * Discovery: search_businesses lists venues (for any gender: a venue is booked for an event), with the lowest base
 --     price as "from", and its date filter finds a venue with at least one free section in an active session that date
 --     (no gender needed when searching venues). next_free_slots ("available today") is unchanged: venues have no slots.
@@ -283,8 +285,10 @@ language sql stable set search_path = public as $$
          (p_date + (case when p_end <= p_start then 1 else 0 end) + p_end) at time zone 'Asia/Riyadh'
 $$;
 
--- A section's price in a session on a date: the most specific override (closed: no price), else the weekend price on a
--- Thursday, Friday or Saturday, else the weekday price. No row when the section is not offered in the session.
+-- A section's price in a session on a date: closed when any override that applies that day closes it (a closure wins, so
+-- a wider seasonal price never reopens a day shut for maintenance; to open one session, the owner narrows the closure),
+-- else the most specific price override (one session over all sessions, then one section over all sections), else the
+-- weekend price on a Thursday, Friday or Saturday, else the weekday price. No row when the section is not offered.
 create function _venue_price(p_session_id uuid, p_section_id uuid, p_date date)
 returns table (price numeric, kind text)
 language sql stable set search_path = public as $$
@@ -304,7 +308,7 @@ language sql stable set search_path = public as $$
          and p_date between x.starts_on and x.ends_on
          and (x.session_id is null or x.session_id = p.session_id)
          and (x.section_id is null or x.section_id = p.section_id)
-       order by (x.session_id is not null) desc, (x.section_id is not null) desc
+       order by x.closed desc, (x.session_id is not null) desc, (x.section_id is not null) desc
        limit 1) o on true
    where p.session_id = p_session_id and p.section_id = p_section_id
 $$;
@@ -587,7 +591,8 @@ end $$;
 -- of this venue); terms_required (the venue has terms and none were accepted); terms_changed (not its current version,
 -- or terms given where the venue has none); price_changed (p_expected_total given and not the price); name_required /
 -- too_long (the profile's name); then, with the account's lock: booking_limit (three upcoming venue bookings at this
--- venue); person_busy (an overlapping venue booking anywhere); section_busy (a section taken, also when the exclusion
+-- venue); person_busy (an overlapping venue booking anywhere but another section of this venue's same session and date);
+-- section_busy (a section taken, also when the exclusion
 -- constraint catches it).
 create function create_venue_booking(
   p_business_id uuid, p_date date, p_session_id uuid, p_section_ids uuid[], p_guests int,
@@ -701,9 +706,11 @@ begin
          and k.status in ('pending_payment', 'confirmed') and k.starts_at > now()) >= 3 then
     raise exception 'APP:booking_limit';
   end if;
+  -- Another section of the same venue, date and session is the same event, not a clash (the sections stay exclusive).
   if exists (select 1 from venue_bookings k
               where k.booked_by = v_uid and k.status in ('pending_payment', 'confirmed')
-                and tstzrange(k.starts_at, k.ends_at) && tstzrange(v_start, v_end)) then
+                and tstzrange(k.starts_at, k.ends_at) && tstzrange(v_start, v_end)
+                and not (k.business_id = p_business_id and k.session_id = p_session_id and k.event_date = p_date)) then
     raise exception 'APP:person_busy';
   end if;
   if exists (select 1 from unnest(p_section_ids) u(id) where not _venue_section_free(u.id, v_start, v_end)) then
@@ -946,27 +953,30 @@ begin
     biz := case when en and coalesce(b.name_en, '') <> '' then b.name_en else b.name_ar end;
     select case when en and coalesce(s.name_en, '') <> '' then s.name_en else s.name_ar end into svc
       from venue_sessions s where s.id = vk.session_id;
+    -- The SMS leaves the session name out: it is free text the owner writes (and may rename after booking), and must not
+    -- carry a link, a number or a message to the customer's phone under the Bookly sender. The push keeps it.
+    if n.channel = 'sms' then svc := null; end if;
     w := _notif_when(vk.starts_at, loc, p_now);
     if n.kind = 'booking_confirmed' then
       if vk.status <> 'confirmed' or vk.starts_at <= p_now then return; end if;
       return query select
         case when en then 'Booking confirmed' else 'تم تأكيد حجزك' end,
-        case when en then 'Booking confirmed: ' || svc || ' at ' || biz || ', ' || w || '.'
-             else 'تم تأكيد حجزك: ' || svc || ' لدى ' || biz || '، ' || w || '.' end,
+        case when en then 'Booking confirmed' || coalesce(': ' || svc, '') || ' at ' || biz || ', ' || w || '.'
+             else 'تم تأكيد حجزك' || coalesce(': ' || svc, '') || ' لدى ' || biz || '، ' || w || '.' end,
         '/venue-booking/' || vk.id;
     elsif n.kind = 'reminder_24h' then
       if vk.status <> 'confirmed' or vk.starts_at <= p_now or vk.starts_at > p_now + interval '26 hours' then return; end if;
       return query select
         case when en then 'Booking reminder' else 'تذكير بحجزك' end,
-        case when en then 'Reminder: your booking is ' || w || ' at ' || biz || ' (' || svc || ').'
-             else 'تذكير: حجزك ' || w || ' لدى ' || biz || ' (' || svc || ').' end,
+        case when en then 'Reminder: your booking is ' || w || ' at ' || biz || coalesce(' (' || svc || ')', '') || '.'
+             else 'تذكير: حجزك ' || w || ' لدى ' || biz || coalesce(' (' || svc || ')', '') || '.' end,
         '/venue-booking/' || vk.id;
     elsif n.kind = 'cancelled_by_business' then
       if vk.status <> 'cancelled_by_business' then return; end if;
       return query select
         case when en then 'Booking cancelled' else 'أُلغي حجزك' end,
-        case when en then biz || ' cancelled your booking ' || w || ' (' || svc || '). Sorry about that.'
-             else 'أُلغي حجزك لدى ' || biz || ' ' || w || ' (' || svc || '). نعتذر عن ذلك.' end,
+        case when en then biz || ' cancelled your booking ' || w || coalesce(' (' || svc || ')', '') || '. Sorry about that.'
+             else 'أُلغي حجزك لدى ' || biz || ' ' || w || coalesce(' (' || svc || ')', '') || '. نعتذر عن ذلك.' end,
         '/venue-booking/' || vk.id;
     elsif n.kind = 'new_booking' then
       if vk.status <> 'confirmed' then return; end if;
