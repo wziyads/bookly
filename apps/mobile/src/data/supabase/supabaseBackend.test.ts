@@ -92,6 +92,6 @@ test('deleting the account: one database call, then a local sign-out whose failu
   const { client } = fakeClient({ getSession: jest.fn(async () => ({ data: { session: { user: { id: 'u1' } } }, error: null })), signOut });
   (client.rpc as jest.Mock).mockResolvedValue({ data: null, error: null });
   await expect(make(client).deleteAccount()).resolves.toBeUndefined();
-  expect(client.rpc).toHaveBeenCalledWith('delete_my_account', {});
+  expect(client.rpc).toHaveBeenCalledWith('delete_my_account');
   expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
 });

@@ -224,5 +224,7 @@ Still open:
 - From the Plan 6 review (minor): booking drafts in memory are not cleared by deletion; `late_cancel` is not set when
   deletion cancels a booking minutes before it starts; no delete button while the profile is incomplete; a booking
   made in another session during deletion fails it with an unknown error (retry works).
+- Migration `0030_account_deletion.sql` is live (pushed 2026-11-22, owner's yes; the live `postgres` role may delete
+  sign-in accounts; live tests 19/19, smoke ok).
 - The privacy text must describe deletion and what businesses keep (part of the lawyer review).
 - Deletion is final and immediate; no grace period or export of one's data yet.

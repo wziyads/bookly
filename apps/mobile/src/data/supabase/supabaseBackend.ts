@@ -219,7 +219,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
     deleteAccount: () => guard(async () => {
       await userId();
-      ok(await (db as unknown as SupabaseClient).rpc('delete_my_account', {}));
+      ok(await db.rpc('delete_my_account'));
       // The account is gone (its device tokens with it); only the local session is left to clear.
       sessionToken = null;
       // The account is already deleted: a failed local sign-out must not report the deletion as failed.
