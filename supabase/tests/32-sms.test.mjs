@@ -206,7 +206,9 @@ test('a request pg_net cannot take is tried again in five minutes, three attempt
 test('messages queued before the key was set are never sent; those after it are', async () => {
   await db.exec('delete from vault.decrypted_secrets');
   const before = await book();
-  await db.query(`insert into vault.decrypted_secrets (name, decrypted_secret) values ('unifonic_app_sid', $1)`, [KEY]);
+  // The clock can give two quick statements the same time: keep the three moments clearly apart.
+  await db.query(`update notifications set created_at = created_at - interval '1 minute' where booking_id = $1`, [before]);
+  await db.query(`insert into vault.decrypted_secrets (name, decrypted_secret, created_at) values ('unifonic_app_sid', $1, now() - interval '30 seconds')`, [KEY]);
   const after = await book(`'2030-01-06T10:00:00+03:00'::timestamptz`);
   await dispatch();
   const r = await sms(before);
