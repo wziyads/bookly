@@ -254,6 +254,8 @@ gives it back; the customer sees "باقاتي" on Profile; deleting an account 
 
 Still open:
 
+- Migration `0032_packages.sql` is live (pushed 2026-11-22, owner's yes; live tests 21/21, smoke ok). The live contract run
+  is close to the sign-in service's limit on code requests: new live cases should reuse an existing sign-in.
 - Selling packages in the app (spec: "later"); adding sessions to an existing package; showing the remaining sessions
   on the business's booking screen; a package covering several services.
 - Not seen on a device (no screen control in this session).

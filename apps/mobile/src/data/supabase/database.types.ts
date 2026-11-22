@@ -481,6 +481,99 @@ export type Database = {
           },
         ]
       }
+      package_uses: {
+        Row: {
+          booking_id: string
+          id: string
+          package_id: string
+          used_at: string
+        }
+        Insert: {
+          booking_id: string
+          id?: string
+          package_id: string
+          used_at?: string
+        }
+        Update: {
+          booking_id?: string
+          id?: string
+          package_id?: string
+          used_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "package_uses_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "package_uses_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      packages: {
+        Row: {
+          business_id: string
+          closed_at: string | null
+          created_at: string
+          expires_on: string | null
+          id: string
+          note: string
+          person_name: string
+          phone: string | null
+          service_id: string
+          sessions_total: number
+          sessions_used: number
+        }
+        Insert: {
+          business_id: string
+          closed_at?: string | null
+          created_at?: string
+          expires_on?: string | null
+          id?: string
+          note?: string
+          person_name?: string
+          phone?: string | null
+          service_id: string
+          sessions_total: number
+          sessions_used?: number
+        }
+        Update: {
+          business_id?: string
+          closed_at?: string | null
+          created_at?: string
+          expires_on?: string | null
+          id?: string
+          note?: string
+          person_name?: string
+          phone?: string | null
+          service_id?: string
+          sessions_total?: number
+          sessions_used?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "packages_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "packages_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prayer_times: {
         Row: {
           asr: string
@@ -1311,6 +1404,24 @@ export type Database = {
           visits: number
         }[]
       }
+      business_packages: {
+        Args: { p_business_id: string; p_phone?: string }
+        Returns: {
+          closed: boolean
+          created_at: string
+          expires_on: string
+          note: string
+          package_id: string
+          person_name: string
+          phone: string
+          service_id: string
+          service_name_ar: string
+          service_name_en: string
+          sessions_left: number
+          sessions_total: number
+          sessions_used: number
+        }[]
+      }
       business_reviews: {
         Args: { p_business_id: string; p_limit?: number; p_offset?: number }
         Returns: {
@@ -1351,6 +1462,7 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"]
         }[]
       }
+      close_package: { Args: { p_id: string }; Returns: undefined }
       collect_push_results: { Args: never; Returns: number }
       create_booking: {
         Args: {
@@ -1417,6 +1529,20 @@ export type Database = {
           status_note: string
         }[]
       }
+      my_packages: {
+        Args: never
+        Returns: {
+          business_id: string
+          business_name_ar: string
+          business_name_en: string
+          expires_on: string
+          package_id: string
+          service_name_ar: string
+          service_name_en: string
+          sessions_left: number
+          sessions_total: number
+        }[]
+      }
       my_reviewable_bookings: { Args: never; Returns: string[] }
       my_staff_invites: {
         Args: never
@@ -1473,6 +1599,18 @@ export type Database = {
           business_id: string
           reviews: number
         }[]
+      }
+      save_package: {
+        Args: {
+          p_business_id: string
+          p_expires_on?: string
+          p_name: string
+          p_note?: string
+          p_phone: string
+          p_service_id: string
+          p_sessions: number
+        }
+        Returns: string
       }
       search_businesses: {
         Args: {
