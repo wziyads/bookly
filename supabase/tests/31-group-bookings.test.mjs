@@ -166,10 +166,10 @@ test('group_slots, together: a different staff member for each person', async ()
 test('group_slots, one after another: each next person starts when the previous one is done', async () => {
   try {
     await groupsOn();
-    // 60 minutes plus a 15-minute buffer: the second person starts 75 minutes later. Earlier starts would put the second
-    // person into a prayer; 21:00 would end the second after the shift.
+    // 60 minutes plus a 15-minute buffer: the second person starts 75 minutes later, or after a prayer that would be in
+    // the way (13:00: asr, so 15:30); 21:00 would end the second after the shift.
     assert.deepEqual(await slots([P(F.MAKEUP, 'female'), P(F.MAKEUP, 'female')], 'sequence'),
-      times(['19:30', '20:00', '20:30']));
+      times(['13:00', '13:30', '14:00', '15:30', '16:00', '16:30', '18:00', '19:30', '20:00', '20:30']));
     // one artist may serve both brides, one after the other
     const brides = await slots([P(F.BRIDAL, 'female'), P(F.BRIDAL, 'female')], 'sequence');
     assert.ok(brides.includes(ms(d('13:00'))));
@@ -347,8 +347,8 @@ test('all or nothing: a person who cannot be placed stores nothing (Review Focus
     // gender: the second person is a man
     await expectCode(group(CUST_G, d('13:00'), [P(F.MAKEUP, 'female', 'Sara'), P(F.MAKEUP, 'male', 'Ali')]),
       'gender_section');
-    // prayer: the second person, one after another, would start inside asr
-    await expectCode(group(CUST_G, d('13:00'), two, 'sequence'), 'prayer');
+    // prayer: together, the second person's makeup would run into asr (nobody waits when everyone starts at once)
+    await expectCode(group(CUST_G, d('14:30'), [P(F.BRIDAL, 'female', 'Sara'), P(F.MAKEUP, 'female', 'Huda')]), 'prayer');
     assert.deepEqual(await counts(), { b: 0, g: 0 });
 
     // taken meanwhile: the time was offered, then someone else took one of the artists
@@ -770,6 +770,92 @@ test('packages: a guest in a group never uses the booker\'s package', async () =
   } finally { await reset(); }
 });
 
+// ---------------------------------------------------------------- review fixes
+test('the client list: the booker once per group visit under their own name, no guest under the booker\'s number', async () => {
+  try {
+    await groupsOn();
+    await group(CUST_G, d('13:00'), [SELF(F.MAKEUP), P(F.MAKEUP, 'female', 'Zainab')]);
+    // guests only: the booker is not one of the people, so nobody here is a client (the guests have no number of their own)
+    await group(CUST_H, d('19:30'), [P(F.MAKEUP, 'female', 'Mona'), P(F.MAKEUP, 'female', 'Dana')], 'sequence');
+    const clients = (await as(db, F.OWNER2, 'select * from business_clients($1)', [F.SALON])).rows;
+    assert.deepEqual(clients.map(c => [c.phone, c.name, c.upcoming, c.visits]), [[G_PHONE, 'Customer G', 1, 0]]);
+    assert.deepEqual((await as(db, F.OWNER2, 'select * from business_clients($1, $2)', [F.SALON, 'Zainab'])).rows, []);
+  } finally { await reset(); }
+});
+
+test('one after another waits out a prayer: three people get afternoon times; a single booking is unchanged', async () => {
+  try {
+    await groupsOn();
+    const three = [P(F.MAKEUP, 'female', 'Reem'), P(F.MAKEUP, 'female', 'Lama'), P(F.MAKEUP, 'female', 'Dana')];
+    assert.deepEqual(await slots(three, 'sequence'),
+      times(['13:00', '13:30', '14:00', '15:30', '16:00', '16:30', '18:00']));
+    // the second person would meet asr at 14:15, the third maghrib at 16:45: each starts when the prayer ends
+    const gid = await group(CUST_G, d('13:00'), three, 'sequence');
+    const rows = await rowsOf(gid);
+    assert.deepEqual(rows.map(r => [r.person_name, r.starts_at, r.ends_at, r.busy_until]), [
+      ['Reem', at(d('13:00')), at(d('14:00')), at(d('14:15'))],
+      ['Lama', at(d('15:30')), at(d('16:30')), at(d('16:45'))],
+      ['Dana', at(d('18:00')), at(d('19:00')), at(d('19:15'))]]);
+    // single bookings: the same times as before
+    await db.query('delete from bookings'); await db.query('delete from booking_groups');
+    assert.deepEqual((await slotsOn(F.MAKEUP)).map(s => s.slot_start.getTime()),
+      times(['13:00', '13:30', '14:00', '15:30', '16:00', '16:30', '18:00', '19:30', '20:00', '20:30', '21:00', '21:30']));
+
+    // Friday: the wait is the Jumu'ah length (60 minutes here), not the daily 30
+    for (const s of [F.ARTIST, F.ARTIST2]) {
+      await db.query(`insert into shift_overrides (staff_id, day, start_time, end_time) values ($1, '2030-01-11', '10:00', '23:00')`, [s]);
+    }
+    const fri = await group(CUST_G, '2030-01-11 10:30', [P(F.MAKEUP, 'female', 'Reem'), P(F.MAKEUP, 'female', 'Lama')],
+      'sequence');
+    assert.deepEqual((await rowsOf(fri)).map(r => r.starts_at), [at('2030-01-11 10:30'), at('2030-01-11 13:00')]);
+  } finally {
+    await db.query('delete from shift_overrides where staff_id in ($1, $2)', [F.ARTIST, F.ARTIST2]);
+    await reset();
+  }
+});
+
+test('together: the most constrained people are matched first, so an impossible group is answered fast', async (t) => {
+  // helper: per person, the staff who can take them; the answer comes back in the people's order
+  const assign = async sets => (await db.query('select _group_assign($1::jsonb) as a', [JSON.stringify(sets)])).rows[0].a;
+  const ids = Array.from({ length: 12 }, (_, i) => `00000000-0000-0000-0000-0000000001${String(i).padStart(2, '0')}`);
+  const [A, B, C] = ids;
+  assert.deepEqual(await assign([[A, B], [A]]), [B, A]);
+  // the person with fewer choices picks first and gets their first choice
+  assert.deepEqual(await assign([[A, B, C], [A, B]]), [B, A]);
+  assert.deepEqual(await assign([[A, B], [A, B]]), [A, B]);
+  assert.equal(await assign([ids, ids, ids, ids, [A], [A]]), null);
+  assert.equal(await assign([[A], []]), null);
+
+  // the reviewer's case: twelve make-up artists, a service only one of them does, four plus two people together
+  const added = [];
+  try {
+    await groupsOn();
+    const solo = (await db.query(`insert into services (business_id, section_id, name_ar, duration_min, price)
+      values ($1, $2, 'Solo', 30, 100) returning id`, [F.SALON, F.SALON_SECTION])).rows[0].id;
+    added.push(['services', solo]);
+    await db.query('insert into staff_services (staff_id, service_id) values ($1, $2)', [F.ARTIST, solo]);
+    for (let i = 0; i < 10; i++) {
+      const id = (await db.query(`insert into staff (business_id, section_id, name, gender, show_photo)
+        values ($1, $2, $3, 'female', false) returning id`, [F.SALON, F.SALON_SECTION, 'Extra ' + i])).rows[0].id;
+      added.push(['staff', id]);
+      await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, 0, '13:00', '23:00')`, [id]);
+      await db.query('insert into staff_services (staff_id, service_id) values ($1, $2)', [id, F.MAKEUP]);
+    }
+    const mk = P(F.MAKEUP, 'female'), so = P(solo, 'female');
+    const t0 = Date.now();
+    assert.deepEqual(await slots([mk, mk, mk, mk, so, so]), []);
+    const took = Date.now() - t0;
+    t.diagnostic(`impossible group of six: ${took} ms`);
+    // about 2.2 s before this fix and 0.15 s after (PGlite, alone); the bound leaves room for a busy machine
+    assert.ok(took < 1000, `took ${took} ms`);
+    // still a real answer when it fits: one of them for the solo service, five others for make-up
+    assert.ok((await slots([mk, mk, mk, mk, mk, so])).includes(ms(d('13:00'))));
+  } finally {
+    await reset();
+    for (const [t, id] of added.reverse()) await db.query(`delete from ${t} where id = $1`, [id]);
+  }
+});
+
 // ---------------------------------------------------------------- privileges and account deletion
 test('privileges: group_slots and create_group_booking for clients, helpers for nobody', async () => {
   const can = async (role, sig) => (await db.query(`select has_function_privilege($1, $2::regprocedure, 'execute') ok`,
@@ -796,6 +882,10 @@ test('deleting an account that booked a group still works', async () => {
     for (const r of await rowsOf(gid)) {
       assert.equal(r.status, 'cancelled_by_customer');
       assert.equal(r.booked_by, null);
+      // the deleted booker's number went onto every person's row; it goes with the account
+      assert.equal(r.person_phone, null, r.person_name);
     }
+    const clients = (await as(db, F.OWNER2, 'select * from business_clients($1)', [F.SALON])).rows;
+    assert.ok(!clients.some(c => c.phone === '+966500000099'));
   } finally { await reset(); }
 });

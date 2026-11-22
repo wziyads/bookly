@@ -8,7 +8,8 @@
 -- Redefined from their latest text with only the group change: create_booking (0033; the limit counts a group once),
 -- set_booking_status (0024; cancelling one person cancels the group), business_bookings and my_bookings (0033; group
 -- fields at the end), _notify_booking and _notif_text (0031; one message to the booker per group), _use_package (0032;
--- a guest in a group uses no package), submit_review and my_reviewable_bookings (0031; one review per group).
+-- a guest in a group uses no package), submit_review and my_reviewable_bookings (0031; one review per group),
+-- delete_my_account (0033) and business_clients (0022) (the booker's number on guests' rows).
 
 -- ---------------------------------------------------------------- settings
 alter table businesses add column group_bookings boolean not null default false;
@@ -79,14 +80,18 @@ begin
 end $$;
 
 -- Each person's start. Together: everyone at p_start. One after another: each next person when the previous person's
--- staff time ends (end plus buffer). The list stops at a person whose service cannot be placed (a prayer), so it is
--- shorter than the people then.
+-- staff time ends (end plus buffer); when a prayer is in the way of their service there, they start when that prayer
+-- ends (the business's prayer windows, as _booking_end reads them, Jumu'ah length included), at most three times. The
+-- list stops at a person whose service still cannot be placed, so it is shorter than the people then.
 create function _group_starts(p_services uuid[], p_start timestamptz, p_arrangement text)
 returns timestamptz[]
 language plpgsql stable set search_path = public as $$
 declare
   v_starts timestamptz[] := array[p_start];
   v_end timestamptz;
+  v_t timestamptz;
+  v_wait timestamptz;
+  sv services%rowtype;
 begin
   for i in 2 .. cardinality(p_services) loop
     if p_arrangement = 'together' then
@@ -94,8 +99,21 @@ begin
     else
       v_end := _booking_end(p_services[i - 1], v_starts[i - 1]);
       exit when v_end is null;
-      v_starts := v_starts
-        || (v_end + make_interval(mins => (select s.buffer_min from services s where s.id = p_services[i - 1])));
+      v_t := v_end + make_interval(mins => (select s.buffer_min from services s where s.id = p_services[i - 1]));
+      select * into sv from services where id = p_services[i];
+      for m in 1 .. 3 loop
+        exit when _booking_end(sv.id, v_t) is not null;
+        -- the first prayer in the way: for a service that runs through prayers, only one it would start inside
+        select w.win_end into v_wait
+          from _prayer_windows(sv.business_id, v_t, v_t + make_interval(mins => sv.duration_min)) w
+         where not sv.through_prayer or w.win_start <= v_t
+         order by w.win_start
+         limit 1;
+        exit when v_wait is null;
+        v_t := v_wait;
+        v_wait := null;
+      end loop;
+      v_starts := v_starts || v_t;
     end if;
   end loop;
   return v_starts;
@@ -143,6 +161,33 @@ begin
   return null;
 end $$;
 
+-- _group_match with the most constrained people first (fewest staff who can take them), which finds "no way" at once
+-- when it is so; also no way at once when someone has no one, or when people with exactly the same choices outnumber
+-- them. Same answer as _group_match whether a way exists; the staff come back in the people's order.
+create function _group_assign(p_ok jsonb)
+returns uuid[]
+language plpgsql immutable set search_path = public as $$
+declare
+  v_order int[];
+  v_match uuid[];
+  v_out uuid[];
+begin
+  if exists (select 1 from jsonb_array_elements(p_ok) x(e) group by x.e
+              having count(*) > min(jsonb_array_length(x.e))) then
+    return null;
+  end if;
+  v_order := array(select x.n::int from jsonb_array_elements(p_ok) with ordinality x(e, n)
+                    order by jsonb_array_length(x.e), x.n);
+  v_match := _group_match((select jsonb_agg(p_ok -> (o.i - 1) order by o.k)
+                             from unnest(v_order) with ordinality o(i, k)));
+  if v_match is null then return null; end if;
+  v_out := array_fill(null::uuid, array[cardinality(v_order)]);
+  for k in 1 .. cardinality(v_order) loop
+    v_out[v_order[k]] := v_match[k];
+  end loop;
+  return v_out;
+end $$;
+
 -- Together, people who need a room need one each. Everyone starts at p_start, so a room free for a longer person is
 -- free for every shorter one: per section, the k-th longest person needs at least k rooms free over their time. Rooms
 -- count as taken as in _free_room.
@@ -181,14 +226,21 @@ declare
   v_t timestamptz;
   v_starts timestamptz[];
   v_staff uuid[];
-  v_ok jsonb;
   v_fits boolean;
   v_i int;
+  v_seq int[];
+  v_sets jsonb[];
+  v_seen jsonb;
+  v_key text;
 begin
   v_services := _group_services(p_business_id, p_people, p_arrangement);
   select array_agg((x.e ->> 'gender')::gender order by x.n) into v_genders
     from jsonb_array_elements(p_people) with ordinality x(e, n);
   select b.slot_interval_min into v_interval from businesses b where b.id = p_business_id;
+  -- People whose service the fewest staff do are looked at first: when someone has no one, the start is out at once.
+  v_seq := array(select x.i from generate_subscripts(v_services, 1) x(i)
+                  order by (select count(*) from staff_services ss join staff st on st.id = ss.staff_id
+                             where ss.service_id = v_services[x.i] and st.active), x.i);
   for v_t in
     select distinct g.t
       from staff_services ss
@@ -203,19 +255,26 @@ begin
   loop
     v_starts := _group_starts(v_services, v_t, p_arrangement);
     v_fits := cardinality(v_starts) = cardinality(v_services);
-    v_ok := '[]';
-    v_i := 1;
-    while v_fits and v_i <= cardinality(v_services) loop
-      v_staff := array(select c.staff_id
-                         from _group_candidates(v_services[v_i], v_genders[v_i], v_starts[v_i], v_together or v_i = 1) c
-                        where c.code is null
-                        order by c.n, c.staff_id);
-      v_fits := cardinality(v_staff) > 0;
-      v_ok := v_ok || jsonb_build_array(to_jsonb(v_staff));
-      v_i := v_i + 1;
+    v_sets := array_fill(null::jsonb, array[cardinality(v_services)]);
+    v_seen := '{}';
+    foreach v_i in array v_seq loop
+      exit when not v_fits;
+      -- people with the same service, gender and start have the same choices: looked up once
+      v_key := concat_ws('/', v_services[v_i], v_genders[v_i], v_starts[v_i], v_together or v_i = 1);
+      if v_seen ? v_key then
+        v_sets[v_i] := v_seen -> v_key;
+      else
+        v_staff := array(select c.staff_id
+                           from _group_candidates(v_services[v_i], v_genders[v_i], v_starts[v_i], v_together or v_i = 1) c
+                          where c.code is null
+                          order by c.n, c.staff_id);
+        v_sets[v_i] := to_jsonb(v_staff);
+        v_seen := v_seen || jsonb_build_object(v_key, v_sets[v_i]);
+      end if;
+      v_fits := jsonb_array_length(v_sets[v_i]) > 0;
     end loop;
     if v_fits and v_together then
-      v_fits := _group_match(v_ok) is not null and _group_rooms_ok(v_services, v_t);
+      v_fits := _group_assign(to_jsonb(v_sets)) is not null and _group_rooms_ok(v_services, v_t);
     end if;
     if v_fits then
       start_at := v_t;
@@ -342,7 +401,7 @@ begin
   end loop;
 
   if v_together then
-    v_staff := _group_match(v_ok);
+    v_staff := _group_assign(v_ok);
     if v_staff is null then raise exception 'APP:staff_busy'; end if;
   else
     v_staff := v_firsts;
@@ -969,6 +1028,102 @@ begin
      and not coalesce(is_business_owner(k.business_id), false) and not coalesce(is_business_staff(k.business_id), false);
 end $$;
 
+-- ---------------------------------------------------------------- the booker's number on guests' rows
+-- Every person's row in a group carries the booker's phone. 0033's delete_my_account also clears it from the guests'
+-- rows of the groups the account booked; 0022's business_clients leaves those rows out, so the booker is the client
+-- (through their own row, once per group visit) and no guest is listed under the booker's number.
+create or replace function delete_my_account() returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_phone text;
+begin
+  if v_uid is null then raise exception 'APP:auth_required'; end if;
+  -- A listed business, or one with any booking, cannot be left without an owner: the team closes or hands it over.
+  -- A registration still waiting or rejected, never booked, goes with the account.
+  if exists (select 1 from businesses b
+              where b.owner_id = v_uid
+                and (b.status not in ('pending', 'rejected') or exists (select 1 from bookings k where k.business_id = b.id))) then
+    raise exception 'APP:owns_business';
+  end if;
+  select phone into v_phone from profiles where id = v_uid;
+
+  -- Upcoming bookings they made are cancelled as by the customer (the business is told by the notification trigger).
+  update bookings set status = 'cancelled_by_customer', cancelled_at = now()
+   where booked_by = v_uid and status in ('confirmed', 'pending_payment') and starts_at > now();
+  -- Home-visit locations go with the person: on every booking they made (the location came from their device), and
+  -- on the past bookings that carry their number. An upcoming visit someone else booked for them keeps its address.
+  update bookings set home_lat = null, home_lng = null, home_address = null
+   where booked_by = v_uid
+      or (v_phone is not null and person_phone = v_phone and starts_at <= now());
+  -- The business keeps that an appointment happened, not who it was for: their own bookings, and past bookings that
+  -- carry their number whoever made them (a walk-in, a relative). Upcoming bookings others made for them stand.
+  update bookings set person_name = 'عميل محذوف', person_phone = null, notes = ''
+   where (booked_by = v_uid and for_self)
+      or (v_phone is not null and person_phone = v_phone and starts_at <= now());
+  -- A group's guests carry the booker's number, not their own: it goes with the booker.
+  update bookings set person_phone = null where booked_by = v_uid and group_id is not null and not for_self;
+  -- Bookings made for a guest keep the guest's details (the guest's data and the business's record).
+  update bookings set booked_by = null where booked_by = v_uid;
+  -- Businesses' private notes about this person.
+  if v_phone is not null then delete from client_notes where phone = v_phone; end if;
+  -- Packages bought in the shop stay as the business's record, without the person.
+  if v_phone is not null then update packages set phone = null, person_name = 'عميل محذوف' where phone = v_phone; end if;
+
+  -- A linked staff entry stays with the business, unlinked, without their photo or number; invitations to their
+  -- number lose it too.
+  insert into storage_cleanup (path)
+  select s.photo_path from staff s where s.profile_id = v_uid and s.photo_path is not null
+  on conflict (path) do nothing;
+  update staff set profile_id = null, show_photo = false, photo_path = null, phone = null where profile_id = v_uid;
+  if v_phone is not null then update staff set phone = null where phone = v_phone; end if;
+
+  -- Their unbooked registrations (checked above) and everything under them; photo files are queued for removal.
+  insert into storage_cleanup (path)
+  select p.path from business_photos p join businesses b on b.id = p.business_id where b.owner_id = v_uid
+  union
+  select s.photo_path from staff s join businesses b on b.id = s.business_id where b.owner_id = v_uid and s.photo_path is not null
+  on conflict (path) do nothing;
+  delete from businesses where owner_id = v_uid;
+
+  -- The sign-in account; the profile, device tokens and the person's notifications go with it.
+  delete from auth.users where id = v_uid;
+end $$;
+
+create or replace function business_clients(p_business_id uuid, p_search text default null, p_limit int default 50, p_offset int default 0)
+returns table (phone text, name text, visits int, no_shows int, upcoming int, last_visit timestamptz, note text)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_q text := nullif(btrim(coalesce(p_search, '')), '');
+  v_digits text;
+begin
+  if auth.uid() is null then raise exception 'APP:auth_required'; end if;
+  if not coalesce(is_business_owner(p_business_id), false) then raise exception 'APP:forbidden'; end if;
+  v_digits := nullif(regexp_replace(translate(coalesce(v_q, ''), '٠١٢٣٤٥٦٧٨٩', '0123456789'), '[^0-9]', '', 'g'), '');
+  return query
+  with g as (
+    select k.person_phone as ph,
+           (array_agg(k.person_name order by k.starts_at desc, k.created_at desc))[1] as nm,
+           (count(*) filter (where k.status = 'completed'))::int as v,
+           (count(*) filter (where k.status = 'no_show'))::int as ns,
+           (count(*) filter (where k.status = 'confirmed' and k.starts_at > now()))::int as up,
+           max(k.starts_at) filter (where k.status = 'completed') as lv
+      from bookings k
+     where k.business_id = p_business_id and k.person_phone is not null
+       -- a group's guest carries the booker's number: the booker is the client, through their own row
+       and not (k.group_id is not null and not k.for_self)
+     group by k.person_phone)
+  select g.ph, g.nm, g.v, g.ns, g.up, g.lv, coalesce(n.note, '')
+    from g
+    left join client_notes n on n.business_id = p_business_id and n.phone = g.ph
+   where v_q is null
+      or strpos(lower(g.nm), lower(v_q)) > 0
+      or (v_digits is not null and strpos(g.ph, v_digits) > 0)
+   order by g.lv desc nulls last, g.nm, g.ph
+   limit greatest(1, least(coalesce(p_limit, 50), 100))
+   offset greatest(coalesce(p_offset, 0), 0);
+end $$;
+
 -- ---------------------------------------------------------------- privileges
 -- Internal helpers: nobody but the owner. Client functions: revoke the default, grant explicitly (anon may execute
 -- create_group_booking only to receive APP:auth_required; group_slots is open like slots_on_date).
@@ -977,6 +1132,7 @@ revoke all on function _group_services(uuid, jsonb, text) from public, anon, aut
 revoke all on function _group_starts(uuid[], timestamptz, text) from public, anon, authenticated;
 revoke all on function _group_candidates(uuid, gender, timestamptz, boolean) from public, anon, authenticated;
 revoke all on function _group_match(jsonb, uuid[]) from public, anon, authenticated;
+revoke all on function _group_assign(jsonb) from public, anon, authenticated;
 revoke all on function _group_rooms_ok(uuid[], timestamptz) from public, anon, authenticated;
 revoke all on function _group_told(uuid, uuid, notification_kind) from public, anon, authenticated;
 revoke all on function group_slots(uuid, jsonb, date, text) from public, anon, authenticated;
