@@ -239,6 +239,14 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       ok(await db.rpc('submit_review', { p_booking_id: bookingId, p_rating: rating, p_body: body }));
     }),
 
+    myPackages: () => guard(async () => {
+      await userId();
+      const rows = ok(await (db as unknown as SupabaseClient).rpc('my_packages', {})) as { package_id: string; business_id: string; business_name_ar: string;
+        business_name_en: string; service_name_ar: string; service_name_en: string; sessions_total: number; sessions_left: number; expires_on: string | null }[];
+      return rows.map((r) => ({ id: r.package_id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en,
+        serviceNameAr: r.service_name_ar, serviceNameEn: r.service_name_en ?? '', sessionsTotal: r.sessions_total, sessionsLeft: r.sessions_left, expiresOn: r.expires_on }));
+    }),
+
     deleteAccount: () => guard(async () => {
       await userId();
       ok(await db.rpc('delete_my_account'));

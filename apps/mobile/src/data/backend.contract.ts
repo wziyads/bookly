@@ -112,5 +112,12 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       expect(Array.isArray(await backend.reviewableBookings())).toBe(true);
       expect(await code(backend.submitReview('00000000-0000-4000-8000-000000000000', 5, ''))).toBe('not_reviewable');
     });
+
+    test('my packages need sign-in, then list (possibly empty)', async () => {
+      const { backend, signIn } = await make();
+      expect(await code(backend.myPackages())).toBe('auth_required');
+      await signIn();
+      expect(Array.isArray(await backend.myPackages())).toBe(true);
+    });
   });
 }

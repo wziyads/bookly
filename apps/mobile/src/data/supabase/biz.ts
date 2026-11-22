@@ -255,6 +255,24 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
       await rpc('reply_to_review', { p_review_id: reviewId, p_reply: reply });
     },
 
+    async packages(id, phone) {
+      const rows = await rpc<{ package_id: string; phone: string | null; person_name: string; service_id: string; service_name_ar: string; service_name_en: string;
+        sessions_total: number; sessions_used: number; sessions_left: number; expires_on: string | null; note: string; created_at: string; closed: boolean }[]>(
+        'business_packages', { p_business_id: id, p_phone: phone ?? null });
+      return rows.map((r) => ({ id: r.package_id, phone: r.phone, personName: r.person_name, serviceId: r.service_id, serviceNameAr: r.service_name_ar,
+        serviceNameEn: r.service_name_en ?? '', sessionsTotal: r.sessions_total, sessionsUsed: r.sessions_used, sessionsLeft: r.sessions_left,
+        expiresOn: r.expires_on, note: r.note, createdAt: new Date(r.created_at).toISOString(), closed: r.closed }));
+    },
+
+    async savePackage(id, input) {
+      return rpc<string>('save_package', { p_business_id: id, p_phone: input.phone, p_name: input.name, p_service_id: input.serviceId,
+        p_sessions: input.sessions, p_expires_on: input.expiresOn ?? null, p_note: input.note ?? '' });
+    },
+
+    async closePackage(pkgId) {
+      await rpc('close_package', { p_id: pkgId });
+    },
+
     async clients(id, search, offset = 0) {
       return (await rpc<ClientRow[]>('business_clients', { p_business_id: id, p_search: search ?? null, p_limit: 50, p_offset: offset }))
         .map(toBizClient);

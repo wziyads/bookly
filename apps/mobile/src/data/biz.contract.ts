@@ -80,6 +80,17 @@ export function bizContract(name: string, make: () => Promise<Made>): void {
       expect((await backend.biz.listServices(businessId)).find((s) => s.id === created.id)?.active).toBe(false);
     });
 
+    test('a package is recorded for a client, listed with sessions left, and closed', async () => {
+      const { backend, businessId } = await make();
+      const [service] = (await backend.biz.listServices(businessId)).filter((x) => x.active);
+      expect(await code(backend.biz.savePackage(businessId, { phone: '123', name: 'x', serviceId: service.id, sessions: 4 }))).toBe('invalid_phone');
+      const id = await backend.biz.savePackage(businessId, { phone: '0500000102', name: 'عميل الباقة', serviceId: service.id, sessions: 4, note: '[DEMO] contract' });
+      const listed = (await backend.biz.packages(businessId, '0500000102')).find((p) => p.id === id);
+      expect(listed).toEqual(expect.objectContaining({ sessionsTotal: 4, sessionsLeft: 4, closed: false, serviceId: service.id }));
+      await backend.biz.closePackage(id);
+      expect((await backend.biz.packages(businessId)).find((p) => p.id === id)?.closed).toBe(true);
+    });
+
     test('signed out, business data needs a session', async () => {
       const { backend, signOut } = await make();
       await signOut();
