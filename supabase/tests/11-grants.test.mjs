@@ -31,6 +31,12 @@ const MATRIX = {
   client_notes:     { anon: [], authenticated: [] },
   business_photos:  { anon: S, authenticated: ['select', 'insert', 'delete'] },
   pets:             { anon: [], authenticated: ALL },
+  // venues (0041): the config is public to read, written only through the owner's functions; venue bookings are closed
+  venue_sessions:        { anon: S, authenticated: S },
+  venue_prices:          { anon: S, authenticated: S },
+  venue_price_overrides: { anon: S, authenticated: S },
+  venue_addons:          { anon: S, authenticated: S },
+  venue_terms:           { anon: S, authenticated: S },
 };
 
 test('table privileges match the least-privilege matrix exactly', async () => {

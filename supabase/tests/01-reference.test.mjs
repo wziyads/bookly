@@ -12,7 +12,7 @@ test('btree_gist works', async () => {
 
 test('seeds', async () => {
   assert.equal((await db.query('select count(*)::int n from cities')).rows[0].n, 3);
-  assert.equal((await db.query('select count(*)::int n from categories')).rows[0].n, 4);
+  assert.equal((await db.query('select count(*)::int n from categories')).rows[0].n, 5);
 });
 
 test('profile is created with a normalised phone', async () => {

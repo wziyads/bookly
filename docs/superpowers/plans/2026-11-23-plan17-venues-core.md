@@ -35,6 +35,21 @@
 5. **Terms:** booking without accepting the current terms version is refused; changing the terms does not change accepted bookings.
 
 ### Task 1: Database — `0041_venues.sql` (+ tests)
+
+Built: `supabase/migrations/0041_venues.sql`, `supabase/tests/38-venues.test.mjs` (29 tests, Review Focus 1–5 named RF1–RF5). The full rulings are in the migration's header; in short:
+
+- **Config writes** go through the owner's SECURITY DEFINER functions only (`save_venue_section`, `save_venue_session`, `save_venue_prices`, `save_venue_override`, `delete_venue_override`, `save_venue_addon`, `publish_venue_terms`). Config tables are public to read while the venue is visible (as services are); venue booking tables are closed to clients.
+- **Overrides** may also target one section (null = all sections). The most specific override wins: session first, then section. Closed overrides follow the same rule, so a "closed on Eid" override can still leave one session open at its own price. Overrides of the same scope never overlap (`overlap`). An override never offers a section that has no base price for that session.
+- **Weekend** means Thursday, Friday and Saturday dates. **Min notice** means the date must be after today in Riyadh. **Max days ahead** is `businesses.max_days_ahead`, which defaults to 365 for a new venue.
+- **Terms**: when the venue has terms, the current version must be passed (`terms_required`, `terms_changed`). A venue without terms has nothing to accept, and its bookings store `terms_id` null. A version is never edited (enforced by a trigger).
+- **Price** is computed on the server and stored as `price_lines` and `total`. The optional `p_expected_total` refuses a total that changed after it was shown (`price_changed`).
+- **Exclusivity**: `venue_booking_sections` copies each booking's state and times through a cascading foreign key. It has an exclusion constraint on (section, time range) for pending_payment, confirmed and completed, as bookings do. A no-show therefore frees the section.
+- **Limits**: at most 3 upcoming venue bookings per venue per account (`booking_limit`), and no two overlapping venue bookings per account at any venue (`person_busy`).
+- **Status**: the customer cancels before the start, with `late_cancel` set inside `cancel_free_hours`. Only the owner cancels for the business. The owner or active staff mark completed or no-show after the start, and can correct it within 7 days. Staff see the first name only; the name, phone and notes go to the owner.
+- **Notifications** reuse the booking kinds with venue texts: the confirmation (push and SMS), `reminder_24h` (push and SMS; not sent when the session is under 30 hours away), the owner's `new_booking` and `cancelled_by_customer`, and the customer's `cancelled_by_business` (push and SMS). They open `/venue-booking/<id>` and `/biz/venue-booking/<id>`.
+- **Discovery**: `search_businesses` is redefined (no separate search_venues). Venues appear for any gender, with "from" set to the lowest base price. A date filter keeps a venue that has at least one free section that day, and a venue search needs no gender.
+
+Open for Tasks 2–3: routes `/venue-booking/[id]` and `/biz/venue-booking/[id]`; regenerate `database.types.ts`; `admin_businesses` now ends with `venue_type`; the demo venue lives in the app's demo data; venue bookings are not yet in reviews, the client list, the daily agenda or next_free_slots.
 ### Task 2: Data layer + customer screens (venue page, session booking flow, my bookings card/detail)
 ### Task 3: Business screens (venue settings: type, capacity, amenities; sessions and prices; overrides; add-ons; terms; venue bookings list/detail with actions) + admin (venue type in the list)
 ### Task 4: Follow-ups and live (owner's yes)
