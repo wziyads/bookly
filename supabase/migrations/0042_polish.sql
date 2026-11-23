@@ -18,10 +18,15 @@
 --   * A business cannot cancel a booking after its end (too_late): venue bookings, and ordinary bookings too, where
 --     set_booking_status let the owner or the assigned staff member cancel at any time, so the customer was told of a
 --     cancellation for a visit that had already happened. Completed and no-show stay as they were; the time under way
---     still allows a cancellation.
+--     still allows a cancellation. Walk-ins stay cancellable after their time (a mistaken entry; no customer is told).
+--   * SMS name the business by its Arabic name (locked after approval); the English name is not locked.
+--   * The migration waits at most 5 seconds for a lock (lock_timeout), then fails and can be pushed again.
 --
 -- Written to apply on top of the live schema (0001–0041): functions are replaced in place (same arguments and results,
 -- so their privileges stay), the new columns are added if missing and backfilled before the not-null.
+
+-- A push must never stall the app behind a lock: wait at most 5 seconds for one, then fail (and be retried).
+set lock_timeout = '5s';
 
 -- ---------------------------------------------------------------- 3. venue bookings keep their session name
 -- The session's names as booked: filled by create_venue_booking, and for the bookings already made from their session
@@ -280,7 +285,9 @@ begin
     select * into vk from venue_bookings where id = n.venue_booking_id;
     if not found then return; end if;
     select * into b from businesses where id = vk.business_id;
-    biz := case when en and coalesce(b.name_en, '') <> '' then b.name_en else b.name_ar end;
+    -- An SMS names the business by its Arabic name, locked after approval; the English one is not locked (it could carry
+    -- the business's own words to the customer's phone).
+    biz := case when en and n.channel <> 'sms' and coalesce(b.name_en, '') <> '' then b.name_en else b.name_ar end;
     -- The name the session was booked under, not its current one.
     svc := case when en and coalesce(vk.session_name_en, '') <> '' then vk.session_name_en else vk.session_name_ar end;
     -- The SMS leaves the session name out: it is free text the owner writes (and may rename after booking), and must not
@@ -348,7 +355,8 @@ begin
     select * into b from businesses where id = n.business_id;
     if not found then return; end if;
   end if;
-  biz := case when en and coalesce(b.name_en, '') <> '' then b.name_en else b.name_ar end;
+  -- An SMS names the business by its Arabic name, locked after approval (the English one is not locked).
+  biz := case when en and n.channel <> 'sms' and coalesce(b.name_en, '') <> '' then b.name_en else b.name_ar end;
 
   if n.kind = 'booking_confirmed' then
     if k.status <> 'confirmed' or k.starts_at <= p_now then return; end if;
@@ -716,8 +724,9 @@ begin
            late_cancel = (v_first - now() < make_interval(hours => v_biz.cancel_free_hours))
      where id = b.id or (group_id = b.group_id and status = 'confirmed' and starts_at > now());
   elsif p_status = 'cancelled_by_business' then
-    -- Not once it has ended: there is nothing left to cancel (it is completed or a no-show).
-    if now() >= b.ends_at then raise exception 'APP:too_late'; end if;
+    -- Not once an app booking has ended: there is nothing left to cancel (it is completed or a no-show), and the customer
+    -- would be told of it. A walk-in entered by mistake can still be removed: no customer is told of a walk-in.
+    if b.source = 'app' and now() >= b.ends_at then raise exception 'APP:too_late'; end if;
     update bookings set status = p_status, cancelled_at = now()
      where id = b.id or (group_id = b.group_id and status = 'confirmed' and starts_at > now());
   else

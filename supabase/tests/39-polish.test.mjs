@@ -27,10 +27,10 @@ const clean = s => !s.includes('0551234567') && !s.includes('wa.me') && !s.inclu
 const book = async (start, o = {}) => (await one(
   `insert into bookings (business_id, section_id, service_id, staff_id, booked_by, for_self, person_name, person_phone,
      person_gender, source, starts_at, ends_at, busy_until, price, status, group_id)
-   values ($1, $2, $3, $4, $5, $6, $7, $8, 'male', 'app', $9, $9::timestamptz + interval '30 minutes',
+   values ($1, $2, $3, $4, $5, $6, $7, $8, 'male', $11, $9, $9::timestamptz + interval '30 minutes',
      $9::timestamptz + interval '30 minutes', 40, 'confirmed', $10) returning id`,
   [F.BARBER, F.BARBER_SECTION, F.HAIRCUT, o.staff ?? F.S1, F.CUST_M, o.forSelf ?? true, o.name ?? 'Customer M',
-   o.phone ?? '+966500000044', start, o.group ?? null])).id;
+   o.phone ?? '+966500000044', start, o.group ?? null, o.source ?? 'app'])).id;
 const note = async (where, kind, channel, p) => (await one(
   `select id from notifications where ${where} = $1 and kind = $2 and channel = $3`, [p, kind, channel])).id;
 const text = async (id, now) => (await rows('select title, body, open from _notif_text($1, $2)', [id, now]))[0];
@@ -74,6 +74,9 @@ const CAT = (await as(db, F.CUST_M, `insert into pets (name, species, size) valu
 // ------------------------------------------------------------------ 1. SMS without business-written text
 test('no customer SMS carries a service, session or record name, in Arabic or English, for any kind', async () => {
   await db.query('update services set name_ar = $2, name_en = $3 where id = $1', [F.HAIRCUT, SPAM_AR, SPAM_EN]);
+  // the English business name is not locked after approval (only the Arabic one is): the SMS use the Arabic name (review I1)
+  const enNames = await rows('select id, name_en from businesses where id = any($1)', [[F.BARBER, V]]);
+  await db.query('update businesses set name_en = $2 where id = any($1)', [[F.BARBER, V], SPAM_EN]);
   try {
     await db.query('update venue_sessions set name_ar = $2, name_en = $3 where id = $1', [EVENING, SPAM_AR, SPAM_EN]);
     await book(ry('2030-01-06 09:00'));
@@ -122,6 +125,7 @@ test('no customer SMS carries a service, session or record name, in Arabic or En
     assert.ok(rec);
   } finally {
     await locale('ar');
+    for (const b of enNames) await db.query('update businesses set name_en = $2 where id = $1', [b.id, b.name_en]);
     await db.query(`update services set name_ar = 'Haircut', name_en = '' where id = $1`, [F.HAIRCUT]);
     await db.query(`update venue_sessions set name_ar = 'سهرة', name_en = 'Evening' where id = $1`, [EVENING]);
     await db.exec('delete from notifications; delete from bookings; delete from booking_groups; delete from venue_bookings; delete from pet_records;');
@@ -350,9 +354,20 @@ test('the business cannot cancel an ordinary booking after its end; under way or
     await setStatus(F.OWNER, under, 'cancelled_by_business');
     const ahead = await book(ry('2030-01-06 09:00'));
     await setStatus(F.STAFF_USER, ahead, 'cancelled_by_business');
+    // a walk-in entered by mistake can still be removed after its time: no customer is told of it (review I2)
+    const walkIn = await book(await at(`now() - interval '70 minutes'`), { source: 'walk_in', staff: F.S2 });
+    await setStatus(F.OWNER, walkIn, 'cancelled_by_business');
+    assert.equal((await one('select status::text from bookings where id = $1', [walkIn])).status, 'cancelled_by_business');
     assert.deepEqual((await rows('select status::text from bookings where id = any($1) order by starts_at', [[ended, under, ahead]]))
       .map(r => r.status), ['no_show', 'cancelled_by_business', 'cancelled_by_business']);
   } finally { await db.exec('delete from notifications; delete from bookings;'); }
+});
+
+test('0042 sets a short lock timeout before it touches a table, so a push never stalls the app behind a lock', async () => {
+  const sql = migration('0042');
+  const timeout = sql.search(/^set lock_timeout = '5s';$/m);
+  const firstAlter = sql.search(/^alter table /m);
+  assert.ok(timeout >= 0 && firstAlter > timeout, `lock_timeout at ${timeout}, first alter at ${firstAlter}`);
 });
 
 test('privileges: the Hijri helper is internal; the redefined functions keep theirs', async () => {

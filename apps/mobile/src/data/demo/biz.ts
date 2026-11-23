@@ -635,8 +635,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         fail('invalid_transition');
       } else if (status !== 'cancelled_by_business' && now < start) {
         fail('too_early');
-      } else if (status === 'cancelled_by_business' && now >= Date.parse(k.end)) {
-        fail('too_late'); // as set_booking_status since 0042: nothing is left to cancel once it has ended
+      } else if (status === 'cancelled_by_business' && k.source === 'app' && now >= Date.parse(k.end)) {
+        fail('too_late'); // as set_booking_status since 0042: an app booking that has ended (a walk-in stays removable)
       }
       const before = k.status;
       k.status = status;

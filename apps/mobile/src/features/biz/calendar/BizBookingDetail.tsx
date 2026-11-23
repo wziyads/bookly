@@ -65,8 +65,9 @@ export function BizBookingDetail() {
   if (!b) return <Screen>{backButton}<EmptyState title={t('bizCal.notFound')} /></Screen>;
 
   const started = now >= Date.parse(b.start);
-  // A booking that has ended is completed or a no-show, never cancelled (the server refuses it: too_late).
-  const ended = now >= Date.parse(b.end);
+  // An app booking that has ended is completed or a no-show, never cancelled (the server refuses it: too_late); a walk-in
+  // entered by mistake can still be removed (no customer is told of it).
+  const ended = b.source === 'app' && now >= Date.parse(b.end);
   const today = riyadhDay(new Date(now));
   const leave = leaveText(b, lang);
   const correctable = (b.status === 'completed' || b.status === 'no_show') && now <= Date.parse(b.start) + CORRECTION_MS;

@@ -799,10 +799,11 @@ test('notifications: the confirmation, a reminder the day before and the owner�
     await db.query(`update profiles set locale = 'en' where id = $1`, [F.CUST_M]);
     assert.equal((await text(id, 'reminder_24h', 'push', new Date(k.starts_at.getTime() - 24 * 3600e3))).body,
       'Reminder: your booking is Tomorrow 7:00 PM at Al Rayyan Hall (Evening).');
+    // the SMS names the business by its Arabic name, locked after approval (0042)
     assert.equal((await text(id, 'reminder_24h', 'sms', new Date(k.starts_at.getTime() - 24 * 3600e3))).body,
-      'Reminder: your booking is Tomorrow 7:00 PM at Al Rayyan Hall.');
+      'Reminder: your booking is Tomorrow 7:00 PM at قاعة الريان للاحتفالات.');
     assert.match((await text(id, 'booking_confirmed', 'push')).body, /^Booking confirmed: Evening at Al Rayyan Hall, .+ 7:00 PM\.$/);
-    assert.match((await text(id, 'booking_confirmed', 'sms')).body, /^Booking confirmed at Al Rayyan Hall, .+ 7:00 PM\.$/);
+    assert.match((await text(id, 'booking_confirmed', 'sms')).body, /^Booking confirmed at قاعة الريان للاحتفالات, .+ 7:00 PM\.$/);
     // the customer cancels: the owner hears; the confirmation and the reminder are no longer true
     await status(F.CUST_M, id, 'cancelled_by_customer');
     const cc = (await queued(id)).filter(r => r.kind === 'cancelled_by_customer');

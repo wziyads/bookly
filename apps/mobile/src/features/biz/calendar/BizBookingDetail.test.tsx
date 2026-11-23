@@ -70,6 +70,23 @@ test('a booking that has ended is not offered for cancellation; marking it still
   await during.biz.setStatus(booking.id, 'cancelled_by_business');
 });
 
+test('a walk-in that has ended can still be cancelled: no customer is told of it (review I2)', async () => {
+  const { backend, businessId, storage } = await demoOwner();
+  const today = await backend.biz.bookings(businessId, ...RANGE);
+  const booking = today.find((b) => b.status === 'confirmed' && b.source === 'app')!;
+  const raw = JSON.parse((await storage.getItem('demo-state'))!);
+  raw.biz.bookings.find((k: { id: string }) => k.id === booking.id).source = 'walk_in';
+  await storage.setItem('demo-state', JSON.stringify(raw));
+  const after = new Date(Date.parse(booking.end) + 60_000);
+  const at = createDemoBackend({ now: () => after, storage });
+  setMockParams({ id: booking.id, day: '2026-11-22' });
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  await renderWithProviders(<BizGate><BizBookingDetail /></BizGate>, { backend: at, now: () => after });
+  await screen.findByText(booking.serviceNameAr);
+  expect(screen.getByRole('button', { name: ar.bizCal.cancel })).toBeTruthy();
+  await at.biz.setStatus(booking.id, 'cancelled_by_business');
+});
+
 test('a cancellation the server finds too late says so in words for a cancellation', async () => {
   const { backend } = await openDetail('upcoming');
   jest.spyOn(backend.biz, 'setStatus').mockRejectedValueOnce(new AppError('too_late'));
