@@ -38,7 +38,7 @@ test('the week view counts each day, and a day opens the day view', async () => 
   await screen.findAllByTestId(/^booking-/);
   await fireEvent.press(screen.getByRole('radio', { name: ar.bizCal.week }));
   const today = await screen.findByTestId('week-2026-11-22');
-  expect(within(today).getByText(ar.bizCal.bookingsCount.replace('{{count}}', '٤'))).toBeTruthy();
+  expect(within(today).getByText(ar.bizCal.bookings.few.replace('{{n}}', '٤'))).toBeTruthy();
   await fireEvent.press(today);
   expect((await screen.findAllByTestId(/^booking-/)).length).toBe(4);
   expect(screen.getByRole('radio', { name: ar.bizCal.day }).props.accessibilityState.selected).toBe(true);
@@ -90,7 +90,7 @@ test('one booking on a day reads in the singular', async () => {
   await backend.biz.addWalkIn({ serviceId: svc.id, staffId: m.id, start: '2026-11-23T08:00:00Z' });
   await fireEvent.press(screen.getByRole('radio', { name: ar.bizCal.week }));
   const tomorrow = await screen.findByTestId('week-2026-11-23');
-  expect(within(tomorrow).getByText(ar.bizCal.bookingsOne)).toBeTruthy();
+  expect(within(tomorrow).getByText(ar.bizCal.bookings.one)).toBeTruthy();
 });
 
 test('needs attention reaches past 31 days, across the whole booking window', async () => {

@@ -74,5 +74,5 @@ test('shortening hours over a booking says how many need attention', async () =>
   await open();
   await fireEvent.changeText(field(0, 'from', 1), '10:00'); // the sample booking at 09:30 today (Sunday) is now outside
   await press(ar.bizEd.save);
-  expect(await screen.findByText(ar.bizEd.affectedOne)).toBeTruthy();
+  expect(await screen.findByText(ar.bizEd.affected.one)).toBeTruthy();
 });

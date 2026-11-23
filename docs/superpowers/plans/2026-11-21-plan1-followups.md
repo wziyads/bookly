@@ -63,8 +63,6 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   120-minute Isha rule. A city added by an admin has no prayer data.
 - Changing `serves` as an admin does not create the missing section.
 - PDPL account deletion needs an anonymising function (deleting a user currently fails on foreign keys).
-- Add indexes used by the row-level-security checks (`staff(business_id)`, `staff(profile_id)`,
-  `staff(phone)`, `services(business_id)`, `businesses(owner_id)`, `businesses(status, city_id)`).
 - Add the two-connection race test for the booking lock and the exclusion-error mapping (real Postgres).
 - Add a district filter to search.
 - Replace the draft privacy text (`legal.privacyDraft`) with lawyer-checked text.
@@ -118,9 +116,7 @@ Still open:
 - Not checked on a device: Android (no emulator), a development build (right-to-left switching and cold-start
   links can only be confirmed there, Expo Go overrides both), and the New York time-zone check (needs the Mac's
   own time zone changed; the test suite already runs in New York time).
-- Search and sign-in have no visible back button on iPhone (swipe back works).
 - A business's district and description exist in one language only, so English shows them in Arabic.
-- The demo-code hint on sign-in shows `123456` in Latin digits in Arabic.
 
 ## UI refresh (warm and premium look, 2026-11-22)
 
@@ -193,3 +189,21 @@ Still open:
   the confirmation; clean up `push_messages` and `cron.job_run_details` too; check on a phone that tapping a
   notification that starts the app opens the right screen; create the Android channel before asking permission and
   give it an Arabic name; the card could open the device settings when notifications are refused.
+
+## Plan 5 — pre-pilot polish (2026-11-22)
+
+Fixed: no 24-hour reminder minutes after a booking made just over a day ahead; a late daily agenda is skipped; the
+booker's name in a guest SMS is letters only (at most 30); monthly clean-up of old notifications and daily clean-up
+of the scheduler's history; the indexes for the row-level-security checks; Arabic counts (one, two, 3–10, 11+) in
+the client list, calendar, affected-bookings notice and admin screens; Arabic digits in the demo-code hint; "أقرب
+موعد" in the business card's screen-reader label; visible back buttons on Search and sign-in; "+966 05…" accepted;
+the notifications card opens the device settings when refused and hides the button when it cannot help; the
+Android channel is created before the permission prompt and named "الحجوزات"; the photo-library permission is
+explained in Arabic and English, and the image picker no longer asks for the camera or microphone.
+Checked and left: the danger button's text contrast (about 6:1 light, 11:1 dark) already passes.
+Migration `0029_polish.sql` is live (pushed 2026-11-22, owner's yes; live tests 19/19, smoke ok; jobs `notify-cleanup` and
+`cron-history-cleanup` active).
+From the Plan 5 review (minor, left): the agenda's Arabic count and the gender-change notice use the 11+ form for
+100+; the walk-in phone still rejects "+966 05…"; the guest-name filter drops accented Latin letters and joins words
+split by a line break; clean-up keys on `created_at`; check on the first native build that the Arabic photo text
+appears (Expo may need `CFBundleAllowMixedLocalizations`); the suspend notice reads awkwardly for one booking.

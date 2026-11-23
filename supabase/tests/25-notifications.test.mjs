@@ -199,6 +199,8 @@ test('the daily agenda: one push per person with bookings that day, once', async
   assert.deepEqual(rows.map((r) => [r.user_id, r.data.count]).sort(), [[F.OWNER, 2], [F.STAFF_USER, 2]].sort());
   await db.query(`insert into push_tokens (token, user_id, platform) values ($1, $2, 'ios')`, [TOKEN_A, F.OWNER]);
   await db.query(`update notifications set status = 'skipped' where kind <> 'daily_agenda'`);
+  // The job sends the agenda on its own day (Plan 5 skips a late one).
+  await db.query(`update notifications set data = data || jsonb_build_object('day', ((now() at time zone 'Asia/Riyadh')::date)::text) where kind = 'daily_agenda'`);
   await db.query('select dispatch_notifications()');
   const msg = (await db.query('select body from fake_requests order by id desc limit 1')).rows[0].body[0];
   assert.equal(msg.body, 'لديك موعدان اليوم في Barber.');
@@ -273,7 +275,7 @@ test('a reply without tickets is retried, not failed', async () => {
 
 test('one broken row fails alone; the rest are still sent', async () => {
   await db.query(`insert into push_tokens (token, user_id, platform) values ($1, $2, 'ios')`, [TOKEN_A, F.OWNER]);
-  const bad = (await db.query(`insert into notifications (kind, channel, user_id, business_id, data) values ('daily_agenda', 'push', $1, $2, '{"count": "x"}') returning id`,
+  const bad = (await db.query(`insert into notifications (kind, channel, user_id, business_id, data) values ('daily_agenda', 'push', $1, $2, jsonb_build_object('day', ((now() at time zone 'Asia/Riyadh')::date)::text, 'count', 'x')) returning id`,
     [F.OWNER, F.BARBER])).rows[0].id;
   const id = await book({ start: `'2030-01-06T09:00:00+03:00'::timestamptz` });
   await db.query(`update notifications set status = 'skipped' where booking_id = $1 and kind <> 'booking_confirmed'`, [id]);

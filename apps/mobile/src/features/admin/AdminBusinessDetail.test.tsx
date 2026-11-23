@@ -49,7 +49,7 @@ test('the suspend dialog says how many upcoming bookings stay booked', async () 
   await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
   await backend.createBooking({ serviceId: SEED.ids.barberHaircut, start: '2026-11-22T13:00:00.000Z' });
   await fireEvent.press(await screen.findByRole('button', { name: ar.admin.suspend }));
-  expect(await screen.findByText(ar.admin.suspendBookings.replace('{{count}}', '١'))).toBeTruthy();
+  expect(await screen.findByText(ar.admin.suspendBookings.replace('{{bookings}}', ar.admin.upcomingN.one))).toBeTruthy();
 });
 
 test('the reason field closes the keyboard on Return, and cancelling clears the error', async () => {

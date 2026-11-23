@@ -39,5 +39,18 @@ test('a good number moves on to the code screen and keeps the return path', asyn
 
 test('demo mode is announced with the demo code', async () => {
   await renderWithProviders(<SignIn />);
-  expect(screen.getByText(ar.auth.demoMode.replace('{{code}}', '123456'))).toBeTruthy();
+  expect(screen.getByText(ar.auth.demoMode.replace('{{code}}', '١٢٣٤٥٦'))).toBeTruthy();
+});
+
+test('there is a visible way back when sign-in was opened from another screen', async () => {
+  await renderWithProviders(<SignIn />);
+  await fireEvent.press(await screen.findByRole('button', { name: ar.auth.back }));
+  expect(mockRouter.back).toHaveBeenCalled();
+});
+
+test('sign-in with nothing to go back to: back goes Home', async () => {
+  mockRouter.canGoBack.mockReturnValue(false);
+  await renderWithProviders(<SignIn />);
+  await fireEvent.press(await screen.findByRole('button', { name: ar.auth.back }));
+  expect(mockRouter.replace).toHaveBeenCalledWith('/');
 });

@@ -52,7 +52,7 @@ test('deactivating someone with upcoming bookings says how many need attention',
   await render(<BizGate><StaffEditor /></BizGate>);
   await screen.findByRole('button', { name: ar.bizEd.deactivate });
   await press(ar.bizEd.deactivate);
-  expect(await screen.findByText(ar.bizEd.affectedOne)).toBeTruthy();
+  expect(await screen.findByText(ar.bizEd.affected.one)).toBeTruthy();
   await press(ar.bizEd.showAffected);
   expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/calendar', params: { attention: '1' } });
 });

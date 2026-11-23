@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 
-import { currentLang, t } from '@/i18n';
-import { localDigits } from '@/lib/digits';
+import { t } from '@/i18n';
+import { countText } from '@/i18n/count';
 import { useTheme } from '@/theme/tokens';
 import { Button, Card, Txt } from '@/theme/ui';
 
@@ -12,7 +12,7 @@ export function AffectedNotice({ count }: { count: number | null }) {
   if (!count) return null;
   return (
     <Card style={{ borderColor: colors.danger }}>
-      <Txt color={colors.danger}>{count === 1 ? t('bizEd.affectedOne') : t('bizEd.affectedMany', { count: localDigits(String(count), currentLang()) })}</Txt>
+      <Txt color={colors.danger}>{countText('bizEd.affected', count)}</Txt>
       <Button label={t('bizEd.showAffected')} variant="secondary" onPress={() => router.push({ pathname: '/calendar', params: { attention: '1' } })} />
     </Card>
   );

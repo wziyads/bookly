@@ -8,6 +8,8 @@ test('accepted forms', () => {
   expect(normalizeSaPhone('0501234567')).toBe('+966501234567');
   expect(normalizeSaPhone('00966501234567')).toBe('+966501234567');
   expect(normalizeSaPhone('050-123-4567')).toBe('+966501234567');
+  expect(normalizeSaPhone('+966 0501234567')).toBe('+966501234567');
+  expect(normalizeSaPhone('00966 0501234567')).toBe('+966501234567');
 });
 test('rejected forms', () => {
   expect(normalizeSaPhone('0412345678')).toBeNull();
