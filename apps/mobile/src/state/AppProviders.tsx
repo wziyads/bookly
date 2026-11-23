@@ -5,6 +5,7 @@ import type { Backend } from '@/data/backend';
 
 import { AuthProvider } from './AuthProvider';
 import { BackendProvider } from './BackendProvider';
+import { PushProvider } from './PushProvider';
 import { BrowseProvider } from './browse';
 import { ClockProvider, realClock } from './clock';
 import { ModeProvider } from './mode';
@@ -20,7 +21,9 @@ export function AppProviders({ backend, queryClient, now = realClock, children }
         <AuthProvider>
           <ModeProvider>
             <ClockProvider now={now}>
-              <BrowseProvider>{children}</BrowseProvider>
+              <BrowseProvider>
+                <PushProvider>{children}</PushProvider>
+              </BrowseProvider>
             </ClockProvider>
           </ModeProvider>
         </AuthProvider>

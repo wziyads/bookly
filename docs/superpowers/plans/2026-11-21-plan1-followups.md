@@ -163,3 +163,33 @@ Still open:
 - The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b (notifications).
 - Not seen on the simulator (no screen control): the Profile entry, the reject dialog, and the owner's banner after
   a decision. The tests cover each.
+
+## Plan 4b — notifications (2026-11-22)
+
+Built: an outbox in the database with texts in the recipient's language, reminders 24 h and 2 h before, business
+pushes, the daily agenda at 07:00 Riyadh, admin decisions to owners, push through the Expo push service every
+minute (`pg_cron` + `pg_net`), and the device side (Profile → الإشعارات, tapping a notification opens its screen,
+sign-out removes the device). Checked on the simulator: the app starts with the notification module in Expo Go and
+Profile shows the card (push itself cannot reach a simulator).
+
+Still open:
+
+- The app is linked to the Expo project `@wziyas/mobile` (2026-11-22, `eas-cli init`; project id in `app.json`).
+- Migrations `0027_notifications.sql` and `0028_notification_jobs.sql` are live (pushed 2026-11-22, owner's yes):
+  `pg_cron` and `pg_net` are on, `notify-dispatch` runs every minute and `notify-agenda` daily at 04:00 UTC; live
+  tests 19/19, smoke ok; the first runs skipped the live tests' cancelled bookings as expected.
+- **Try it on a phone:** iPhone with Expo Go receives push once the project is linked; Android needs a development
+  build (Expo Go dropped Android push in SDK 53).
+- **SMS:** messages are written to the outbox as `recorded` and never sent. Sending needs a Saudi provider
+  (Unifonic or Taqnyat) and a registered sender name, which need the commercial registration (spec §13).
+- Expo push receipts (a second check minutes later) are not read yet; only the immediate tickets are, which already
+  catch dead tokens.
+- Old outbox rows are never cleaned up; add a monthly job that deletes rows older than 90 days.
+- No per-person notification preferences yet (all or nothing per device); WhatsApp comes in wave 1b.
+- A booking's reminders are fixed at booking time; if bookings can be moved later, re-queue them on a move.
+- From the final review (minor): a late daily agenda still says "today"; the guest SMS carries the booker's own
+  wording for their name (limit it before an SMS provider is wired); a pending-payment booking that becomes
+  confirmed queues nothing (payments plan); a booking made just over 24 h ahead gets its 24 h reminder minutes after
+  the confirmation; clean up `push_messages` and `cron.job_run_details` too; check on a phone that tapping a
+  notification that starts the app opens the right screen; create the Android channel before asking permission and
+  give it an Arabic name; the card could open the device settings when notifications are refused.

@@ -586,6 +586,16 @@ export const en = {
       saved: 'Saved.',
     },
   },
+  notify: {
+    title: 'Notifications',
+    hint: 'Get booking confirmations and appointment reminders; business owners also get new bookings.',
+    enable: 'Turn on notifications',
+    on: 'Notifications are on for this device.',
+    denied: 'Notifications are off for this app. Turn them on in the device settings.',
+    no_device: 'Notifications work on a phone only, not in the simulator.',
+    not_configured: 'Notifications are not set up in this version of the app yet.',
+    failed: 'Could not turn on notifications. Try again.',
+  },
   errors: {
     auth_required: 'Please sign in first, then continue booking.',
     booking_limit: 'You already have three upcoming bookings here. Cancel one or wait until one has passed.',

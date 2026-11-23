@@ -89,5 +89,18 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       expect(past).toHaveLength(1);
       expect(past[0].status).toBe('cancelled_by_customer');
     });
+
+    test('a device token is kept for the signed-in user; a malformed one is invalid; signed out it needs sign-in', async () => {
+      const { backend, signIn } = await make();
+      expect(await code(backend.registerPushToken('ExponentPushToken[contract-0001]', 'ios'))).toBe('auth_required');
+      await signIn();
+      expect(await code(backend.registerPushToken('not-a-token', 'ios'))).toBe('invalid');
+      expect(await code(backend.registerPushToken('ExponentPushToken[contract-0001]', 'ios'))).toBe('resolved');
+      expect(await code(backend.registerPushToken('ExponentPushToken[contract-0001]', 'ios'))).toBe('resolved');
+      expect(await code(backend.unregisterPushToken('ExponentPushToken[contract-0001]'))).toBe('resolved');
+      await backend.signOut();
+      // A session that expired before sign-out must not keep the device receiving the old person's notifications.
+      expect(await code(backend.unregisterPushToken('ExponentPushToken[contract-0001]'))).toBe('resolved');
+    });
   });
 }

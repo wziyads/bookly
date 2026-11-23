@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AppError, toAppError } from '@/lib/errors';
 
-import type { Backend } from '../backend';
+import { PUSH_TOKEN, type Backend } from '../backend';
 import type { Profile, Session } from '../types';
 import { createSupabaseBusinessBackend } from './biz';
 import { createSupabaseAdminBackend } from './admin';
@@ -53,6 +53,8 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     return data.session.user.id;
   };
 
+  let sessionToken: string | null = null; // the token registered by this app session, removed on sign-out
+
   const api: Backend = {
     mode: 'live',
     biz: createSupabaseBusinessBackend(db, userId),
@@ -93,6 +95,11 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     }, authError),
 
     signOut: () => guard(async () => {
+      // This device stops receiving the signed-out person's notifications.
+      if (sessionToken) {
+        try { await api.unregisterPushToken(sessionToken); } catch { /* signing out goes ahead */ }
+        sessionToken = null;
+      }
       const { error } = await db.auth.signOut({ scope: 'local' });
       if (error) throw error;
     }),
@@ -201,6 +208,18 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
     cancelBooking: (id) => guard(async () => {
       ok(await db.rpc('set_booking_status', { p_booking_id: id, p_status: 'cancelled_by_customer' }));
+    }),
+
+    registerPushToken: (token, platform) => guard(async () => {
+      await userId();
+      if (!PUSH_TOKEN.test(token ?? '') || (platform !== 'ios' && platform !== 'android')) throw new AppError('invalid');
+      ok(await db.rpc('register_push_token', { p_token: token, p_platform: platform }));
+      sessionToken = token;
+    }),
+
+    // Works signed out too: a session that expired before sign-out still lets the device remove its token.
+    unregisterPushToken: (token) => guard(async () => {
+      ok(await db.rpc('unregister_push_token', { p_token: token }));
     }),
   };
   return api;

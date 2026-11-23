@@ -5,7 +5,7 @@ import { matchesName } from '@/lib/arabicSearch';
 import { addDays, riyadhDay } from '@/lib/dates';
 import { normalizeSaPhone } from '@/lib/phone';
 
-import type { Backend } from '../backend';
+import { PUSH_TOKEN, type Backend } from '../backend';
 import type {
   BookingInput, BusinessDetail, BusinessSummary, MyBooking, Profile, SearchFilters, Session,
 } from '../types';
@@ -27,7 +27,10 @@ const USER_ID = '00000000-0000-4000-8000-f00000000001';
 const BOOKING_LIMIT = 3;
 
 interface Storage { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> }
-interface State { session: Session | null; profile: Profile | null; bookings: StoredBooking[]; biz?: BizState; admin?: AdminState }
+interface State {
+  session: Session | null; profile: Profile | null; bookings: StoredBooking[]; biz?: BizState; admin?: AdminState;
+  pushTokens?: { token: string; platform: 'ios' | 'android'; userId: string }[];
+}
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
   id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district,
@@ -45,7 +48,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
   const load = (): Promise<State> => (loaded ??= storage.getItem(KEY).then((raw) => {
     try {
       const p = raw ? (JSON.parse(raw) as Partial<State>) : {};
-      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin };
+      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens };
     } catch {
       return { session: null, profile: null, bookings: [] };
     }
@@ -84,6 +87,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
   const biz = createDemoBiz({ now, need, save: (st) => save(st as State) });
 
   const admin = createDemoAdmin({ now, load, need, save: (st) => save(st as State), isAdmin });
+  let sessionToken: string | null = null; // the token registered by this app session, removed on sign-out
+  let self: Backend; // the object handed out, so sign-out goes through the same methods callers see
 
   const api: Backend = {
     mode: 'demo',
@@ -101,6 +106,11 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       return s;
     },
     async signOut() {
+      // This device stops receiving the signed-out person's notifications.
+      if (sessionToken) {
+        try { await self.unregisterPushToken(sessionToken); } catch { /* signing out goes ahead */ }
+        sessionToken = null;
+      }
       const st = await load();
       st.biz = undefined; // business data in demo belongs to the session
       await setSession(st, null);
@@ -219,6 +229,20 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       b.status = 'cancelled_by_customer';
       await save(st);
     },
+    async registerPushToken(token, platform) {
+      const { st, session } = await need();
+      if (!PUSH_TOKEN.test(token ?? '') || (platform !== 'ios' && platform !== 'android')) throw new AppError('invalid');
+      st.pushTokens = [...(st.pushTokens ?? []).filter((x) => x.token !== token), { token, platform, userId: session.userId }];
+      await save(st);
+      sessionToken = token;
+    },
+    async unregisterPushToken(token) {
+      // Signed out, the device may still remove its own token (as in live mode).
+      const st = await load();
+      const uid = st.session?.userId ?? null;
+      st.pushTokens = (st.pushTokens ?? []).filter((x) => !(x.token === token && (uid === null || x.userId === uid)));
+      await save(st);
+    },
   };
 
   // Whatever a method throws, callers only ever see an AppError.
@@ -232,5 +256,6 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     }
     return out as T;
   };
-  return { ...guard(api, ['onAuthChange']), biz: guard(biz) };
+  self = { ...guard(api, ['onAuthChange']), biz: guard(biz) };
+  return self;
 }

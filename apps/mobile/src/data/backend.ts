@@ -31,4 +31,10 @@ export interface Backend {
   photoUrls(paths: string[]): Promise<Record<string, string>>;
   /** Each business's earliest bookable start (ISO) for that gender within 7 days; businesses without one are left out. */
   nextFreeSlots(businessIds: string[], gender: Gender): Promise<Record<string, string>>;
+  /** This device's Expo push token for the signed-in user (a token moves to whoever registers it last). */
+  registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
+  unregisterPushToken(token: string): Promise<void>;
 }
+
+/** What an Expo push token looks like; the database checks the same. */
+export const PUSH_TOKEN = /^Expo(nent)?PushToken\[[^\]]{8,}\]$/;
