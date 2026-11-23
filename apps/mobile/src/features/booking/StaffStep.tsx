@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { BusinessDetail, Gender, Service } from '@/data/types';
@@ -6,7 +7,8 @@ import { Icon } from '@/theme/Icon';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Button, Txt } from '@/theme/ui';
 
-function Option({ title, hint, selected, onPress }: { title: string; hint: string; selected: boolean; onPress: () => void }) {
+/** One choice of a list (a team member, a pet): title, hint and a check when chosen; `lead` goes before the title. */
+export function Option({ title, hint, selected, onPress, lead }: { title: string; hint: string; selected: boolean; onPress: () => void; lead?: ReactNode }) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -24,6 +26,7 @@ function Option({ title, hint, selected, onPress }: { title: string; hint: strin
         borderColor: selected ? colors.primary : colors.border,
         backgroundColor: colors.surface,
       }}>
+      {lead}
       <View style={{ flex: 1, gap: space.xs }}>
         <Txt variant="heading">{title}</Txt>
         {hint ? <Txt variant="small" muted>{hint}</Txt> : null}

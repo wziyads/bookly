@@ -17,9 +17,13 @@ async function code(p: Promise<unknown>): Promise<string> {
 
 const HOUR = 3_600_000;
 
-/** `groups`: the backend has group bookings (0034). Its case changes the switch only on an event service, and puts it back. */
-export function bizContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean } = {}): void {
+/**
+ * `groups`: the backend has group bookings (0034). Its case changes the switch only on an event service, and puts it back.
+ * `pets`: the backend has pet clinics (0037). Its case only tries changes the database refuses.
+ */
+export function bizContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
+  const petTest = opts.pets ? test : test.skip;
   describe(`${name} business backend contract`, () => {
     test('the owner sees their business with the owner role', async () => {
       const { backend, businessId } = await make();
@@ -69,6 +73,24 @@ export function bizContract(name: string, make: () => Promise<Made>, opts: { gro
       } finally {
         await backend.biz.updateSettings(businessId, { groupBookings: before.groupBookings });
       }
+    });
+
+    // Read only, so safe on a project without pet clinics too: other businesses read exactly what they did before.
+    test('a business that is not a pet clinic has no licence and no size prices', async () => {
+      const { backend, businessId } = await make();
+      const settings = await backend.biz.getSettings(businessId);
+      if (settings.categorySlug === 'pet_clinic') return;
+      expect(settings.vetLicence).toBeNull();
+      for (const s of await backend.biz.listServices(businessId)) expect(s.sizePrices).toBeNull();
+    });
+
+    petTest('outside a pet clinic a licence and size prices are refused', async () => {
+      const { backend, businessId } = await make();
+      const settings = await backend.biz.getSettings(businessId);
+      if (settings.categorySlug === 'pet_clinic') return;
+      expect(await code(backend.biz.updateSettings(businessId, { vetLicence: 'VET-123' }))).toBe('invalid');
+      const [service] = (await backend.biz.listServices(businessId)).filter((x) => x.active);
+      expect(await code(backend.biz.saveService(businessId, { ...service, sizePrices: { small: 10, medium: 20, large: 30 } }))).toBe('invalid');
     });
 
     test('overlapping shifts on one day are refused', async () => {

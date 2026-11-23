@@ -2,8 +2,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import type { BizService, BizSettings, BizStaff } from '@/data/bizTypes';
-import { t } from '@/i18n';
+import { defaultSectionId, editorSections, type BizService, type BizSettings, type BizStaff } from '@/data/bizTypes';
+import { SIZE_PRICE_MAX } from '@/data/pets';
+import { PET_CLINIC, type SizePrices } from '@/data/types';
+import { currentLang, t } from '@/i18n';
+import { localDigits } from '@/lib/digits';
 import { errorText } from '@/i18n/errorText';
 import { NAME_MAX } from '@/lib/names';
 import { useBackend } from '@/state/BackendProvider';
@@ -38,7 +41,15 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
   const backend = useBackend();
   const { business } = useBiz();
   const spa = settings.categorySlug === 'spa';
-  const [sectionId, setSectionId] = useState(existing?.sectionId ?? settings.sections[0]?.id ?? '');
+  // A pet clinic: no same-gender rule (the booker's gender plays no part); a service may be priced by pet size.
+  const petClinic = settings.categorySlug === PET_CLINIC;
+  const lang = currentLang();
+  const sizeText = (n: number | undefined) => (n === undefined ? '' : localDigits(String(n), lang).replace('.', lang === 'ar' ? '٫' : '.'));
+  const [bySize, setBySize] = useState(existing?.sizePrices != null);
+  const [sizes, setSizes] = useState({
+    small: sizeText(existing?.sizePrices?.small), medium: sizeText(existing?.sizePrices?.medium), large: sizeText(existing?.sizePrices?.large),
+  });
+  const [sectionId, setSectionId] = useState(existing?.sectionId ?? defaultSectionId(settings));
   const [nameAr, setNameAr] = useState(existing?.nameAr ?? '');
   const [nameEn, setNameEn] = useState(existing?.nameEn ?? '');
   const [duration, setDuration] = useState(existing ? String(existing.durationMin) : '30');
@@ -68,18 +79,27 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
     if (minutes === null) e.duration = t('bizEd.durationRange');
     const buf = parseWhole(buffer, 0, 120);
     if (buf === null) e.buffer = t('bizEd.bufferRange');
-    const amount = parsePrice(price);
-    if (amount === null) e.price = t('bizEd.priceInvalid');
+    // Priced by size: all three (each 0 to 10,000), and the price is the lowest; otherwise one price.
+    let sizePrices: SizePrices | null = null;
+    if (petClinic && bySize) {
+      const [small, medium, large] = [sizes.small, sizes.medium, sizes.large].map(parsePrice);
+      if (small === null || medium === null || large === null || Math.max(small, medium, large) > SIZE_PRICE_MAX) e.sizes = t('bizEd.sizePricesInvalid');
+      else sizePrices = { small, medium, large };
+    }
+    const amount = sizePrices ? Math.min(sizePrices.small, sizePrices.medium, sizePrices.large) : parsePrice(price);
+    if (amount === null && !(petClinic && bySize)) e.price = t('bizEd.priceInvalid');
     setErrors(e);
     if (Object.keys(e).length) return;
     saving.current = true;
     try {
       await save.mutateAsync({
         id: existing?.id, sectionId, nameAr: nameAr.trim(), nameEn: nameEn.trim(), durationMin: minutes as number,
-        bufferMin: buf as number, price: amount as number, sameGenderStaff: spa || sameGender, throughPrayer, needsRoom,
+        bufferMin: buf as number, price: amount as number, sameGenderStaff: !petClinic && (spa || sameGender), throughPrayer, needsRoom,
         staffIds: staffIds.filter((s) => sectionStaff.some((m) => m.id === s)),
         // Only while the business offers home visits; otherwise the saved choice is left as it is.
         ...(settings.homeVisits ? { homeVisit } : null),
+        // Pet clinics only; elsewhere left out, so saving never touches them.
+        ...(petClinic ? { sizePrices } : null),
       });
       back();
     } catch (err) {
@@ -92,13 +112,27 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={existing ? t('bizEd.editService') : t('bizEd.newService')} />
-      <SectionPicker sections={settings.sections} value={sectionId} onChange={(v) => { setSectionId(v); setStaffIds([]); }} fixed={existing !== null} />
+      <SectionPicker sections={editorSections(settings)} value={sectionId} onChange={(v) => { setSectionId(v); setStaffIds([]); }} fixed={existing !== null} />
       <Field label={t('bizEd.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={NAME_MAX} error={errors.name} />
       <Field label={t('bizEd.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={NAME_MAX} />
       <Field label={t('bizEd.duration')} value={duration} onChangeText={setDuration} keyboardType="number-pad" error={errors.duration} />
       <Field label={t('bizEd.buffer')} value={buffer} onChangeText={setBuffer} keyboardType="number-pad" error={errors.buffer} />
-      <Field label={t('bizEd.price')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={errors.price} />
-      <Toggle label={t('bizEd.sameGender')} value={spa || sameGender} onChange={setSameGender} disabled={spa} hint={spa ? t('bizEd.sameGenderSpa') : undefined} />
+      {petClinic ? (
+        <Toggle label={t('bizEd.sizePrices')} value={bySize} onChange={setBySize} hint={t('bizEd.sizePricesHint')} />
+      ) : null}
+      {petClinic && bySize ? (
+        <View style={{ gap: space.sm }}>
+          <Field label={t('bizEd.priceSmall')} value={sizes.small} onChangeText={(v) => setSizes({ ...sizes, small: v })} keyboardType="decimal-pad" />
+          <Field label={t('bizEd.priceMedium')} value={sizes.medium} onChangeText={(v) => setSizes({ ...sizes, medium: v })} keyboardType="decimal-pad" />
+          <Field label={t('bizEd.priceLarge')} value={sizes.large} onChangeText={(v) => setSizes({ ...sizes, large: v })} keyboardType="decimal-pad" />
+          {errors.sizes ? <Txt variant="small" color={colors.danger}>{errors.sizes}</Txt> : null}
+        </View>
+      ) : (
+        <Field label={t('bizEd.price')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={errors.price} />
+      )}
+      {petClinic ? null : (
+        <Toggle label={t('bizEd.sameGender')} value={spa || sameGender} onChange={setSameGender} disabled={spa} hint={spa ? t('bizEd.sameGenderSpa') : undefined} />
+      )}
       <Toggle label={t('bizEd.throughPrayer')} value={throughPrayer} onChange={setPrayer} hint={t('bizEd.throughPrayerHint')} />
       <Toggle label={t('bizEd.needsRoom')} value={needsRoom} onChange={setNeedsRoom} />
       {settings.homeVisits ? <Toggle label={t('bizEd.homeVisit')} value={homeVisit} onChange={setHomeVisit} hint={t('bizEd.homeVisitHint')} /> : null}

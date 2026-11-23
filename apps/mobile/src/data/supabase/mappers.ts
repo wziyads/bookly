@@ -1,8 +1,11 @@
 import type { Lang } from '@/i18n';
 import { AppError, toAppError } from '@/lib/errors';
 
-import type {
-  BookingStatus, BusinessDetail, BusinessSummary, Gender, GroupArrangement, MyBooking, Profile, ProfilePatch, Serves, Slot,
+import { toSizePrices } from '../pets';
+import {
+  PET_SEXES, PET_SIZES, PET_SPECIES,
+  type BookingStatus, type BusinessDetail, type BusinessSummary, type Gender, type GroupArrangement, type MyBooking, type Pet, type PetSex,
+  type PetSize, type PetSpecies, type Profile, type ProfilePatch, type Serves, type Slot,
 } from '../types';
 
 type Num = number | string;
@@ -32,7 +35,9 @@ export interface BusinessParts {
     group_bookings: boolean;
   };
   sections: { id: string; gender: Gender }[];
-  services: { id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; price: Num; same_gender_staff: boolean; home_visit: boolean }[];
+  /** `size_prices` (0037) is read for pet clinics only. */
+  services: { id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; price: Num; same_gender_staff: boolean; home_visit: boolean;
+    size_prices?: unknown }[];
   staff: { id: string; section_id: string; name: string; title: string; gender: Gender; photo_path: string | null }[];
   staffServices: { staff_id: string; service_id: string }[];
   photos?: { path: string; sort_order: number }[];
@@ -44,10 +49,11 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
   // A service or staff member whose section is unknown is dropped rather than guessed.
   const services = p.services.flatMap((s) => {
     const gender = sectionGender.get(s.section_id);
+    const sizePrices = toSizePrices(s.size_prices);
     return gender === undefined ? [] : [{
       id: s.id, sectionId: s.section_id, gender,
       nameAr: s.name_ar, nameEn: s.name_en, durationMin: s.duration_min, price: num(s.price), sameGenderStaff: s.same_gender_staff,
-      homeVisit: s.home_visit === true,
+      homeVisit: s.home_visit === true, ...(sizePrices ? { sizePrices } : null),
     }];
   });
   const staff = p.staff.flatMap((m) => {
@@ -98,6 +104,8 @@ export interface MyBookingRow {
   group_id?: string | null; group_size?: number | null; group_arrangement?: string | null;
   /** 0036: when the staff member leaves for a home visit; absent before it (the start stands in). */
   busy_from?: string | null;
+  /** 0037: the pet the booking is for; absent before it. */
+  pet_id?: string | null;
 }
 const arrangement = (v: string | null | undefined): GroupArrangement | null => (v === 'together' || v === 'sequence' ? v : null);
 export function toMyBooking(r: MyBookingRow): MyBooking {
@@ -109,7 +117,22 @@ export function toMyBooking(r: MyBookingRow): MyBooking {
     personName: r.person_name, lateCancel: r.late_cancel, notes: r.notes,
     atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
     groupId: r.group_id ?? null, groupSize: r.group_size ?? null, groupArrangement: arrangement(r.group_arrangement),
-    busyFrom: iso(r.busy_from ?? r.starts_at),
+    busyFrom: iso(r.busy_from ?? r.starts_at), petId: r.pet_id ?? null,
+  };
+}
+
+export const PET_COLS = 'id, name, species, breed, birth_date, sex, weight_kg, size, photo_path';
+export interface PetRow {
+  id: string; name: string; species: string; breed: string | null; birth_date: string | null; sex: string; weight_kg: Num | null;
+  size: string; photo_path: string | null;
+}
+const oneOf = <T extends string>(list: readonly T[], v: string, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
+/** A pets row (0037) with its viewable photo URL, when there is one. */
+export function toPet(r: PetRow, photoUrl: string | null): Pet {
+  return {
+    id: r.id, name: r.name, species: oneOf<PetSpecies>(PET_SPECIES, r.species, 'other'), breed: r.breed ?? '', birthDate: r.birth_date,
+    sex: oneOf<PetSex>(PET_SEXES, r.sex, 'unknown'), weightKg: numOrNull(r.weight_kg), size: oneOf<PetSize>(PET_SIZES, r.size, 'medium'),
+    photoPath: r.photo_path, photoUrl,
   };
 }
 

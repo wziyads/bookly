@@ -58,3 +58,13 @@ test('a business with reviews shows its rating', async () => {
   await renderWithProviders(<BusinessCard business={base} onPress={jest.fn()} rating={{ average: 4.6, reviews: 12 }} />);
   expect(await screen.findByText('★ ٤٫٦ (١٢)')).toBeTruthy();
 });
+
+test('a pet clinic shows neither who it serves nor a female staff tag', async () => {
+  await renderWithProviders(<BusinessCard business={{ ...base, categorySlug: 'pet_clinic' }} onPress={jest.fn()} />);
+  await screen.findByText('صالون الأناقة');
+  expect(screen.queryByText(ar.serves.both)).toBeNull();
+  expect(screen.queryByText(ar.card.femaleStaff)).toBeNull();
+  const label = screen.getByRole('button').props.accessibilityLabel as string;
+  expect(label).not.toContain(ar.serves.both);
+  expect(label).not.toContain(ar.card.femaleStaff);
+});

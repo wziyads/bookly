@@ -8,6 +8,7 @@ import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
 import { localName } from '@/lib/names';
+import { joinParts, speciesText } from '@/features/pets/petText';
 import { useOpenLink } from '@/lib/useOpenLink';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
@@ -53,6 +54,9 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const save = useBizAction(business.id, (text: string) => backend.biz.setClientNote(business.id, phone, text));
   const back = () => (router.canGoBack() ? router.back() : router.replace('/clients'));
+  // At a pet clinic the client is the owner: their pets, from their visits (each visit is named after its pet).
+  const pets = [...new Map(history.filter((b) => b.petId).map((b) => [b.petId, b])).values()]
+    .map((b) => (b.pet ? `${b.personName ?? b.personFirstName} (${speciesText(b.pet.species)})` : b.personName ?? b.personFirstName));
 
   const saveNote = async () => {
     setMessage(null);
@@ -73,6 +77,12 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
         <Txt>{countText('bizClients.visitsN', visits)}</Txt>
         {noShows ? <Txt color={noShows >= 2 ? colors.danger : colors.muted}>{countText('bizClients.noShowsN', noShows)}</Txt> : null}
       </View>
+      {pets.length > 0 ? (
+        <View style={{ gap: space.xs }}>
+          <Txt variant="small" muted>{t('bizClients.pets')}</Txt>
+          <Txt>{pets.join('، ')}</Txt>
+        </View>
+      ) : null}
       <Button label={t('bizClients.call')} variant="secondary" onPress={() => open(`tel:${phone}`)} />
       <Field label={t('bizClients.note')} value={note} onChangeText={(v) => { setMessage(null); setNote(v); }} multiline maxLength={NOTE_MAX} />
       <Counter count={note.length} max={NOTE_MAX} />
@@ -85,6 +95,7 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
         <Card key={b.id}>
           <View testID={`history-${b.id}`} style={{ gap: space.xs }}>
             <Txt>{localName(b.serviceNameAr, b.serviceNameEn, lang)}</Txt>
+            {b.petId ? <Txt variant="small">{joinParts([b.personName ?? b.personFirstName, b.pet ? speciesText(b.pet.species) : null])}</Txt> : null}
             <Txt variant="small" muted>{`${dualDate(riyadhDay(new Date(b.start)), lang, hijriFirst)} · ${formatTime(b.start, lang)}`}</Txt>
             <Txt variant="small" muted>{b.staffName}</Txt>
             <BizStatusBadge status={b.status} />

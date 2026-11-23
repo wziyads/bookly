@@ -2,7 +2,7 @@ import type { AdminBackend } from './adminBackend';
 import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, GroupBookingInput, GroupQuery, MyBooking, Profile, ProfilePatch,
-  MyPackage, Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
+  MyPackage, Pet, PetInput, Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
 } from './types';
 
 /** The only way screens reach data. Every method rejects with AppError only. */
@@ -50,6 +50,14 @@ export interface Backend {
   myPackages(): Promise<MyPackage[]>;
   /** Deletes the signed-in person's account and signs out; 'owns_business' while they own a business. */
   deleteAccount(): Promise<void>;
+  /** The signed-in person's pets (no one else may read them), oldest first, each with a viewable photo URL. */
+  listPets(): Promise<Pet[]>;
+  /** Adds or changes one of their pets: 'name_required', 'too_long', 'invalid', 'too_many_pets' (more than 20), 'not_found'. */
+  savePet(input: PetInput): Promise<Pet>;
+  /** Deletes one of their pets and its photo; its past bookings keep its name only. */
+  deletePet(id: string): Promise<void>;
+  /** Sets (from a local image) or removes the photo of one of their pets, once the pet exists. */
+  uploadPetPhoto(petId: string, localUri: string | null): Promise<void>;
 }
 
 /** What an Expo push token looks like; the database checks the same. */

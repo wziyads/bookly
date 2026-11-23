@@ -2,7 +2,7 @@ import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryCli
 
 import type { Backend } from '@/data/backend';
 import type {
-  BookingInput, BusinessSummary, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Review, ReviewSummary, SearchFilters, SlotQuery,
+  BookingInput, BusinessSummary, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Pet, Review, ReviewSummary, SearchFilters, SlotQuery,
 } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
@@ -30,6 +30,7 @@ export const qk = {
   reviewSummaries: (ids: string[]) => ['reviews', 'summaries', ids] as const,
   reviewable: ['reviews', 'reviewable'] as const,
   nextFree: (gender: string, ids: string[]) => ['nextFree', gender, ids] as const,
+  pets: ['pets'] as const,
 };
 
 /** Only a dropped connection is worth retrying; every other AppError would fail again. */
@@ -216,4 +217,21 @@ export function useSubmitReview() {
 export function useMyPackages(enabled: boolean) {
   const b = useBackend();
   return useQuery<MyPackage[], AppError>({ queryKey: ['myPackages'], queryFn: () => run(() => b.myPackages()), enabled });
+}
+
+/** The signed-in person's pets (with signed photo URLs, reused for 50 minutes like other photos). */
+export function useMyPets(enabled: boolean) {
+  const b = useBackend();
+  return useQuery<Pet[], AppError>({ queryKey: qk.pets, queryFn: () => run(() => b.listPets()), enabled, staleTime: 50 * 60_000 });
+}
+
+/** A change to the person's pets; the list is read again after it, and their bookings too (a deleted pet leaves them). */
+export function usePetAction<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation<R, AppError, V>({
+    mutationFn: (v) => run(() => fn(v)),
+    onSettled: async () => {
+      await Promise.all([qc.invalidateQueries({ queryKey: qk.pets }), qc.invalidateQueries({ queryKey: qk.myBookings })]);
+    },
+  });
 }

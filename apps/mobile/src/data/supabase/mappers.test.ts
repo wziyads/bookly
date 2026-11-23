@@ -116,7 +116,7 @@ describe('toMyBooking', () => {
       cancelFreeHours: 2, serviceNameAr: 'قص', serviceNameEn: 'Cut', staffName: 'خالد',
       start: '2026-11-22T09:00:00.000Z', end: '2026-11-22T09:30:00.000Z', price: 45, status: 'confirmed',
       forSelf: true, personName: 'سارة', lateCancel: false, notes: '', atHome: false, travelFee: 0, homeAddress: null,
-      groupId: null, groupSize: null, groupArrangement: null, busyFrom: '2026-11-22T09:00:00.000Z',
+      groupId: null, groupSize: null, groupArrangement: null, busyFrom: '2026-11-22T09:00:00.000Z', petId: null,
     });
   });
   test('a person of a group carries the group, its size and arrangement; a single booking has nulls', () => {

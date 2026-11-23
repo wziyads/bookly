@@ -3,6 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '@/lib/errors';
 
 import type { BusinessBackend } from '../bizBackend';
+import { cleanLicence } from '../bizTypes';
+import { PET_CLINIC } from '../types';
 import { toOwnerReview, type ReviewRow } from './reviewRows';
 import type { Client } from './client';
 import {
@@ -49,7 +51,24 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
     ok(await db.from(table).delete().eq(key, id));
     if (rows.length) ok(await db.from(table).insert(rows));
   };
-  const getService = async (id: string) => toBizService(one(ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('id', id))));
+  // Pet clinic columns (0037) are read for pet clinics only, so every other business asks exactly what it did before.
+  const categories = new Map<string, string>();
+  const categoryOf = async (businessId: string): Promise<string> => {
+    const known = categories.get(businessId);
+    if (known !== undefined) return known;
+    const row = ok<{ category_slug: string } | null>(await db.from('businesses').select('category_slug').eq('id', businessId).maybeSingle());
+    if (row) categories.set(businessId, row.category_slug);
+    return row?.category_slug ?? '';
+  };
+  /** The services' rows with their size prices when the business is a pet clinic. */
+  const withSizePrices = async (businessId: string, rows: ServiceRow[]): Promise<ServiceRow[]> => {
+    if (rows.length === 0 || (await categoryOf(businessId)) !== PET_CLINIC) return rows;
+    const sized = ok<{ id: string; size_prices: unknown }[]>(await db.from('services').select('id, size_prices').eq('business_id', businessId));
+    const byId = new Map(sized.map((r) => [r.id, r.size_prices]));
+    return rows.map((r) => ({ ...r, size_prices: byId.get(r.id) ?? null }));
+  };
+  const getService = async (businessId: string, id: string) =>
+    toBizService((await withSizePrices(businessId, [one(ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('id', id)))]))[0]);
   /** Uploads a local JPEG to the private photos bucket. */
   const upload = async (path: string, localUri: string) => {
     const body = await (await fetch(localUri)).arrayBuffer();
@@ -72,6 +91,8 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
         owner_id: uid, category_slug: input.categorySlug, name_ar: nameAr, name_en: (input.nameEn ?? '').trim(),
         city_id: input.cityId, cr_number: input.crNumber, serves: input.serves, district: (input.district ?? '').trim(),
         address: (input.address ?? '').trim(), phone: (input.phone ?? '').trim() || null,
+        // A pet clinic's licence (0037): sent for pet clinics only, so other sign-ups send what they always did.
+        ...(input.categorySlug === PET_CLINIC ? { vet_licence: cleanLicence(input.vetLicence) } : null),
       }).select('id').single());
       return row.id;
     },
@@ -84,7 +105,11 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
       ]);
       const row = ok<SettingsRow | null>(biz);
       if (!row) throw new AppError('not_found');
-      return toSettings(row, ok<{ id: string; gender: string }[]>(sections));
+      categories.set(id, row.category_slug);
+      const licence = row.category_slug === PET_CLINIC
+        ? ok<{ vet_licence: string | null } | null>(await db.from('businesses').select('vet_licence').eq('id', id).maybeSingle())?.vet_licence ?? null
+        : null;
+      return toSettings(row, ok<{ id: string; gender: string }[]>(sections), licence);
     },
 
     async updateSettings(id, patch) {
@@ -96,20 +121,24 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
 
     async listServices(id) {
       await userId();
-      return ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('business_id', id).order('name_ar')).map(toBizService);
+      return (await withSizePrices(id, ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('business_id', id).order('name_ar'))))
+        .map(toBizService);
     },
 
     async saveService(businessId, input) {
       await userId();
+      const values: Record<string, unknown> = toServiceRow(input);
+      // No size prices to clear outside a pet clinic: the column (0037) is only ever sent for a pet clinic, or to set some.
+      if (input.sizePrices === null && (await categoryOf(businessId)) !== PET_CLINIC) delete values.size_prices;
       let id = input.id;
       if (id) {
-        one(ok<{ id: string }[]>(await db.from('services').update(toServiceRow(input)).eq('id', id).eq('business_id', businessId).select('id')));
+        one(ok<{ id: string }[]>(await db.from('services').update(values).eq('id', id).eq('business_id', businessId).select('id')));
       } else {
         id = ok<{ id: string }>(await db.from('services')
-          .insert({ ...toServiceRow(input), business_id: businessId, section_id: input.sectionId }).select('id').single()).id;
+          .insert({ ...values, business_id: businessId, section_id: input.sectionId }).select('id').single()).id;
       }
       await replaceLinks('staff_services', 'service_id', id, [...new Set(input.staffIds)].map((s) => ({ staff_id: s, service_id: id as string })));
-      return getService(id);
+      return getService(businessId, id);
     },
 
     async setServiceActive(serviceId, active) {
@@ -132,11 +161,14 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
       const values = { name: (input.name ?? '').trim(), title: (input.title ?? '').trim(), phone: (input.phone ?? '').trim() || null, show_photo: input.showPhoto };
       if (!values.name) throw new AppError('name_required');
       if (values.name.length > 80) throw new AppError('too_long');
+      // A pet clinic keeps the gender it gives a staff member (0037); elsewhere it is the section's, as before.
+      const clinicGender = input.gender !== undefined && (await categoryOf(businessId)) === PET_CLINIC ? input.gender : null;
       let id = input.id;
       if (id) {
-        one(ok<{ id: string }[]>(await db.from('staff').update(values).eq('id', id).eq('business_id', businessId).select('id')));
+        one(ok<{ id: string }[]>(await db.from('staff').update(clinicGender ? { ...values, gender: clinicGender } : values)
+          .eq('id', id).eq('business_id', businessId).select('id')));
       } else {
-        const gender = await sectionGender(input.sectionId);
+        const gender = clinicGender ?? await sectionGender(input.sectionId);
         id = ok<{ id: string }>(await db.from('staff')
           .insert({ ...values, business_id: businessId, section_id: input.sectionId, gender }).select('id').single()).id;
       }

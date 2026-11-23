@@ -2,20 +2,22 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import type { BusinessDetail, Service } from '@/data/types';
+import { priceFor } from '@/data/pets';
+import { isPetClinic, type BusinessDetail, type Service } from '@/data/types';
 import { t } from '@/i18n';
 import { dayChips } from '@/lib/dates';
 import type { AppErrorCode } from '@/lib/errors';
 import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
 import { clearDraft, getDraft, useDraft } from '@/state/draft';
-import { qk, useBusiness } from '@/state/queries';
+import { qk, useBusiness, useMyPets } from '@/state/queries';
 import { Button, EmptyState, ErrorState, Loading, Screen } from '@/theme/ui';
 
 import { ConfirmStep } from './ConfirmStep';
 import { Done } from './Done';
 import { StepHeader } from './parts';
 import { PersonStep } from './PersonStep';
+import { PetStep } from './PetStep';
 import { firstIncomplete, isPlaceProblem, offersHome, sectionProblem, stepsFor, type Step } from './rules';
 import { StaffStep } from './StaffStep';
 import type { SummaryData } from './Summary';
@@ -42,10 +44,12 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
   const { status, profile } = useAuth();
   const qc = useQueryClient();
   const [draft, update] = useDraft(service.id);
-  // "Where" is asked only when a home visit is on offer; otherwise every booking is at the business.
+  // "Where" is asked only when a home visit is on offer; otherwise every booking is at the business. A pet clinic asks
+  // which pet instead of who.
   const homeOffered = offersHome(business, service);
-  const steps = stepsFor(homeOffered);
-  const [step, setStep] = useState<Step>(() => (openOnConfirm ? firstIncomplete(draft, homeOffered, business) : 'who'));
+  const forPet = isPetClinic(business);
+  const steps = stepsFor(homeOffered, forPet);
+  const [step, setStep] = useState<Step>(() => (openOnConfirm ? firstIncomplete(draft, homeOffered, business, forPet) : steps[0]));
   const [notice, setNotice] = useState<AppErrorCode | null>(null);
   const [done, setDone] = useState<{ id: string; summary: SummaryData; earlier: boolean } | null>(null);
   const now = useClock()();
@@ -58,17 +62,25 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
   useEffect(() => {
     if (stale) update({ day: null, slot: null });
   }, [stale, update]);
-  const current: typeof draft = stale ? { ...draft, day: null, slot: null } : draft;
+  // A chosen pet that is no longer one of the customer's (deleted meanwhile) is chosen again.
+  const pets = useMyPets(forPet && status === 'ready');
+  const pet = forPet ? pets.data?.find((p) => p.id === draft.petId) ?? null : null;
+  const petGone = forPet && draft.petId !== null && pets.isSuccess && pet === null;
+  useEffect(() => {
+    if (petGone) update({ petId: null });
+  }, [petGone, update]);
+  const current: typeof draft = { ...draft, ...(stale ? { day: null, slot: null } : null), ...(petGone ? { petId: null } : null) };
   const atHome = homeOffered && current.where === 'home';
 
-  // The person served decides the section: the profile for "me" (once known), the chosen gender for a guest.
+  // The person served decides the section: the profile for "me" (once known), the chosen gender for a guest. At a pet
+  // clinic nobody's gender plays a part.
   const profileGender = status === 'ready' ? profile?.gender ?? null : null;
-  const personGender = draft.who === 'guest' ? draft.guest.gender : profileGender;
+  const personGender = forPet ? null : draft.who === 'guest' ? draft.guest.gender : profileGender;
   // Until a signed-out customer's gender is known, browse the service's own section; checked after sign-in.
   const slotGender = personGender ?? service.gender;
   // Never a step the draft cannot support (for example Confirm after the slot was cleared elsewhere), nor
   // "where" once the business stopped offering home visits.
-  const reach = firstIncomplete(current, homeOffered, business);
+  const reach = firstIncomplete(current, homeOffered, business, forPet);
   const capped = !steps.includes(step) || steps.indexOf(step) > steps.indexOf(reach);
   // Keep the stored step in line, so finishing the capped step still needs Continue.
   if (capped) setStep(reach);
@@ -76,11 +88,12 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
 
   const staffName = draft.staffId === 'any' ? null : business.staff.find((p) => p.id === draft.staffId)?.name ?? null;
   const meLabel = profile?.fullName ? t('booking.meName', { name: profile.fullName }) : t('booking.meOnly');
-  const person = draft.who === 'guest' ? draft.guest.name.trim() : meLabel;
-  const summary: SummaryData | null = current.slot
+  const person = forPet ? pet?.name ?? '' : draft.who === 'guest' ? draft.guest.name.trim() : meLabel;
+  const summary: SummaryData | null = current.slot && (!forPet || pet)
     ? {
       business, service, slot: current.slot, person, staff: staffName ?? t('booking.anyStaff'),
       home: atHome ? { address: current.home.address.trim(), fee: business.homeFee } : null,
+      ...(pet ? { forPet: true, price: priceFor(service, pet.size), petSize: pet.size } : null),
     }
     : null;
 
@@ -103,7 +116,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
     setNotice(code);
     setStep('where');
   };
-  const booking = useSubmitBooking({ business, service, draft: current, atHome, summary, meLabel, onDone, onSlotGone, onPlaceProblem });
+  const booking = useSubmitBooking({ business, service, draft: current, atHome, forPet, summary, meLabel, onDone, onSlotGone, onPlaceProblem });
 
   const go = (next: Step) => {
     booking.clearError();
@@ -126,7 +139,15 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
   return (
     <Screen scroll>
       <Header step={view} steps={steps} onBack={back} />
-      {view === 'who' ? (
+      {view === 'pet' ? (
+        <PetStep
+          business={business}
+          service={service}
+          petId={current.petId}
+          onPick={(petId) => { if (petId !== draft.petId) update({ petId }); setStep('pet'); }}
+          onContinue={() => go('staff')}
+        />
+      ) : view === 'who' ? (
         <PersonStep
           draft={draft}
           update={(patch) => { update(patch); setStep('who'); }}

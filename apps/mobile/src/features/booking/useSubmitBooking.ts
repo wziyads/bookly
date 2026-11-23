@@ -15,12 +15,18 @@ import { findExistingBooking } from './existingBooking';
 import { isPlaceProblem } from './rules';
 import type { SummaryData } from './Summary';
 
-/** What is sent to book; null when the draft is not ready. `atHome` adds the customer's location and address. */
-export function bookingInput(service: Service, d: Draft, atHome = false): BookingInput | null {
+/**
+ * What is sent to book; null when the draft is not ready. `atHome` adds the customer's location and address; `forPet`
+ * (a pet clinic) books the draft's pet instead of a person.
+ */
+export function bookingInput(service: Service, d: Draft, atHome = false, forPet = false): BookingInput | null {
   if (!d.slot) return null;
   const input: BookingInput = { serviceId: service.id, start: d.slot.start };
   if (d.staffId !== 'any') input.staffId = d.staffId;
-  if (d.who === 'guest') {
+  if (forPet) {
+    if (!d.petId) return null;
+    input.petId = d.petId;
+  } else if (d.who === 'guest') {
     if (!d.guest.gender) return null;
     const phone = d.guest.phone.trim() ? normalizeSaPhone(d.guest.phone) : null;
     input.guest = { name: d.guest.name.trim(), gender: d.guest.gender, ...(phone ? { phone } : null) };
@@ -36,11 +42,11 @@ export function bookingInput(service: Service, d: Draft, atHome = false): Bookin
   return input;
 }
 
-/** What identifies a request: its start, who it is for and the chosen staff member. */
-const whoOf = (input: BookingInput, staffId: Draft['staffId']): Attempt => ({
+/** What identifies a request: its start, who it is for (a pet by its name) and the chosen staff member. */
+const whoOf = (input: BookingInput, staffId: Draft['staffId'], petName: string): Attempt => ({
   start: input.start,
-  forSelf: !input.guest,
-  personName: input.guest?.name.trim() ?? '',
+  forSelf: !input.guest && !input.petId,
+  personName: input.petId ? petName.trim() : input.guest?.name.trim() ?? '',
   staffId,
 });
 
@@ -53,12 +59,14 @@ export type OnDone = (bookingId: string, summary: SummaryData, earlier: boolean)
  * A lost connection leaves an "unconfirmed attempt", and the next press first checks whether that booking
  * was made after all. Everything else stays on Confirm as a message.
  */
-export function useSubmitBooking({ business, service, draft, atHome, summary, meLabel, onDone, onSlotGone, onPlaceProblem }: {
+export function useSubmitBooking({ business, service, draft, atHome, forPet = false, summary, meLabel, onDone, onSlotGone, onPlaceProblem }: {
   business: BusinessDetail;
   service: Service;
   draft: Draft;
   /** A home visit: the draft's location and address are sent. */
   atHome: boolean;
+  /** A pet clinic: the draft's pet is booked (the summary's person is its name). */
+  forPet?: boolean;
   summary: SummaryData | null;
   /** How "for me" reads in a summary. */
   meLabel: string;
@@ -100,7 +108,7 @@ export function useSubmitBooking({ business, service, draft, atHome, summary, me
       requireAuth(returnTo, { replace: true });
       return;
     }
-    const input = bookingInput(service, draft, atHome);
+    const input = bookingInput(service, draft, atHome, forPet);
     if (!input || !summary || !draft.slot) return;
     busy.current = true;
     setLoading(true);
@@ -114,7 +122,7 @@ export function useSubmitBooking({ business, service, draft, atHome, summary, me
           void qc.invalidateQueries({ queryKey: qk.slots });
           void qc.invalidateQueries({ queryKey: qk.myBookings });
           void qc.invalidateQueries({ queryKey: qk.searchAll });
-          const now = whoOf(input, draft.staffId);
+          const now = whoOf(input, draft.staffId, summary.person);
           // Tell the customer when what was booked is not what the screen now holds.
           const earlier = Date.parse(attempt.start) !== Date.parse(now.start)
             || attempt.forSelf !== now.forSelf
@@ -127,6 +135,9 @@ export function useSubmitBooking({ business, service, draft, atHome, summary, me
             person: found.forSelf ? meLabel : found.personName,
             staff: found.staffName || t('booking.anyStaff'),
             home: found.atHome ? { address: found.homeAddress ?? '', fee: found.travelFee } : null,
+            price: found.price,
+            // The size is only known for the pet now chosen.
+            petSize: found.petId !== null && found.petId === draft.petId ? summary.petSize : null,
           }, earlier);
           return;
         }
@@ -137,7 +148,7 @@ export function useSubmitBooking({ business, service, draft, atHome, summary, me
       } catch (e) {
         // The request may have reached the server; remember it so the next press checks first.
         if (toAppError(e).code === 'network') {
-          setAttempt(service.id, whoOf(input, draft.staffId));
+          setAttempt(service.id, whoOf(input, draft.staffId, summary.person));
         }
         throw e;
       }
@@ -163,7 +174,7 @@ export function useSubmitBooking({ business, service, draft, atHome, summary, me
       busy.current = false;
       setLoading(false);
     }
-  }, [status, requireAuth, returnTo, service, draft, atHome, summary, qc, backend, business.id, create, meLabel, onDone, onSlotGone, onPlaceProblem]);
+  }, [status, requireAuth, returnTo, service, draft, atHome, forPet, summary, qc, backend, business.id, create, meLabel, onDone, onSlotGone, onPlaceProblem]);
 
   const clearError = useCallback(() => setError(null), []);
   return { submit, loading: loading || (waiting && status === 'loading'), error, clearError };

@@ -2,6 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { editorSections } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
@@ -53,9 +54,11 @@ export function Manage() {
   const rooms = useBizRooms(business.id);
   if (settings.isPending || services.isPending || staff.isPending || rooms.isPending) return <Loading />;
   const both = (settings.data?.sections.length ?? 0) > 1;
+  // Section names only where the owner chooses sections (a pet clinic runs in one).
+  const named = settings.data ? editorSections(settings.data).length > 1 : false;
   const sectionOf = (id: string) => {
     const s = settings.data?.sections.find((x) => x.id === id);
-    return both && s ? sectionLabel(s.gender) : undefined;
+    return named && s ? sectionLabel(s.gender) : undefined;
   };
   const showRooms = settings.data?.categorySlug === 'spa' || both || (rooms.data?.length ?? 0) > 0 || (services.data ?? []).some((s) => s.needsRoom);
   const go = (pathname: '/biz/service/[id]' | '/biz/staff/[id]' | '/biz/room/[id]', id: string) => router.push({ pathname, params: { id } } as Href);
@@ -68,7 +71,7 @@ export function Manage() {
         {(services.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
         {(services.data ?? []).map((s) => (
           <Row key={s.id} title={localName(s.nameAr, s.nameEn, lang)} inactive={!s.active}
-            detail={[formatSar(s.price, lang), sectionOf(s.sectionId)].filter(Boolean).join(' · ')}
+            detail={[s.sizePrices ? t('card.from', { price: formatSar(s.price, lang) }) : formatSar(s.price, lang), sectionOf(s.sectionId)].filter(Boolean).join(' · ')}
             onPress={() => go('/biz/service/[id]', s.id)} />
         ))}
       </Section>

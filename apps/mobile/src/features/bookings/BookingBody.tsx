@@ -7,7 +7,10 @@ import { currentLang, t } from '@/i18n';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useOpenLink } from '@/lib/useOpenLink';
+import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
+import { useMyPets } from '@/state/queries';
+import { petLine } from '@/features/pets/petText';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, Screen, Txt } from '@/theme/ui';
 
@@ -46,6 +49,9 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
   const onTheWay = status === 'confirmed' && b.atHome && !canCancel && now().getTime() < Date.parse(b.start);
 
   const call = () => openLink(`tel:${b.businessPhone}`);
+  // A pet's booking: its kind and size while it is still one of the customer's pets.
+  const ready = useAuth().status === 'ready';
+  const pet = useMyPets(ready && b.petId !== null).data?.find((p) => p.id === b.petId) ?? null;
 
   return (
     <Screen scroll>
@@ -55,7 +61,13 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
       <Card style={{ gap: space.md }}>
         <Line label={t('bookings.business')} value={localName(b.businessNameAr, b.businessNameEn, lang)} />
         <Line label={t('bookings.service')} value={localName(b.serviceNameAr, b.serviceNameEn, lang)} />
-        <Line label={t('bookings.person')} value={b.personName} />
+        {b.petId ? (
+          <View style={{ gap: space.xs }}>
+            <Txt variant="small" muted>{t('bookings.pet')}</Txt>
+            <Txt>{b.personName}</Txt>
+            {pet ? <Txt muted>{petLine(pet)}</Txt> : null}
+          </View>
+        ) : <Line label={t('bookings.person')} value={b.personName} />}
         {b.staffName ? <Line label={t('bookings.staff')} value={b.staffName} /> : null}
         <Line label={t('bookings.date')} value={when.date} />
         <Line label={t('bookings.time')} value={when.time} />

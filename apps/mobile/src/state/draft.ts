@@ -14,11 +14,13 @@ export interface Draft {
   where: 'shop' | 'home';
   /** For a home visit: the device location (null until the customer shares it) and the address line. */
   home: { lat: number | null; lng: number | null; address: string };
+  /** At a pet clinic: the customer's pet the booking is for. */
+  petId: string | null;
 }
 
 export const emptyDraft = (): Draft => ({
   staffId: 'any', day: null, slot: null, who: 'me', guest: { name: '', gender: null, phone: '' }, notes: '',
-  where: 'shop', home: { lat: null, lng: null, address: '' },
+  where: 'shop', home: { lat: null, lng: null, address: '' }, petId: null,
 });
 
 const EMPTY: Draft = emptyDraft(); // one stable value for services with no draft

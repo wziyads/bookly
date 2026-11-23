@@ -25,12 +25,14 @@ export interface AdminBusinessRow {
   business_id: string; name_ar: string; name_en: string; category_slug: string; city_id: string; district: string; serves: string;
   status: string; status_note: string; cr_number: string; phone: string | null; owner_name: string; owner_phone: string | null;
   services: number; staff: number; photos: number; upcoming: number; created_at: string;
+  /** 0037; absent before it. */
+  vet_licence?: string | null;
 }
 export const toAdminBusiness = (r: AdminBusinessRow): AdminBusiness => ({
   id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, categorySlug: r.category_slug, cityId: r.city_id, district: r.district,
   serves: r.serves as Serves, status: r.status as BusinessStatus, statusNote: r.status_note, crNumber: r.cr_number, phone: r.phone,
   ownerName: r.owner_name, ownerPhone: r.owner_phone, services: r.services, staff: r.staff, photos: r.photos, upcoming: r.upcoming,
-  createdAt: iso(r.created_at),
+  createdAt: iso(r.created_at), vetLicence: r.vet_licence ?? null,
 });
 export interface PeriodRow { id: string; kind: string; hijri_year: number; starts_on: string; ends_on: string; adjusted: boolean }
 export const toAdminPeriod = (r: PeriodRow): AdminPeriod => ({

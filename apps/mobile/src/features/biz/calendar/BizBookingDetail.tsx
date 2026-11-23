@@ -12,6 +12,7 @@ import { toAppError } from '@/lib/errors';
 import { mapsUrl } from '@/lib/maps';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
+import { ageText, sexText, sizeText, speciesText } from '@/features/pets/petText';
 import { useOpenLink } from '@/lib/useOpenLink';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
@@ -63,6 +64,7 @@ export function BizBookingDetail() {
   if (!b) return <Screen>{backButton}<EmptyState title={t('bizCal.notFound')} /></Screen>;
 
   const started = now >= Date.parse(b.start);
+  const today = riyadhDay(new Date(now));
   const leave = leaveText(b, lang);
   const correctable = (b.status === 'completed' || b.status === 'no_show') && now <= Date.parse(b.start) + CORRECTION_MS;
 
@@ -96,8 +98,23 @@ export function BizBookingDetail() {
         <Txt>{dualDate(riyadhDay(new Date(b.start)), lang, hijriFirst)}</Txt>
         <Txt>{t('booking.timeRange', { start: formatTime(b.start, lang), end: formatTime(b.end, lang) })}</Txt>
         {leave ? <Txt color={colors.primary}>{leave}</Txt> : null}
-        {b.personName || b.personFirstName ? <Row label={t('bizCal.person')} value={b.personName || b.personFirstName} /> : null}
-        {b.personPhone ? <Row label={t('bizCal.phone')} value={b.personPhone} ltr /> : null}
+        {b.petId ? (
+          // A pet's booking: its name and, for the owner and the booking's staff, its basics; the number is its owner's.
+          <>
+            <Row label={t('bizCal.pet')} value={b.personName || b.personFirstName} />
+            {b.pet ? <Row label={t('bizCal.petKind')} value={speciesText(b.pet.species)} /> : null}
+            {b.pet?.breed ? <Row label={t('bizCal.petBreed')} value={b.pet.breed} /> : null}
+            {b.pet?.size ? <Row label={t('bizCal.petSize')} value={sizeText(b.pet.size)} /> : null}
+            {b.pet && ageText(b.pet.birthDate, today) ? <Row label={t('bizCal.petAge')} value={ageText(b.pet.birthDate, today) as string} /> : null}
+            {b.pet?.sex ? <Row label={t('bizCal.petSex')} value={sexText(b.pet.sex)} /> : null}
+            {b.personPhone ? <Row label={t('bizCal.petOwnerPhone')} value={b.personPhone} ltr /> : null}
+          </>
+        ) : (
+          <>
+            {b.personName || b.personFirstName ? <Row label={t('bizCal.person')} value={b.personName || b.personFirstName} /> : null}
+            {b.personPhone ? <Row label={t('bizCal.phone')} value={b.personPhone} ltr /> : null}
+          </>
+        )}
         <Row label={t('bizCal.staff')} value={b.staffName} />
         <Row label={t('bizCal.price')} value={formatSar(b.price, lang)} />
         {b.atHome ? <Row label={t('bizCal.travelFee')} value={formatSar(b.travelFee, lang)} /> : null}

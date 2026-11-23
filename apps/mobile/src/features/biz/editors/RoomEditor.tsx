@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 
-import type { BizRoom, BizSettings } from '@/data/bizTypes';
+import { defaultSectionId, editorSections, type BizRoom, type BizSettings } from '@/data/bizTypes';
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { NAME_MAX } from '@/lib/names';
@@ -33,7 +33,7 @@ function RoomForm({ settings, existing }: { settings: BizSettings; existing: Biz
   const { colors } = useTheme();
   const backend = useBackend();
   const { business } = useBiz();
-  const [sectionId, setSectionId] = useState(existing?.sectionId ?? settings.sections[0]?.id ?? '');
+  const [sectionId, setSectionId] = useState(existing?.sectionId ?? defaultSectionId(settings));
   const [name, setName] = useState(existing?.name ?? '');
   const [error, setError] = useState<{ name?: string; form?: string }>({});
   const saving = useRef(false);
@@ -59,7 +59,7 @@ function RoomForm({ settings, existing }: { settings: BizSettings; existing: Biz
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={existing ? t('bizEd.editRoom') : t('bizEd.newRoom')} />
-      <SectionPicker sections={settings.sections} value={sectionId} onChange={setSectionId} fixed={existing !== null} />
+      <SectionPicker sections={editorSections(settings)} value={sectionId} onChange={setSectionId} fixed={existing !== null} />
       <Field label={t('bizEd.roomName')} value={name} onChangeText={setName} maxLength={NAME_MAX} error={error.name} />
       {error.form ? <Txt color={colors.danger}>{error.form}</Txt> : null}
       <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />

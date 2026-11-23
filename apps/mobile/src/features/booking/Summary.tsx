@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
-import type { BusinessDetail, Service, Slot } from '@/data/types';
+import type { BusinessDetail, PetSize, Service, Slot } from '@/data/types';
+import { sizeText } from '@/features/pets/petText';
 import { currentLang, t } from '@/i18n';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
 import { hoursPhrase } from '@/lib/hoursPhrase';
@@ -12,8 +13,14 @@ import { Card, Txt } from '@/theme/ui';
 
 import { HomePrice } from './parts';
 
-/** `home`: a home visit's address line and travel fee. */
-export interface SummaryData { business: BusinessDetail; service: Service; slot: Slot; person: string; staff: string; home?: { address: string; fee: number } | null }
+/**
+ * `home`: a home visit's address line and travel fee. `forPet`: `person` is the pet's name. `price`: what the visit
+ * costs before any travel fee (a pet's size price; the service's when left out), `petSize` the size it is for.
+ */
+export interface SummaryData {
+  business: BusinessDetail; service: Service; slot: Slot; person: string; staff: string; home?: { address: string; fee: number } | null;
+  forPet?: boolean; price?: number; petSize?: PetSize | null;
+}
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -30,6 +37,9 @@ export function Summary({ data }: { data: SummaryData }) {
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const { business, service, slot, home } = data;
+  const price = data.price ?? service.price;
+  // Which size the price is for, when the service is priced by size.
+  const sizeNote = data.forPet && data.petSize && service.sizePrices ? t('booking.sizePrice', { size: sizeText(data.petSize) }) : null;
   return (
     <Card style={{ gap: space.md }}>
       <View style={{ gap: space.xs, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -41,7 +51,7 @@ export function Summary({ data }: { data: SummaryData }) {
       </View>
       <Row label={t('booking.summary.service')} value={localName(service.nameAr, service.nameEn, lang)} strong />
       <Row label={t('booking.summary.business')} value={localName(business.nameAr, business.nameEn, lang)} />
-      <Row label={t('booking.summary.person')} value={data.person} />
+      <Row label={t(data.forPet ? 'booking.summary.pet' : 'booking.summary.person')} value={data.person} />
       <Row label={t('booking.summary.staff')} value={data.staff} />
       {home ? (
         <View style={{ gap: space.xs }}>
@@ -53,7 +63,7 @@ export function Summary({ data }: { data: SummaryData }) {
       <View style={{ gap: space.xs, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border }}>
         {home ? (
           <HomePrice
-            price={service.price}
+            price={price}
             fee={home.fee}
             labels={{ service: t('booking.summary.servicePrice'), fee: t('booking.summary.travelFee'), total: t('booking.summary.total'), vat: t('booking.vat') }}
           />
@@ -61,9 +71,10 @@ export function Summary({ data }: { data: SummaryData }) {
           <>
             <Txt variant="small" muted>{t('booking.summary.price')}</Txt>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm }}>
-              <Txt variant="title">{formatSar(service.price, lang)}</Txt>
+              <Txt variant="title">{formatSar(price, lang)}</Txt>
               <Txt variant="small" muted>{t('booking.vat')}</Txt>
             </View>
+            {sizeNote ? <Txt variant="small" muted>{sizeNote}</Txt> : null}
           </>
         )}
         <Txt color={colors.accent}>{t(home ? 'booking.payAtVisit' : 'booking.payAtBusiness')}</Txt>

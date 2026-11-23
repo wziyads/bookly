@@ -2,7 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Image, View } from 'react-native';
 
-import type { BizService, BizSettings, BizStaff } from '@/data/bizTypes';
+import { defaultSectionId, editorSections, type BizService, type BizSettings, type BizStaff } from '@/data/bizTypes';
+import { PET_CLINIC, type Gender } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { toAppError } from '@/lib/errors';
@@ -15,7 +16,7 @@ import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { countAffected } from '../calendar/attention';
@@ -48,7 +49,10 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
   const clock = useClock();
   const lang = currentLang();
   const { business } = useBiz();
-  const [sectionId, setSectionId] = useState(existing?.sectionId ?? settings.sections[0]?.id ?? '');
+  const [sectionId, setSectionId] = useState(existing?.sectionId ?? defaultSectionId(settings));
+  // A pet clinic runs in one section and keeps the gender the owner gives each staff member (asked for a new one).
+  const petClinic = settings.categorySlug === PET_CLINIC;
+  const [chosenGender, setChosenGender] = useState<Gender | null>(existing?.gender ?? null);
   const [name, setName] = useState(existing?.name ?? '');
   const [title, setTitle] = useState(existing?.title ?? '');
   const [phone, setPhone] = useState(localPhone(existing?.phone ?? null));
@@ -84,6 +88,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = t('errors.name_required');
     if (phone.trim() && !normalizeSaPhone(phone)) e.phone = t('errors.invalid_phone');
+    if (petClinic && chosenGender === null) e.gender = t('bizEd.pickStaffGender');
     setErrors(e);
     if (Object.keys(e).length) return;
     saving.current = true;
@@ -91,6 +96,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
       await save.mutateAsync({
         id: existing?.id, sectionId, name: name.trim(), title: title.trim(), phone: phone.trim() ? normalizeSaPhone(phone) : null,
         showPhoto: photoLocked ? false : showPhoto, serviceIds: serviceIds.filter((s) => sectionServices.some((x) => x.id === s)),
+        ...(petClinic && chosenGender ? { gender: chosenGender } : null),
       });
       back();
     } catch (err) {
@@ -105,8 +111,21 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={existing ? t('bizEd.editStaff') : t('bizEd.newStaff')} />
       {existing?.linked ? <Badge icon="check-circle" label={t('bizEd.linked')} color={colors.primary} /> : null}
-      <SectionPicker sections={settings.sections} value={sectionId} onChange={(v) => { setSectionId(v); setServiceIds([]); }} fixed={existing !== null} />
-      <Txt muted>{t('bizEd.staffGender', { gender: gender === 'male' ? t('bizEd.male') : t('bizEd.female') })}</Txt>
+      <SectionPicker sections={editorSections(settings)} value={sectionId} onChange={(v) => { setSectionId(v); setServiceIds([]); }} fixed={existing !== null} />
+      {petClinic ? (
+        <View style={{ gap: space.xs }}>
+          <Txt variant="small" muted>{t('bizEd.staffGenderLabel')}</Txt>
+          <Segmented<Gender | ''>
+            label={t('bizEd.staffGenderLabel')}
+            options={[{ value: 'male', label: t('bizEd.male') }, { value: 'female', label: t('bizEd.female') }]}
+            value={chosenGender ?? ''}
+            onChange={(g) => g !== '' && setChosenGender(g)}
+          />
+          {errors.gender ? <Txt variant="small" color={colors.danger}>{errors.gender}</Txt> : null}
+        </View>
+      ) : (
+        <Txt muted>{t('bizEd.staffGender', { gender: gender === 'male' ? t('bizEd.male') : t('bizEd.female') })}</Txt>
+      )}
       <Field label={t('bizEd.staffName')} value={name} onChangeText={setName} maxLength={NAME_MAX} error={errors.name} />
       <Field label={t('bizEd.staffTitle')} value={title} onChangeText={setTitle} maxLength={NAME_MAX} />
       <Field label={t('bizEd.staffPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} error={errors.phone} />

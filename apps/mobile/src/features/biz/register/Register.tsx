@@ -3,7 +3,8 @@ import { useRouter } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import type { Serves } from '@/data/types';
+import { cleanLicence, VET_LICENCE } from '@/data/bizTypes';
+import { PET_CLINIC, type Serves } from '@/data/types';
 import { BARBER_PRESETS } from '@/data/presets';
 import { SignInPrompt } from '@/features/bookings/SignInPrompt';
 import { currentLang, t } from '@/i18n';
@@ -22,7 +23,7 @@ import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
 import { Button, Chip, Field, Screen, Txt } from '@/theme/ui';
 
-type FieldKey = 'name' | 'category' | 'city' | 'serves' | 'cr' | 'phone' | 'form';
+type FieldKey = 'name' | 'category' | 'city' | 'serves' | 'cr' | 'licence' | 'phone' | 'form';
 
 const localPhone = (p: string | null) => (p && /^\+9665\d{8}$/.test(p) ? `0${p.slice(4)}` : p ?? '');
 const cleanCr = (s: string) => toLatinDigits(s).replace(/\s/g, '');
@@ -55,6 +56,7 @@ export function Register() {
   const [cityId, setCityId] = useState<string | null>(null);
   const [serves, setServes] = useState<Serves | null>(null);
   const [cr, setCr] = useState('');
+  const [licence, setLicence] = useState('');
   const [district, setDistrict] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState(localPhone(profile?.phone ?? null));
@@ -64,6 +66,8 @@ export function Register() {
   const sending = useRef(false); // set at once, so two presses in one tick register once
 
   if (status !== 'ready') return <SignInPrompt returnTo="/biz/register" title={t('biz.reg.title')} />;
+  // A pet clinic gives its veterinary licence and serves everyone (no sections to choose).
+  const petClinic = category === PET_CLINIC;
 
   const check = (): Partial<Record<FieldKey, string>> => {
     const e: Partial<Record<FieldKey, string>> = {};
@@ -72,8 +76,9 @@ export function Register() {
     else if (name.length > NAME_MAX || nameEn.trim().length > NAME_MAX) e.name = t('errors.too_long');
     if (!category) e.category = t('biz.reg.categoryRequired');
     if (!cityId) e.city = t('biz.reg.cityRequired');
-    if (!serves) e.serves = t('biz.reg.servesRequired');
+    if (!serves && !petClinic) e.serves = t('biz.reg.servesRequired');
     if (!/^\d{10}$/.test(cleanCr(cr))) e.cr = t('errors.bad_cr');
+    if (petClinic && !VET_LICENCE.test(cleanLicence(licence))) e.licence = t('errors.invalid_licence');
     if (phone.trim() && !normalizeSaPhone(phone)) e.phone = t('errors.invalid_phone');
     return e;
   };
@@ -100,8 +105,9 @@ export function Register() {
     try {
       const id = await backend.biz.registerBusiness({
         nameAr: nameAr.trim(), nameEn: nameEn.trim(), categorySlug: category as string, cityId: cityId as string,
-        serves: serves as Serves, crNumber: cleanCr(cr), district: district.trim(), address: address.trim(),
+        serves: petClinic ? 'both' : serves as Serves, crNumber: cleanCr(cr), district: district.trim(), address: address.trim(),
         phone: phone.trim() ? (normalizeSaPhone(phone) as string) : '',
+        ...(petClinic ? { vetLicence: cleanLicence(licence) } : null),
       });
       if (presets && category === 'barber') {
         try { await addPresets(id); } catch { /* the owner can add services in Manage */ }
@@ -111,7 +117,7 @@ export function Register() {
       router.replace('/calendar');
     } catch (err) {
       const code = toAppError(err).code;
-      const key: FieldKey = code === 'bad_cr' ? 'cr' : code === 'invalid_phone' ? 'phone'
+      const key: FieldKey = code === 'bad_cr' ? 'cr' : code === 'invalid_phone' ? 'phone' : code === 'invalid_licence' ? 'licence'
         : code === 'name_required' || code === 'too_long' ? 'name' : 'form';
       setErrors({ [key]: errorText(err) });
       sending.current = false;
@@ -135,14 +141,25 @@ export function Register() {
           <Chip key={c.id} label={localName(c.nameAr, c.nameEn, lang)} selected={cityId === c.id} onPress={() => setCityId(c.id)} />
         ))}
       </Choice>
-      <Choice label={t('biz.reg.serves')} error={errors.serves}>
-        {(['men', 'women', 'both'] as const).map((s) => (
-          <Chip key={s} label={t(`biz.reg.serves${s[0].toUpperCase()}${s.slice(1)}`)} selected={serves === s} onPress={() => setServes(s)} />
-        ))}
-      </Choice>
-      <Txt variant="small" muted>{t('biz.reg.servesNote')}</Txt>
+      {petClinic ? <Txt variant="small" muted>{t('biz.reg.petServesAll')}</Txt> : (
+        <>
+          <Choice label={t('biz.reg.serves')} error={errors.serves}>
+            {(['men', 'women', 'both'] as const).map((s) => (
+              <Chip key={s} label={t(`biz.reg.serves${s[0].toUpperCase()}${s.slice(1)}`)} selected={serves === s} onPress={() => setServes(s)} />
+            ))}
+          </Choice>
+          <Txt variant="small" muted>{t('biz.reg.servesNote')}</Txt>
+        </>
+      )}
       <Field label={t('biz.reg.cr')} placeholder={t('biz.reg.crHint')} value={cr} onChangeText={setCr} keyboardType="number-pad"
         style={{ writingDirection: 'ltr' }} error={errors.cr} />
+      {petClinic ? (
+        <View style={{ gap: space.xs }}>
+          <Field label={t('biz.reg.licence')} placeholder="VET-2024/118" value={licence} onChangeText={setLicence} autoCapitalize="characters"
+            autoCorrect={false} maxLength={40} style={{ writingDirection: 'ltr' }} error={errors.licence} />
+          <Txt variant="small" muted>{t('biz.reg.licenceHint')}</Txt>
+        </View>
+      ) : null}
       <Field label={t('biz.reg.district')} value={district} onChangeText={setDistrict} />
       <Field label={t('biz.reg.address')} value={address} onChangeText={setAddress} />
       <Field label={t('biz.reg.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }}

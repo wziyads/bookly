@@ -9,7 +9,7 @@ const SLOT = { start: '2026-11-22T06:30:00.000Z', end: '2026-11-22T07:00:00.000Z
 test('a new service starts from the empty draft', () => {
   expect(getDraft('svc')).toEqual({
     staffId: 'any', day: null, slot: null, who: 'me', guest: { name: '', gender: null, phone: '' }, notes: '',
-    where: 'shop', home: { lat: null, lng: null, address: '' },
+    where: 'shop', home: { lat: null, lng: null, address: '' }, petId: null,
   });
   expect(emptyDraft()).toEqual(getDraft('svc'));
 });

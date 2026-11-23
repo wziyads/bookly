@@ -42,7 +42,8 @@ if (process.env.LIVE_CONTRACT === '1') {
         await backend.updateProfile({ fullName: '', gender: null });
       },
     };
-  }, { groups: true }); // 0034 is live; the group case reads, and books only signed out (auth_required)
+  // 0034 is live; the group case reads, and books only signed out (auth_required). 0037 (pets) is not live yet.
+  }, { groups: true, pets: true });
 
   afterAll(async () => {
     for (const b of used) {

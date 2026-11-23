@@ -332,3 +332,18 @@ Live (2026-11-22, owner's yes): `0036_polish.sql` pushed, types regenerated.
 
 Still open (minor): the customer never sees the departure time or the free-cancel deadline as a time; if home visits
 for groups ever ship, three places still count from the start; the expired tag uses the device clock.
+
+## Plan 13 — pet clinics core (2026-11-22)
+
+Built: the pet clinic category with a veterinary licence (checked, locked after approval, shown to the admin); pets on
+Profile; booking for a pet; grooming priced by size; the clinic sees the pet only through its own bookings; at a clinic
+the booker's gender is ignored and one section is used (staff keep their own gender).
+
+Live (2026-11-22, owner's yes): `0037_pets.sql` pushed with `0038_hardening.sql`; live tests 29/29 (pets checks create
+and delete a test pet).
+
+Still open: deleted photos are only queued (`storage_cleanup`) until the clean-up job (Plan 16) is live; vaccination
+records and reminders (Plan 14); minors from the review — a walk-in on a size-priced service records the lowest price; a
+clinic changed to another category keeps size prices; the clinic reads pet details through cancelled bookings; the
+owner's chosen size sets the price; «اختر الموظف» at a clinic; the signed-out pet editor shows a bare error; photo path
+always `.jpg`. Approve the first real clinic only with this app build or later.

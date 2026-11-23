@@ -1,20 +1,24 @@
 import { riyadhDay } from '@/lib/dates';
 import { AppError, type AppErrorCode } from '@/lib/errors';
 
-import type {
-  BookingStatus, BusinessDetail, Gender, GroupArrangement, HomeLocation, PublicStaff, Service, Slot, SlotQuery,
+import {
+  isPetClinic, type BookingStatus, type BusinessDetail, type Gender, type GroupArrangement, type HomeLocation, type PublicStaff, type Service,
+  type Slot, type SlotQuery,
 } from '../types';
 import { BUSINESSES, DEMO_HOME } from './seed';
 
 export interface StoredBooking {
   id: string; userId: string; businessId: string; serviceId: string; staffId: string;
   start: string; end: string; status: BookingStatus; forSelf: boolean;
-  personName: string; personGender: Gender; price: number; notes: string;
+  /** The booker's profile gender for a pet, which may be missing (it plays no part at a pet clinic). */
+  personName: string; personGender: Gender | null; price: number; notes: string;
   /** The staff member's busy time, travel included (state saved before home visits has the service time only). */
   busyFrom?: string; busyUntil?: string;
   atHome?: boolean; travelFee?: number; home?: HomeLocation;
   /** A person of a group booking (state saved before groups has none). */
   groupId?: string; groupArrangement?: GroupArrangement;
+  /** The booker's pet a pet-clinic booking is for (its name is the person's name). */
+  petId?: string;
 }
 
 const MIN = 60_000;
@@ -24,9 +28,9 @@ const CLOSE = 23 * 60;
 const LEAD = 30; // minutes before now a slot may start
 
 export const isActive = (s: BookingStatus) => s === 'confirmed' || s === 'pending_payment';
-/** A self booking is one person whatever the profile name was at the time; a guest is told apart by name. */
-export const personKey = (b: Pick<StoredBooking, 'userId' | 'forSelf' | 'personName'>) =>
-  b.forSelf ? `${b.userId}|self` : `${b.userId}|guest|${b.personName.trim().toLowerCase()}`;
+/** A self booking is one person whatever the profile name was at the time; a pet by its id; a guest is told apart by name. */
+export const personKey = (b: Pick<StoredBooking, 'userId' | 'forSelf' | 'personName' | 'petId'>) =>
+  b.forSelf ? `${b.userId}|self` : b.petId ? `${b.userId}|pet|${b.petId}` : `${b.userId}|guest|${b.personName.trim().toLowerCase()}`;
 
 /** A Riyadh wall-clock moment (Riyadh is UTC+3 all year). */
 const riyadhAt = (day: string, minutes: number) =>
@@ -73,14 +77,19 @@ export function startProblem(service: Service, startMs: number, now: Date, trave
   return startMs - travelMin * MIN < now.getTime() + LEAD * MIN ? 'too_soon' : null;
 }
 
-export function eligibleStaff(business: BusinessDetail, service: Service, gender: Gender, staffId?: string): PublicStaff[] {
+/** At a pet clinic the booker's gender plays no part (0037), so it may be missing there. */
+export function eligibleStaff(business: BusinessDetail, service: Service, gender: Gender | null, staffId?: string): PublicStaff[] {
   return staffWho(business, service).filter((m) => (!staffId || m.id === staffId)
-    && (!service.sameGenderStaff || m.gender === gender));
+    && (!service.sameGenderStaff || isPetClinic(business) || m.gender === gender));
 }
+
+/** A service is offered to this gender: its own section's, or anyone's at a pet clinic. */
+export const offeredTo = (business: BusinessDetail, service: Service, gender: Gender | null): boolean =>
+  isPetClinic(business) || service.gender === gender;
 
 export function slotsFor(q: SlotQuery, bookings: StoredBooking[], now: Date): Slot[] {
   const found = findService(q.serviceId);
-  if (!found || found.service.gender !== q.gender) return [];
+  if (!found || !offeredTo(found.business, found.service, q.gender)) return [];
   const { business, service } = found;
   const travel = q.atHome ? homeTravel(business, service) : 0;
   if (typeof travel === 'string') return [];

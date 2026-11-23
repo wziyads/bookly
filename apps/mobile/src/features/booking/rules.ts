@@ -5,9 +5,7 @@ import { NAME_MAX } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 import type { Draft } from '@/state/draft';
 
-export type Step = 'who' | 'staff' | 'where' | 'time' | 'confirm';
-const STEPS: Step[] = ['who', 'staff', 'time', 'confirm'];
-const STEPS_WITH_WHERE: Step[] = ['who', 'staff', 'where', 'time', 'confirm'];
+export type Step = 'who' | 'pet' | 'staff' | 'where' | 'time' | 'confirm';
 export const NOTES_MAX = 500;
 export const ADDRESS_MAX = 300;
 
@@ -16,8 +14,9 @@ export const ADDRESS_MAX = 300;
 export const offersHome = (business: BusinessDetail, service: Service): boolean =>
   business.homeVisits && service.homeVisit && business.lat !== null && business.lng !== null;
 
-/** The steps of this booking: "where" only when a home visit is on offer. */
-export const stepsFor = (homeOffered: boolean): Step[] => (homeOffered ? STEPS_WITH_WHERE : STEPS);
+/** The steps of this booking: "which pet" in place of "who" at a pet clinic; "where" only when a home visit is on offer. */
+export const stepsFor = (homeOffered: boolean, forPet = false): Step[] =>
+  [forPet ? 'pet' : 'who', 'staff', ...(homeOffered ? ['where' as const] : []), 'time', 'confirm'];
 
 /** Refusals that are about the place, not the time: the customer goes back to "where". */
 const PLACE_CODES: readonly AppErrorCode[] = ['out_of_area', 'no_location', 'home_unavailable', 'address_required'];
@@ -63,9 +62,9 @@ export const sectionProblem = (person: Gender | null, service: Service): 'gender
 /** The Who step is done: "me", or a guest with valid fields. */
 export const whoComplete = (d: Draft): boolean => d.who === 'me' || Object.keys(guestErrors(d.guest)).length === 0;
 
-/** Where a returning customer resumes: the first step still missing something, else Confirm. */
-export function firstIncomplete(d: Draft, homeOffered = false, area?: HomeArea): Step {
-  if (!whoComplete(d)) return 'who';
+/** Where a returning customer resumes: the first step still missing something, else Confirm. `forPet`: a pet clinic. */
+export function firstIncomplete(d: Draft, homeOffered = false, area?: HomeArea, forPet = false): Step {
+  if (forPet ? d.petId === null : !whoComplete(d)) return forPet ? 'pet' : 'who';
   if (homeOffered && !whereComplete(d, area)) return 'where';
   if (d.day === null || d.slot === null) return 'time';
   return 'confirm';

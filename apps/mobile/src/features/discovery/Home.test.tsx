@@ -55,7 +55,7 @@ test('picking a city narrows the list', async () => {
 });
 
 test('a failure loading cities and categories shows the error, and retry recovers', async () => {
-  const backend = createDemoBackend();
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
   const orig = backend.listCategories.bind(backend);
   let fail = true;
   backend.listCategories = async () => { if (fail) throw new AppError('network'); return orig(); };
@@ -74,14 +74,14 @@ test('the search bar opens search, ready to type', async () => {
 });
 
 test('a business card shows its earliest free time', async () => {
-  const backend = createDemoBackend();
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
   jest.spyOn(backend, 'nextFreeSlots').mockImplementation(async (ids) => (ids.length ? { [ids[0]]: '2026-11-22T13:00:00Z' } : {}));
   await renderWithProviders(<Home />, { backend, signedIn: true });
   expect(await screen.findByText('اليوم ٤:٠٠ م')).toBeTruthy();
 });
 
 test('no badge when there is no free time to show', async () => {
-  const backend = createDemoBackend();
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
   jest.spyOn(backend, 'nextFreeSlots').mockResolvedValue({});
   await renderWithProviders(<Home />, { backend, signedIn: true });
   await screen.findByText('صالون الأناقة للرجال');
@@ -96,7 +96,7 @@ test('the greeting uses the customer\'s first name', async () => {
 test('the earliest free times refresh every minute while Home stays open', async () => {
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
   try {
-    const backend = createDemoBackend();
+    const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
     const spy = jest.spyOn(backend, 'nextFreeSlots');
     await renderWithProviders(<Home />, { backend, signedIn: true });
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));

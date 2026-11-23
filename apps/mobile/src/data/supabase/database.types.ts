@@ -96,9 +96,10 @@ export type Database = {
           id: string
           late_cancel: boolean
           notes: string
-          person_gender: Database["public"]["Enums"]["gender"]
+          person_gender: Database["public"]["Enums"]["gender"] | null
           person_name: string
           person_phone: string | null
+          pet_id: string | null
           price: number
           room_id: string | null
           section_id: string
@@ -126,9 +127,10 @@ export type Database = {
           id?: string
           late_cancel?: boolean
           notes?: string
-          person_gender: Database["public"]["Enums"]["gender"]
+          person_gender?: Database["public"]["Enums"]["gender"] | null
           person_name: string
           person_phone?: string | null
+          pet_id?: string | null
           price: number
           room_id?: string | null
           section_id: string
@@ -156,9 +158,10 @@ export type Database = {
           id?: string
           late_cancel?: boolean
           notes?: string
-          person_gender?: Database["public"]["Enums"]["gender"]
+          person_gender?: Database["public"]["Enums"]["gender"] | null
           person_name?: string
           person_phone?: string | null
+          pet_id?: string | null
           price?: number
           room_id?: string | null
           section_id?: string
@@ -189,6 +192,13 @@ export type Database = {
             columns: ["group_id"]
             isOneToOne: false
             referencedRelation: "booking_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_pet_id_fkey"
+            columns: ["pet_id"]
+            isOneToOne: false
+            referencedRelation: "pets"
             referencedColumns: ["id"]
           },
           {
@@ -293,6 +303,7 @@ export type Database = {
           status: Database["public"]["Enums"]["business_status"]
           status_changed_at: string | null
           status_note: string
+          vet_licence: string | null
         }
         Insert: {
           address?: string
@@ -326,6 +337,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["business_status"]
           status_changed_at?: string | null
           status_note?: string
+          vet_licence?: string | null
         }
         Update: {
           address?: string
@@ -359,6 +371,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["business_status"]
           status_changed_at?: string | null
           status_note?: string
+          vet_licence?: string | null
         }
         Relationships: [
           {
@@ -659,6 +672,56 @@ export type Database = {
           },
         ]
       }
+      pets: {
+        Row: {
+          birth_date: string | null
+          breed: string | null
+          created_at: string
+          id: string
+          name: string
+          owner_id: string
+          photo_path: string | null
+          sex: string
+          size: string
+          species: string
+          weight_kg: number | null
+        }
+        Insert: {
+          birth_date?: string | null
+          breed?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          owner_id?: string
+          photo_path?: string | null
+          sex?: string
+          size: string
+          species: string
+          weight_kg?: number | null
+        }
+        Update: {
+          birth_date?: string | null
+          breed?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          owner_id?: string
+          photo_path?: string | null
+          sex?: string
+          size?: string
+          species?: string
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pets_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prayer_times: {
         Row: {
           asr: string
@@ -931,6 +994,7 @@ export type Database = {
           price: number
           same_gender_staff: boolean
           section_id: string
+          size_prices: Json | null
           through_prayer: boolean
         }
         Insert: {
@@ -946,6 +1010,7 @@ export type Database = {
           price: number
           same_gender_staff?: boolean
           section_id: string
+          size_prices?: Json | null
           through_prayer?: boolean
         }
         Update: {
@@ -961,6 +1026,7 @@ export type Database = {
           price?: number
           same_gender_staff?: boolean
           section_id?: string
+          size_prices?: Json | null
           through_prayer?: boolean
         }
         Relationships: [
@@ -1167,14 +1233,17 @@ export type Database = {
       }
       storage_cleanup: {
         Row: {
+          bucket: string
           path: string
           queued_at: string
         }
         Insert: {
+          bucket?: string
           path: string
           queued_at?: string
         }
         Update: {
+          bucket?: string
           path?: string
           queued_at?: string
         }
@@ -1431,6 +1500,7 @@ export type Database = {
           status_changed_at: string
           status_note: string
           upcoming: number
+          vet_licence: string
         }[]
       }
       admin_reviews: {
@@ -1524,6 +1594,12 @@ export type Database = {
           person_gender: Database["public"]["Enums"]["gender"]
           person_name: string
           person_phone: string
+          pet_birth_date: string
+          pet_breed: string
+          pet_id: string
+          pet_sex: string
+          pet_size: string
+          pet_species: string
           price: number
           room_id: string
           service_id: string
@@ -1605,6 +1681,8 @@ export type Database = {
           person_gender: Database["public"]["Enums"]["gender"]
           person_name: string
           person_phone: string
+          pet_id: string
+          pet_species: string
           price: number
           room_id: string
           service_id: string
@@ -1631,6 +1709,7 @@ export type Database = {
           p_person_gender?: Database["public"]["Enums"]["gender"]
           p_person_name?: string
           p_person_phone?: string
+          p_pet_id?: string
           p_service_id: string
           p_staff_id?: string
           p_start: string
@@ -1699,6 +1778,7 @@ export type Database = {
           late_cancel: boolean
           notes: string
           person_name: string
+          pet_id: string
           price: number
           service_name_ar: string
           service_name_en: string
@@ -1772,6 +1852,7 @@ export type Database = {
           service_name_en: string
         }[]
       }
+      pet_photo_writable: { Args: { p_path: string }; Returns: boolean }
       photo_insertable: { Args: { p_path: string }; Returns: boolean }
       photo_readable: { Args: { p_path: string }; Returns: boolean }
       photo_writable: { Args: { p_path: string }; Returns: boolean }

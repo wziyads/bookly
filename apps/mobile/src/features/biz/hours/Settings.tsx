@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import type { BizSettings, SettingsPatch } from '@/data/bizTypes';
+import { cleanLicence, VET_LICENCE, type BizSettings, type SettingsPatch } from '@/data/bizTypes';
+import { PET_CLINIC } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { localDigits, toLatinDigits } from '@/lib/digits';
@@ -71,6 +72,10 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   const [homeVisits, setHomeVisits] = useState(initial.homeVisits);
   const groupAllowed = initial.categorySlug === GROUP_CATEGORY;
   const [groupBookings, setGroupBookings] = useState(initial.groupBookings);
+  // A pet clinic's licence: the owner may correct it until approval; after that it is shown, fixed.
+  const petClinic = initial.categorySlug === PET_CLINIC;
+  const licenceLocked = initial.status === 'approved';
+  const [licence, setLicence] = useState(initial.vetLicence ?? '');
   const [closesForPrayer, setClosesForPrayer] = useState(initial.closesForPrayer);
   const [interval, setInterval] = useState(initial.slotIntervalMin);
   const [hidePhotos, setHidePhotos] = useState(initial.hideStaffPhotos);
@@ -100,6 +105,8 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
     if (lng === undefined) e.lng = t('bizSet.lngRange');
     if (f.phone.trim() && !normalizeSaPhone(f.phone)) e.phone = t('errors.invalid_phone');
     if (f.nameEn.trim().length > NAME_MAX) e.nameEn = t('errors.too_long');
+    const licenceChanged = petClinic && !licenceLocked && cleanLicence(licence) !== (initial.vetLicence ?? '');
+    if (licenceChanged && !VET_LICENCE.test(cleanLicence(licence))) e.licence = t('errors.invalid_licence');
     // Home visits: only for the categories that may offer them; the numbers only matter while they are on.
     let home: SettingsPatch = {};
     if (homeAllowed && homeVisits) {
@@ -128,10 +135,12 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
         ...home,
         // Sent only once changed, so saving other settings never depends on group bookings being available.
         ...(groupAllowed && groupBookings !== initial.groupBookings ? { groupBookings } : null),
+        ...(licenceChanged ? { vetLicence: cleanLicence(licence) } : null),
       });
       setSaved(true);
     } catch (err) {
-      setErrors(toAppError(err).code === 'invalid_phone' ? { phone: errorText(err) } : { form: errorText(err) });
+      const code = toAppError(err).code;
+      setErrors(code === 'invalid_phone' ? { phone: errorText(err) } : code === 'invalid_licence' ? { licence: errorText(err) } : { form: errorText(err) });
     } finally {
       saving.current = false;
     }
@@ -148,11 +157,19 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
       <Card>
         <Fixed label={t('bizSet.nameAr')} value={initial.nameAr} />
         <Fixed label={t('bizSet.cr')} value={initial.crNumber} />
+        {petClinic && licenceLocked ? <Fixed label={t('bizSet.licence')} value={initial.vetLicence ?? ''} /> : null}
         <Fixed label={t('bizSet.category')} value={category ? localName(category.nameAr, category.nameEn, lang) : ''} />
         <Fixed label={t('bizSet.city')} value={city ? localName(city.nameAr, city.nameEn, lang) : ''} />
         <Fixed label={t('bizSet.serves')} value={servesLabel} />
         <Txt variant="small" muted>{t('bizSet.fixed')}</Txt>
       </Card>
+      {petClinic && !licenceLocked ? (
+        <View style={{ gap: space.xs }}>
+          <Field label={t('bizSet.licence')} value={licence} onChangeText={(v) => { setSaved(false); setLicence(v); }} autoCapitalize="characters"
+            autoCorrect={false} maxLength={40} style={{ writingDirection: 'ltr' }} error={errors.licence} />
+          <Txt variant="small" muted>{t('bizSet.licenceHint')}</Txt>
+        </View>
+      ) : null}
 
       <Txt variant="heading">{t('bizSet.about')}</Txt>
       <Field label={t('bizSet.nameEn')} value={f.nameEn} onChangeText={set('nameEn')} error={errors.nameEn} />

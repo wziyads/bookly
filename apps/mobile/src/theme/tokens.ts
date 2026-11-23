@@ -22,6 +22,7 @@ const light = {
   tileBarber: '#E6F0EC',
   tileSpa: '#F6EEDF',
   tileEvent: '#F5E6E8',
+  tilePet: '#E8ECF5',
   /** Shadow color for raised cards. */
   shadow: '#3B2F1E',
 };
@@ -45,6 +46,7 @@ const dark: typeof light = {
   tileBarber: '#1E3A33',
   tileSpa: '#3A3122',
   tileEvent: '#3A2629',
+  tilePet: '#252C3A',
   shadow: '#000000',
 };
 
