@@ -96,7 +96,13 @@ describe('calendar rows', () => {
       status: 'confirmed', source: 'walk_in', personFirstName: 'Omar', personName: null, personPhone: null, personGender: 'male',
       notes: null, price: 40, lateCancel: false, conflict: true,
       atHome: false, travelFee: 0, homeAddress: null, homeLat: null, homeLng: null, groupId: null, groupSize: null,
+      busyFrom: '2026-11-22T07:00:00.000Z',
     });
+  });
+  test('a home visit is busy from when the staff member leaves; a row without busy_from is busy from its start', () => {
+    expect(toBizBooking({ ...row, at_home: true, busy_from: '2026-11-22T06:30:00+00:00' }).busyFrom).toBe('2026-11-22T06:30:00.000Z');
+    const { busy_from: _b, ...older } = row;
+    expect(toBizBooking(older).busyFrom).toBe('2026-11-22T07:00:00.000Z');
   });
   test('a person of a group: the group and how many people it has', () => {
     expect(toBizBooking({ ...row, source: 'app', group_id: 'g1', group_size: 3 })).toMatchObject({ groupId: 'g1', groupSize: 3 });

@@ -133,6 +133,40 @@ describe('looking the booking up', () => {
   });
 });
 
+describe('a home visit counts from when the staff member leaves', () => {
+  const at = (hour: number, minutes: number) => new Date(Date.parse(riyadhAt(hour)) + minutes * 60_000).toISOString();
+  const homeVisit = (start: string, busyFrom: string) =>
+    makeBooking({ atHome: true, travelFee: 25, homeAddress: 'حي الريان', start, end: at(14, 0), busyFrom });
+  const homeWarning = ar.bookings.lateCancelWarningHome.replace('{{hours}}', TWO_HOURS);
+
+  test('2 h 30 away but leaving in 1 h 30: the late warning says so', async () => {
+    await open([homeVisit(at(11, 30), at(10, 30))]);
+    await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
+    expect(await screen.findByText(homeWarning)).toBeTruthy();
+    expect(screen.queryByText(warning(TWO_HOURS))).toBeNull();
+  });
+
+  test('leaving more than the free hours away: no warning', async () => {
+    await open([homeVisit(at(12, 0), at(11, 30))]);
+    await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancel }));
+    await screen.findByText(ar.bookings.cancelTitle);
+    expect(screen.queryByText(homeWarning)).toBeNull();
+  });
+
+  test('once the staff member has left there is no cancel button, and the page says why', async () => {
+    await open([homeVisit(at(9, 20), at(8, 50))]);
+    expect(await screen.findByText(ar.bookings.homeOnTheWay)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: ar.bookings.cancel })).toBeNull();
+    expect(screen.getByRole('button', { name: ar.bookings.call })).toBeTruthy();
+  });
+
+  test('a visit in the shop is cancelled until its start, as before', async () => {
+    await open([makeBooking({ start: at(9, 20), end: at(10, 0), busyFrom: at(9, 20) })]);
+    expect(await screen.findByRole('button', { name: ar.bookings.cancel })).toBeTruthy();
+    expect(screen.queryByText(ar.bookings.homeOnTheWay)).toBeNull();
+  });
+});
+
 describe('who may cancel', () => {
   test('a confirmed booking that has not started can be cancelled', async () => {
     await open([makeBooking()]);
@@ -204,6 +238,7 @@ describe('cancelling', () => {
 
   test('the warning says nothing about fees', async () => {
     expect(ar.bookings.lateCancelWarning).not.toMatch(/رسوم/);
+    expect(ar.bookings.lateCancelWarningHome).not.toMatch(/رسوم/);
   });
 
   test('the warning follows the clock, not the device', async () => {

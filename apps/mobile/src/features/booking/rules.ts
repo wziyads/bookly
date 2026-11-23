@@ -1,5 +1,6 @@
 import type { BusinessDetail, Gender, Service } from '@/data/types';
 import type { AppErrorCode } from '@/lib/errors';
+import { distanceKm } from '@/lib/geo';
 import { NAME_MAX } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 import type { Draft } from '@/state/draft';
@@ -22,17 +23,28 @@ export const stepsFor = (homeOffered: boolean): Step[] => (homeOffered ? STEPS_W
 const PLACE_CODES: readonly AppErrorCode[] = ['out_of_area', 'no_location', 'home_unavailable', 'address_required'];
 export const isPlaceProblem = (code: AppErrorCode): boolean => PLACE_CODES.includes(code);
 
-/** What a home visit still needs: the device location and an address line. */
-export function homeErrors(h: Draft['home']): { location?: true; address?: AppErrorCode } {
+/** The business's home-visit area: its location and radius. */
+export type HomeArea = Pick<BusinessDetail, 'lat' | 'lng' | 'homeRadiusKm'>;
+
+/**
+ * Farther from the business than its radius, measured as the server does (straight line; exactly on the radius is
+ * inside). Without the business's location nothing is measured: the server refuses that case itself.
+ */
+export const outOfArea = (area: HomeArea, lat: number, lng: number): boolean =>
+  area.lat !== null && area.lng !== null && distanceKm(area.lat, area.lng, lat, lng) > area.homeRadiusKm;
+
+/** What a home visit still needs: the device location (inside the business's area, when given) and an address line. */
+export function homeErrors(h: Draft['home'], area?: HomeArea): { location?: true; area?: 'out_of_area'; address?: AppErrorCode } {
   const address = h.address.trim();
   return {
-    ...(h.lat === null || h.lng === null ? { location: true as const } : null),
+    ...(h.lat === null || h.lng === null ? { location: true as const }
+      : area && outOfArea(area, h.lat, h.lng) ? { area: 'out_of_area' as const } : null),
     ...(address === '' ? { address: 'address_required' as const } : address.length > ADDRESS_MAX ? { address: 'too_long' as const } : null),
   };
 }
 
-/** The Where step is done: at the business, or at home with a location and an address. */
-export const whereComplete = (d: Draft): boolean => d.where === 'shop' || Object.keys(homeErrors(d.home)).length === 0;
+/** The Where step is done: at the business, or at home with a location (inside the area) and an address. */
+export const whereComplete = (d: Draft, area?: HomeArea): boolean => d.where === 'shop' || Object.keys(homeErrors(d.home, area)).length === 0;
 
 /** What is wrong with the guest fields, per field. */
 export function guestErrors(g: Draft['guest']): { name?: AppErrorCode; gender?: true; phone?: AppErrorCode } {
@@ -52,9 +64,9 @@ export const sectionProblem = (person: Gender | null, service: Service): 'gender
 export const whoComplete = (d: Draft): boolean => d.who === 'me' || Object.keys(guestErrors(d.guest)).length === 0;
 
 /** Where a returning customer resumes: the first step still missing something, else Confirm. */
-export function firstIncomplete(d: Draft, homeOffered = false): Step {
+export function firstIncomplete(d: Draft, homeOffered = false, area?: HomeArea): Step {
   if (!whoComplete(d)) return 'who';
-  if (homeOffered && !whereComplete(d)) return 'where';
+  if (homeOffered && !whereComplete(d, area)) return 'where';
   if (d.day === null || d.slot === null) return 'time';
   return 'confirm';
 }

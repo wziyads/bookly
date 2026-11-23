@@ -45,7 +45,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
   // "Where" is asked only when a home visit is on offer; otherwise every booking is at the business.
   const homeOffered = offersHome(business, service);
   const steps = stepsFor(homeOffered);
-  const [step, setStep] = useState<Step>(() => (openOnConfirm ? firstIncomplete(draft, homeOffered) : 'who'));
+  const [step, setStep] = useState<Step>(() => (openOnConfirm ? firstIncomplete(draft, homeOffered, business) : 'who'));
   const [notice, setNotice] = useState<AppErrorCode | null>(null);
   const [done, setDone] = useState<{ id: string; summary: SummaryData; earlier: boolean } | null>(null);
   const now = useClock()();
@@ -68,7 +68,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
   const slotGender = personGender ?? service.gender;
   // Never a step the draft cannot support (for example Confirm after the slot was cleared elsewhere), nor
   // "where" once the business stopped offering home visits.
-  const reach = firstIncomplete(current, homeOffered);
+  const reach = firstIncomplete(current, homeOffered, business);
   const capped = !steps.includes(step) || steps.indexOf(step) > steps.indexOf(reach);
   // Keep the stored step in line, so finishing the capped step still needs Continue.
   if (capped) setStep(reach);

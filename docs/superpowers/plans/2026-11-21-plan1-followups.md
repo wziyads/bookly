@@ -318,3 +318,17 @@ first check that Unifonic accepts the booking-SMS request form), then remove the
 From the Plan 11 review (minor): a pg_net timeout after Unifonic accepted a message can resend it up to twice; a
 non-JSON 502 waits 10 minutes before the retry; permanent refusals are retried three times; the key, number and text
 sit briefly in pg_net's request queue and Unifonic's reply in `net._http_response` (not client-readable).
+
+## Plan 12 — wave 1b polish (2026-11-22)
+
+Fixed from the Plan 8–10 minors: a home visit's free-cancel window and "too late" count from departure (the customer
+sees «حان وقت خروج الموظف إليك» after it); out of area is shown as soon as the location is known; location reading gives
+up after 15 seconds with a retry; the calendar shows «المغادرة …» and the detail the total with the travel fee; the day's
+income counts travel fees; packages show Expired vs Ended, offer no "end" when used up or expired, keep the end dialog
+open with the reason on failure, use calendar months for expiry, and refresh on Profile focus; a client's history leaves
+out group guests.
+
+Live (2026-11-22, owner's yes): `0036_polish.sql` pushed, types regenerated.
+
+Still open (minor): the customer never sees the departure time or the free-cancel deadline as a time; if home visits
+for groups ever ship, three places still count from the start; the expired tag uses the device clock.

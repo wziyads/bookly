@@ -23,6 +23,7 @@ import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
+import { leaveText } from './BizBookingCard';
 import { Badge, BizStatusBadge } from './BizStatusBadge';
 import { daysRange } from './range';
 
@@ -62,6 +63,7 @@ export function BizBookingDetail() {
   if (!b) return <Screen>{backButton}<EmptyState title={t('bizCal.notFound')} /></Screen>;
 
   const started = now >= Date.parse(b.start);
+  const leave = leaveText(b, lang);
   const correctable = (b.status === 'completed' || b.status === 'no_show') && now <= Date.parse(b.start) + CORRECTION_MS;
 
   const run = async (status: BizStatus) => {
@@ -93,11 +95,13 @@ export function BizBookingDetail() {
         <Txt variant="heading">{localName(b.serviceNameAr, b.serviceNameEn, lang)}</Txt>
         <Txt>{dualDate(riyadhDay(new Date(b.start)), lang, hijriFirst)}</Txt>
         <Txt>{t('booking.timeRange', { start: formatTime(b.start, lang), end: formatTime(b.end, lang) })}</Txt>
+        {leave ? <Txt color={colors.primary}>{leave}</Txt> : null}
         {b.personName || b.personFirstName ? <Row label={t('bizCal.person')} value={b.personName || b.personFirstName} /> : null}
         {b.personPhone ? <Row label={t('bizCal.phone')} value={b.personPhone} ltr /> : null}
         <Row label={t('bizCal.staff')} value={b.staffName} />
         <Row label={t('bizCal.price')} value={formatSar(b.price, lang)} />
         {b.atHome ? <Row label={t('bizCal.travelFee')} value={formatSar(b.travelFee, lang)} /> : null}
+        {b.atHome ? <Row label={t('bizCal.total')} value={formatSar(b.price + b.travelFee, lang)} /> : null}
         {b.atHome && b.homeAddress ? <Row label={t('bizCal.address')} value={b.homeAddress} /> : null}
         {b.notes ? <Row label={t('bizCal.notes')} value={b.notes} /> : null}
       </Card>

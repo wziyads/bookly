@@ -130,6 +130,7 @@ export const toBizBooking = (r: BizBookingRow): BizBooking => ({
   price: num(r.price), lateCancel: r.late_cancel, conflict: r.conflict,
   atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
   homeLat: r.home_lat ?? null, homeLng: r.home_lng ?? null, groupId: r.group_id ?? null, groupSize: r.group_size ?? null,
+  busyFrom: iso(r.busy_from ?? r.starts_at),
 });
 
 export interface ClientRow { phone: string; name: string; visits: number; no_shows: number; upcoming: number; last_visit: string | null; note: string }

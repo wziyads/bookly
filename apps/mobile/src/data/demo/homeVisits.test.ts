@@ -28,7 +28,7 @@ describe('demo home visits for customers', () => {
   test('the sample barber and make-up artist offer them for some services; the spa does not', async () => {
     const b = await customer();
     const barber = await b.getBusiness(I.barber);
-    expect(barber).toMatchObject({ homeVisits: true, homeFee: 25 });
+    expect(barber).toMatchObject({ homeVisits: true, homeFee: 25, homeRadiusKm: 10 });
     expect(barber.services.find((s) => s.id === I.barberFull)?.homeVisit).toBe(true);
     expect(barber.services.find((s) => s.id === I.barberHaircut)?.homeVisit).toBe(false);
     expect((await b.getBusiness(I.events)).services[0].homeVisit).toBe(true);
@@ -85,6 +85,43 @@ describe('demo home visits for customers', () => {
     expect(await code(b.createBooking({ serviceId: I.barberFull, start, home: { ...NEAR, lat: 91 } }))).toBe('invalid');
     expect(await code(b.createBooking({ serviceId: I.barberFull, start, home: RIYADH_CITY }))).toBe('out_of_area');
     expect(await b.myBookings(true)).toEqual([]);
+  });
+
+  test('the area is the business\'s own radius, measured as the database does', async () => {
+    const b = await customer();
+    const barber = SEED.BUSINESSES.find((x) => x.id === I.barber)!;
+    const { homeRadiusKm } = barber;
+    barber.homeRadiusKm = 1; // NEAR is about 1.1 km away
+    try {
+      expect(await code(b.createBooking({ serviceId: I.barberFull, start: at(TOMORROW, '12:00'), home: NEAR }))).toBe('out_of_area');
+      barber.homeRadiusKm = 2;
+      expect(await code(b.createBooking({ serviceId: I.barberFull, start: at(TOMORROW, '12:00'), home: NEAR }))).toBe('resolved');
+    } finally {
+      barber.homeRadiusKm = homeRadiusKm;
+    }
+  });
+
+  test('a home visit is busy from when the staff member leaves, and the cancel window counts from then', async () => {
+    const storage = memoryStorage();
+    const b = createDemoBackend({ now: () => NOW, storage });
+    await b.verifyCode(PHONE, '123456');
+    await b.updateProfile({ fullName: 'Test', gender: 'male' });
+    const today = '2026-11-22';
+    const home = await b.createBooking({ serviceId: I.barberFull, start: at(today, '11:00'), staffId: I.barberStaff1, home: NEAR });
+    const shop = await b.createBooking({ serviceId: I.barberHaircut, start: at(today, '11:30'), staffId: I.barberStaff2, guest: { name: 'Omar', gender: 'male' } });
+    const later = await b.createBooking({ serviceId: I.barberFull, start: at(TOMORROW, '12:00'), home: NEAR });
+    const mine = await b.myBookings(true);
+    const row = (id: string) => mine.find((x) => x.id === id)!;
+    // at 09:00 with a 2-hour window: leaving at 10:30 for the 11:00 home visit is inside it; the shop visit at 11:30 is not
+    expect(row(home)).toMatchObject({ busyFrom: at(today, '10:30'), lateCancel: true });
+    expect(row(shop)).toMatchObject({ busyFrom: at(today, '11:30'), lateCancel: false });
+    expect(row(later)).toMatchObject({ busyFrom: at(TOMORROW, '11:30'), lateCancel: false });
+
+    // at 10:45 the staff member has left for the home visit; the shop visit may still be cancelled
+    const at1045 = createDemoBackend({ now: () => new Date(at(today, '10:45')), storage });
+    expect(await code(at1045.cancelBooking(home))).toBe('too_late');
+    expect(await code(at1045.cancelBooking(shop))).toBe('resolved');
+    expect((await at1045.myBookings(true)).find((x) => x.id === home)?.status).toBe('confirmed');
   });
 
   test('a business without its location cannot take home visits', async () => {

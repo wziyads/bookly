@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import type { BusinessDetail } from '@/data/types';
@@ -16,9 +16,21 @@ import { ADDRESS_MAX, homeErrors } from './rules';
 
 type Locating = 'idle' | 'busy' | 'denied' | 'failed';
 
+/** How long the device may take to find the location before the customer is told and offered a retry. */
+const LOCATION_TIMEOUT_MS = 15_000;
+
+/** The device's position, or a rejection once `ms` have passed without one. */
+function positionWithin(ms: number): Promise<Location.LocationObject> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('location timeout')), ms); });
+  return Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), timeout])
+    .finally(() => clearTimeout(timer));
+}
+
 /**
  * The "where" step, only when the business and the service offer home visits: at the business (the default) or at
- * home. At home the device location is asked for only when the customer taps for it, and an address line is needed.
+ * home. At home the device location is asked for only when the customer taps for it (given up after 15 seconds), and
+ * an address line is needed. A location outside the business's radius is said at once (the server checks it again).
  */
 export function WhereStep({ business, where, home, notice, onWhere, onAddress, onLocation, onContinue }: {
   business: BusinessDetail;
@@ -35,22 +47,28 @@ export function WhereStep({ business, where, home, notice, onWhere, onAddress, o
   const lang = currentLang();
   const [tried, setTried] = useState(false);
   const [locating, setLocating] = useState<Locating>('idle');
-  const errors = where === 'home' ? homeErrors(home) : {};
+  const attempt = useRef(0); // a late answer from an attempt given up (or replaced) is ignored
+  const errors = where === 'home' ? homeErrors(home, business) : {};
   const located = home.lat !== null && home.lng !== null;
+  // Said here when the location is known, so the server's same refusal is not shown twice.
+  const shownNotice = notice === 'out_of_area' && errors.area ? null : notice;
 
   const locate = async () => {
+    const mine = ++attempt.current;
     setLocating('busy');
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
+      if (mine !== attempt.current) return;
       if (!permission.granted) {
         setLocating('denied');
         return;
       }
-      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const { coords } = await positionWithin(LOCATION_TIMEOUT_MS);
+      if (mine !== attempt.current) return;
       onLocation(coords.latitude, coords.longitude);
       setLocating('idle');
     } catch {
-      setLocating('failed');
+      if (mine === attempt.current) setLocating('failed');
     }
   };
 
@@ -61,7 +79,7 @@ export function WhereStep({ business, where, home, notice, onWhere, onAddress, o
 
   return (
     <View style={{ gap: space.lg }}>
-      {notice ? <Notice text={t(`errors.${notice}`, { defaultValue: t('errors.unknown') })} /> : null}
+      {shownNotice ? <Notice text={t(`errors.${shownNotice}`, { defaultValue: t('errors.unknown') })} /> : null}
       <Segmented<Draft['where']>
         label={t('booking.steps.where')}
         options={[{ value: 'shop', label: t('booking.whereShop') }, { value: 'home', label: t('booking.whereHome') }]}
@@ -77,7 +95,9 @@ export function WhereStep({ business, where, home, notice, onWhere, onAddress, o
             {business.homeFee > 0 ? t('booking.whereHomeFee', { fee: formatSar(business.homeFee, lang) }) : t('booking.whereHomeFree')}
           </Txt>
           <Button label={t('booking.useMyLocation')} variant="secondary" loading={locating === 'busy'} onPress={() => void locate()} />
-          {located ? (
+          {errors.area ? (
+            <Notice text={t(`errors.${errors.area}`)} />
+          ) : located ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
               <Icon name="check-circle" color={colors.accent} />
               <Txt color={colors.accent}>{t('booking.locationSet')}</Txt>
@@ -88,7 +108,9 @@ export function WhereStep({ business, where, home, notice, onWhere, onAddress, o
               <Button label={t('booking.openSettings')} variant="secondary" onPress={() => void Linking.openSettings().catch(() => {})} />
             </Notice>
           ) : locating === 'failed' ? (
-            <Notice text={t('booking.locationFailed')} />
+            <Notice text={t('booking.locationFailed')}>
+              <Button label={t('common.retry')} variant="secondary" onPress={() => void locate()} />
+            </Notice>
           ) : null}
           {tried && errors.location ? <Txt variant="small" color={colors.danger}>{t('booking.locationNeeded')}</Txt> : null}
           <Field

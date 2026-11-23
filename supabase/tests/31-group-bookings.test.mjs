@@ -591,11 +591,12 @@ test('my_bookings and business_bookings carry the group at the end of each row',
     const one = await single(CUST_G, F.MAKEUP, d('13:00'), F.ARTIST);
 
     const mine = await as(db, CUST_G, 'select * from my_bookings()');
+    // 0036 adds busy_from after the group (33-polish)
     assert.deepEqual(mine.fields.map(f => f.name), [
       'id', 'business_id', 'business_name_ar', 'business_name_en', 'business_phone', 'district', 'cancel_free_hours',
       'service_name_ar', 'service_name_en', 'staff_name', 'starts_at', 'ends_at', 'price', 'status', 'for_self',
       'person_name', 'late_cancel', 'notes', 'at_home', 'travel_fee', 'home_address', 'home_lat', 'home_lng',
-      'group_id', 'group_size', 'group_arrangement']);
+      'group_id', 'group_size', 'group_arrangement', 'busy_from']);
     const g = mine.rows.filter(r => r.group_id === gid);
     assert.equal(g.length, 2);
     for (const r of g) assert.deepEqual([r.group_size, r.group_arrangement], [2, 'sequence']);

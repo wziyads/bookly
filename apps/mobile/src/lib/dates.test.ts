@@ -1,4 +1,4 @@
-import { addDays, dayChips, dualDate, formatTime, formatWallTime, relativeDayKey, riyadhDay, riyadhWeekday } from './dates';
+import { addDays, addMonths, dayChips, dualDate, formatTime, formatWallTime, relativeDayKey, riyadhDay, riyadhWeekday } from './dates';
 
 const now = new Date('2026-11-21T21:30:00Z'); // 00:30 on 22 Nov in Riyadh
 
@@ -20,6 +20,17 @@ test('addDays', () => {
   expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
   expect(addDays('2027-01-01', -1)).toBe('2026-12-31');
   expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+});
+test("addMonths: calendar months, a day past the month's end becomes its last day (Review Focus 4)", () => {
+  expect(addMonths('2026-11-22', 1)).toBe('2026-12-22');
+  expect(addMonths('2026-11-22', 3)).toBe('2027-02-22');
+  expect(addMonths('2026-11-22', 6)).toBe('2027-05-22');
+  expect(addMonths('2027-01-31', 1)).toBe('2027-02-28');
+  expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
+  expect(addMonths('2026-08-31', 6)).toBe('2027-02-28');
+  expect(addMonths('2026-10-31', 1)).toBe('2026-11-30');
+  expect(addMonths('2026-12-15', 1)).toBe('2027-01-15');
+  expect(addMonths('2026-12-31', 3)).toBe('2027-03-31');
 });
 test('formatTime', () => {
   expect(formatTime('2026-11-22T14:30:00Z', 'en')).toBe('5:30 PM');

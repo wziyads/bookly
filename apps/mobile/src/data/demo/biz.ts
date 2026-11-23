@@ -31,8 +31,8 @@ export interface StoredBizBooking {
   personName: string; personPhone: string | null; personGender: Gender; notes: string; price: number; lateCancel: boolean;
   /** A home visit (state saved before home visits has none): busy from start − travel, with the fee and the place. */
   busyFrom?: string; atHome?: boolean; travelFee?: number; homeLat?: number; homeLng?: number; homeAddress?: string;
-  /** A person of a group booking (demo business mode makes none; state may carry one). */
-  groupId?: string;
+  /** A person of a group booking (demo business mode makes none; state may carry one); `forSelf` false is a guest. */
+  groupId?: string; forSelf?: boolean;
 }
 type Biz = BizSettings & { ownerId: string; statusNote?: string };
 type Svc = BizService & { businessId: string };
@@ -78,6 +78,8 @@ function optionalPhone(s: string | null | undefined): string | null {
   if (s == null || toLatinDigits(s).trim() === '') return null;
   return normalizeSaPhone(s) ?? fail('invalid_phone');
 }
+/** A group's guest carries the booker's number: the booker is the client, through their own row (as the database). */
+const isGuest = (k: StoredBizBooking) => k.groupId !== undefined && k.forSelf === false;
 const isInt = (n: unknown, min: number, max = Number.MAX_SAFE_INTEGER) => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
 const inRange = (n: unknown, min: number, max: number) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 
@@ -163,6 +165,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       atHome: k.atHome ?? false, travelFee: k.travelFee ?? 0, homeAddress: full ? k.homeAddress ?? null : null,
       homeLat: full ? k.homeLat ?? null : null, homeLng: full ? k.homeLng ?? null : null,
       groupId: k.groupId ?? null, groupSize: k.groupId ? b.bookings.filter((x) => x.groupId === k.groupId).length : null,
+      busyFrom: k.busyFrom ?? k.start,
     };
   };
   const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy({ ...s, homeVisit: s.homeVisit ?? false });
@@ -620,7 +623,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const now = ctx.now().getTime();
       const groups = new Map<string, StoredBizBooking[]>();
       for (const k of b.bookings) {
-        if (k.businessId !== id || !k.personPhone) continue;
+        if (k.businessId !== id || !k.personPhone || isGuest(k)) continue;
         groups.set(k.personPhone, [...(groups.get(k.personPhone) ?? []), k]);
       }
       const q = (search ?? '').trim();
@@ -644,7 +647,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const { b, uid } = await open();
       owned(b, id, uid);
       const p = normalizeSaPhone(phone);
-      return b.bookings.filter((k) => k.businessId === id && p !== null && k.personPhone === p)
+      return b.bookings.filter((k) => k.businessId === id && p !== null && k.personPhone === p && !isGuest(k))
         .sort((x, y) => y.start.localeCompare(x.start) || x.id.localeCompare(y.id))
         .map((k) => toBooking(b, k, true));
     },

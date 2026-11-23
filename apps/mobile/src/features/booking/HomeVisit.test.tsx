@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { Linking } from 'react-native';
 
@@ -51,6 +51,13 @@ async function atHomeWithAddress() {
   await press(ar.booking.useMyLocation);
   await screen.findByText(ar.booking.locationSet);
   await fireEvent.changeText(screen.getByLabelText(ar.booking.homeAddress), ADDRESS);
+}
+async function atHomeWithAddressOutside() {
+  await toWhere();
+  await fireEvent.press(radio(ar.booking.whereHome));
+  await fireEvent.changeText(screen.getByLabelText(ar.booking.homeAddress), ADDRESS);
+  await press(ar.booking.useMyLocation);
+  await screen.findByText(ar.errors.out_of_area);
 }
 async function firstHomeSlot() {
   await cont();
@@ -111,6 +118,7 @@ test('a home-visit service asks where after the staff step; at the business is t
   await cont();
   await screen.findByText(ar.booking.steps.confirm);
   expect(screen.queryByText(ar.booking.summary.travelFee)).toBeNull();
+  expect(screen.getByText(ar.booking.cancelRule.replace('{{hours}}', 'ساعتين'))).toBeTruthy();
   await press(ar.booking.confirm);
   await screen.findByText(ar.booking.doneTitle);
   expect(create).toHaveBeenCalledWith({ serviceId: HOME_SERVICE, start: '2026-11-22T06:30:00.000Z' });
@@ -145,6 +153,9 @@ test('at home: location only on tap, an address, slots with travel time, the fee
   expect(screen.getByText('٨٥ ر.س')).toBeTruthy();
   expect(screen.getByText(ar.booking.payAtVisit)).toBeTruthy();
   expect(screen.queryByText(ar.booking.payAtBusiness)).toBeNull();
+  // the free window counts from when the staff member leaves
+  expect(screen.getByText(ar.booking.cancelRuleHome.replace('{{hours}}', 'ساعتين'))).toBeTruthy();
+  expect(screen.queryByText(ar.booking.cancelRule.replace('{{hours}}', 'ساعتين'))).toBeNull();
 
   await press(ar.booking.confirm);
   expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
@@ -180,11 +191,31 @@ test('a location that cannot be read is explained', async () => {
   expect(screen.queryByText(ar.booking.locationSet)).toBeNull();
 });
 
-test('out of the area: back to "where" with the reason, the address kept', async () => {
+test('out of the area is said as soon as the location is known, before the time step', async () => {
   jest.mocked(Location.getCurrentPositionAsync).mockResolvedValueOnce({ coords: { latitude: 24.71, longitude: 46.67 }, timestamp: 0 } as never);
+  const { create, slots } = await renderFlow();
+  await atHomeWithAddressOutside();
+  expect(screen.getByText(ar.errors.out_of_area)).toBeTruthy();
+  expect(screen.queryByText(ar.booking.locationSet)).toBeNull();
+  // Continue stays on "where": no time is looked up and nothing is booked.
+  await cont();
+  expect(screen.getByText(ar.booking.steps.where)).toBeTruthy();
+  expect(screen.getAllByText(ar.errors.out_of_area)).toHaveLength(1);
+  expect(slots).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+  // A location inside the area clears it and the booking goes on; the address is kept.
+  await press(ar.booking.useMyLocation);
+  expect(await screen.findByText(ar.booking.locationSet)).toBeTruthy();
+  expect(screen.queryByText(ar.errors.out_of_area)).toBeNull();
+  expect(getDraft(HOME_SERVICE)).toMatchObject({ where: 'home', home: { lat: 26.335, lng: 43.98, address: ADDRESS } });
+  await firstHomeSlot();
+});
+
+test('out of the area from the server: back to "where" with the reason, the address kept', async () => {
   const { create } = await renderFlow();
   await atHomeWithAddress();
   await firstHomeSlot();
+  create.mockRejectedValueOnce(new AppError('out_of_area'));
   await press(ar.booking.confirm);
   expect(await screen.findByText(ar.errors.out_of_area)).toBeTruthy();
   expect(screen.getByText(ar.booking.steps.where)).toBeTruthy();
@@ -195,6 +226,27 @@ test('out of the area: back to "where" with the reason, the address kept', async
   await fireEvent.press(radio(ar.booking.whereShop));
   expect(screen.queryByText(ar.errors.out_of_area)).toBeNull();
   expect(getDraft(HOME_SERVICE).slot).toBeNull();
+});
+
+test('a location that takes more than 15 seconds is given up, with a retry', async () => {
+  jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(new Promise(() => {}) as never);
+  await renderFlow();
+  await toWhere();
+  await fireEvent.press(radio(ar.booking.whereHome));
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+  try {
+    await press(ar.booking.useMyLocation);
+    await act(async () => { jest.advanceTimersByTime(14_900); });
+    expect(screen.queryByText(ar.booking.locationFailed)).toBeNull();
+    await act(async () => { jest.advanceTimersByTime(200); });
+    expect(screen.getByText(ar.booking.locationFailed)).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
+  await press(ar.common.retry);
+  expect(await screen.findByText(ar.booking.locationSet)).toBeTruthy();
+  expect(screen.queryByText(ar.booking.locationFailed)).toBeNull();
+  expect(Location.getCurrentPositionAsync).toHaveBeenCalledTimes(2);
 });
 
 test.each(['home_unavailable', 'no_location'] as const)('%s from the server is shown and the time must be chosen again', async (code) => {

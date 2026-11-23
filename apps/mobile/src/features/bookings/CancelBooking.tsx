@@ -13,9 +13,15 @@ import { useTheme } from '@/theme/tokens';
 import { Button, Txt } from '@/theme/ui';
 
 /**
+ * Until when the customer may cancel, and what the free window counts from: when the staff member leaves for a home
+ * visit (as the server, 0036), the start for a visit in the shop.
+ */
+export const cancelFrom = (b: Pick<MyBooking, 'atHome' | 'busyFrom' | 'start'>): string => (b.atHome ? b.busyFrom : b.start);
+
+/**
  * The cancel button, its confirmation (with the late warning when due) and the outcome message. For a group,
  * `booking` is a person still to come (cancelling them cancels the group) and the free window counts from the
- * group's first start.
+ * group's first start. For a home visit it counts from when the staff member leaves.
  */
 export function CancelBooking({ booking, group, onCancelled, onNotice }: {
   booking: MyBooking;
@@ -30,7 +36,7 @@ export function CancelBooking({ booking, group, onCancelled, onNotice }: {
   const [retryNote, setRetryNote] = useState<string | null>(null); // a dropped connection, dialog stays
   const busy = useRef(false);
 
-  const msAway = Date.parse(group?.firstStart ?? booking.start) - now().getTime();
+  const msAway = Date.parse(group?.firstStart ?? cancelFrom(booking)) - now().getTime();
   const late = msAway < booking.cancelFreeHours * 3_600_000;
 
   const confirm = async () => {
@@ -76,7 +82,8 @@ export function CancelBooking({ booking, group, onCancelled, onNotice }: {
         <Txt>{group ? t('bookings.groupCancelBody', { people: countText('group.people', group.size) }) : t('bookings.cancelBody')}</Txt>
         {late ? (
           <Txt color={colors.accent}>
-            {t('bookings.lateCancelWarning', { hours: hoursPhrase(booking.cancelFreeHours, currentLang()) })}
+            {t(!group && booking.atHome ? 'bookings.lateCancelWarningHome' : 'bookings.lateCancelWarning',
+              { hours: hoursPhrase(booking.cancelFreeHours, currentLang()) })}
           </Txt>
         ) : null}
         {retryNote ? <Txt color={colors.danger}>{retryNote}</Txt> : null}

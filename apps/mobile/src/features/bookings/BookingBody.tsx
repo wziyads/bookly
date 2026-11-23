@@ -16,7 +16,7 @@ import { HomePrice, Notice } from '@/features/booking/parts';
 import { usePassed, useBookingWhen } from './BookingRow';
 import { RateVisit } from '@/features/reviews/RateVisit';
 
-import { CancelBooking } from './CancelBooking';
+import { CancelBooking, cancelFrom } from './CancelBooking';
 import { StatusBadge } from './StatusBadge';
 
 function Line({ label, value }: { label: string; value: string }) {
@@ -41,7 +41,9 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
   // Right after cancelling, show the result without waiting for the lists to refetch.
   const status = cancelled && b.status === 'confirmed' ? 'cancelled_by_customer' : b.status;
   const passed = usePassed({ ...b, status });
-  const canCancel = status === 'confirmed' && now().getTime() < Date.parse(b.start);
+  // A home visit can be cancelled until the staff member leaves, a visit in the shop until its start.
+  const canCancel = status === 'confirmed' && now().getTime() < Date.parse(cancelFrom(b));
+  const onTheWay = status === 'confirmed' && b.atHome && !canCancel && now().getTime() < Date.parse(b.start);
 
   const call = () => openLink(`tel:${b.businessPhone}`);
 
@@ -87,6 +89,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
       {notice ? <Notice text={notice} /> : null}
       <RateVisit bookingId={b.id} />
       {canCancel ? <CancelBooking booking={b} onCancelled={() => { setNotice(null); setCancelled(true); }} onNotice={setNotice} /> : null}
+      {onTheWay ? <Txt muted>{t('bookings.homeOnTheWay')}</Txt> : null}
       {b.businessPhone ? <Button label={t('bookings.call')} variant="secondary" onPress={call} /> : null}
       {callFailed ? <Txt color={colors.danger}>{t('bookings.callFailed')}</Txt> : null}
       <Button label={t('bookings.bookAgain')} variant={canCancel ? 'secondary' : 'primary'} onPress={() => router.push(`/business/${b.businessId}`)} />

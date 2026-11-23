@@ -9,3 +9,9 @@ test('only completed bookings count as income', () => {
     .toEqual({ completed: 2, total: 75.5 });
   expect(income([])).toEqual({ completed: 0, total: 0 });
 });
+
+test('a completed home visit brings in its travel fee too; one not completed brings nothing', () => {
+  const home = (status: BizBooking['status'], price: number, travelFee: number) => ({ status, price, atHome: true, travelFee }) as BizBooking;
+  expect(income([b('completed', 30), home('completed', 60, 25), home('no_show', 60, 25), home('cancelled_by_customer', 60, 25)]))
+    .toEqual({ completed: 2, total: 115 });
+});
