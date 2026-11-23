@@ -6,7 +6,7 @@ import { isWallTime, shiftsOverlap } from '@/lib/shifts';
 
 import type { BusinessBackend } from '../bizBackend';
 import {
-  cleanLicence, VET_LICENCE,
+  cleanLicence, NO_SITE_VISITS, SITE_VISIT_MINUTES, VET_LICENCE,
   type BizBooking, type BizClient, type BizPet, type BizRoom, type BizService, type BizSettings, type BizStaff, type ClientPackage,
   type ShiftOverride, type ShiftRow, type TimeOff,
 } from '../bizTypes';
@@ -46,7 +46,8 @@ export interface StoredBizBooking {
   cancelledAt?: string;
 }
 type Biz = BizSettings & { ownerId: string; statusNote?: string };
-type Svc = BizService & { businessId: string };
+/** `siteVisit`: a venue's site visit (0043), set only through setSiteVisits and never listed with the services. */
+type Svc = BizService & { businessId: string; siteVisit?: boolean };
 type Stf = BizStaff & { businessId: string; profileId: string | null; declined: boolean };
 type Rm = BizRoom & { businessId: string };
 type Off = TimeOff & { businessId: string };
@@ -130,6 +131,35 @@ function applyPackageUse(b: BizState, k: StoredBizBooking, before: BookingStatus
   }
 }
 
+const VISIT_NAME = { nameAr: 'زيارة معاينة', nameEn: 'Site visit' };
+/** A section's site visit (0043): free, at the venue, offered while someone there receives visitors. */
+const visitService = (id: string, businessId: string, sectionId: string, minutes: number, staffIds: string[]): Svc => ({
+  id, businessId, sectionId, ...VISIT_NAME, durationMin: minutes, bufferMin: 0, price: 0, sameGenderStaff: false, throughPrayer: false,
+  needsRoom: false, active: staffIds.length > 0, staffIds, homeVisit: false, sizePrices: null, siteVisit: true,
+});
+
+/**
+ * A registered venue's site visits: on, 30 minutes, received by its first section's supervisor on Saturday to Thursday
+ * 16:00–22:00 (a visit per section; the other's is not offered, nobody receives visitors there), and two visits booked:
+ * yesterday at 4:30 pm (done) and tomorrow at 4 pm.
+ */
+function siteVisitSample(businessId: string, sections: { id: string; gender: Gender }[], supervisorId: string, now: Date, newId: (kind: string) => string) {
+  const services = sections.map((s, i) => visitService(newId('d'), businessId, s.id, 30, i === 0 ? [supervisorId] : []));
+  const shifts: ShiftRow[] = [6, 0, 1, 2, 3, 4].map((weekday) => ({ staffId: supervisorId, schedule: 'regular', weekday, start: '16:00', end: '22:00' }));
+  const today = riyadhDay(now);
+  const visit = (day: string, hhmm: string, status: BookingStatus, personName: string, personPhone: string, personGender: Gender): StoredBizBooking => {
+    const start = new Date(at(day, hhmm)).toISOString();
+    const end = new Date(at(day, hhmm) + 30 * MIN).toISOString();
+    return { id: newId('k'), businessId, serviceId: services[0].id, staffId: supervisorId, roomId: null, start, end, busyUntil: end, busyFrom: start,
+      status, source: 'app', personName, personPhone, personGender, notes: '', price: 0, lateCancel: false };
+  };
+  const bookings = [
+    visit(addDays(today, -1), '16:30', 'completed', 'منيرة العتيبي', '+966500000311', 'female'),
+    visit(addDays(today, 1), '16:00', 'confirmed', 'خالد الشمري', '+966500000312', 'male'),
+  ];
+  return { services, shifts, bookings };
+}
+
 export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
   const open = async () => {
     const { st, session } = await ctx.need();
@@ -186,7 +216,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       roomId: k.roomId, start: k.start, end: k.end, busyUntil: k.busyUntil, status: k.status, source: k.source,
       personFirstName: k.personName.trim().split(' ')[0] ?? '', personName: full ? k.personName : null,
       personPhone: full ? k.personPhone : null, personGender: k.personGender, notes: full ? k.notes : null,
-      price: k.price, lateCancel: k.lateCancel, conflict: conflict(b, k),
+      price: k.price, lateCancel: k.lateCancel, conflict: conflict(b, k), siteVisit: sv.siteVisit === true,
       atHome: k.atHome ?? false, travelFee: k.travelFee ?? 0, homeAddress: full ? k.homeAddress ?? null : null,
       homeLat: full ? k.homeLat ?? null : null, homeLng: full ? k.homeLng ?? null : null,
       groupId: k.groupId ?? null, groupSize: k.groupId ? b.bookings.filter((x) => x.groupId === k.groupId).length : null,
@@ -235,6 +265,49 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
 
   const api: BusinessBackend = {
     ...venueApi,
+    // Site visits (0043), with 0043's rules and order of refusals.
+    async siteVisits(id) {
+      const { b, uid } = await open();
+      const { biz } = member(b, id, uid);
+      if (biz.categorySlug !== VENUE) return { ...NO_SITE_VISITS };
+      const visits = b.services.filter((s) => s.businessId === id && s.siteVisit);
+      const live = visits.find((s) => s.active) ?? visits[0];
+      return {
+        supported: true, on: visits.some((s) => s.active), minutes: live?.durationMin ?? NO_SITE_VISITS.minutes,
+        staffIds: [...new Set(visits.flatMap((s) => s.staffIds))].sort(),
+      };
+    },
+
+    async setSiteVisits(id, input) {
+      const { st, b, uid } = await open();
+      const biz = findBiz(b, id);
+      if (!biz || biz.ownerId !== uid) fail('forbidden');
+      if (biz!.categorySlug !== VENUE || typeof input.on !== 'boolean') fail('invalid');
+      const visits = b.services.filter((s) => s.businessId === id && s.siteVisit);
+      if (!input.on) {
+        // Off: no visit is offered; the rows, their staff and the visits booked stay.
+        visits.forEach((v) => { v.active = false; });
+        await ctx.save(st);
+        return;
+      }
+      if (!(SITE_VISIT_MINUTES as readonly number[]).includes(input.minutes)) fail('invalid');
+      const ids = input.staffIds ?? [];
+      if (ids.length === 0) fail('staff_required');
+      if (new Set(ids).size !== ids.length || ids.some((x) => !b.staff.some((m) => m.id === x && m.businessId === id && m.active))) fail('invalid');
+      for (const sec of biz!.sections) {
+        const mine = ids.filter((x) => b.staff.find((m) => m.id === x)!.sectionId === sec.id);
+        const v = visits.find((x) => x.sectionId === sec.id);
+        if (v) Object.assign(v, { ...VISIT_NAME, durationMin: input.minutes, staffIds: mine, active: mine.length > 0 });
+        else b.services.push(visitService(newId(b)('d'), id, sec.id, input.minutes, mine));
+      }
+      // Each staff member's own list follows their visits.
+      const all = b.services.filter((s) => s.businessId === id && s.siteVisit);
+      for (const m of b.staff.filter((s) => s.businessId === id)) {
+        m.serviceIds = [...m.serviceIds.filter((x) => !all.some((v) => v.id === x)), ...all.filter((v) => v.staffIds.includes(m.id)).map((v) => v.id)];
+      }
+      await ctx.save(st);
+    },
+
     async myBusinesses() {
       const { b, uid } = await open();
       const own = b.businesses.filter((x) => x.ownerId === uid)
@@ -280,11 +353,18 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         const sample = venueSample(id, sections, ctx.now(), newId(b), 2);
         (b.venues ??= []).push(sample.model);
         (b.venueBookings ??= []).push(...sample.bookings);
-        b.staff.push(...sections.map((sec) => ({
+        const supervisors: Stf[] = sections.map((sec) => ({
           id: newId(b)('e'), businessId: id, sectionId: sec.id, name: sec.gender === 'male' ? 'سعد القحطاني' : 'نورة الدوسري',
           title: sec.gender === 'male' ? 'مشرف القاعة' : 'مشرفة القاعة', phone: null, gender: sec.gender, showPhoto: false, photoPath: null,
           active: true, linked: false, serviceIds: [], profileId: null, declined: false,
-        })));
+        }));
+        b.staff.push(...supervisors);
+        // Site visits (0043) on, with the first section's supervisor, their visit hours and two visits.
+        const visits = siteVisitSample(id, sections, supervisors[0].id, ctx.now(), newId(b));
+        b.services.push(...visits.services);
+        supervisors[0].serviceIds = [visits.services[0].id];
+        b.shifts.push(...visits.shifts);
+        b.bookings.push(...visits.bookings);
         await ctx.save(st);
         return id;
       }
@@ -330,7 +410,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     async listServices(id) {
       const { b, uid } = await open();
       member(b, id, uid);
-      return b.services.filter((s) => s.businessId === id).map(publicService);
+      // A venue's site visits are never listed (0043).
+      return b.services.filter((s) => s.businessId === id && !s.siteVisit).map(publicService);
     },
 
     async saveService(businessId, input) {
@@ -341,6 +422,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (!isInt(input.durationMin, 5, 720) || !isInt(input.bufferMin, 0, 120) || !(Number.isFinite(input.price) && input.price >= 0)) fail('invalid');
       validateServiceStaff(b, businessId, input.sectionId, input.staffIds);
       const saved = input.id ? b.services.find((s) => s.id === input.id && s.businessId === businessId) : undefined;
+      if (saved?.siteVisit) fail('forbidden'); // only setSiteVisits changes a visit (0043)
       // Size prices (pet clinics only): left out keeps what is saved; with them the price is the lowest (0037).
       if (input.sizePrices !== undefined && input.sizePrices !== null) {
         if (biz.categorySlug !== PET_CLINIC || !validSizePrices(input.sizePrices)) fail('invalid');
@@ -375,6 +457,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const { st, b, uid } = await open();
       const svc = b.services.find((s) => s.id === serviceId) ?? fail('not_found');
       owned(b, svc.businessId, uid);
+      if (svc.siteVisit) fail('forbidden');
       svc.active = active;
       await ctx.save(st);
     },
@@ -383,6 +466,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const { st, b, uid } = await open();
       const svc = b.services.find((s) => s.id === serviceId) ?? fail('not_found');
       owned(b, svc.businessId, uid);
+      if (svc.siteVisit) fail('forbidden');
       refuseIfBooked(b, (k) => k.serviceId === serviceId);
       if ((b.packages ?? []).some((p) => p.serviceId === serviceId)) fail('in_use');
       b.services = b.services.filter((s) => s.id !== serviceId);
@@ -404,7 +488,10 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const phone = optionalPhone(input.phone);
       // A pet clinic keeps the gender it gives a staff member; elsewhere it is the section's.
       const clinicGender = biz.categorySlug === PET_CLINIC && (input.gender === 'male' || input.gender === 'female') ? input.gender : null;
-      for (const id of input.serviceIds) {
+      // A site visit's link is left as it is (0043): set only through setSiteVisits, never sent or dropped by the editor.
+      const isVisit = (sid: string) => b.services.some((x) => x.id === sid && x.siteVisit);
+      const asked = [...new Set(input.serviceIds)].filter((sid) => !isVisit(sid));
+      for (const id of asked) {
         const s = b.services.find((x) => x.id === id);
         if (!s || s.businessId !== businessId || s.sectionId !== input.sectionId) fail('invalid');
       }
@@ -414,17 +501,17 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         if (m.sectionId !== input.sectionId) fail('forbidden');
         if (input.showPhoto && !m.showPhoto && m.profileId !== null && m.profileId !== uid) fail('photo_consent');
         if (phone !== m.phone) m.declined = false;
-        Object.assign(m, { name, title: (input.title ?? '').trim(), phone, showPhoto: input.showPhoto, serviceIds: [...new Set(input.serviceIds)] });
+        Object.assign(m, { name, title: (input.title ?? '').trim(), phone, showPhoto: input.showPhoto, serviceIds: [...asked, ...m.serviceIds.filter(isVisit)] });
         if (clinicGender) m.gender = clinicGender;
       } else {
         m = {
           id: newId(b)('e'), businessId, sectionId: input.sectionId, name, title: (input.title ?? '').trim(), phone, gender: clinicGender ?? section.gender,
-          showPhoto: input.showPhoto, photoPath: null, active: true, linked: false, serviceIds: [...new Set(input.serviceIds)],
+          showPhoto: input.showPhoto, photoPath: null, active: true, linked: false, serviceIds: asked,
           profileId: null, declined: false,
         };
         b.staff.push(m);
       }
-      for (const s of b.services.filter((x) => x.businessId === businessId)) {
+      for (const s of b.services.filter((x) => x.businessId === businessId && !x.siteVisit)) {
         s.staffIds = s.staffIds.filter((x) => x !== m.id);
         if (m.serviceIds.includes(s.id)) s.staffIds.push(m.id);
       }
@@ -588,7 +675,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const biz = findBiz(b, sv.businessId)!;
       const allowed = biz.ownerId === uid || (m !== undefined && m.businessId === sv.businessId && m.profileId === uid && m.active);
       if (!allowed) fail('forbidden');
-      if (!m || !sv.active || !m.active || m.businessId !== sv.businessId || biz.status !== 'approved') fail('unavailable');
+      if (!m || !sv.active || sv.siteVisit || !m.active || m.businessId !== sv.businessId || biz.status !== 'approved') fail('unavailable');
       const staff = m as Stf;
       const name = (input.name ?? '').trim();
       if (name.length > 80) fail('too_long');
@@ -691,7 +778,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       owned(b, id, uid);
       const phone = normalizeSaPhone(input.phone ?? '');
       if (!phone) fail('invalid_phone');
-      if (!b.services.some((s) => s.id === input.serviceId && s.businessId === id)) fail('invalid');
+      if (!b.services.some((s) => s.id === input.serviceId && s.businessId === id && !s.siteVisit)) fail('invalid');
       if (!Number.isInteger(input.sessions) || input.sessions < 1 || input.sessions > 50) fail('invalid');
       if (input.expiresOn && input.expiresOn < riyadhDay(ctx.now())) fail('invalid');
       const note = (input.note ?? '').trim();

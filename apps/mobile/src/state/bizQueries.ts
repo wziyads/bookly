@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
 import type {
-  BizClient, BizVenueBooking, BookingsOptions, ClientPackage, VenueConfig,
+  BizClient, BizVenueBooking, BookingsOptions, ClientPackage, SiteVisitSettings, VenueConfig,
 } from '@/data/bizTypes';
 import { toAppError, type AppError } from '@/lib/errors';
 
@@ -28,6 +28,7 @@ export const bqk = {
   petRecords: (id: string, petId: string) => ['biz', id, 'petRecords', petId] as const,
   venue: (id: string) => ['biz', id, 'venue'] as const,
   venueBookings: (id: string, from: string, to: string, cancelled: boolean) => ['biz', id, 'venueBookings', from, to, cancelled] as const,
+  siteVisits: (id: string) => ['biz', id, 'siteVisits'] as const,
 };
 
 async function run<T>(f: () => Promise<T>): Promise<T> {
@@ -170,4 +171,10 @@ export function useBizVenueBookings(businessId: string, range: { from: string; t
     queryFn: () => run(() => b.biz.venueBookings(businessId, range!.from, range!.to, includeCancelled)),
     enabled: range !== null,
   });
+}
+
+/** A venue's site visits as its owner set them (0043); a write through useBizAction reads them again. */
+export function useSiteVisits(businessId: string, enabled = true) {
+  const b = useBackend();
+  return useQuery<SiteVisitSettings, AppError>({ queryKey: bqk.siteVisits(businessId), queryFn: () => run(() => b.biz.siteVisits(businessId)), enabled });
 }

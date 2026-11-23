@@ -52,7 +52,12 @@ export interface BusinessDetail extends BusinessSummary { description: string; a
   /** Takes group bookings (event services only). */
   groupBookings: boolean;
   /** A venue's type (null until it says) and amenities; left out for every other category. */
-  venueType?: VenueType | null; amenities?: Amenity[] }
+  venueType?: VenueType | null; amenities?: Amenity[];
+  /**
+   * A venue's site visits (0043): one free visit service per section that takes visitors, booked with the ordinary slot
+   * flow and never among `services`. Left out for every other category; empty where the database has none yet.
+   */
+  siteVisits?: Service[] }
 /** A public review: the author's first name only. */
 export interface Review { id: string; rating: number; body: string; author: string; serviceNameAr: string; serviceNameEn: string; createdAt: string; reply: string | null; repliedAt: string | null }
 export interface OwnerReview extends Review { hidden: boolean }
@@ -81,7 +86,9 @@ export interface GroupBookingInput { businessId: string; start: string; arrangem
  * booking is for (its name is `personName`); null otherwise, and once the pet is deleted.
  */
 export interface MyBooking { id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string; cancelFreeHours: number; serviceNameAr: string; serviceNameEn: string; staffName: string; start: string; end: string; price: number; status: BookingStatus; forSelf: boolean; personName: string; lateCancel: boolean; notes: string; atHome: boolean; travelFee: number; homeAddress: string | null;
-  groupId: string | null; groupSize: number | null; groupArrangement: GroupArrangement | null; busyFrom: string; petId: string | null }
+  groupId: string | null; groupSize: number | null; groupArrangement: GroupArrangement | null; busyFrom: string; petId: string | null;
+  /** A venue's site visit (0043): free and the booker's own; false (or left out) wherever the server does not say. */
+  siteVisit?: boolean }
 
 /** The category booked as a session on a date (0041): wedding halls, istirahas and chalets. */
 export const VENUE = 'venue';

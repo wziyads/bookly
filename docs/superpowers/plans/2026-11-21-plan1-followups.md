@@ -455,3 +455,22 @@ the session editor retry after a lost price reply; a second query for the busine
 notifications vs Hijri first in the app; stiff English place copy; the venue filter reuses the picker footer;
 `venue.loadFailed` has no caller; `category=venue&today=1` holds today.
 
+## Plan 19 — venue site visits (2026-11-23)
+
+Live (2026-11-23, owner's yes): `0043_site_visits.sql` pushed; types regenerated; live visit checks on; live tests
+37/37 (the customer live suite now backs off up to four times when the auth service refuses a burst of code requests).
+
+Built (`0043_site_visits.sql`): a venue's owner switches free site visits on (30/45/60 minutes, the staff
+who receive visitors, their hours with the existing hours editor); customers book a visit from the venue page through the
+ordinary slot flow («زيارة مجانية»; any section, any gender; one upcoming visit per venue); visits appear in My bookings
+and the venue's Calendar tab, keep the ordinary reminders, are never reviewable and never late to cancel; the visit
+service never shows where services are listed and only `set_site_visits` changes it; a visit stops being offered when
+its last receiver is deactivated or removed.
+
+Owner decisions (as built): visits bookable 14 days ahead like any slot (sessions 365); admin counts include visits.
+
+Minors from the review: staff see colleagues' visits in the venue calendar but open only their own; the visit-hours hint
+promises prayer blocking even when the venue turned it off; venue closed days and session bookings do not block visit
+slots; visitors count as clients in the Clients tab; an ordinary service can still be inserted at a venue (no customer
+effect).
+

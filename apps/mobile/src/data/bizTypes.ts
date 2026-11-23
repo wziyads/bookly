@@ -106,6 +106,8 @@ export interface BizBooking {
   groupId: string | null; groupSize: number | null;
   /** A pet clinic's booking: the pet (its name is the person's name) and, when the caller may see them, its basics. */
   petId?: string | null; pet?: BizPet | null;
+  /** A venue's site visit (0043): free, the booker's own; false (or left out) wherever the server does not say. */
+  siteVisit?: boolean;
 }
 export interface BookingsOptions { staffId?: string; includeCancelled?: boolean }
 export interface WalkInInput { serviceId: string; staffId: string; start?: string; name?: string; phone?: string }
@@ -121,6 +123,19 @@ export interface ClientPackage {
   sessionsTotal: number; sessionsUsed: number; sessionsLeft: number; expiresOn: string | null; note: string; createdAt: string; closed: boolean;
 }
 export interface PackageInput { phone: string; name: string; serviceId: string; sessions: number; expiresOn?: string | null; note?: string }
+
+/** How long a site visit lasts, in minutes (0043). */
+export const SITE_VISIT_MINUTES = [30, 45, 60] as const;
+/**
+ * A venue's site visits as its owner set them (0043): on while any section's visit is offered, its length, and the staff
+ * who receive visitors (each in their own section). `supported` false: nothing to set (not a venue, or a database
+ * without site visits yet).
+ */
+export interface SiteVisitSettings { supported: boolean; on: boolean; minutes: number; staffIds: string[] }
+/** Switching visits on (a length of 30, 45 or 60 minutes and at least one of the venue's active staff) or off. */
+export interface SiteVisitInput { on: boolean; minutes: number; staffIds: string[] }
+/** Nothing to set: what a business that is not a venue (or a database before 0043) answers. */
+export const NO_SITE_VISITS: SiteVisitSettings = { supported: false, on: false, minutes: 30, staffIds: [] };
 
 /** A venue's whole configuration for its owner and staff (0041): inactive sessions and add-ons too, every dated override, the current terms. */
 export interface VenueConfig {

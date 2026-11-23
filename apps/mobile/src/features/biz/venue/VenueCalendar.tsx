@@ -2,14 +2,14 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import type { BizVenueBooking } from '@/data/bizTypes';
+import type { BizBooking, BizVenueBooking } from '@/data/bizTypes';
 import { bookedSections } from '@/features/venue/VenueBookingDetail';
 import { guestsText, isoRange, sar, sectionText } from '@/features/venue/venueText';
 import { currentLang, t } from '@/i18n';
-import { addDays, dualDate, riyadhDay } from '@/lib/dates';
+import { addDays, dualDate, formatTime, riyadhDay } from '@/lib/dates';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
-import { useBizVenueBookings } from '@/state/bizQueries';
+import { useBizBookings, useBizVenueBookings } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { Toggle } from '@/theme/Toggle';
@@ -49,7 +49,37 @@ function Card({ b, owner, onPress }: { b: BizVenueBooking; owner: boolean; onPre
   );
 }
 
-/** A venue's calendar (owner and staff): its bookings 30 days at a time, cancelled ones on request; each opens its page. */
+/** A site visit (0043) in the venue's calendar: the day, «زيارة معاينة» and its time, who comes, who receives them, the status. */
+function VisitCard({ b, onPress }: { b: BizBooking; onPress: () => void }) {
+  const { colors } = useTheme();
+  const lang = currentLang();
+  const hijriFirst = useAuth().profile?.hijriFirst ?? true;
+  const title = b.siteVisit ? t('visit.title') : localName(b.serviceNameAr, b.serviceNameEn, lang);
+  const time = t('booking.timeRange', { start: formatTime(b.start, lang), end: formatTime(b.end, lang) });
+  const who = b.personName || b.personFirstName;
+  const date = dualDate(riyadhDay(new Date(b.start)), lang, hijriFirst);
+  return (
+    <Pressable testID={`visit-booking-${b.id}`} accessibilityRole="button"
+      accessibilityLabel={[date, title, time, who, b.staffName, t(`bizCal.status.${b.status}`)].filter(Boolean).join('، ')}
+      onPress={onPress}
+      style={({ pressed }) => ({ minHeight: minTouch, padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface,
+        opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
+      <Txt variant="small" color={colors.primary}>{date}</Txt>
+      <Txt variant="heading">{title}</Txt>
+      <Txt>{time}</Txt>
+      {who ? <Txt>{who}</Txt> : null}
+      <Txt variant="small" muted>{b.staffName}</Txt>
+      <View style={{ flexDirection: 'row' }}><BizStatusBadge status={b.status} /></View>
+    </Pressable>
+  );
+}
+
+type Item = { kind: 'venue'; b: BizVenueBooking } | { kind: 'visit'; b: BizBooking };
+
+/**
+ * A venue's calendar (owner and staff): its bookings and its site visits (0043) 30 days at a time, by start, cancelled ones
+ * on request; each opens its page (a visit the ordinary booking page).
+ */
 export function VenueCalendar() {
   const router = useRouter();
   const lang = currentLang();
@@ -58,8 +88,15 @@ export function VenueCalendar() {
   const today = riyadhDay(useClock()());
   const [from, setFrom] = useState(today);
   const [cancelled, setCancelled] = useState(false);
-  const list = useBizVenueBookings(business.id, { from: dayStart(from), to: dayStart(addDays(from, SPAN)) }, cancelled);
+  const range = { from: dayStart(from), to: dayStart(addDays(from, SPAN)) };
+  const list = useBizVenueBookings(business.id, range, cancelled);
+  // Site visits are ordinary bookings (a venue has no others): the same days, from the business's bookings.
+  const visits = useBizBookings(business.id, range, { includeCancelled: cancelled });
   const open = (b: BizVenueBooking) => router.push({ pathname: '/biz/venue-booking/[id]', params: { id: b.id, day: b.day } });
+  const openVisit = (b: BizBooking) => router.push({ pathname: '/biz/booking/[id]', params: { id: b.id, day: riyadhDay(new Date(b.start)) } });
+  const items: Item[] = [...(list.data ?? []).map((b) => ({ kind: 'venue' as const, b })), ...(visits.data ?? []).map((b) => ({ kind: 'visit' as const, b }))]
+    .sort((x, y) => Date.parse(x.b.start) - Date.parse(y.b.start) || x.b.id.localeCompare(y.b.id));
+  const failed = list.error ?? visits.error;
 
   return (
     <Screen scroll>
@@ -73,9 +110,11 @@ export function VenueCalendar() {
         <View style={{ flex: 1 }}><Button label={t('bizVenue.next')} variant="secondary" onPress={() => setFrom(addDays(from, SPAN))} /></View>
       </View>
       <Toggle label={t('bizVenue.showCancelled')} value={cancelled} onChange={setCancelled} />
-      {list.isPending ? <Loading /> : list.isError ? <ErrorState code={list.error.code} onRetry={() => void list.refetch()} />
-        : list.data.length === 0 ? <EmptyState title={t('bizVenue.noBookings')} />
-          : list.data.map((b) => <Card key={b.id} b={b} owner={isOwner} onPress={() => open(b)} />)}
+      {list.isPending || visits.isPending ? <Loading />
+        : failed ? <ErrorState code={failed.code} onRetry={() => { void list.refetch(); void visits.refetch(); }} />
+          : items.length === 0 ? <EmptyState title={t('bizVenue.noBookings')} />
+            : items.map((i) => (i.kind === 'venue' ? <Card key={`venue-${i.b.id}`} b={i.b} owner={isOwner} onPress={() => open(i.b)} />
+              : <VisitCard key={`visit-${i.b.id}`} b={i.b} onPress={() => openVisit(i.b)} />))}
     </Screen>
   );
 }

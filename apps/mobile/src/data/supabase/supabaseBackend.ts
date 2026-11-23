@@ -81,6 +81,18 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     return Object.fromEntries((data ?? []).filter((r) => r.path && r.signedUrl && !r.error).map((r) => [r.path as string, r.signedUrl as string]));
   };
   const withUrl = async (row: PetRow) => toPet(row, row.photo_path ? (await petUrls([row.photo_path]))[row.photo_path] ?? null : null);
+  /**
+   * The ids of a venue's site visits (0043), asked apart from the services so that a database without them (no
+   * services.kind) simply has none; a failure here never keeps the venue's page from showing.
+   */
+  const siteVisitIds = async (businessId: string): Promise<string[]> => {
+    try {
+      const r = await raw.from('services').select('id').eq('business_id', businessId).eq('kind', 'site_visit');
+      return r.error ? [] : ((r.data ?? []) as { id: string }[]).map((x) => x.id);
+    } catch {
+      return [];
+    }
+  };
 
   const userId = async (): Promise<string> => {
     const { data, error } = await db.auth.getSession();
@@ -198,6 +210,8 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       const venue = isVenue({ categorySlug: biz.category_slug })
         ? okPg<{ venue_type: string | null; amenities: unknown } | null>(await raw.from('businesses').select('venue_type, amenities').eq('id', id).maybeSingle())
         : null;
+      // Its site visits (0043), for a venue only: listed apart, never among its services.
+      const visits = venue ? await siteVisitIds(id) : undefined;
       const staffRows = ok(staff) as unknown as BusinessParts['staff'];
       const shifts = staffRows.length === 0 ? [] : ok(await db.from('shifts')
         .select('staff_id, weekday, start_time, end_time, schedule').in('staff_id', staffRows.map((s) => s.id)));
@@ -209,6 +223,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         staffServices: ok(staffServices).map((r) => ({ staff_id: r.staff_id, service_id: r.service_id })),
         shifts,
         photos: ok(photos as Reply<{ path: string; sort_order: number }[]>),
+        ...(visits ? { siteVisitIds: visits } : null),
       });
       return venue ? { ...detail, venueType: (venue.venue_type ?? null) as NonNullable<typeof detail.venueType> | null, amenities: toAmenities(venue.amenities) } : detail;
     }),

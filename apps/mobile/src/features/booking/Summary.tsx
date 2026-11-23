@@ -16,10 +16,11 @@ import { HomePrice } from './parts';
 /**
  * `home`: a home visit's address line and travel fee. `forPet`: `person` is the pet's name. `price`: what the visit
  * costs before any travel fee (a pet's size price; the service's when left out), `petSize` the size it is for.
+ * `visit`: a venue's site visit (0043), named in Bookly's words, free, received by whoever is free.
  */
 export interface SummaryData {
   business: BusinessDetail; service: Service; slot: Slot; person: string; staff: string; home?: { address: string; fee: number } | null;
-  forPet?: boolean; price?: number; petSize?: PetSize | null;
+  forPet?: boolean; price?: number; petSize?: PetSize | null; visit?: boolean;
 }
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
@@ -49,10 +50,10 @@ export function Summary({ data }: { data: SummaryData }) {
           {t('booking.timeRange', { start: formatTime(slot.start, lang), end: formatTime(slot.end, lang) })}
         </Txt>
       </View>
-      <Row label={t('booking.summary.service')} value={localName(service.nameAr, service.nameEn, lang)} strong />
+      <Row label={t('booking.summary.service')} value={data.visit ? t('visit.title') : localName(service.nameAr, service.nameEn, lang)} strong />
       <Row label={t('booking.summary.business')} value={localName(business.nameAr, business.nameEn, lang)} />
       <Row label={t(data.forPet ? 'booking.summary.pet' : 'booking.summary.person')} value={data.person} />
-      <Row label={t('booking.summary.staff')} value={data.staff} />
+      {data.visit ? null : <Row label={t('booking.summary.staff')} value={data.staff} />}
       {home ? (
         <View style={{ gap: space.xs }}>
           <Txt variant="small" muted>{t('booking.summary.place')}</Txt>
@@ -61,7 +62,9 @@ export function Summary({ data }: { data: SummaryData }) {
         </View>
       ) : null}
       <View style={{ gap: space.xs, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border }}>
-        {home ? (
+        {data.visit ? (
+          <Txt variant="title" color={colors.primary}>{t('visit.free')}</Txt>
+        ) : home ? (
           <HomePrice
             price={price}
             fee={home.fee}
@@ -77,9 +80,12 @@ export function Summary({ data }: { data: SummaryData }) {
             {sizeNote ? <Txt variant="small" muted>{sizeNote}</Txt> : null}
           </>
         )}
-        <Txt color={colors.accent}>{t(home ? 'booking.payAtVisit' : 'booking.payAtBusiness')}</Txt>
+        {data.visit ? null : <Txt color={colors.accent}>{t(home ? 'booking.payAtVisit' : 'booking.payAtBusiness')}</Txt>}
         {/* A home visit's free window counts from when the staff member leaves. */}
-        <Txt variant="small" muted>{t(home ? 'booking.cancelRuleHome' : 'booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
+        {/* A free visit is not held to the venue's free-cancel hours (they are for its sessions). */}
+        {data.visit ? null : (
+          <Txt variant="small" muted>{t(home ? 'booking.cancelRuleHome' : 'booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
+        )}
       </View>
     </Card>
   );

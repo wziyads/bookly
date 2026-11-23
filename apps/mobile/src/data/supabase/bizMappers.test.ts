@@ -98,7 +98,7 @@ describe('calendar rows', () => {
       status: 'confirmed', source: 'walk_in', personFirstName: 'Omar', personName: null, personPhone: null, personGender: 'male',
       notes: null, price: 40, lateCancel: false, conflict: true,
       atHome: false, travelFee: 0, homeAddress: null, homeLat: null, homeLng: null, groupId: null, groupSize: null,
-      busyFrom: '2026-11-22T07:00:00.000Z', petId: null, pet: null,
+      busyFrom: '2026-11-22T07:00:00.000Z', petId: null, pet: null, siteVisit: false,
     });
   });
   test('a home visit is busy from when the staff member leaves; a row without busy_from is busy from its start', () => {

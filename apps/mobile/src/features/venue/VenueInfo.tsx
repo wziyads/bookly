@@ -32,6 +32,25 @@ function Tag({ label }: { label: string }) {
   );
 }
 
+/**
+ * A free site visit (0043), booked with the ordinary slot flow: one button, or one per hall when more than one takes
+ * visitors. Nothing where the venue takes none (or the database has none yet).
+ */
+function SiteVisits({ business }: { business: BusinessDetail }) {
+  const visits = business.siteVisits ?? [];
+  if (visits.length === 0) return null;
+  const open = (serviceId: string) => router.push({ pathname: '/book/[serviceId]', params: { serviceId, businessId: business.id } });
+  return (
+    <Block title={t('visit.title')}>
+      <Txt muted>{t('visit.hint', placeVars(business.venueType))}</Txt>
+      {visits.map((v) => (
+        <Button key={v.id} variant="secondary" onPress={() => open(v.id)}
+          label={visits.length > 1 ? t('visit.bookIn', { section: sectionText(v.gender) }) : t('visit.book')} />
+      ))}
+    </Block>
+  );
+}
+
 /** A venue's page body: type and amenities, sections with capacity, sessions with times and a starting price, add-ons, terms, «احجز». */
 export function VenueInfo({ business }: { business: BusinessDetail }) {
   const { colors } = useTheme();
@@ -104,6 +123,8 @@ export function VenueInfo({ business }: { business: BusinessDetail }) {
             <Txt variant="small" muted>{t('venue.bookHint')}</Txt>
           </View>
         ) : null}
+
+        <SiteVisits business={business} />
       </>
     );
   };

@@ -13,6 +13,7 @@ export const ids = {
   petClinic: id('b', 4), petSection: id('a', 5), petCheckup: id('d', 8), petGrooming: id('d', 9), petVet: id('e', 7), petGroomer: id('e', 8),
   venue: id('b', 5), venueMen: id('a', 6), venueWomen: id('a', 7), venueEvening: id('9', 1), venueFullDay: id('9', 2),
   venueSound: id('8', 1), venueCatering: id('8', 2), venueTerms: id('7', 1), venueEid: id('6', 1), venueEidClosed: id('6', 2),
+  venueVisit: id('d', 10), venueSupervisor: id('e', 9),
 };
 
 export const CITIES: City[] = [
@@ -101,10 +102,19 @@ export const BUSINESSES: BusinessDetail[] = [
   },
   {
     // A venue (0041): booked as a session on a date, per section; its sessions, prices, add-ons and terms are in venueSeed.
+    // It takes site visits (0043): 30 minutes, received by its supervisor in the men's hall, Saturday to Thursday
+    // 16:00–22:00 with prayer times blocked (demo/rules.ts); it closes for prayer.
     ...common, id: ids.venue, nameAr: 'قاعة الريان للاحتفالات', nameEn: 'Al Rayyan Hall', categorySlug: 'venue',
     district: 'حي الخليج', serves: 'both', minPrice: 5000, hasFemaleStaff: false, maxDaysAhead: 365, cancelFreeHours: 48, shifts: [],
+    closesForPrayer: true, prayerMinutes: 30,
     description: 'قاعة أفراح ومناسبات بقسمين منفصلين للرجال والنساء، بمواقف واسعة ومسرح وصوتيات.', address: 'طريق الملك عبدالله، بريدة',
-    phone: '+966551110005', lat: 26.3550, lng: 43.9450, services: [], staff: [],
+    phone: '+966551110005', lat: 26.3550, lng: 43.9450, services: [],
+    staff: [
+      { id: ids.venueSupervisor, sectionId: ids.venueMen, name: 'سعد القحطاني', title: 'مشرف القاعة', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.venueVisit] },
+    ],
+    siteVisits: [
+      { id: ids.venueVisit, sectionId: ids.venueMen, gender: 'male', nameAr: 'زيارة معاينة', nameEn: 'Site visit', durationMin: 30, price: 0, sameGenderStaff: false, homeVisit: false },
+    ],
     venueType: 'hall', amenities: ['parking', 'prayer_room', 'private_entrance', 'sound_system', 'stage'],
   },
 ];

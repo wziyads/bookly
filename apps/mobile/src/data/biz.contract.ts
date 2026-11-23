@@ -22,12 +22,15 @@ const HOUR = 3_600_000;
  * `pets`: the backend has pet clinics (0037). Its case only tries changes the database refuses.
  * `records`: the backend has pet records (0039). Its case only reads and tries what the database refuses.
  * `venues`: the backend has venues (0041). Its case only reads and tries what the database refuses of a business that is not a venue.
+ * `visits`: the backend has site visits (0043). Its case only reads and tries what the database refuses of a business that is not a venue.
  */
-export function bizContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean } = {}): void {
+export function bizContract(name: string, make: () => Promise<Made>,
+  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
   const venueTest = opts.venues ? test : test.skip;
+  const visitTest = opts.visits ? test : test.skip;
   describe(`${name} business backend contract`, () => {
     test('the owner sees their business with the owner role', async () => {
       const { backend, businessId } = await make();
@@ -178,6 +181,14 @@ export function bizContract(name: string, make: () => Promise<Made>, opts: { gro
       const from = new Date();
       expect(await backend.biz.venueBookings(businessId, from.toISOString(), new Date(from.getTime() + 7 * 24 * HOUR).toISOString())).toEqual([]);
       expect(await code(backend.biz.setVenueBookingStatus('00000000-0000-4000-8000-000000000000', 'completed'))).toBe('not_found');
+    });
+
+    visitTest('site visits: a business that is not a venue has none to set and refuses them', async () => {
+      const { backend, businessId } = await make();
+      expect(await backend.biz.siteVisits(businessId)).toEqual({ supported: false, on: false, minutes: 30, staffIds: [] });
+      const [someone] = await backend.biz.listStaff(businessId);
+      expect(await code(backend.biz.setSiteVisits(businessId, { on: true, minutes: 30, staffIds: [someone.id] }))).toBe('invalid');
+      expect(await code(backend.biz.setSiteVisits(businessId, { on: false, minutes: 30, staffIds: [] }))).toBe('invalid');
     });
   });
 }
