@@ -439,7 +439,9 @@ action (as `bookings.booked_by`).
 
 ## Plan 18 — polish after waves 2–3 (2026-11-23)
 
-Built (`0042_polish.sql`, not live yet): no business-written text in any customer SMS (service, session and record names
+Live (2026-11-23, owner's yes): `0042_polish.sql` pushed; types regenerated; live tests 35/35.
+
+Built (`0042_polish.sql`): no business-written text in any customer SMS (service, session and record names
 left out; the business named by its locked Arabic name, also in English SMS); notification dates carry the year (and in
 Arabic the Umm al-Qura date) when it is not this year; venue bookings keep their session name; a business cannot cancel
 an app booking after its end (walk-ins stay removable); the migration waits at most 5 seconds for a lock. App: venue

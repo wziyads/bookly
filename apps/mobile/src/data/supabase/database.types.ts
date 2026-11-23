@@ -1549,6 +1549,8 @@ export type Database = {
           person_phone: string | null
           price_lines: Json
           session_id: string
+          session_name_ar: string
+          session_name_en: string
           starts_at: string
           status: Database["public"]["Enums"]["booking_status"]
           terms_accepted_at: string | null
@@ -1570,6 +1572,8 @@ export type Database = {
           person_phone?: string | null
           price_lines?: Json
           session_id: string
+          session_name_ar: string
+          session_name_en?: string
           starts_at: string
           status?: Database["public"]["Enums"]["booking_status"]
           terms_accepted_at?: string | null
@@ -1591,6 +1595,8 @@ export type Database = {
           person_phone?: string | null
           price_lines?: Json
           session_id?: string
+          session_name_ar?: string
+          session_name_en?: string
           starts_at?: string
           status?: Database["public"]["Enums"]["booking_status"]
           terms_accepted_at?: string | null
@@ -1902,6 +1908,10 @@ export type Database = {
           p_kind: Database["public"]["Enums"]["notification_kind"]
         }
         Returns: boolean
+      }
+      _hijri_parts: {
+        Args: { p_day: string }
+        Returns: Record<string, unknown>
       }
       _http_post: { Args: { p_body: Json; p_url: string }; Returns: number }
       _http_response: {
