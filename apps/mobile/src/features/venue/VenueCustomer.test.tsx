@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { SEED } from '@/data/demo/seed';
@@ -6,6 +6,7 @@ import type { VenueBookingInput } from '@/data/types';
 import { BusinessPage } from '@/features/business/BusinessPage';
 import { MyBookings } from '@/features/bookings/MyBookings';
 import { ar } from '@/i18n/ar';
+import { AppError } from '@/lib/errors';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { VenueBookingDetail } from './VenueBookingDetail';
@@ -70,20 +71,20 @@ test("the venue booking's page: details, price lines, the terms version accepted
   const id = await backend.createVenueBooking({ ...MON, expectedTotal: 7500 });
   setMockParams({ id });
   await renderWithProviders(<VenueBookingDetail />, { backend });
-  await screen.findByText(ar.venue.detailTitle);
+  await screen.findByText(fill(ar.venue.detailTitle, { place: 'القاعة' })); // the demo venue is a hall (Plan 18: named by its type)
   expect(screen.getByText('قاعة الريان للاحتفالات')).toBeTruthy();
   expect(screen.getByText(ar.venue.section.male)).toBeTruthy();
   expect(screen.getByText(fill(ar.venue.lineSection, { section: ar.venue.section.male, kind: ar.venue.kind.weekday }))).toBeTruthy();
   expect(screen.getByText(fill(ar.venue.lineAddon, { name: 'ضيافة قهوة وتمر', qty: '١٠٠' }))).toBeTruthy();
   expect(screen.getByText('٧٬٥٠٠ ر.س')).toBeTruthy();
   expect(screen.getByText(new RegExp(fill(ar.venue.termsVersion, { n: '١' })))).toBeTruthy();
-  expect(screen.getByText(ar.venue.payAtVenue)).toBeTruthy();
+  expect(screen.getByText(fill(ar.venue.payAtVenue, { place: 'القاعة' }))).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: ar.venue.cancel }));
   // Monday 7 pm is 34 hours away, inside the venue's 48 free hours.
   // The free-cancel hours: on the page and in the confirmation.
   expect(screen.getAllByText(fill(ar.venue.cancelFree, { hours: '٤٨ ساعة' }))).toHaveLength(2);
-  expect(screen.getByText(fill(ar.venue.lateCancel, { hours: '٤٨ ساعة' }))).toBeTruthy();
+  expect(screen.getByText(fill(ar.venue.lateCancel, { hours: '٤٨ ساعة', place: 'القاعة' }))).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: ar.venue.cancelConfirm }));
   expect(await screen.findByText(ar.bookings.status.cancelled_by_customer)).toBeTruthy();
   expect(screen.queryByRole('button', { name: ar.venue.cancel })).toBeNull();
@@ -97,4 +98,79 @@ test('a booking that is not theirs is not found; signed out it asks to sign in',
   await backend.updateProfile({ fullName: 'سارة', gender: 'female', consentedAt: '2026-11-01T00:00:00Z' });
   await renderWithProviders(<VenueBookingDetail />, { backend });
   expect(await screen.findByText(ar.venue.notFoundTitle)).toBeTruthy();
+});
+
+// Plan 18: the terms the customer accepted stay readable from the booking; the place is named by its type.
+async function bookedBackend() {
+  const backend = backendAt();
+  await backend.verifyCode('+966500000001', '123456');
+  await backend.updateProfile({ fullName: 'سارة', gender: 'female', consentedAt: '2026-11-01T00:00:00Z' });
+  const id = await backend.createVenueBooking({ ...MON, expectedTotal: 7500 });
+  return { backend, id };
+}
+
+test('the terms accepted open in full from the booking: the version it names, also once a newer one is current', async () => {
+  const { backend, id } = await bookedBackend();
+  const read = jest.spyOn(backend, 'venueTerms')
+    .mockResolvedValue({ id: ids.venueTerms, version: 1, body: 'نص الإصدار الأول كما وافقت عليه', createdAt: '2026-11-01T09:00:00.000Z' });
+  setMockParams({ id });
+  await renderWithProviders(<VenueBookingDetail />, { backend });
+  await screen.findByText(fill(ar.venue.detailTitle, { place: ar.venue.place.hall }));
+  expect(screen.getByText(new RegExp(fill(ar.venue.termsVersion, { n: '١' })))).toBeTruthy();
+  expect(screen.queryByText('نص الإصدار الأول كما وافقت عليه')).toBeNull();
+  await fireEvent.press(await screen.findByRole('button', { name: ar.venue.showTerms }));
+  expect(screen.getByText('نص الإصدار الأول كما وافقت عليه')).toBeTruthy();
+  expect(read).toHaveBeenCalledWith(ids.venueTerms);
+});
+
+test('accepted terms that cannot be read leave the version and the date, as before', async () => {
+  for (const fail of [async () => null, async () => { throw new AppError('network'); }]) {
+    const { backend, id } = await bookedBackend();
+    const read = jest.spyOn(backend, 'venueTerms').mockImplementation(fail);
+    setMockParams({ id });
+    const r = await renderWithProviders(<VenueBookingDetail />, { backend });
+    await screen.findByText(fill(ar.venue.detailTitle, { place: ar.venue.place.hall }));
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    expect(screen.getByText(new RegExp(fill(ar.venue.termsVersion, { n: '١' })))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: ar.venue.showTerms })).toBeNull();
+    r.unmount();
+  }
+});
+
+test('the demo backend reads a terms version by its id, and nothing for an unknown one', async () => {
+  const backend = backendAt();
+  expect(await backend.venueTerms(ids.venueTerms)).toMatchObject({ id: ids.venueTerms, version: 1 });
+  expect(await backend.venueTerms('00000000-0000-4000-8000-000000000000')).toBeNull();
+});
+
+test('the booking names the place by its type: an istiraha, a chalet, or «مكان الحجز» when the type is not set', async () => {
+  for (const [type, place] of [['istiraha', 'الاستراحة'], ['chalet', 'الشاليه'], [null, 'مكان الحجز']] as const) {
+    const { backend, id } = await bookedBackend();
+    const real = await backend.myVenueBookings(true);
+    jest.spyOn(backend, 'myVenueBookings').mockImplementation(async (up) => (up ? real.map((b) => ({ ...b, venueType: type })) : []));
+    setMockParams({ id });
+    const r = await renderWithProviders(<VenueBookingDetail />, { backend });
+    expect(await screen.findByText(fill(ar.venue.detailTitle, { place }))).toBeTruthy();
+    expect(screen.getByText(fill(ar.venue.payAtVenue, { place }))).toBeTruthy();
+    expect(screen.getByText(ar.venue.placeLabel[type ?? 'none'])).toBeTruthy();
+    expect(screen.getByRole('button', { name: fill(ar.venue.viewVenue, { place }) })).toBeTruthy();
+    expect(screen.queryByText(/القاعة/)).toBeNull();
+    r.unmount();
+  }
+});
+
+test('My bookings names a venue booking by its type', async () => {
+  const { backend, id } = await bookedBackend();
+  const real = await backend.myVenueBookings(true);
+  jest.spyOn(backend, 'myVenueBookings').mockImplementation(async (up) => (up ? real.map((b) => ({ ...b, venueType: 'chalet' })) : []));
+  await renderWithProviders(<MyBookings />, { backend });
+  const card = await screen.findByTestId(`venue-booking-${id}`);
+  expect(within(card).getByText(ar.venue.bookingOf.chalet)).toBeTruthy();
+});
+
+test('no customer venue text says «القاعة» but the hall itself', () => {
+  const texts = (o: object, path = ''): [string, string][] => Object.entries(o)
+    .flatMap(([k, v]) => (typeof v === 'object' ? texts(v, `${path}${k}.`) : [[`${path}${k}`, String(v)]]));
+  const said = [...texts(ar.venue, 'venue.'), ...texts(ar.errors, 'errors.')].filter(([, v]) => /القاعة|قاعة/.test(v)).map(([k]) => k);
+  expect(said.sort()).toEqual(['venue.bookingOf.hall', 'venue.place.hall', 'venue.placeLabel.hall', 'venue.type.hall']);
 });

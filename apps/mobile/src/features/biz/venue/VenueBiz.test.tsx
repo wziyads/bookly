@@ -7,6 +7,7 @@ import { Calendar } from '@/features/biz/calendar/Calendar';
 import { Manage } from '@/features/biz/editors/Manage';
 import { BizGate } from '@/features/biz/BizGate';
 import { ar } from '@/i18n/ar';
+import { AppError } from '@/lib/errors';
 import { DEMO_USER, demoOwner, renderInBusiness } from '@/test/biz';
 import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
 
@@ -279,4 +280,76 @@ test('opened from a notification (no day), a booking outside the day around toda
   await render(<BizVenueBookingDetail />);
   expect(await screen.findByText(ar.bizVenue.detailTitle)).toBeTruthy();
   expect(screen.getByText('هيا السبيعي')).toBeTruthy();
+});
+
+// ------------------------------------------------------------------ Plan 18
+test('a new session whose prices fail to save is saved once: the retry updates it instead of adding another', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const before = (await backend.biz.venueConfig(businessId)).sessions.length;
+  const saveSession = jest.spyOn(backend.biz, 'saveVenueSession');
+  jest.spyOn(backend.biz, 'saveVenuePrices').mockRejectedValueOnce(new AppError('network'));
+  setMockParams({ id: 'new' });
+  await render(<VenueSessionEditor />);
+  await screen.findByText(ar.bizVenue.sessionNew);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.nameAr), 'ظهرية');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.start), '12:00');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.end), '18:00');
+  await fireEvent.changeText(screen.getByLabelText(fill(ar.bizVenue.priceA11y, { kind: ar.bizVenue.weekday, section: ar.venue.section.male })), '3000');
+  await fireEvent.changeText(screen.getByLabelText(fill(ar.bizVenue.priceA11y, { kind: ar.bizVenue.weekend, section: ar.venue.section.male })), '4000');
+  await press(ar.bizVenue.save);
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  expect(mockRouter.back).not.toHaveBeenCalled();
+  const first = await saveSession.mock.results[0].value;
+  await press(ar.bizVenue.save);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect(saveSession).toHaveBeenCalledTimes(2);
+  expect(saveSession.mock.calls[1][1]).toMatchObject({ id: first, nameAr: 'ظهرية' });
+  const after = (await backend.biz.venueConfig(businessId)).sessions;
+  expect(after).toHaveLength(before + 1);
+  expect(after.find((s) => s.id === first)).toMatchObject({ prices: [{ weekday: 3000, weekend: 4000 }] });
+});
+
+test('a booking that has ended is not offered for cancellation; it can still be marked', async () => {
+  const { backend, businessId, storage } = await venueSetup();
+  const rows = await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z');
+  const tomorrow = rows.find((b) => b.day === '2026-11-23')!; // 7 pm to 1 am, over by 22:00 UTC
+  const later = '2026-11-23T23:00:00Z';
+  const at = createDemoBackend({ now: () => new Date(later), storage });
+  setMockParams({ id: tomorrow.id, day: '2026-11-23' });
+  await renderWithProviders(inBiz(<BizVenueBookingDetail />), { backend: at, now: () => new Date(later) });
+  await screen.findByText(ar.bizVenue.detailTitle);
+  expect(screen.queryByRole('button', { name: ar.bizCal.cancel })).toBeNull();
+  expect(screen.getByRole('button', { name: ar.bizCal.markCompleted })).toBeTruthy();
+  await expect(at.biz.setVenueBookingStatus(tomorrow.id, 'cancelled_by_business')).rejects.toMatchObject({ code: 'too_late' });
+});
+
+test('a cancellation the server finds too late (the booking ended meanwhile) says so in words for a cancellation', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const rows = await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z');
+  const tomorrow = rows.find((b) => b.day === '2026-11-23')!;
+  jest.spyOn(backend.biz, 'setVenueBookingStatus').mockRejectedValueOnce(new AppError('too_late'));
+  setMockParams({ id: tomorrow.id, day: '2026-11-23' });
+  await render(<BizVenueBookingDetail />);
+  await screen.findByText(ar.bizVenue.detailTitle);
+  await press(ar.bizCal.cancel);
+  await press(ar.bizCal.cancelConfirm);
+  expect(await screen.findByText(ar.bizCal.cancelTooLate)).toBeTruthy();
+  expect(screen.queryByText(ar.bizCal.correctionTooLate)).toBeNull();
+});
+
+test("a venue's calendar does not wait on the business settings: it shows while they fail", async () => {
+  const { backend, render } = await venueSetup();
+  jest.spyOn(backend.biz, 'getSettings').mockRejectedValue(new AppError('network'));
+  await render(<Calendar />);
+  expect(await screen.findByText(ar.bizVenue.bookings)).toBeTruthy();
+});
+
+test("the owner's page for a booking made without terms says so from the owner's side", async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const rows = await backend.biz.venueBookings(businessId, '2026-11-15T00:00:00Z', '2026-12-15T00:00:00Z');
+  const tomorrow = rows.find((b) => b.day === '2026-11-23')!;
+  jest.spyOn(backend.biz, 'venueBookings').mockResolvedValue(rows.map((b) => ({ ...b, termsVersion: null, termsAcceptedAt: null })));
+  setMockParams({ id: tomorrow.id, day: '2026-11-23' });
+  await render(<BizVenueBookingDetail />);
+  expect(await screen.findByText(ar.bizVenue.noTermsAccepted)).toBeTruthy();
 });

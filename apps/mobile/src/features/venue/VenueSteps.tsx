@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
-import type { VenueAvailabilityRow, VenueDetails } from '@/data/types';
+import type { VenueAvailabilityRow, VenueDetails, VenueType } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { localName } from '@/lib/names';
 import { Icon } from '@/theme/Icon';
@@ -11,7 +11,7 @@ import { EmptyState, Field, Txt } from '@/theme/ui';
 
 import { TermsText } from './parts';
 import { capacityOf, parseGuests } from './flowRules';
-import { addonPriceText, endsNextDay, guestsText, priceKindText, sar, sectionText, termsVersionText, wallRange } from './venueText';
+import { addonPriceText, endsNextDay, guestsText, placeVars, priceKindText, sar, sectionText, termsVersionText, wallRange } from './venueText';
 
 /** One session of the day with its rows (one per offered section). */
 export interface DaySession { sessionId: string; nameAr: string; nameEn: string; startTime: string; endTime: string; rows: VenueAvailabilityRow[] }
@@ -57,7 +57,9 @@ function Choice({ role, selected, disabled = false, label, hint, onPress, testID
 }
 
 /** Step 2: the day's sessions, each section's price that day and whether it is free; a session with a free section can be chosen. */
-export function SessionStep({ rows, sessionId, onSession }: { rows: VenueAvailabilityRow[]; sessionId: string | null; onSession: (id: string) => void }) {
+export function SessionStep({ rows, sessionId, venueType, onSession }: {
+  rows: VenueAvailabilityRow[]; sessionId: string | null; venueType?: VenueType | null; onSession: (id: string) => void;
+}) {
   const { colors } = useTheme();
   const lang = currentLang();
   const sessions = bySession(rows);
@@ -65,7 +67,7 @@ export function SessionStep({ rows, sessionId, onSession }: { rows: VenueAvailab
   const window = rows.find((r) => r.reason === 'too_soon' || r.reason === 'too_far')?.reason;
   return (
     <View style={{ gap: space.md }}>
-      {window ? <Txt color={colors.danger}>{t(window === 'too_soon' ? 'venue.tooSoon' : 'venue.tooFar')}</Txt> : null}
+      {window ? <Txt color={colors.danger}>{t(window === 'too_soon' ? 'venue.tooSoon' : 'venue.tooFar', placeVars(venueType))}</Txt> : null}
       {!window && !rows.some((r) => r.free) ? <Txt color={colors.danger}>{t('venue.nothingFree')}</Txt> : null}
       {sessions.map((s, i) => {
         const time = wallRange(s.startTime, s.endTime);
@@ -160,13 +162,15 @@ export function AddonsStep({ venue, addonIds, guests, onToggle }: {
 }
 
 /** Step 6: the current terms (the full text one tap away) and the acceptance. */
-export function TermsStep({ terms, accepted, onAccept }: { terms: NonNullable<VenueDetails['terms']>; accepted: boolean; onAccept: (v: boolean) => void }) {
+export function TermsStep({ terms, venueType, accepted, onAccept }: {
+  terms: NonNullable<VenueDetails['terms']>; venueType?: VenueType | null; accepted: boolean; onAccept: (v: boolean) => void;
+}) {
   const version = termsVersionText(terms.version);
   return (
     <View style={{ gap: space.md }}>
       <Txt variant="small" muted>{version}</Txt>
       <TermsText body={terms.body} />
-      <Toggle label={t('venue.accept', { version })} value={accepted} onChange={onAccept} hint={accepted ? undefined : t('venue.mustAccept')} />
+      <Toggle label={t('venue.accept', { version, ...placeVars(venueType) })} value={accepted} onChange={onAccept} hint={accepted ? undefined : t('venue.mustAccept')} />
     </View>
   );
 }

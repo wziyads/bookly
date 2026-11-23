@@ -48,7 +48,7 @@ async function toSummary() {
   await screen.findByText(ar.venue.steps.addons);
   await fireEvent.press(screen.getByRole('checkbox', { name: /نظام صوت وإضاءة/ }));
   await cont();
-  await screen.findByText(ar.venue.steps.terms);
+  await screen.findByText(fill(ar.venue.steps.terms, { place: 'القاعة' }));
   await fireEvent(screen.getByRole('switch'), 'valueChange', true);
   await cont();
   await screen.findByText(ar.venue.steps.summary);
@@ -104,12 +104,12 @@ test('the whole flow: a date in both calendars, a free session and section, gues
   await cont();
 
   // The terms: the full text can be read; continuing needs the acceptance.
-  await screen.findByText(ar.venue.steps.terms);
+  await screen.findByText(fill(ar.venue.steps.terms, { place: 'القاعة' }));
   expect(screen.queryByText(/يُمنع التدخين/)).toBeNull();
   await press(ar.venue.showTerms);
   expect(screen.getByText(/يُمنع التدخين/)).toBeTruthy();
   expect(button(ar.booking.continue).props.accessibilityState.disabled).toBe(true);
-  await fireEvent(screen.getByRole('switch', { name: fill(ar.venue.accept, { version: fill(ar.venue.termsVersion, { n: '١' }) }) }), 'valueChange', true);
+  await fireEvent(screen.getByRole('switch', { name: fill(ar.venue.accept, { place: 'القاعة', version: fill(ar.venue.termsVersion, { n: '١' }) }) }), 'valueChange', true);
   await cont();
 
   // The summary: the price lines, the total with the VAT label, pay at the venue.
@@ -118,9 +118,9 @@ test('the whole flow: a date in both calendars, a free session and section, gues
   expect(screen.getByText(fill(ar.venue.lineAddon, { name: 'نظام صوت وإضاءة', qty: '١' }))).toBeTruthy();
   expect(screen.getByText('٨٬٥٠٠ ر.س')).toBeTruthy();
   expect(screen.getAllByText(ar.booking.vat).length).toBeGreaterThan(0);
-  expect(screen.getByText(ar.venue.payAtVenue)).toBeTruthy();
+  expect(screen.getByText(fill(ar.venue.payAtVenue, { place: 'القاعة' }))).toBeTruthy();
   expect(screen.getByText(ar.venue.nextDay)).toBeTruthy();
-  await fireEvent.changeText(screen.getByLabelText(ar.venue.notes), 'زفاف');
+  await fireEvent.changeText(screen.getByLabelText(fill(ar.venue.notes, { place: 'القاعة' })), 'زفاف');
   await press(ar.venue.confirm);
 
   expect(await screen.findByText(ar.venue.doneTitle)).toBeTruthy();
@@ -161,8 +161,8 @@ test('a changed price keeps the customer on the summary with the fresh price; ch
 
   create.mockRejectedValueOnce(new AppError('terms_changed'));
   await press(ar.venue.confirm);
-  expect(await screen.findByText(ar.venue.steps.terms)).toBeTruthy();
-  expect(screen.getByText(ar.venue.notice.terms_changed)).toBeTruthy();
+  expect(await screen.findByText(fill(ar.venue.steps.terms, { place: 'القاعة' }))).toBeTruthy();
+  expect(screen.getByText(fill(ar.venue.notice.terms_changed, { place: 'القاعة' }))).toBeTruthy();
   expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(false);
   expect(getVenueDraft(VENUE).termsId).toBeNull();
 });

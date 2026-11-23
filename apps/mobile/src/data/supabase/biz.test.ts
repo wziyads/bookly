@@ -103,3 +103,39 @@ describe('group bookings in settings', () => {
     expect(s.updates[1]).toEqual({ group_bookings: true });
   });
 });
+
+// Plan 18: the list of the caller's businesses carries each one's category (from businesses, which owners and staff read),
+// so business mode knows a venue without waiting on its settings; when that read fails the category is left unknown.
+test("my businesses come with their category; if the categories cannot be read they are unknown, the list still comes", async () => {
+  const ROWS = [{ business_id: 'b1', name_ar: 'قاعة', name_en: '', status: 'approved', role: 'owner', staff_id: null, status_note: '' },
+    { business_id: 'b2', name_ar: 'صالون', name_en: '', status: 'approved', role: 'staff', staff_id: 's1', status_note: '' }];
+  const rpc = jest.fn().mockResolvedValue({ data: ROWS, error: null });
+  const reads: unknown[][] = [];
+  const from = jest.fn(() => {
+    const c: Record<string, unknown> = {};
+    c.select = (...a: unknown[]) => { reads.push(['select', ...a]); return c; };
+    c.in = (...a: unknown[]) => { reads.push(['in', ...a]); return Promise.resolve({ data: [{ id: 'b1', category_slug: 'venue' }, { id: 'b2', category_slug: 'barber' }], error: null }); };
+    return c;
+  });
+  const b = createSupabaseBackend('http://x', 'k', { ...client({ user: { id: 'u' } }, rpc), from } as unknown as Client);
+  expect((await b.biz.myBusinesses()).map((x) => [x.id, x.categorySlug])).toEqual([['b1', 'venue'], ['b2', 'barber']]);
+  expect(from).toHaveBeenCalledWith('businesses');
+  expect(reads).toEqual([['select', 'id, category_slug'], ['in', 'id', ['b1', 'b2']]]);
+
+  const failing = jest.fn(() => ({ select: () => ({ in: () => Promise.resolve({ data: null, error: { code: '42501', message: 'denied' } }) }) }));
+  const b2 = createSupabaseBackend('http://x', 'k', { ...client({ user: { id: 'u' } }, rpc), from: failing } as unknown as Client);
+  expect((await b2.biz.myBusinesses()).map((x) => [x.id, x.categorySlug])).toEqual([['b1', null], ['b2', null]]);
+});
+
+// Plan 18: a function the project does not have yet (PostgREST PGRST202, Postgres 42883) is 'not_supported', so a screen
+// can leave out what the project cannot do and still show every other failure.
+test('a missing function arrives as not_supported; other unknown failures stay unknown', async () => {
+  const rpc = jest.fn()
+    .mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.clinic_pet_records' } })
+    .mockResolvedValueOnce({ data: null, error: { code: '42883', message: 'function clinic_pet_records(uuid, uuid) does not exist' } })
+    .mockResolvedValueOnce({ data: null, error: { code: 'XX000', message: 'internal' } });
+  const b = createSupabaseBackend('http://x', 'k', client({ user: { id: 'u' } }, rpc));
+  expect(await codeOf(b.biz.clinicPetRecords('b', 'p'))).toBe('not_supported');
+  expect(await codeOf(b.biz.clinicPetRecords('b', 'p'))).toBe('not_supported');
+  expect(await codeOf(b.biz.clinicPetRecords('b', 'p'))).toBe('unknown');
+});

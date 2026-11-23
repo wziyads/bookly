@@ -109,10 +109,22 @@ test('a booking that is not for a pet has no records panel', async () => {
 
 test('records the clinic cannot read (a project without them yet) leave the booking detail as it was', async () => {
   const { render, backend } = await openDetail('completed');
-  const read = jest.spyOn(backend.biz, 'clinicPetRecords').mockRejectedValue(new AppError('unknown'));
+  // The records functions are missing (PGRST202 / 42883): the only error that hides the panel (Plan 18).
+  const read = jest.spyOn(backend.biz, 'clinicPetRecords').mockRejectedValue(new AppError('not_supported'));
   await render();
   await screen.findByText(ar.bizCal.detailTitle);
   await waitFor(() => expect(read).toHaveBeenCalled());
   expect(screen.queryByText(ar.records.title)).toBeNull();
   expect(screen.getByRole('button', { name: ar.bizCal.toNoShow })).toBeTruthy();
+});
+
+test('any other failure to read the records keeps the panel, with the error and a retry (Plan 18)', async () => {
+  const { render, backend } = await openDetail('completed');
+  const read = jest.spyOn(backend.biz, 'clinicPetRecords').mockRejectedValueOnce(new AppError('unknown'));
+  await render();
+  expect(await screen.findByText(ar.records.title)).toBeTruthy();
+  expect(await screen.findByText(ar.errors.unknown)).toBeTruthy();
+  await press(ar.common.retry);
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.queryByText(ar.errors.unknown)).toBeNull());
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { supersededIds } from '@/data/pets';
 import type { Pet, PetRecord, PetRecordInput } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
@@ -16,8 +17,8 @@ import { clinicText, recordErrorText } from './recordText';
 
 /**
  * The pet page's «السجل الصحي»: every record of the pet, newest first; the owner adds older ones, corrects their own and
- * may delete any (a clinic's too) after confirming. When the records cannot be read (a project without them yet) the
- * section is left out; only a dropped connection keeps it, with a retry.
+ * may delete any (a clinic's too) after confirming. When the records functions are missing (a project without them yet)
+ * the section is left out; any other failure shows it with the error and a retry.
  */
 export function PetHealthRecords({ pet }: { pet: Pick<Pet, 'id'> }) {
   const { colors } = useTheme();
@@ -30,8 +31,9 @@ export function PetHealthRecords({ pet }: { pet: Pick<Pet, 'id'> }) {
   const [deleting, setDeleting] = useState<PetRecord | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  if (records.isPending || (records.isError && records.error.code !== 'network')) return null;
+  if (records.isPending || (records.isError && records.error.code === 'not_supported')) return null;
   const list = records.data ?? [];
+  const replaced = supersededIds(list);
 
   const doDelete = async () => {
     if (!deleting) return;
@@ -62,6 +64,7 @@ export function PetHealthRecords({ pet }: { pet: Pick<Pet, 'id'> }) {
           <RecordItem
             key={r.id}
             record={r}
+            superseded={replaced.has(r.id)}
             onEdit={r.editable ? () => setEditing(r) : undefined}
             onDelete={() => { setDeleteError(null); setDeleting(r); }}
           />

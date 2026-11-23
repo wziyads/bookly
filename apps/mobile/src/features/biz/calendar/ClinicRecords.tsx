@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { supersededIds } from '@/data/pets';
 import type { PetRecord, PetRecordInput } from '@/data/types';
 import { RecordForm } from '@/features/pets/records/RecordForm';
 import { RecordItem } from '@/features/pets/records/RecordItem';
@@ -16,7 +17,7 @@ import { Button, Card, Txt } from '@/theme/ui';
  * labelled «أضافها المالك»), its own new ones correctable (the server says which). `canAdd`: this booking is a visit
  * (completed, or confirmed from its day on), so «إضافة سجل» is offered; the server still decides, and its no_visit reads
  * «يمكن إضافة السجل بعد الزيارة», which `beforeVisit` (an upcoming booking) shows in place of the button. When the records
- * cannot be read (a project without them yet) the panel is left out; a dropped connection keeps it, with a retry.
+ * functions are missing (a project without them yet) the panel is left out; any other failure shows it with a retry.
  */
 export function ClinicRecords({ businessId, petId, canAdd, beforeVisit }: { businessId: string; petId: string; canAdd: boolean; beforeVisit: boolean }) {
   const { colors } = useTheme();
@@ -25,8 +26,9 @@ export function ClinicRecords({ businessId, petId, canAdd, beforeVisit }: { busi
   const save = useBizAction(businessId, (input: PetRecordInput) => backend.biz.saveClinicRecord(businessId, petId, input));
   const [editing, setEditing] = useState<PetRecord | 'new' | null>(null);
 
-  if (records.isPending || (records.isError && records.error.code !== 'network')) return null;
+  if (records.isPending || (records.isError && records.error.code === 'not_supported')) return null;
   const list = records.data ?? [];
+  const replaced = supersededIds(list);
   const form = (existing: PetRecord | null) => (
     <RecordForm key={existing?.id ?? 'new'} existing={existing} startToday save={(input) => save.mutateAsync(input)} onDone={() => setEditing(null)} />
   );
@@ -45,7 +47,7 @@ export function ClinicRecords({ businessId, petId, canAdd, beforeVisit }: { busi
         {records.isSuccess && list.length === 0 && editing === null ? <Txt muted>{t('records.none')}</Txt> : null}
         {list.map((r) => (editing !== 'new' && editing?.id === r.id
           ? form(r)
-          : <RecordItem key={r.id} record={r} onEdit={r.editable ? () => setEditing(r) : undefined} />))}
+          : <RecordItem key={r.id} record={r} superseded={replaced.has(r.id)} onEdit={r.editable ? () => setEditing(r) : undefined} />))}
         {editing === 'new' ? form(null) : null}
         {records.isSuccess && editing === null && canAdd ? <Button label={t('records.add')} variant="secondary" onPress={() => setEditing('new')} /> : null}
         {records.isSuccess && !canAdd && beforeVisit ? <Txt variant="small" muted>{t('errors.no_visit')}</Txt> : null}

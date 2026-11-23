@@ -95,3 +95,15 @@ export function recordProblem(input: PetRecordInput, today: string): AppErrorCod
 /** The database's order for a pet's records: the latest day first, then the latest entry. */
 export const newestFirst = (a: Pick<PetRecord, 'givenOn' | 'createdAt' | 'id'>, b: Pick<PetRecord, 'givenOn' | 'createdAt' | 'id'>): number =>
   b.givenOn.localeCompare(a.givenOn) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+
+type Ordered = Pick<PetRecord, 'id' | 'kind' | 'name' | 'givenOn' | 'createdAt'>;
+const later = (x: Ordered, r: Ordered): boolean =>
+  x.givenOn !== r.givenOn ? x.givenOn > r.givenOn : x.createdAt !== r.createdAt ? x.createdAt > r.createdAt : x.id > r.id;
+/**
+ * The records a later one of the same kind and name replaces, as the database's _pet_record_superseded (later by day,
+ * then by entry, then by id; the name in any letter case): their next due day no longer stands, and no reminder is sent.
+ */
+export function supersededIds(records: Ordered[]): Set<string> {
+  const key = (r: Ordered) => `${r.kind}\u0000${r.name.toLowerCase()}`;
+  return new Set(records.filter((r) => records.some((x) => x.id !== r.id && key(x) === key(r) && later(x, r))).map((r) => r.id));
+}

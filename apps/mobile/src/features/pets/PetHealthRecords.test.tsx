@@ -120,7 +120,8 @@ test("any record is deleted after confirming; a clinic's says that the clinic wi
 
 test('records that cannot be read (a project without them yet) leave the pet page as it was', async () => {
   const backend = newBackend();
-  const read = jest.spyOn(backend, 'petRecords').mockRejectedValue(new AppError('unknown'));
+  // The records functions are missing (PostgREST PGRST202, Postgres 42883): the only error that hides the section (Plan 18).
+  const read = jest.spyOn(backend, 'petRecords').mockRejectedValue(new AppError('not_supported'));
   setMockParams({ id: LULU });
   await renderWithProviders(<PetEditor />, { backend, signedIn: true });
   await screen.findByLabelText(ar.pets.name);
@@ -140,4 +141,49 @@ test('a dropped connection keeps the section, with a retry', async () => {
   await press(ar.common.retry);
   expect(await screen.findByText('داء الكلب')).toBeTruthy();
   expect(read).toHaveBeenCalledTimes(2);
+});
+
+// Plan 18: only missing functions hide the section; any other failure shows it with a retry.
+test('any other failure to read the records keeps the section, with the error and a retry', async () => {
+  for (const code of ['unknown', 'forbidden'] as const) {
+    const backend = newBackend();
+    const read = jest.spyOn(backend, 'petRecords').mockRejectedValueOnce(new AppError(code));
+    setMockParams({ id: RAAD });
+    const r = await renderWithProviders(<PetEditor />, { backend, signedIn: true });
+    expect(await screen.findByText(ar.records.title)).toBeTruthy();
+    expect(await screen.findByText(ar.errors[code])).toBeTruthy();
+    await press(ar.common.retry);
+    expect(await screen.findByText('داء الكلب')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(2);
+    r.unmount();
+  }
+});
+
+test('a record replaced by a later one of the same kind and name shows «استُبدل بسجل أحدث», muted, in place of its next due day', async () => {
+  const backend = newBackend();
+  await backend.verifyCode('+966500000001', '123456');
+  // The same vaccine given again today, due in a year: the older record is replaced.
+  await backend.savePetRecord(RAAD, { kind: 'vaccine', name: 'داء الكلب', givenOn: DAY, nextDue: addDays(DAY, 365) });
+  await open(RAAD, backend);
+  expect(screen.getByText(ar.records.replaced)).toBeTruthy();
+  expect(screen.queryByText(t('records.dueLine', { date: date(addDays(DAY, 65)) }))).toBeNull();
+  // The later one still shows its next due day in the primary colour.
+  expect(screen.getByText(t('records.dueLine', { date: date(addDays(DAY, 365)) }))).toBeTruthy();
+  expect(screen.getAllByText(ar.records.replaced)).toHaveLength(1);
+});
+
+test('a next due day that has passed is marked «فات موعده», muted', async () => {
+  const backend = newBackend();
+  await backend.verifyCode('+966500000001', '123456');
+  await backend.savePetRecord(RAAD, { kind: 'treatment', name: 'Deworming', givenOn: addDays(DAY, -100), nextDue: addDays(DAY, -10) });
+  await backend.savePetRecord(RAAD, { kind: 'checkup', name: 'فحص الأسنان', givenOn: addDays(DAY, -30), nextDue: DAY });
+  await open(RAAD, backend);
+  expect(screen.getAllByText(ar.records.overdue)).toHaveLength(1);
+  expect(screen.getByText(t('records.dueLine', { date: date(addDays(DAY, -10)) }))).toBeTruthy();
+  // due today is not overdue yet
+  expect(screen.getByText(t('records.dueLine', { date: date(DAY) }))).toBeTruthy();
+});
+
+test("deleting a clinic's record names the clinic without assuming its gender: «أضاف هذا السجل: …»", () => {
+  expect(t('records.deleteClinicBody', { clinic: 'عيادة رفيق البيطرية' })).toMatch(/^أضاف هذا السجل: عيادة رفيق البيطرية\./);
 });

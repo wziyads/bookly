@@ -13,7 +13,7 @@ import { Txt } from '@/theme/ui';
 
 import { StatusBadge } from '@/features/bookings/StatusBadge';
 
-import { isoRange } from './venueText';
+import { bookingOfText, isoRange } from './venueText';
 
 /** Still marked confirmed although its session has begun. */
 export const venuePassed = (b: Pick<VenueBooking, 'status' | 'start'>, now: Date): boolean => b.status === 'confirmed' && Date.parse(b.start) <= now.getTime();
@@ -31,7 +31,7 @@ export function VenueBookingRow({ booking: b }: { booking: VenueBooking }) {
     <Pressable
       testID={`venue-booking-${b.id}`}
       accessibilityRole="button"
-      accessibilityLabel={[t('venue.bookingTitle'), name, session, date].join('، ')}
+      accessibilityLabel={[bookingOfText(b.venueType), name, session, date].join('، ')}
       onPress={() => router.push(`/venue-booking/${b.id}`)}
       style={({ pressed }) => ({
         minHeight: minTouch, flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface,
@@ -42,7 +42,7 @@ export function VenueBookingRow({ booking: b }: { booking: VenueBooking }) {
         <Txt variant="title" color={colors.primary}>{localDigits(String(Number(b.day.slice(8))), lang)}</Txt>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt variant="small" color={colors.accent}>{t('venue.bookingTitle')}</Txt>
+        <Txt variant="small" color={colors.accent}>{bookingOfText(b.venueType)}</Txt>
         <Txt variant="heading">{name}</Txt>
         <Txt>{session}</Txt>
         <Txt variant="small" muted>{date}</Txt>

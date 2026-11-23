@@ -3,7 +3,7 @@ import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryCli
 import type { Backend } from '@/data/backend';
 import type {
   BookingInput, BusinessSummary, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Pet, PetRecord, Review, ReviewSummary, SearchFilters, SlotQuery,
-  VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails,
+  VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
 } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
@@ -38,6 +38,7 @@ export const qk = {
   venueAvailability: (id: string, day: string) => ['slots', 'venue', id, day] as const,
   /** Under the my-bookings prefix, so every booking change refreshes it too. */
   myVenueBookings: (upcoming: boolean) => ['myBookings', 'venue', upcoming] as const,
+  venueTerms: (id: string) => ['venueTerms', id] as const,
 };
 
 /** Only a dropped connection is worth retrying; every other AppError would fail again. */
@@ -271,6 +272,15 @@ export function useVenueAvailability(businessId: string, day: string | null) {
     queryKey: day ? qk.venueAvailability(businessId, day) : qk.slots,
     queryFn: () => run(() => b.venueAvailability(businessId, day as string)),
     enabled: day !== null,
+  });
+}
+
+/** One version of a venue's terms by its id (a version never changes); null when it cannot be read. */
+export function useVenueTermsVersion(termsId: string | null) {
+  const b = useBackend();
+  return useQuery<VenueTerms | null, AppError>({
+    queryKey: qk.venueTerms(termsId ?? ''), queryFn: () => run(() => b.venueTerms(termsId as string)), enabled: termsId !== null,
+    staleTime: Infinity,
   });
 }
 

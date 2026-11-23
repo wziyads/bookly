@@ -32,12 +32,19 @@ import { daysRange } from './range';
 
 const PAST_DAYS = 7;
 
-/** The calendar tab: a venue's bookings for a venue (0041), else the day and week of appointments. */
+/**
+ * The calendar tab: a venue's bookings for a venue (0041), else the day and week of appointments. The business list says
+ * which, so neither waits on the settings (offline they may never come); only when the list could not say do the settings
+ * decide, with an error and a retry when they fail rather than a guess.
+ */
 export function Calendar() {
   const { business } = useBiz();
   const settings = useBizSettings(business.id);
-  if (settings.isPending) return <Loading />;
-  return settings.data?.categorySlug === VENUE ? <VenueCalendar /> : <ServiceCalendar />;
+  const category = business.categorySlug ?? settings.data?.categorySlug ?? null;
+  if (category === VENUE) return <VenueCalendar />;
+  if (category !== null) return <ServiceCalendar />;
+  if (settings.isError) return <Screen><ErrorState code={settings.error.code} onRetry={() => void settings.refetch()} /></Screen>;
+  return <Loading />;
 }
 
 function ServiceCalendar() {

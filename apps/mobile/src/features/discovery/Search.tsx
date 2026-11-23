@@ -14,7 +14,7 @@ import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { BusinessList } from './BusinessList';
-import { emptyFilters, maxPriceNumber, type FilterState } from './filterState';
+import { dayNeedsGender, emptyFilters, maxPriceNumber, type FilterState } from './filterState';
 import { Filters } from './Filters';
 import { GenderPicker } from './GenderPicker';
 
@@ -51,8 +51,8 @@ export function Search() {
   const category = filters.category !== null && categories.data && !categories.data.some((c) => c.slug === filters.category) ? null : filters.category;
   const waitingForCategories = category !== null && categories.isPending;
 
-  // The database refuses a day without a gender, so wait until one is chosen.
-  const needsGender = filters.day !== null && gender === null;
+  // The database refuses a day without a gender (but for venues), so wait until one is chosen.
+  const needsGender = filters.day !== null && gender === null && dayNeedsGender(category);
   const query: SearchFilters | null = ready && !needsGender && !waitingForCategories ? {
     query: name || undefined,
     category: category ?? undefined,
