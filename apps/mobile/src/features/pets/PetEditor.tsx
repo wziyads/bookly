@@ -19,7 +19,7 @@ import { useMyPets, usePetAction } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { PetAvatar } from './MyPets';
 import { localDecimal, sexText, sizeText, speciesText } from './petText';
@@ -74,7 +74,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
   const [year, setYear] = useState(existing?.birthDate ? localDigits(existing.birthDate.slice(0, 4), lang) : '');
   const [month, setMonth] = useState(existing?.birthDate ? localDigits(String(Number(existing.birthDate.slice(5, 7))), lang) : '');
   const [weight, setWeight] = useState(existing?.weightKg != null ? localDecimal(existing.weightKg) : '');
-  const { errors, setErrors, edit } = useFormErrors<'name' | 'size' | 'birth' | 'weight' | 'form'>();
+  const { errors, setErrors, edit, anyFieldError } = useFormErrors<'name' | 'size' | 'birth' | 'weight' | 'form'>();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -183,6 +183,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
       {existing ? null : <Txt variant="small" muted>{t('pets.photoLater')}</Txt>}
       <Txt variant="small" muted>{t('pets.privacy')}</Txt>
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <CheckAbove show={anyFieldError} />
       <Button label={t('pets.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? (
         <>

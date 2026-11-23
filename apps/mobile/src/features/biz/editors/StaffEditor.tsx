@@ -17,7 +17,7 @@ import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { countAffected } from '../calendar/attention';
@@ -59,7 +59,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
   const [phone, setPhone] = useState(localPhone(existing?.phone ?? null));
   const [serviceIds, setServiceIds] = useState<string[]>(existing?.serviceIds ?? []);
   const [showPhoto, setShowPhoto] = useState(existing?.showPhoto ?? false);
-  const { errors, setErrors, edit } = useFormErrors<'name' | 'phone' | 'gender' | 'form'>();
+  const { errors, setErrors, edit, anyFieldError } = useFormErrors<'name' | 'phone' | 'gender' | 'form'>();
   const [affected, setAffected] = useState<number | null>(null);
   const saving = useRef(false);
   const save = useBizAction(business.id, (input: Parameters<typeof backend.biz.saveStaff>[1]) => backend.biz.saveStaff(business.id, input));
@@ -158,6 +158,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
         hint={existing?.linked ? t('bizEd.photoOnlyThem', { name: existing.name }) : undefined}
       />
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <CheckAbove show={anyFieldError} />
       <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
       <AffectedNotice count={affected} />
       {existing ? (

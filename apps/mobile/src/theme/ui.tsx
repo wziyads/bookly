@@ -156,6 +156,20 @@ export function Field({
   );
 }
 
+/**
+ * Right above a form's submit button while fields further up show errors: on a long form they can be off screen, and
+ * pressing the button would otherwise seem to do nothing. Announced when it appears.
+ */
+export function CheckAbove({ show }: { show: boolean }) {
+  const { colors } = useTheme();
+  if (!show) return null;
+  return (
+    <Txt color={colors.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      {t('common.checkAbove')}
+    </Txt>
+  );
+}
+
 export function Chip({ label, selected, onPress, tone = 'default' }: { label: string; selected: boolean; onPress: () => void; tone?: 'default' | 'hero' }) {
   const { colors } = useTheme();
   const hero = tone === 'hero';

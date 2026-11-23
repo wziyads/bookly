@@ -9,7 +9,7 @@ import { BizGate } from '@/features/biz/BizGate';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
 import { DEMO_USER, demoOwner, renderInBusiness } from '@/test/biz';
-import { expectNoAutocorrect, mockRouter, renderWithProviders, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, mockRouter, renderWithProviders, setMockParams } from '@/test/render';
 
 import { BizVenueBookingDetail } from './BizVenueBookingDetail';
 import { VenueAddonEditor } from './VenueAddonEditor';
@@ -411,4 +411,26 @@ test("in the venue editors a field's error goes as soon as that field is changed
   expect(screen.getByText(ar.bizVenue.badPrice)).toBeTruthy(); // another field's error stays
   await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.price), '٩٠٠٠');
   expect(screen.queryByText(ar.bizVenue.badPrice)).toBeNull();
+});
+
+test('a refused session or dated price says right above the save button to check the fields above, until they are fixed', async () => {
+  const { render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  const session = await render(<VenueSessionEditor />);
+  await screen.findByText(ar.bizVenue.sessionNew);
+  await press(ar.bizVenue.save);
+  expectRightAbove(await screen.findByText(ar.common.checkAbove), ar.bizVenue.save);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.start), '12:00');
+  expect(screen.getByText(ar.common.checkAbove)).toBeTruthy(); // the end is still wrong
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.end), '18:00');
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
+  await session.unmount();
+
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  await press(ar.bizVenue.save);
+  expectRightAbove(await screen.findByText(ar.common.checkAbove), ar.bizVenue.save);
+  await fillDates('23', '9', '2027');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.price), '٩٠٠٠');
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

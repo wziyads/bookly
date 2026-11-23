@@ -15,7 +15,7 @@ import { useBizAction, useBizServices, useBizSettings, useBizStaff } from '@/sta
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { EditorActions } from './EditorActions';
@@ -61,7 +61,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
   const [needsRoom, setNeedsRoom] = useState(existing?.needsRoom ?? false);
   const [homeVisit, setHomeVisit] = useState(existing?.homeVisit ?? false);
   const [staffIds, setStaffIds] = useState<string[]>(existing?.staffIds ?? []);
-  const { errors, setErrors, clear, edit } = useFormErrors<'name' | 'duration' | 'buffer' | 'sizes' | 'price' | 'form'>();
+  const { errors, setErrors, clear, edit, anyFieldError } = useFormErrors<'name' | 'duration' | 'buffer' | 'sizes' | 'price' | 'form'>();
   const saving = useRef(false);
   const save = useBizAction(business.id, (input: Parameters<typeof backend.biz.saveService>[1]) => backend.biz.saveService(business.id, input));
   const remove = useBizAction(business.id, (svcId: string) => backend.biz.deleteService(svcId));
@@ -147,6 +147,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
         </View>
       )}
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <CheckAbove show={anyFieldError} />
       <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? (
         <EditorActions

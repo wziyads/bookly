@@ -6,7 +6,7 @@ import { t } from '@/i18n';
 import { ar } from '@/i18n/ar';
 import { addDays, dualDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
-import { expectNoAutocorrect, memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { PetEditor } from './PetEditor';
 
@@ -215,4 +215,15 @@ test("a field's error goes as soon as that field is changed, not at the next sav
   expect(screen.queryByText(ar.records.dateHijri)).toBeNull();
   await press(ar.records.setToday);
   expect(screen.queryByText(ar.records.dateBad)).toBeNull();
+});
+
+test('a refused save says right above the buttons to check the fields above, until they are fixed', async () => {
+  await open(RAAD);
+  await press(ar.records.add);
+  await press(ar.records.save);
+  expectRightAbove(screen.getByText(ar.common.checkAbove), ar.records.save);
+  await type(ar.records.name, 'سعار');
+  expect(screen.getByText(ar.common.checkAbove)).toBeTruthy(); // the date is still wrong
+  await press(ar.records.setToday);
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

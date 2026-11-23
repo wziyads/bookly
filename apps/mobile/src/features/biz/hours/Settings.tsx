@@ -17,7 +17,7 @@ import { useCategories, useCities } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Card, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { parsePrice, parseWhole } from '../editors/numbers';
@@ -82,7 +82,7 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   const [closesForPrayer, setClosesForPrayer] = useState(initial.closesForPrayer);
   const [interval, setInterval] = useState(initial.slotIntervalMin);
   const [hidePhotos, setHidePhotos] = useState(initial.hideStaffPhotos);
-  const { errors, setErrors, clear } = useFormErrors<string>();
+  const { errors, setErrors, clear, anyFieldError } = useFormErrors<string>();
   const [saved, setSaved] = useState(false);
   const saving = useRef(false);
   const save = useBizAction(business.id, (patch: SettingsPatch) => backend.biz.updateSettings(business.id, patch));
@@ -226,6 +226,7 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
 
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
       {saved ? <Txt color={colors.primary}>{t('bizSet.saved')}</Txt> : null}
+      <CheckAbove show={anyFieldError} />
       <Button label={t('bizSet.save')} loading={save.isPending} onPress={() => void submit()} />
     </Screen>
   );

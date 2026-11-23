@@ -22,7 +22,7 @@ import { useCategories, useCities } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Chip, Field, Screen, Txt } from '@/theme/ui';
+import { Button, CheckAbove, Chip, Field, Screen, Txt } from '@/theme/ui';
 
 type FieldKey = 'name' | 'category' | 'city' | 'serves' | 'cr' | 'licence' | 'phone' | 'form';
 
@@ -62,7 +62,7 @@ export function Register() {
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState(localPhone(profile?.phone ?? null));
   const [presets, setPresets] = useState(true);
-  const { errors, setErrors, clear, edit } = useFormErrors<FieldKey>();
+  const { errors, setErrors, clear, edit, anyFieldError } = useFormErrors<FieldKey>();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false); // set at once, so two presses in one tick register once
   const back = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
@@ -171,6 +171,7 @@ export function Register() {
         <Toggle label={t('biz.reg.presets')} hint={t('biz.reg.presetsHint')} value={presets} onChange={setPresets} />
       ) : null}
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <CheckAbove show={anyFieldError} />
       <Button label={t('biz.reg.submit')} onPress={() => void submit()} loading={busy} />
     </Screen>
   );

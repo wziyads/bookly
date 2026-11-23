@@ -313,7 +313,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
       gender_section: "Someone's service is for the other section. Choose a service from their section.",
     },
   },
-  common: { retry: 'Try again', loading: 'Loading' },
+  common: { retry: 'Try again', loading: 'Loading', checkAbove: 'Check the fields marked in red above.' },
   biz: {
     section: 'Your business',
     register: 'Register your business',

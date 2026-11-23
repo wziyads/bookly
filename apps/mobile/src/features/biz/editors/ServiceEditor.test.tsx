@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup, renderInBusiness } from '@/test/biz';
-import { expectNoAutocorrect, mockRouter, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, mockRouter, setMockParams } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { ServiceEditor } from './ServiceEditor';
@@ -125,4 +125,15 @@ test("a field's error goes as soon as that field is changed, not at the next sav
   expect(screen.queryByText(ar.bizEd.durationRange)).toBeNull();
   await fireEvent.changeText(screen.getByLabelText(ar.bizEd.price), '٥٠');
   expect(screen.queryByText(ar.bizEd.priceInvalid)).toBeNull();
+});
+
+test('a refused save says right above the button to check the fields above, until they are fixed', async () => {
+  setMockParams({ id: 'new' });
+  await renderInBusiness(<BizGate><ServiceEditor /></BizGate>);
+  await screen.findByLabelText(ar.bizEd.nameAr);
+  await press(ar.bizEd.save);
+  expectRightAbove(await screen.findByText(ar.common.checkAbove), ar.bizEd.save);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.nameAr), 'حلاقة');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.price), '٥٠');
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

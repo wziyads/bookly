@@ -17,7 +17,7 @@ import { Banner } from '@/theme/Banner';
 import { TimeField } from '@/theme/TimeField';
 import { Toggle } from '@/theme/Toggle';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, CheckAbove, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { parsePrice } from '../editors/numbers';
@@ -145,6 +145,7 @@ function SessionForm({ config, existing }: { config: VenueConfig; existing: Venu
         );
       })}
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <CheckAbove show={!!(errors.name || errors.start || errors.end) || Object.keys(errors.prices).length > 0} />
       <Button label={t('bizVenue.save')} loading={save.isPending} onPress={() => void submit()} />
     </Screen>
   );

@@ -18,5 +18,7 @@ export function useFormErrors<K extends string>() {
   }, []);
   /** `set`, also clearing the errors of `keys`: `onChangeText={edit(setName, 'name')}`. */
   const edit = <V,>(set: (v: V) => void, ...keys: K[]) => (v: V) => { clear(...keys); set(v); };
-  return { errors, setErrors, clear, edit };
+  /** Some field (not the form as a whole) has an error: say so by the submit button (see CheckAbove). */
+  const anyFieldError = Object.entries(errors).some(([k, v]) => k !== 'form' && !!v);
+  return { errors, setErrors, clear, edit, anyFieldError };
 }

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { render } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
@@ -44,6 +44,17 @@ afterEach(async () => {
 export function expectNoAutocorrect(field: { props: Record<string, unknown> }) {
   expect(field.props.autoCorrect).toBe(false);
   expect(field.props.spellCheck).toBe(false);
+}
+
+type Element = ReturnType<typeof screen.getByText>;
+/** `el` is right above the button named `button`: the next thing on screen is that button, or holds it. */
+export function expectRightAbove(el: Element, button: string) {
+  const siblings = el.parent!.children;
+  const next = siblings[siblings.indexOf(el) + 1];
+  expect(typeof next).not.toBe('string');
+  const box = next as Element;
+  const target = screen.getByRole('button', { name: button });
+  expect(box === target || within(box).queryAllByRole('button', { name: button }).includes(target)).toBe(true);
 }
 
 export interface RenderOptions { backend?: Backend; signedIn?: boolean; profile?: ProfilePatch; lang?: Lang; now?: () => Date }

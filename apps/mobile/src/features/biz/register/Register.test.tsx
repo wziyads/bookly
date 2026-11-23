@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
-import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
 
 import { Register } from './Register';
 
@@ -126,4 +126,13 @@ test('Back is first on the screen: it goes back, or to the profile when there is
   await press(ar.biz.reg.back);
   expect(mockRouter.replace).toHaveBeenCalledWith('/profile');
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+test('a refused Register says right above the button to check the fields above (they may be off screen), until they are fixed', async () => {
+  await open();
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
+  await press(ar.biz.reg.submit);
+  expectRightAbove(await screen.findByText(ar.common.checkAbove), ar.biz.reg.submit);
+  await fill();
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

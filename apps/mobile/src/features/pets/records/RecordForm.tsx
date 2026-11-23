@@ -8,7 +8,7 @@ import { addMonths, riyadhDay } from '@/lib/dates';
 import { useFormErrors } from '@/lib/useFormErrors';
 import { useClock } from '@/state/clock';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Chip, Field, Segmented, Txt } from '@/theme/ui';
+import { Button, Card, CheckAbove, Chip, Field, Segmented, Txt } from '@/theme/ui';
 
 import { DateInput } from './DateInput';
 import { dayFrom, kindText, NO_DATE, partsOf, recordErrorText, type DateParts } from './recordText';
@@ -31,7 +31,7 @@ export function RecordForm({ existing, startToday = false, save, onDone }: {
   const [given, setGiven] = useState<DateParts>(partsOf(existing?.givenOn ?? (startToday ? today : null), lang));
   const [due, setDue] = useState<DateParts>(partsOf(existing?.nextDue ?? null, lang));
   const [note, setNote] = useState(existing?.note ?? '');
-  const { errors, setErrors, edit } = useFormErrors<'name' | 'given' | 'due' | 'form'>();
+  const { errors, setErrors, edit, anyFieldError } = useFormErrors<'name' | 'given' | 'due' | 'form'>();
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
 
@@ -89,6 +89,7 @@ export function RecordForm({ existing, startToday = false, save, onDone }: {
         </DateInput>
         <Field label={t('records.note')} value={note} onChangeText={setNote} maxLength={RECORD_LIMITS.noteMax} multiline />
         {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+        <CheckAbove show={anyFieldError} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           <Button label={t('records.save')} loading={busy} onPress={() => void submit()} />
           <Button label={t('records.cancel')} variant="secondary" disabled={busy} onPress={onDone} />

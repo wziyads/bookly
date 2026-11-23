@@ -5,7 +5,7 @@ import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
 import { pickImage } from '@/features/biz/photos/pickImage';
 import { getDraft } from '@/state/draft';
-import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { PetEditor } from './PetEditor';
 
@@ -177,4 +177,14 @@ test("a field's error goes as soon as that field is changed, not at the next sav
   expect(screen.queryByText(ar.pets.birthHijri)).toBeNull();
   await type(ar.pets.weight, '٤');
   expect(screen.queryByText(ar.pets.weightInvalid)).toBeNull();
+});
+
+test('a refused save says right above the button to check the fields above, until they are fixed', async () => {
+  await open({ id: 'new' });
+  await screen.findByText(ar.pets.newTitle);
+  await press(ar.pets.save);
+  expectRightAbove(screen.getByText(ar.common.checkAbove), ar.pets.save);
+  await type(ar.pets.name, 'مشمش');
+  await radio(ar.pets.sizeOf.small);
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

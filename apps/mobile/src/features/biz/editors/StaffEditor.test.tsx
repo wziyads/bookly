@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup } from '@/test/biz';
-import { expectNoAutocorrect, mockRouter, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, mockRouter, setMockParams } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { StaffEditor } from './StaffEditor';
@@ -76,4 +76,15 @@ test("a field's error goes as soon as that field is changed, not at the next sav
   expect(screen.getByText(ar.errors.invalid_phone)).toBeTruthy(); // another field's error stays
   await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffPhone), '05');
   expect(screen.queryByText(ar.errors.invalid_phone)).toBeNull();
+});
+
+test('a refused save says right above the button to check the fields above, until they are fixed', async () => {
+  const { render } = await businessSetup();
+  setMockParams({ id: 'new' });
+  await render(<BizGate><StaffEditor /></BizGate>);
+  await screen.findByLabelText(ar.bizEd.staffName);
+  await press(ar.bizEd.save);
+  expectRightAbove(await screen.findByText(ar.common.checkAbove), ar.bizEd.save);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffName), 'عبدالله');
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

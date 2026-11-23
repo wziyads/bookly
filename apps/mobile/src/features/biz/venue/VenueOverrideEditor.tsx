@@ -17,7 +17,7 @@ import { useBizAction, useVenueConfig } from '@/state/bizQueries';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, CheckAbove, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { parsePrice } from '../editors/numbers';
@@ -50,7 +50,7 @@ function OverrideForm({ config, existing }: { config: VenueConfig; existing: Ven
   const [closed, setClosed] = useState(existing?.closed ?? false);
   const [price, setPrice] = useState(existing?.price !== null && existing?.price !== undefined ? localDigits(String(existing.price), lang) : '');
   const [label, setLabel] = useState(existing?.label ?? '');
-  const { errors, setErrors, clear, edit } = useFormErrors<'dates' | 'price' | 'form'>();
+  const { errors, setErrors, clear, edit, anyFieldError } = useFormErrors<'dates' | 'price' | 'form'>();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/biz/venue'));
 
@@ -104,6 +104,7 @@ function OverrideForm({ config, existing }: { config: VenueConfig; existing: Ven
       {closed ? null : <Field label={t('bizVenue.price')} value={price} onChangeText={edit(setPrice, 'price')} keyboardType="decimal-pad" error={errors.price} />}
       <Field label={t('bizVenue.label')} value={label} onChangeText={setLabel} noAutocorrect placeholder={t('bizVenue.labelPlaceholder')} maxLength={VENUE_LIMITS.labelMax} />
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <CheckAbove show={anyFieldError} />
       <Button label={t('bizVenue.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? <Button label={t('bizVenue.delete')} variant="danger" disabled={remove.isPending} onPress={() => setConfirmDelete(true)} /> : null}
       <ConfirmDialog visible={confirmDelete} destructive title={t('bizVenue.deleteTitle')} confirmLabel={t('bizVenue.deleteConfirm')} cancelLabel={t('bizVenue.keep')}
