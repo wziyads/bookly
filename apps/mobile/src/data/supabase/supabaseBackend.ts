@@ -439,6 +439,12 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       okPg(await raw.rpc('set_venue_booking_status', { p_id: id, p_status: 'cancelled_by_customer' }));
     }, pgError),
 
+    // A version by its id: the RLS policy lets anyone read it while the venue is visible (0041); otherwise no row.
+    venueTerms: (id) => guard(async () => {
+      const row = okPg<VenueTermsRow | null>(await raw.from('venue_terms').select(VENUE_TERMS_COLS).eq('id', id).maybeSingle());
+      return row ? toVenueTerms(row) : null;
+    }, pgError),
+
     // Works signed out too: a session that expired before sign-out still lets the device remove its token.
     unregisterPushToken: (token) => guard(async () => {
       ok(await db.rpc('unregister_push_token', { p_token: token }));

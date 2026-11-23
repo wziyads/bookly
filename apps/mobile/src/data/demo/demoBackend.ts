@@ -157,7 +157,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     return {
       id: b.id, businessId: business.id, businessNameAr: business.nameAr, businessNameEn: business.nameEn, businessPhone: business.phone,
       district: business.district, venueType: business.venueType ?? null, cancelFreeHours: business.cancelFreeHours, sessionId: b.sessionId,
-      sessionNameAr: session?.nameAr ?? '', sessionNameEn: session?.nameEn ?? '', day: b.day, start: b.start, end: b.end, status: b.status,
+      // The session's names as booked (0042); a booking saved before them takes the session's current names.
+      sessionNameAr: b.sessionNameAr ?? session?.nameAr ?? '', sessionNameEn: b.sessionNameEn ?? session?.nameEn ?? '', day: b.day, start: b.start, end: b.end, status: b.status,
       guests: b.guests, priceLines: copy(b.priceLines), total: b.total, notes: b.notes, termsId: b.termsId,
       termsVersion: model.terms.find((x) => x.id === b.termsId)?.version ?? null, termsAcceptedAt: b.termsAcceptedAt, lateCancel: b.lateCancel,
       cancelledAt: b.cancelledAt, createdAt: b.createdAt,
@@ -581,10 +582,12 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const m = venueOf(st, input.businessId) ?? fallback;
       const mine = (st.venueBookings ?? []).filter((b) => b.userId === userId);
       const ok = checkVenueBooking(m, input, { name: profile.fullName, today: riyadhDay(now()), now: now(), mine, held: heldAtVenue(st) });
+      const session = m.sessions.find((s) => s.id === input.sessionId);
       st.venueSeq = (st.venueSeq ?? 0) + 1;
       const id = `12000000-0000-4000-8000-${String(st.venueSeq).padStart(12, '0')}`;
       (st.venueBookings ??= []).push({
-        id, businessId: m.businessId, userId, sessionId: input.sessionId, day: input.day, sectionIds: [...input.sectionIds], start: ok.start, end: ok.end,
+        id, businessId: m.businessId, userId, sessionId: input.sessionId, sessionNameAr: session?.nameAr, sessionNameEn: session?.nameEn,
+        day: input.day, sectionIds: [...input.sectionIds], start: ok.start, end: ok.end,
         status: 'confirmed', guests: input.guests, personName: profile.fullName.trim(), personPhone: profile.phone, notes: ok.notes,
         priceLines: ok.lines, total: ok.total, termsId: ok.termsId, termsAcceptedAt: ok.termsId ? now().toISOString() : null, lateCancel: false,
         cancelledAt: null, createdAt: now().toISOString(),
@@ -599,6 +602,11 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
         && upcoming === ((b.status === 'confirmed' || b.status === 'pending_payment') && Date.parse(b.end) > t));
       rows.sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)) || a.id.localeCompare(b.id));
       return rows.map(toVenueBooking);
+    },
+    async venueTerms(id) {
+      // Every version of the demo venue's terms (as the venue_terms read: visible while the venue is).
+      const m = venueOf(await load(), SEED.ids.venue);
+      return copy(m?.terms.find((x) => x.id === id) ?? null);
     },
     async cancelVenueBooking(id) {
       const { st, session: { userId } } = await need();

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
+import { AppError } from '@/lib/errors';
 import { formatSar } from '@/lib/money';
 import { businessSetup, renderAsStaff, renderInBusiness } from '@/test/biz';
 import { mockRouter } from '@/test/render';
@@ -114,4 +115,30 @@ test('day chips reach the end of the booking window', async () => {
   await render(<BizGate><Calendar /></BizGate>);
   await screen.findAllByTestId(/^booking-/);
   expect(screen.getByTestId('day-2027-02-20')).toBeTruthy();
+});
+
+// Plan 18: the business list says which calendar to show, so it no longer waits on the settings (offline, they may never come).
+test("an ordinary business's calendar does not wait on the settings", async () => {
+  const { backend, render } = await businessSetup();
+  jest.spyOn(backend.biz, 'getSettings').mockImplementation(() => new Promise(() => {}));
+  await render(<BizGate><Calendar /></BizGate>);
+  expect((await screen.findAllByTestId(/^booking-/)).length).toBe(4);
+});
+
+test('when the business list cannot say what the business is, the settings decide; failing, an error with a retry', async () => {
+  const { backend, render } = await businessSetup();
+  const list = await backend.biz.myBusinesses();
+  jest.spyOn(backend.biz, 'myBusinesses').mockResolvedValue(list.map((b) => ({ ...b, categorySlug: null })));
+  const settings = jest.spyOn(backend.biz, 'getSettings').mockRejectedValueOnce(new AppError('network'));
+  await render(<BizGate><Calendar /></BizGate>);
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  expect(screen.queryAllByTestId(/^booking-/)).toHaveLength(0);
+  await fireEvent.press(screen.getByText(ar.common.retry));
+  expect((await screen.findAllByTestId(/^booking-/)).length).toBe(4);
+  expect(settings.mock.calls.length).toBeGreaterThanOrEqual(2);
+});
+
+test('the business list carries each business category', async () => {
+  const { backend, businessId } = await businessSetup();
+  expect((await backend.biz.myBusinesses()).find((b) => b.id === businessId)).toMatchObject({ categorySlug: 'barber' });
 });

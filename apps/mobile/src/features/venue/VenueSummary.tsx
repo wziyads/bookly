@@ -17,7 +17,7 @@ import { Button, Card, Field, Txt } from '@/theme/ui';
 import { Counter, Notice } from '@/features/booking/parts';
 
 import { Fact, PriceLines } from './parts';
-import { endsNextDay, guestsText, sectionText, termsVersionText, wallRange } from './venueText';
+import { endsNextDay, guestsText, placeVars, sectionText, termsVersionText, wallRange } from './venueText';
 
 /** What the customer commits to: the venue, the date in both calendars, the session, the sections, the guests and the price. */
 export interface VenueSummaryData {
@@ -37,15 +37,15 @@ export function VenueSummaryCard({ data }: { data: VenueSummaryData }) {
         <Txt variant="title" color={colors.primary}>{wallRange(data.startTime, data.endTime)}</Txt>
         {endsNextDay(data.startTime, data.endTime) ? <Txt variant="small" color={colors.accent}>{t('venue.nextDay')}</Txt> : null}
       </View>
-      <Fact label={t('venue.summary.venue')} value={localName(data.business.nameAr, data.business.nameEn, lang)} />
+      <Fact label={t('venue.summary.venue', placeVars(data.business.venueType))} value={localName(data.business.nameAr, data.business.nameEn, lang)} />
       <Fact label={t('venue.summary.session')} value={data.sessionName} />
       <Fact label={t('venue.summary.sections')} value={data.sections.map(sectionText).join('، ')} />
       <Fact label={t('venue.summary.guests')} value={guestsText(data.guests)} />
       {data.termsVersion !== null ? <Fact label={t('venue.summary.terms')} value={termsVersionText(data.termsVersion)} /> : null}
       <PriceLines lines={data.lines} total={data.total} />
       <View style={{ gap: space.xs }}>
-        <Txt variant="heading" color={colors.accent}>{t('venue.payAtVenue')}</Txt>
-        <Txt variant="small" muted>{t('venue.payAtVenueHint')}</Txt>
+        <Txt variant="heading" color={colors.accent}>{t('venue.payAtVenue', placeVars(data.business.venueType))}</Txt>
+        <Txt variant="small" muted>{t('venue.payAtVenueHint', placeVars(data.business.venueType))}</Txt>
         <Txt variant="small" muted>{t('venue.cancelRule', { hours: hoursPhrase(data.business.cancelFreeHours, lang) })}</Txt>
       </View>
     </Card>
@@ -62,7 +62,7 @@ export function VenueConfirm({ data, notes, onNotes, loading, error, notice, onC
       {notice ? <Notice tone="info" text={notice} /> : null}
       <VenueSummaryCard data={data} />
       <View style={{ gap: space.xs }}>
-        <Field label={t('venue.notes')} value={notes} onChangeText={onNotes} maxLength={VENUE_LIMITS.notesMax} multiline
+        <Field label={t('venue.notes', placeVars(data.business.venueType))} value={notes} onChangeText={onNotes} maxLength={VENUE_LIMITS.notesMax} multiline
           style={{ minHeight: 88, textAlignVertical: 'top', paddingVertical: space.sm }} />
         <Counter count={notes.length} max={VENUE_LIMITS.notesMax} />
       </View>

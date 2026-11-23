@@ -217,8 +217,8 @@ export interface VenueActor { booker: boolean; owner: boolean; staff: boolean }
  * As set_venue_booking_status: forbidden (the customer's cancellation is the booker's, the business's the owner's,
  * completed and no-show the owner's or staff's); a completed/no-show mis-tap corrected within 7 days (too_late;
  * section_busy when a no-show's section was booked again since); otherwise only from confirmed (invalid_transition): the
- * customer before the start (too_late; late inside the free-cancel hours), the owner at any time, completed or no-show
- * from the start on (too_early). Changes `b` in place.
+ * customer before the start (too_late; late inside the free-cancel hours), the owner until the end (too_late after it,
+ * 0042), completed or no-show from the start on (too_early). Changes `b` in place.
  */
 export function applyVenueStatus<B extends HeldVenueBooking & { lateCancel?: boolean; cancelledAt?: string | null }>(
   b: B, status: BookingStatus, who: VenueActor, now: Date, cancelFreeHours: number, others: HeldVenueBooking[],
@@ -242,6 +242,7 @@ export function applyVenueStatus<B extends HeldVenueBooking & { lateCancel?: boo
     b.lateCancel = startMs - nowMs < cancelFreeHours * 60 * MIN;
     b.cancelledAt = now.toISOString();
   } else if (status === 'cancelled_by_business') {
+    if (nowMs >= Date.parse(b.end)) fail('too_late');
     b.cancelledAt = now.toISOString();
   } else if (nowMs < startMs) {
     fail('too_early');

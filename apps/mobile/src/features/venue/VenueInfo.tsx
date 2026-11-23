@@ -10,7 +10,9 @@ import { radius, raised, space, useTheme } from '@/theme/tokens';
 import { Button, ErrorState, Loading, Txt } from '@/theme/ui';
 
 import { TermsText } from './parts';
-import { addonPriceText, amenityText, endsNextDay, guestsText, sar, sectionText, termsVersionText, venueTypeText, wallRange } from './venueText';
+import {
+  addonPriceText, amenityText, endsNextDay, guestsText, placeVars, sar, sectionText, termsVersionText, venueTypeText, wallRange,
+} from './venueText';
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -87,13 +89,13 @@ export function VenueInfo({ business }: { business: BusinessDetail }) {
           </Block>
         ) : null}
 
-        <Block title={t('venue.terms')}>
+        <Block title={t('venue.terms', placeVars(business.venueType))}>
           {terms ? (
             <>
               <Txt variant="small" muted>{termsVersionText(terms.version)}</Txt>
               <TermsText body={terms.body} />
             </>
-          ) : <Txt muted>{t('venue.noTerms')}</Txt>}
+          ) : <Txt muted>{t('venue.noTerms', placeVars(business.venueType))}</Txt>}
         </Block>
 
         {bookable ? (

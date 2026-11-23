@@ -192,3 +192,39 @@ test('opened with nothing to go back to, back goes Home', async () => {
   await fireEvent.press(await screen.findByRole('button', { name: ar.search.back }));
   expect(mockRouter.replace).toHaveBeenCalledWith('/');
 });
+
+// Plan 18: venues are booked months ahead for an event, so their date search needs no gender and runs a year ahead.
+test('venues: a date needs no gender and can be a year ahead; a day the others do not offer goes with the venues', async () => {
+  setMockParams({ category: 'venue' });
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  const sheet = within(screen.getByLabelText(ar.search.filtersTitle));
+  // A month calendar from tomorrow to a year ahead, in place of the fortnight of chips.
+  expect(sheet.queryByText(ar.search.tomorrow)).toBeNull();
+  expect(sheet.getByTestId('day-2026-11-22').props.accessibilityState.disabled).toBe(true);
+  for (let i = 0; i < 12; i++) await fireEvent.press(sheet.getByRole('button', { name: ar.venue.nextMonth }));
+  expect(sheet.getByRole('button', { name: ar.venue.nextMonth }).props.accessibilityState.disabled).toBe(true);
+  expect(sheet.getByTestId('day-2027-11-23').props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(sheet.getByTestId('day-2027-11-22'));
+  await waitFor(() => expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'venue', day: '2027-11-22', gender: undefined })));
+  expect(screen.queryByText(ar.search.genderRequired)).toBeNull();
+  // Back to every category: the far day is not one of theirs, so it is dropped rather than asking for a gender.
+  await fireEvent.press(sheet.getByText(ar.search.allCategories));
+  await waitFor(() => expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ category: undefined, day: undefined })));
+  expect(screen.queryByText(ar.search.genderRequired)).toBeNull();
+  expect(sheet.getByText(ar.search.tomorrow)).toBeTruthy();
+});
+
+test('venues: the day chosen for another category stays when it is a venue day too', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  const sheet = within(screen.getByLabelText(ar.search.filtersTitle));
+  await fireEvent.press(sheet.getByText(ar.search.tomorrow));
+  await fireEvent.press(sheet.getByText('قاعات واستراحات'));
+  await waitFor(() => expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'venue', day: '2026-11-23' })));
+  expect(sheet.getByTestId('day-2026-11-23').props.accessibilityState.selected).toBe(true);
+});

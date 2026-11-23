@@ -195,3 +195,14 @@ describe('live venues for the business', () => {
     expect(out.rpc).not.toHaveBeenCalled();
   });
 });
+
+// Plan 18: a booking's accepted terms are read by their id (public while the venue is visible; nothing otherwise).
+describe('accepted terms by id', () => {
+  test('venueTerms reads one version from venue_terms by id, or null when it cannot be seen', async () => {
+    const f = fake({ tables: { venue_terms: [{ id: TERMS, version: 1, body: 'الشروط كما قُبلت', created_at: '2026-11-01T00:00:00+00:00' }] } });
+    expect(await f.b.venueTerms(TERMS)).toEqual({ id: TERMS, version: 1, body: 'الشروط كما قُبلت', createdAt: '2026-11-01T00:00:00.000Z' });
+    expect(f.calls.venue_terms).toEqual([['select', 'id, version, body, created_at'], ['eq', 'id', TERMS]]);
+    const none = fake({ tables: { venue_terms: [] } });
+    expect(await none.b.venueTerms(TERMS)).toBeNull();
+  });
+});

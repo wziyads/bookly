@@ -81,11 +81,14 @@ export function othersVenueBookings(now: Date): HeldVenueBooking[] {
   return [{ businessId: ids.venue, userId: null, sectionIds: [ids.venueWomen], ...venueTimes(day, '19:00', '01:00'), status: 'confirmed' }];
 }
 
-/** A business-side venue booking as demo keeps it. */
+/**
+ * A business-side venue booking as demo keeps it. The session's names as booked (0042) are optional: a demo saved before
+ * them falls back to the session's current names.
+ */
 export interface StoredBizVenueBooking extends HeldVenueBooking {
   id: string; sessionId: string; day: string; guests: number; personName: string; personPhone: string | null; notes: string;
   priceLines: VenuePriceLine[]; total: number; termsId: string | null; termsAcceptedAt: string | null; lateCancel: boolean;
-  cancelledAt: string | null; createdAt: string;
+  cancelledAt: string | null; createdAt: string; sessionNameAr?: string; sessionNameEn?: string;
 }
 
 /** A venue registered in demo business mode: the same sessions, prices, add-ons and terms, and four bookings around now. */
@@ -104,7 +107,8 @@ export function venueSample(businessId: string, sections: { id: string; gender: 
     const s = model.sessions.find((x) => x.id === sessionId)!;
     const { lines, total } = venueLines(model, sessionId, sectionIds, day, guests, addons);
     return {
-      id: newId('k'), businessId, userId: null, sessionId, day, sectionIds, ...venueTimes(day, s.start, s.end), status, guests, personName,
+      id: newId('k'), businessId, userId: null, sessionId, sessionNameAr: s.nameAr, sessionNameEn: s.nameEn, day, sectionIds,
+      ...venueTimes(day, s.start, s.end), status, guests, personName,
       personPhone, notes, priceLines: lines, total, termsId: terms.id, termsAcceptedAt: new Date(now.getTime() - 5 * 86_400_000).toISOString(),
       lateCancel: false, cancelledAt: status === 'cancelled_by_customer' ? new Date(now.getTime() - 86_400_000).toISOString() : null,
       createdAt: new Date(now.getTime() - 6 * 86_400_000).toISOString(),

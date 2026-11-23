@@ -12,7 +12,7 @@ import { localName } from '@/lib/names';
 import { useOpenLink } from '@/lib/useOpenLink';
 import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
-import { useCancelVenueBooking, useMyVenueBookings } from '@/state/queries';
+import { useCancelVenueBooking, useMyVenueBookings, useVenueTermsVersion } from '@/state/queries';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
@@ -21,9 +21,9 @@ import { Notice } from '@/features/booking/parts';
 import { SignInPrompt } from '@/features/bookings/SignInPrompt';
 import { StatusBadge } from '@/features/bookings/StatusBadge';
 
-import { Fact, PriceLines } from './parts';
+import { Fact, PriceLines, TermsText } from './parts';
 import { venuePassed } from './VenueBookingRow';
-import { guestsText, isoEndsNextDay, isoRange, sectionText, termsVersionText } from './venueText';
+import { guestsText, isoEndsNextDay, isoRange, placeVars, sectionText, termsVersionText } from './venueText';
 
 /** The sections a booking holds, from its price lines (men's first). */
 export const bookedSections = (b: Pick<VenueBooking, 'priceLines'>): Gender[] =>
@@ -41,6 +41,9 @@ function Body({ booking: b }: { booking: VenueBooking }) {
   const [retryNote, setRetryNote] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const busy = useRef(false);
+  // The text of the version accepted (venue_terms by id); when it cannot be read, the version and date are shown alone.
+  const accepted = useVenueTermsVersion(b.termsId);
+  const place = placeVars(b.venueType);
 
   const status = cancelled !== null && b.status === 'confirmed' ? 'cancelled_by_customer' : b.status;
   const passed = venuePassed({ status, start: b.start }, now());
@@ -71,10 +74,10 @@ function Body({ booking: b }: { booking: VenueBooking }) {
   return (
     <Screen scroll>
       <Button label={t('bookings.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/bookings'))} />
-      <Txt variant="title" heading>{t('venue.detailTitle')}</Txt>
+      <Txt variant="title" heading>{t('venue.detailTitle', place)}</Txt>
       <StatusBadge status={status} passed={passed} />
       <Card style={{ gap: space.md }}>
-        <Fact label={t('venue.summary.venue')} value={localName(b.businessNameAr, b.businessNameEn, lang)} />
+        <Fact label={t('venue.summary.venue', place)} value={localName(b.businessNameAr, b.businessNameEn, lang)} />
         <Fact label={t('venue.summary.session')} value={localName(b.sessionNameAr, b.sessionNameEn, lang)} />
         <View style={{ gap: 2 }}>
           <Txt variant="small" muted>{t('venue.summary.date')}</Txt>
@@ -86,10 +89,11 @@ function Body({ booking: b }: { booking: VenueBooking }) {
         <Fact label={t('venue.summary.guests')} value={guestsText(b.guests)} />
         {b.notes ? <Fact label={t('bookings.notes')} value={b.notes} /> : null}
         <PriceLines lines={b.priceLines} total={b.total} />
-        <Txt variant="heading" color={colors.accent}>{t('venue.payAtVenue')}</Txt>
+        <Txt variant="heading" color={colors.accent}>{t('venue.payAtVenue', place)}</Txt>
         <Fact label={t('venue.summary.terms')} value={b.termsVersion !== null && b.termsAcceptedAt
           ? t('venue.termsAccepted', { version: termsVersionText(b.termsVersion), date: dualDate(riyadhDay(new Date(b.termsAcceptedAt)), lang, hijriFirst) })
-          : t('venue.noTermsAccepted')} />
+          : t('venue.noTermsAccepted', place)} />
+        {accepted.data ? <TermsText body={accepted.data.body} /> : null}
       </Card>
       {notice ? <Notice tone="info" text={notice} /> : null}
       {canCancel ? (
@@ -98,16 +102,16 @@ function Body({ booking: b }: { booking: VenueBooking }) {
           <Button label={t('venue.cancel')} variant="danger" onPress={() => { setNotice(null); setRetryNote(null); setDialog(true); }} />
         </>
       ) : null}
-      <ConfirmDialog visible={dialog} destructive title={t('venue.cancelTitle')} confirmLabel={t('venue.cancelConfirm')} cancelLabel={t('venue.cancelKeep')}
+      <ConfirmDialog visible={dialog} destructive title={t('venue.cancelTitle', place)} confirmLabel={t('venue.cancelConfirm')} cancelLabel={t('venue.cancelKeep')}
         loading={cancel.isPending} onConfirm={() => void confirm()} onCancel={() => setDialog(false)}>
-        <Txt>{t('venue.cancelBody')}</Txt>
+        <Txt>{t('venue.cancelBody', place)}</Txt>
         <Txt>{t('venue.cancelFree', { hours })}</Txt>
-        {late ? <Txt color={colors.accent}>{t('venue.lateCancel', { hours })}</Txt> : null}
+        {late ? <Txt color={colors.accent}>{t('venue.lateCancel', { hours, ...place })}</Txt> : null}
         {retryNote ? <Txt color={colors.danger}>{retryNote}</Txt> : null}
       </ConfirmDialog>
-      {b.businessPhone ? <Button label={t('venue.call')} variant="secondary" onPress={() => openLink(`tel:${b.businessPhone}`)} /> : null}
+      {b.businessPhone ? <Button label={t('venue.call', place)} variant="secondary" onPress={() => openLink(`tel:${b.businessPhone}`)} /> : null}
       {callFailed ? <Txt color={colors.danger}>{t('bookings.callFailed')}</Txt> : null}
-      <Button label={t('venue.viewVenue')} variant="secondary" onPress={() => router.push(`/business/${b.businessId}`)} />
+      <Button label={t('venue.viewVenue', place)} variant="secondary" onPress={() => router.push(`/business/${b.businessId}`)} />
     </Screen>
   );
 }
@@ -134,6 +138,6 @@ export function VenueBookingDetail() {
   const { status } = useAuth();
   const bookingId = String(id ?? '');
   if (status === 'loading') return <Loading />;
-  if (status !== 'ready') return <SignInPrompt returnTo={`/venue-booking/${bookingId}`} title={t('venue.detailTitle')} />;
+  if (status !== 'ready') return <SignInPrompt returnTo={`/venue-booking/${bookingId}`} title={t('venue.detailTitle', placeVars(null))} />;
   return <Lookup id={bookingId} />;
 }

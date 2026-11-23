@@ -16,7 +16,11 @@ export const VET_LICENCE = /^[A-Za-z0-9/-]{3,30}$/;
 export type BusinessStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 export type BizRole = 'owner' | 'staff';
 
-export interface MyBusiness { id: string; nameAr: string; nameEn: string; status: BusinessStatus; role: BizRole; staffId: string | null; statusNote: string }
+/** `categorySlug`: the business's category, so business mode knows a venue at once; null when it could not be read. */
+export interface MyBusiness {
+  id: string; nameAr: string; nameEn: string; status: BusinessStatus; role: BizRole; staffId: string | null; statusNote: string;
+  categorySlug: string | null;
+}
 
 /** `vetLicence`: a pet clinic's veterinary licence (required there, refused anywhere else). */
 export interface NewBusiness {

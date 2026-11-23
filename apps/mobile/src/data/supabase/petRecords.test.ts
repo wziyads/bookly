@@ -60,11 +60,11 @@ describe('live pet records', () => {
     expect(f.rpc).toHaveBeenLastCalledWith('delete_pet_record', { p_id: REC });
   });
 
-  test('server refusals arrive as their codes; a project without records is unknown; signed out it needs sign-in first', async () => {
+  test('server refusals arrive as their codes; a project without records is not_supported; signed out it needs sign-in first', async () => {
     const refused = fake(() => ({ data: null, error: { message: 'APP:not_your_pet', code: 'P0001' } }));
     expect(await codeOf(refused.b.petRecords(PET))).toBe('not_your_pet');
     const missing = fake(() => ({ data: null, error: { message: 'Could not find the function public.my_pet_records(p_pet_id) in the schema cache', code: 'PGRST202' } }));
-    expect(await codeOf(missing.b.petRecords(PET))).toBe('unknown');
+    expect(await codeOf(missing.b.petRecords(PET))).toBe('not_supported'); // since Plan 18: told apart, so only it hides the section
     const out = fake(undefined, false);
     expect(await codeOf(out.b.petRecords(PET))).toBe('auth_required');
     expect(await codeOf(out.b.savePetRecord(PET, { kind: 'vaccine', name: 'x', givenOn: '2026-01-26' }))).toBe('auth_required');
@@ -88,4 +88,19 @@ describe('live pet records', () => {
     const refused = fake(() => ({ data: null, error: { message: 'APP:no_visit', code: 'P0001' } }));
     expect(await codeOf(refused.b.biz.saveClinicRecord(BIZ, PET, { kind: 'vaccine', name: 'x', givenOn: '2026-01-26' }))).toBe('no_visit');
   });
+});
+
+// Plan 18: only a missing function hides the pet page's records; it is told apart from every other failure.
+test("the owner's records: a missing function is not_supported, anything else keeps its own code", async () => {
+  const replies = [
+    { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.my_pet_records(p_pet_id) in the schema cache' } },
+    { data: null, error: { code: '42883', message: 'function my_pet_records(uuid) does not exist' } },
+    { data: null, error: { code: 'P0001', message: 'APP:not_your_pet' } },
+    { data: null, error: { code: 'XX000', message: 'boom' } },
+  ];
+  const f = fake(() => replies.shift()!);
+  expect(await codeOf(f.b.petRecords(PET))).toBe('not_supported');
+  expect(await codeOf(f.b.petRecords(PET))).toBe('not_supported');
+  expect(await codeOf(f.b.petRecords(PET))).toBe('not_your_pet');
+  expect(await codeOf(f.b.petRecords(PET))).toBe('unknown');
 });

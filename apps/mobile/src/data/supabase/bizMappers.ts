@@ -17,20 +17,27 @@ export const wall = (t: string): string => t.slice(0, 5);
 // Constraint and input errors the database raises without an APP: code.
 const INVALID = new Set(['23514', '23502', '22P02', '22007', '22008', '22003', '22023']);
 
-/** A PostgREST error as an AppError: check and syntax failures are 'invalid', a refused RLS write is 'forbidden'. */
+// A function the project does not have yet: PostgREST cannot find it (PGRST202), or Postgres has no such function (42883).
+const MISSING_FUNCTION = new Set(['PGRST202', '42883']);
+
+/**
+ * A PostgREST error as an AppError: check and syntax failures are 'invalid', a refused RLS write is 'forbidden', a
+ * function the project does not have yet is 'not_supported' (a screen may leave out what the project cannot do).
+ */
 export function pgError(e: unknown): AppError {
   const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
   const mapped = toAppError(e);
   if (mapped.code !== 'unknown') return mapped;
   if (INVALID.has(code)) return new AppError('invalid');
   if (code === '42501') return new AppError('forbidden');
+  if (MISSING_FUNCTION.has(code)) return new AppError('not_supported');
   return mapped;
 }
 
 export interface MyBusinessRow { business_id: string; name_ar: string; name_en: string; status: string; role: string; staff_id: string | null; status_note?: string | null }
-export const toMyBusiness = (r: MyBusinessRow): MyBusiness => ({
+export const toMyBusiness = (r: MyBusinessRow, categorySlug: string | null = null): MyBusiness => ({
   id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, status: r.status as BusinessStatus,
-  role: r.role === 'staff' ? 'staff' : 'owner', staffId: r.staff_id, statusNote: r.status_note ?? '',
+  role: r.role === 'staff' ? 'staff' : 'owner', staffId: r.staff_id, statusNote: r.status_note ?? '', categorySlug,
 });
 
 export const SETTINGS_COLS = 'id, name_ar, name_en, description, district, address, phone, lat, lng, category_slug, city_id, serves, '

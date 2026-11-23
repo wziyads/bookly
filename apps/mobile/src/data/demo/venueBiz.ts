@@ -55,7 +55,9 @@ export function createDemoVenueBiz<S>(ctx: DemoVenueBizContext<S>): VenueMethods
   const toBooking = (m: VenueModel, k: StoredBizVenueBooking, owner: boolean): BizVenueBooking => {
     const session = m.sessions.find((s) => s.id === k.sessionId);
     return copy({
-      id: k.id, sessionId: k.sessionId, sessionNameAr: session?.nameAr ?? '', sessionNameEn: session?.nameEn ?? '', day: k.day, start: k.start,
+      // The session's names as booked (0042); a booking saved before them takes the session's current names.
+      id: k.id, sessionId: k.sessionId, sessionNameAr: k.sessionNameAr ?? session?.nameAr ?? '', sessionNameEn: k.sessionNameEn ?? session?.nameEn ?? '',
+      day: k.day, start: k.start,
       end: k.end, status: k.status, personFirstName: k.personName.trim().split(/\s+/)[0] ?? '', personName: owner ? k.personName : null,
       personPhone: owner ? k.personPhone : null, guests: k.guests, priceLines: k.priceLines, total: k.total, notes: owner ? k.notes : null,
       termsVersion: m.terms.find((x) => x.id === k.termsId)?.version ?? null, termsAcceptedAt: k.termsAcceptedAt, lateCancel: k.lateCancel,

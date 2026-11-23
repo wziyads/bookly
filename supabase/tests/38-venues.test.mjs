@@ -102,8 +102,9 @@ const raw = async ({ by = F.CUST_F, start, end, sections = [MEN], st = 'confirme
   name = 'نورة القحطاني', phone = '+966500000055' }) => {
   const id = (await one(
     `insert into venue_bookings (business_id, session_id, booked_by, event_date, starts_at, ends_at, status, person_name,
-       person_phone, guests, total)
-     values ($1, $2, $3, ($4::timestamptz at time zone 'Asia/Riyadh')::date, $4, $5, $6, $7, $8, 10, 0) returning id`,
+       person_phone, guests, total, session_name_ar, session_name_en)
+     select $1, $2, $3, ($4::timestamptz at time zone 'Asia/Riyadh')::date, $4, $5, $6, $7, $8, 10, 0, s.name_ar, s.name_en
+       from venue_sessions s where s.id = $2 returning id`,
     [venue, session, by, start, end, st, name, phone])).id;
   for (const s of sections) {
     await db.query(
@@ -798,10 +799,11 @@ test('notifications: the confirmation, a reminder the day before and the owner�
     await db.query(`update profiles set locale = 'en' where id = $1`, [F.CUST_M]);
     assert.equal((await text(id, 'reminder_24h', 'push', new Date(k.starts_at.getTime() - 24 * 3600e3))).body,
       'Reminder: your booking is Tomorrow 7:00 PM at Al Rayyan Hall (Evening).');
+    // the SMS names the business by its Arabic name, locked after approval (0042)
     assert.equal((await text(id, 'reminder_24h', 'sms', new Date(k.starts_at.getTime() - 24 * 3600e3))).body,
-      'Reminder: your booking is Tomorrow 7:00 PM at Al Rayyan Hall.');
+      'Reminder: your booking is Tomorrow 7:00 PM at قاعة الريان للاحتفالات.');
     assert.match((await text(id, 'booking_confirmed', 'push')).body, /^Booking confirmed: Evening at Al Rayyan Hall, .+ 7:00 PM\.$/);
-    assert.match((await text(id, 'booking_confirmed', 'sms')).body, /^Booking confirmed at Al Rayyan Hall, .+ 7:00 PM\.$/);
+    assert.match((await text(id, 'booking_confirmed', 'sms')).body, /^Booking confirmed at قاعة الريان للاحتفالات, .+ 7:00 PM\.$/);
     // the customer cancels: the owner hears; the confirmation and the reminder are no longer true
     await status(F.CUST_M, id, 'cancelled_by_customer');
     const cc = (await queued(id)).filter(r => r.kind === 'cancelled_by_customer');
@@ -826,7 +828,7 @@ test('notifications: the confirmation, a reminder the day before and the owner�
   }
 });
 
-test('a venue SMS never carries the owner-written session name; the push keeps it (review I2)', async () => {
+test('a venue SMS never carries the owner-written session name; the push keeps the name as booked (review I2, 0042)', async () => {
   const SPAM = 'للدفع واتساب 0551234567 wa.me/x';
   const text = async (id, kind, channel, when = null) => (await rows(
     `select t.* from notifications n, _notif_text(n.id, coalesce($4::timestamptz, now())) t
@@ -839,7 +841,9 @@ test('a venue SMS never carries the owner-written session name; the push keeps i
     for (const [kind, when] of [['booking_confirmed', null], ['reminder_24h', day]]) {
       const sms = (await text(id, kind, 'sms', when)).body;
       assert.ok(!sms.includes('0551234567') && !sms.includes('wa.me') && sms.includes('قاعة الريان للاحتفالات'), sms);
-      assert.ok((await text(id, kind, 'push', when)).body.includes(SPAM), kind);
+      // since 0042 the push names the session as booked, not as renamed
+      const push = (await text(id, kind, 'push', when)).body;
+      assert.ok(push.includes('سهرة') && !push.includes(SPAM), `${kind}: ${push}`);
     }
     await status(V_OWNER, id, 'cancelled_by_business');
     const sms = (await text(id, 'cancelled_by_business', 'sms')).body;

@@ -8,6 +8,15 @@ import { localDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
 
 export const venueTypeText = (v: VenueType): string => t(`venue.type.${v}`);
+/**
+ * How a customer text names the place: «القاعة» / «الاستراحة» / «الشاليه» by the venue's type, «مكان الحجز» when it has
+ * not set one. Spread into t(): `{{place}}` mid-sentence, `{{placeLabel}}` as a label.
+ */
+export const placeVars = (v: VenueType | null | undefined): { place: string; placeLabel: string } => ({
+  place: t(`venue.place.${v ?? 'none'}`), placeLabel: t(`venue.placeLabel.${v ?? 'none'}`),
+});
+/** «حجز قاعة» / «حجز استراحة» / «حجز شاليه», or «حجز مناسبة» for a venue without a type. */
+export const bookingOfText = (v: VenueType | null | undefined): string => t(`venue.bookingOf.${v ?? 'none'}`);
 export const amenityText = (a: Amenity): string => t(`venue.amenity.${a}`);
 export const sectionText = (g: Gender): string => t(`venue.section.${g}`);
 export const priceKindText = (k: VenuePriceKind): string => t(`venue.kind.${k}`);

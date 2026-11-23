@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { isVenue, type BusinessDetail, type VenueDetails } from '@/data/types';
+import { isVenue, type BusinessDetail, type VenueDetails, type VenueType } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { addDays, riyadhDay } from '@/lib/dates';
@@ -20,12 +20,14 @@ import { capacityOf, chosenRows, firstIncomplete, parseGuests, venueInput, venue
 import { VenueDatePicker } from './VenueDatePicker';
 import { AddonsStep, GuestsStep, guestsProblem, SectionsStep, SessionStep, TermsStep } from './VenueSteps';
 import { VenueConfirm, VenueDone, type VenueSummaryData } from './VenueSummary';
+import { placeVars } from './venueText';
 import { useSubmitVenue } from './useSubmitVenue';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 const NOTICE_CODES: readonly AppErrorCode[] = ['section_busy', 'price_changed', 'terms_changed', 'closed', 'unavailable'];
-/** Why the customer was sent back, in words for that step. */
-const noticeText = (code: AppErrorCode) => (NOTICE_CODES.includes(code) ? t(`venue.notice.${code}`) : errorText(new AppError(code)));
+/** Why the customer was sent back, in words for that step (naming the place by its type). */
+const noticeText = (code: AppErrorCode, type: VenueType | null | undefined) =>
+  (NOTICE_CODES.includes(code) ? t(`venue.notice.${code}`, placeVars(type)) : errorText(new AppError(code)));
 
 function Unavailable() {
   return (
@@ -116,7 +118,7 @@ function Flow({ business, venue, openOnSummary }: { business: BusinessDetail; ve
     );
   }
 
-  const shownNotice = notice?.step === view && view !== 'summary' ? <Notice tone="info" text={noticeText(notice.code)} /> : null;
+  const shownNotice = notice?.step === view && view !== 'summary' ? <Notice tone="info" text={noticeText(notice.code, business.venueType)} /> : null;
   const needRows = (render: (r: NonNullable<typeof rows>) => ReactNode) => {
     if (avail.isPending) return <Loading />;
     if (avail.isError) return <ErrorState code={avail.error.code} onRetry={() => void avail.refetch()} />;
@@ -137,7 +139,7 @@ function Flow({ business, venue, openOnSummary }: { business: BusinessDetail; ve
       case 'session':
         return needRows((r) => (
           <>
-            <SessionStep rows={r} sessionId={current.sessionId}
+            <SessionStep rows={r} sessionId={current.sessionId} venueType={business.venueType}
               onSession={(id) => id !== current.sessionId && update({ sessionId: id, sectionIds: [] })} />
             <Button label={t('booking.continue')} onPress={next}
               disabled={!r.some((x) => x.sessionId === current.sessionId && x.free)} />
@@ -169,7 +171,7 @@ function Flow({ business, venue, openOnSummary }: { business: BusinessDetail; ve
       case 'terms':
         return venue.terms ? (
           <>
-            <TermsStep terms={venue.terms} accepted={current.termsId === venue.terms.id}
+            <TermsStep terms={venue.terms} venueType={business.venueType} accepted={current.termsId === venue.terms.id}
               onAccept={(v) => update({ termsId: v ? venue.terms?.id ?? null : null })} />
             <Button label={t('booking.continue')} onPress={next} disabled={current.termsId !== venue.terms.id} />
           </>
@@ -177,14 +179,14 @@ function Flow({ business, venue, openOnSummary }: { business: BusinessDetail; ve
       case 'summary':
         return needRows(() => (summary ? (
           <VenueConfirm data={summary} notes={current.notes} onNotes={(notes) => update({ notes })} loading={booking.loading} error={booking.error}
-            notice={notice?.step === 'summary' ? noticeText(notice.code) : null} onConfirm={() => void booking.submit()} />
+            notice={notice?.step === 'summary' ? noticeText(notice.code, business.venueType) : null} onConfirm={() => void booking.submit()} />
         ) : <Loading />));
     }
   };
 
   return (
     <Screen scroll>
-      <StepHeader title={t(`venue.steps.${view}`)} n={steps.indexOf(view) + 1} total={steps.length} onBack={back} />
+      <StepHeader title={t(`venue.steps.${view}`, placeVars(business.venueType))} n={steps.indexOf(view) + 1} total={steps.length} onBack={back} />
       <View style={{ gap: space.lg }}>
         {shownNotice}
         {body()}

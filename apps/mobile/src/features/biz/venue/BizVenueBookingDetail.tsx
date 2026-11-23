@@ -79,6 +79,8 @@ export function BizVenueBookingDetail() {
   if (!b) return <Screen>{backButton}<EmptyState title={t('bizCal.notFound')} /></Screen>;
 
   const started = now >= Date.parse(b.start);
+  // A booking that has ended is completed or a no-show, never cancelled (the server refuses it: too_late).
+  const ended = now >= Date.parse(b.end);
   const correctable = (b.status === 'completed' || b.status === 'no_show') && now <= Date.parse(b.start) + VENUE_LIMITS.correctionDays * DAY_MS;
   const run = async (status: BizStatus) => {
     setError(null);
@@ -87,7 +89,8 @@ export function BizVenueBookingDetail() {
       setConfirmCancel(false);
     } catch (e) {
       setConfirmCancel(false);
-      setError(toAppError(e).code === 'too_late' ? t('bizCal.correctionTooLate') : errorText(e));
+      const tooLate = toAppError(e).code === 'too_late';
+      setError(tooLate ? t(status === 'cancelled_by_business' ? 'bizCal.cancelTooLate' : 'bizCal.correctionTooLate') : errorText(e));
     }
   };
 
@@ -119,7 +122,7 @@ export function BizVenueBookingDetail() {
         <PriceLines lines={b.priceLines} total={b.total} />
         <Fact label={t('venue.summary.terms')} value={b.termsVersion !== null && b.termsAcceptedAt
           ? t('venue.termsAccepted', { version: termsVersionText(b.termsVersion), date: dualDate(riyadhDay(new Date(b.termsAcceptedAt)), lang, hijriFirst) })
-          : t('venue.noTermsAccepted')} />
+          : t('bizVenue.noTermsAccepted')} />
       </Card>
       {isOwner ? null : <Txt variant="small" muted>{t('bizVenue.ownerOnly')}</Txt>}
       {b.personPhone ? <Button label={t('bizCal.call')} variant="secondary" onPress={() => open(`tel:${b.personPhone}`)} /> : null}
@@ -135,7 +138,7 @@ export function BizVenueBookingDetail() {
         <Button label={b.status === 'completed' ? t('bizCal.toNoShow') : t('bizCal.toCompleted')} variant="secondary" loading={action.isPending}
           onPress={() => void run(b.status === 'completed' ? 'no_show' : 'completed')} />
       ) : null}
-      {b.status === 'confirmed' && isOwner ? (
+      {b.status === 'confirmed' && isOwner && !ended ? (
         <Button label={t('bizCal.cancel')} variant="danger" disabled={action.isPending} onPress={() => setConfirmCancel(true)} />
       ) : null}
       <ConfirmDialog visible={confirmCancel} title={t('bizCal.cancelTitle')} confirmLabel={t('bizCal.cancelConfirm')} cancelLabel={t('bizCal.cancelKeep')}

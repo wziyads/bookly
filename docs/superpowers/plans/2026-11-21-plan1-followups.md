@@ -436,3 +436,22 @@ accepted terms text is not viewable once a newer version is published; notificat
 "earlier request was booked" can show the current draft; the Calendar tab waits on settings for every business;
 «القاعة» is used for istirahas and chalets too; terms cannot be withdrawn; `venue_bookings.booked_by` has no delete
 action (as `bookings.booked_by`).
+
+## Plan 18 — polish after waves 2–3 (2026-11-23)
+
+Live (2026-11-23, owner's yes): `0042_polish.sql` pushed; types regenerated; live tests 35/35.
+
+Built (`0042_polish.sql`): no business-written text in any customer SMS (service, session and record names
+left out; the business named by its locked Arabic name, also in English SMS); notification dates carry the year (and in
+Arabic the Umm al-Qura date) when it is not this year; venue bookings keep their session name; a business cannot cancel
+an app booking after its end (walk-ins stay removable); the migration waits at most 5 seconds for a lock. App: venue
+date search without gender up to 365 days; accepted terms readable from the booking; the session editor retry no longer
+duplicates; the Calendar tab no longer waits on settings; pet record sections hide only when the functions are missing,
+replaced and overdue records marked; venue copy by type (hall / istiraha / chalet).
+
+Minors from the review: no truthful status for an app booking the business failed to host (owner's call); the year +
+Hijri suffix makes some next-year SMS two segments; `42883` also covers server bugs (PGRST202 alone is "missing RPC");
+the session editor retry after a lost price reply; a second query for the business category; Gregorian first in
+notifications vs Hijri first in the app; stiff English place copy; the venue filter reuses the picker footer;
+`venue.loadFailed` has no caller; `category=venue&today=1` holds today.
+

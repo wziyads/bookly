@@ -3,7 +3,7 @@ import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, GroupBookingInput, GroupQuery, MyBooking, Profile, ProfilePatch,
   MyPackage, Pet, PetInput, PetRecord, PetRecordInput, Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
-  VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails,
+  VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
 } from './types';
 
 /** The only way screens reach data. Every method rejects with AppError only. */
@@ -81,6 +81,11 @@ export interface Backend {
   myVenueBookings(upcoming: boolean): Promise<VenueBooking[]>;
   /** The customer cancels before the start ('too_late' after); late inside the venue's free-cancel hours. */
   cancelVenueBooking(id: string): Promise<void>;
+  /**
+   * One version of a venue's terms by its id (a booking's accepted version): readable while the venue is visible; null
+   * when it cannot be read.
+   */
+  venueTerms(id: string): Promise<VenueTerms | null>;
 }
 
 /** What an Expo push token looks like; the database checks the same. */

@@ -238,9 +238,13 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     async myBusinesses() {
       const { b, uid } = await open();
       const own = b.businesses.filter((x) => x.ownerId === uid)
-        .map((x) => ({ id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'owner' as const, staffId: null, statusNote: x.statusNote ?? '' }));
+        .map((x) => ({ id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'owner' as const, staffId: null, statusNote: x.statusNote ?? '',
+          categorySlug: x.categorySlug }));
       const linked = b.staff.filter((s) => s.profileId === uid && s.active && findBiz(b, s.businessId)?.ownerId !== uid)
-        .map((s) => { const x = findBiz(b, s.businessId)!; return { id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'staff' as const, staffId: s.id, statusNote: x.statusNote ?? '' }; });
+        .map((s) => {
+          const x = findBiz(b, s.businessId)!;
+          return { id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'staff' as const, staffId: s.id, statusNote: x.statusNote ?? '', categorySlug: x.categorySlug };
+        });
       const byName = (p: { nameAr: string }, q: { nameAr: string }) => p.nameAr.localeCompare(q.nameAr);
       return [...own.sort(byName), ...linked.sort(byName)];
     },
@@ -631,6 +635,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         fail('invalid_transition');
       } else if (status !== 'cancelled_by_business' && now < start) {
         fail('too_early');
+      } else if (status === 'cancelled_by_business' && k.source === 'app' && now >= Date.parse(k.end)) {
+        fail('too_late'); // as set_booking_status since 0042: an app booking that has ended (a walk-in stays removable)
       }
       const before = k.status;
       k.status = status;

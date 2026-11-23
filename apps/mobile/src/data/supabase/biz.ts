@@ -171,7 +171,18 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
     },
 
     async myBusinesses() {
-      return (await rpc<MyBusinessRow[]>('my_businesses', {})).map(toMyBusiness);
+      const rows = await rpc<MyBusinessRow[]>('my_businesses', {});
+      // Each one's category, from businesses (its owner and active staff read it; my_businesses does not return it), so
+      // business mode knows a venue without waiting on the settings. When it cannot be read the category is unknown
+      // (null) and the list still comes.
+      const categories = new Map<string, string>();
+      if (rows.length) {
+        try {
+          const r = await db.from('businesses').select('id, category_slug').in('id', rows.map((x) => x.business_id));
+          if (!r.error) for (const c of (r.data ?? []) as { id: string; category_slug: string }[]) categories.set(c.id, c.category_slug);
+        } catch { /* left unknown */ }
+      }
+      return rows.map((x) => toMyBusiness(x, categories.get(x.business_id) ?? null));
     },
 
     async registerBusiness(input) {

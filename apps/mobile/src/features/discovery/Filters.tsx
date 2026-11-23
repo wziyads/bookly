@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 
+import { VENUE } from '@/data/types';
+import { VenueDatePicker } from '@/features/venue/VenueDatePicker';
 import { currentLang, t } from '@/i18n';
-import { dayChips, dualDate, relativeDayKey } from '@/lib/dates';
+import { dualDate, relativeDayKey } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
@@ -12,7 +14,7 @@ import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Button, Chip, ErrorState, Field, Loading, Txt } from '@/theme/ui';
 
 import { CityPicker } from './CityPicker';
-import { cleanDigits, type FilterState } from './filterState';
+import { cleanDigits, dayNeedsGender, dayOffered, searchDayChips, VENUE_SEARCH_DAYS, type FilterState } from './filterState';
 import { GenderPicker } from './GenderPicker';
 import { useReferenceData } from './useReferenceData';
 
@@ -45,6 +47,10 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
     const rel = relativeDayKey(d, now);
     return rel ? t(`search.${rel}`) : dualDate(d, lang, hijriFirst);
   };
+  // A day the new category does not offer (a venue date a year ahead, today for a venue) is dropped with the change.
+  const setCategory = (category: string | null) =>
+    onChange({ category, ...(value.day !== null && !dayOffered(value.day, category, now) ? { day: null } : null) });
+  const venue = value.category === VENUE;
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -62,9 +68,9 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
 
             <Group label={t('search.category')}>
               <ScrollView horizontal accessibilityLabel={t('search.category')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
-                <Chip label={t('search.allCategories')} selected={value.category === null} onPress={() => onChange({ category: null })} />
+                <Chip label={t('search.allCategories')} selected={value.category === null} onPress={() => setCategory(null)} />
                 {categories.map((c) => (
-                  <Chip key={c.slug} label={localName(c.nameAr, c.nameEn, lang)} selected={value.category === c.slug} onPress={() => onChange({ category: c.slug })} />
+                  <Chip key={c.slug} label={localName(c.nameAr, c.nameEn, lang)} selected={value.category === c.slug} onPress={() => setCategory(c.slug)} />
                 ))}
               </ScrollView>
             </Group>
@@ -75,7 +81,7 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
 
             <Group label={t('search.forWhom')}>
               <GenderPicker />
-              {value.day && !gender ? <Txt variant="small" color={colors.danger}>{t('search.genderRequired')}</Txt> : null}
+              {value.day && !gender && dayNeedsGender(value.category) ? <Txt variant="small" color={colors.danger}>{t('search.genderRequired')}</Txt> : null}
             </Group>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTouch }}>
@@ -96,12 +102,22 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
             />
 
             <Group label={t('search.day')}>
-              <ScrollView horizontal accessibilityLabel={t('search.day')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
-                <Chip label={t('search.anyDay')} selected={value.day === null} onPress={() => onChange({ day: null })} />
-                {dayChips(now, 60).map((d) => (
-                  <Chip key={d} label={dayLabel(d)} selected={value.day === d} onPress={() => onChange({ day: d })} />
-                ))}
-              </ScrollView>
+              {venue ? (
+                // Venues are booked months ahead: a month calendar from tomorrow to a year away.
+                <>
+                  <View style={{ flexDirection: 'row' }}>
+                    <Chip label={t('search.anyDay')} selected={value.day === null} onPress={() => onChange({ day: null })} />
+                  </View>
+                  <VenueDatePicker maxDaysAhead={VENUE_SEARCH_DAYS} day={value.day} onDay={(d) => onChange({ day: d })} />
+                </>
+              ) : (
+                <ScrollView horizontal accessibilityLabel={t('search.day')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                  <Chip label={t('search.anyDay')} selected={value.day === null} onPress={() => onChange({ day: null })} />
+                  {searchDayChips(now).map((d) => (
+                    <Chip key={d} label={dayLabel(d)} selected={value.day === d} onPress={() => onChange({ day: d })} />
+                  ))}
+                </ScrollView>
+              )}
             </Group>
 
             <View style={{ gap: space.sm }}>

@@ -65,6 +65,9 @@ export function BizBookingDetail() {
   if (!b) return <Screen>{backButton}<EmptyState title={t('bizCal.notFound')} /></Screen>;
 
   const started = now >= Date.parse(b.start);
+  // An app booking that has ended is completed or a no-show, never cancelled (the server refuses it: too_late); a walk-in
+  // entered by mistake can still be removed (no customer is told of it).
+  const ended = b.source === 'app' && now >= Date.parse(b.end);
   const today = riyadhDay(new Date(now));
   const leave = leaveText(b, lang);
   const correctable = (b.status === 'completed' || b.status === 'no_show') && now <= Date.parse(b.start) + CORRECTION_MS;
@@ -82,7 +85,8 @@ export function BizBookingDetail() {
       }
     } catch (e) {
       setConfirmCancel(false);
-      setError(toAppError(e).code === 'too_late' ? t('bizCal.correctionTooLate') : errorText(e));
+      const tooLate = toAppError(e).code === 'too_late';
+      setError(tooLate ? t(status === 'cancelled_by_business' ? 'bizCal.cancelTooLate' : 'bizCal.correctionTooLate') : errorText(e));
     }
   };
 
@@ -154,7 +158,7 @@ export function BizBookingDetail() {
       {b.petId ? (
         <ClinicRecords businessId={business.id} petId={b.petId} canAdd={visited} beforeVisit={b.status === 'confirmed' && bookingDay > today} />
       ) : null}
-      {b.status === 'confirmed' ? (
+      {b.status === 'confirmed' && !ended ? (
         <Button label={t('bizCal.cancel')} variant="danger" disabled={action.isPending} onPress={() => setConfirmCancel(true)} />
       ) : null}
       <ConfirmDialog

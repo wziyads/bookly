@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import type { VenueConfig } from '@/data/bizTypes';
@@ -54,10 +54,19 @@ function SessionForm({ config, existing }: { config: VenueConfig; existing: Venu
   })));
   const [errors, setErrors] = useState<{ name?: string; start?: string; end?: string; form?: string; prices: Record<string, string> }>({ prices: {} });
   const back = () => (router.canGoBack() ? router.back() : router.replace('/biz/venue'));
+  // The session and the sections priced as saved so far: after a new session's first save its id is kept, so a retry
+  // (its prices failed) updates that session instead of adding another, and clears a price it saved that is now empty.
+  const savedId = useRef<string | null>(existing?.id ?? null);
+  const priced = useRef(new Set(existing?.prices.map((p) => p.sectionId) ?? []));
 
   const save = useBizAction(business.id, async (v: { start: string; end: string; prices: { sectionId: string; weekday: number | null; weekend: number | null }[] }) => {
-    const sessionId = await backend.biz.saveVenueSession(business.id, { id: existing?.id, nameAr, nameEn, start: v.start, end: v.end, active });
-    for (const p of v.prices) await backend.biz.saveVenuePrices(sessionId, p.sectionId, p.weekday, p.weekend);
+    const sessionId = await backend.biz.saveVenueSession(business.id, { id: savedId.current ?? undefined, nameAr, nameEn, start: v.start, end: v.end, active });
+    savedId.current = sessionId;
+    for (const p of v.prices) {
+      await backend.biz.saveVenuePrices(sessionId, p.sectionId, p.weekday, p.weekend);
+      if (p.weekday === null) priced.current.delete(p.sectionId);
+      else priced.current.add(p.sectionId);
+    }
     return sessionId;
   });
 
@@ -72,8 +81,8 @@ function SessionForm({ config, existing }: { config: VenueConfig; existing: Venu
       const p = prices[sec.id];
       const empty = (x: string) => x.trim() === '';
       if (empty(p.weekday) && empty(p.weekend)) {
-        // A new session sends nothing for an empty section; an existing one stops offering it.
-        if (existing?.prices.some((x) => x.sectionId === sec.id)) out.push({ sectionId: sec.id, weekday: null, weekend: null });
+        // An empty section is sent only to stop offering it where a price was saved (before, or by an earlier try).
+        if (priced.current.has(sec.id)) out.push({ sectionId: sec.id, weekday: null, weekend: null });
         continue;
       }
       if (empty(p.weekday) || empty(p.weekend)) { next.prices[sec.id] = t('bizVenue.priceBoth'); continue; }

@@ -170,3 +170,34 @@ test('staff see the first name only, may complete or mark no-show, but may not c
   expect(await code(later.saveVenueCapacity((await later.venueConfig(businessId)).sections[0].id, 10))).toBe('forbidden');
   expect(await code(later.publishVenueTerms(businessId, 'شروط'))).toBe('forbidden');
 });
+
+// Plan 18 (0042): bookings keep the session name they were booked under; the owner cannot cancel a booking that has ended.
+test('a renamed session leaves the bookings made before their names; one saved without names falls back to the session', async () => {
+  const { biz, businessId, storage } = await owner();
+  const before = await biz.venueBookings(businessId, ...RANGE, true);
+  const evening = (await biz.venueConfig(businessId)).sessions.find((s) => s.nameAr === 'سهرة')!;
+  await biz.saveVenueSession(businessId, { id: evening.id, nameAr: 'سهرة الشتاء', nameEn: 'Winter evening', start: evening.start, end: evening.end, active: true });
+  const after = await biz.venueBookings(businessId, ...RANGE, true);
+  for (const b of after.filter((x) => x.sessionId === evening.id)) {
+    expect([b.sessionNameAr, b.sessionNameEn]).toEqual(['سهرة', 'Evening']);
+  }
+  expect(after.length).toBe(before.length);
+  // A demo saved before the names were kept: its bookings take the session's current name.
+  const raw = JSON.parse((await storage.getItem('demo-state'))!);
+  for (const k of raw.biz.venueBookings) { delete k.sessionNameAr; delete k.sessionNameEn; }
+  await storage.setItem('demo-state', JSON.stringify(raw));
+  const old = createDemoBackend({ now: () => NOW, storage });
+  const named = (await old.biz.venueBookings(businessId, ...RANGE, true)).filter((x) => x.sessionId === evening.id);
+  expect(named.length).toBeGreaterThan(0);
+  for (const b of named) expect([b.sessionNameAr, b.sessionNameEn]).toEqual(['سهرة الشتاء', 'Winter evening']);
+});
+
+test('the owner cancels until a booking ends, not after (too_late); marking it stays possible', async () => {
+  const { biz, businessId, storage } = await owner();
+  const tomorrow = (await biz.venueBookings(businessId, ...RANGE)).find((b) => b.day === '2026-11-23' && b.status === 'confirmed')!;
+  const ended = createDemoBackend({ now: () => new Date(Date.parse(tomorrow.end) + 60_000), storage });
+  expect(await code(ended.biz.setVenueBookingStatus(tomorrow.id, 'cancelled_by_business'))).toBe('too_late');
+  const during = createDemoBackend({ now: () => new Date(Date.parse(tomorrow.end) - 60_000), storage });
+  await during.biz.setVenueBookingStatus(tomorrow.id, 'cancelled_by_business');
+  expect((await during.biz.venueBookings(businessId, ...RANGE, true)).find((b) => b.id === tomorrow.id)?.status).toBe('cancelled_by_business');
+});

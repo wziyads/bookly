@@ -24,7 +24,8 @@ await db.query(`update profiles set phone = '+966512345678' where id = $1`, [F.C
 
 const UNIFONIC = 'https://el.cloud.unifonic.com/rest/SMS/messages';
 const KEY = 'test-app-sid-not-real';
-const TEXT = 'تم تأكيد حجزك: Haircut لدى Barber، الأحد ٦ يناير ٩:٠٠ ص.';
+// Since 0042 the SMS leaves the service name out, and a date in another year carries the year and the Hijri date.
+const TEXT = 'تم تأكيد حجزك لدى Barber، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص.';
 
 /** An app booking for Customer M (a real-looking number) on 6 January 2030, 09:00 Riyadh; its confirmation SMS is due now. */
 async function book(start = `'2030-01-06T09:00:00+03:00'::timestamptz`, phone = '+966512345678') {
