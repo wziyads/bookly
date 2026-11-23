@@ -337,6 +337,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     leaveKeep: 'Stay',
     placeholder: 'This part is coming next.',
     reg: {
+      back: 'Back',
       title: 'Register your business',
       intro: 'We check every business before customers can see it. You can set everything up while you wait.',
       nameAr: 'Business name in Arabic',

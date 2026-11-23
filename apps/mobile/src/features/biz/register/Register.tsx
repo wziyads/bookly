@@ -65,6 +65,7 @@ export function Register() {
   const { errors, setErrors, clear, edit } = useFormErrors<FieldKey>();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false); // set at once, so two presses in one tick register once
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
 
   if (status !== 'ready') return <SignInPrompt returnTo="/biz/register" title={t('biz.reg.title')} />;
   // A pet clinic gives its veterinary licence and serves everyone (no sections to choose).
@@ -128,6 +129,7 @@ export function Register() {
 
   return (
     <Screen scroll>
+      <Button label={t('biz.reg.back')} variant="secondary" onPress={back} />
       <Banner title={t('biz.reg.title')} />
       <Txt muted>{t('biz.reg.intro')}</Txt>
       <Field label={t('biz.reg.nameAr')} value={nameAr} onChangeText={edit(setNameAr, 'name')} noAutocorrect maxLength={NAME_MAX + 20} error={errors.name} />

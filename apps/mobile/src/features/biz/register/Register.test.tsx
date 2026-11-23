@@ -116,3 +116,14 @@ test("a field's error goes as soon as that field is changed, not at the next pre
   await fireEvent.changeText(screen.getByLabelText(ar.biz.reg.phone), '05');
   expect(screen.queryByText(ar.errors.invalid_phone)).toBeNull();
 });
+
+test('Back is first on the screen: it goes back, or to the profile when there is nothing to go back to', async () => {
+  await open();
+  expect(screen.getAllByRole('button')[0].props.accessibilityLabel).toBe(ar.biz.reg.back);
+  await press(ar.biz.reg.back);
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  mockRouter.canGoBack.mockReturnValue(false);
+  await press(ar.biz.reg.back);
+  expect(mockRouter.replace).toHaveBeenCalledWith('/profile');
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
