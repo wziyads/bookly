@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
-import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, mockRouter, renderWithProviders, setMockParams } from '@/test/render';
 
 import { Onboarding } from './Onboarding';
 
@@ -46,4 +46,9 @@ test('a half-finished profile is prefilled', async () => {
   await renderWithProviders(<Onboarding />, { signedIn: true, profile: { fullName: 'سارة', gender: 'female', consentedAt: null } });
   await waitFor(() => expect(screen.getByLabelText(ar.auth.fullName).props.value).toBe('سارة'));
   expect(screen.getByRole('radio', { name: ar.auth.female }).props.accessibilityState.selected).toBe(true);
+});
+
+test('the full name is not autocorrected', async () => {
+  await renderWithProviders(<Onboarding />, { signedIn: true, profile: blank });
+  expectNoAutocorrect(screen.getByLabelText(ar.auth.fullName));
 });

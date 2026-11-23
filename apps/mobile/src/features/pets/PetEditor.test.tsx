@@ -5,7 +5,7 @@ import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
 import { pickImage } from '@/features/biz/photos/pickImage';
 import { getDraft } from '@/state/draft';
-import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { PetEditor } from './PetEditor';
 
@@ -151,4 +151,40 @@ test('the wording: «حيوان آخر», the weight in كجم, a Gregorian birt
   expect(screen.getByLabelText(/ميلادي/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: ar.pets.delete }));
   expect(screen.getByText(/حجوزاته القادمة/)).toBeTruthy();
+});
+
+test("the pet's name and breed are not autocorrected", async () => {
+  await open({ id: 'new' });
+  await screen.findByText(ar.pets.newTitle);
+  expectNoAutocorrect(screen.getByLabelText(ar.pets.name));
+  expectNoAutocorrect(screen.getByLabelText(ar.pets.breed));
+});
+
+test("a field's error goes as soon as that field is changed, not at the next save", async () => {
+  await open({ id: 'new' });
+  await screen.findByText(ar.pets.newTitle);
+  await type(ar.pets.birthYear, '١٤٤٠');
+  await type(ar.pets.weight, '٩٩٩');
+  await press(ar.pets.save);
+  expect(screen.getByText(ar.pets.birthHijri)).toBeTruthy();
+  expect(screen.getByText(ar.pets.weightInvalid)).toBeTruthy();
+  await type(ar.pets.name, 'مشمش');
+  expect(screen.queryByText(ar.errors.name_required)).toBeNull();
+  expect(screen.getByText(ar.pets.pickSize)).toBeTruthy(); // another field's error stays
+  await radio(ar.pets.sizeOf.small);
+  expect(screen.queryByText(ar.pets.pickSize)).toBeNull();
+  await type(ar.pets.birthMonth, '٥');
+  expect(screen.queryByText(ar.pets.birthHijri)).toBeNull();
+  await type(ar.pets.weight, '٤');
+  expect(screen.queryByText(ar.pets.weightInvalid)).toBeNull();
+});
+
+test('a refused save says right above the button to check the fields above, until they are fixed', async () => {
+  await open({ id: 'new' });
+  await screen.findByText(ar.pets.newTitle);
+  await press(ar.pets.save);
+  expectRightAbove(screen.getByText(ar.common.checkAbove), ar.pets.save);
+  await type(ar.pets.name, 'مشمش');
+  await radio(ar.pets.sizeOf.small);
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

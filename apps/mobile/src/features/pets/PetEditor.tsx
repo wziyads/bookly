@@ -10,6 +10,7 @@ import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { useClock } from '@/state/clock';
@@ -18,7 +19,7 @@ import { useMyPets, usePetAction } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { PetAvatar } from './MyPets';
 import { localDecimal, sexText, sizeText, speciesText } from './petText';
@@ -73,7 +74,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
   const [year, setYear] = useState(existing?.birthDate ? localDigits(existing.birthDate.slice(0, 4), lang) : '');
   const [month, setMonth] = useState(existing?.birthDate ? localDigits(String(Number(existing.birthDate.slice(5, 7))), lang) : '');
   const [weight, setWeight] = useState(existing?.weightKg != null ? localDecimal(existing.weightKg) : '');
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { errors, setErrors, edit, anyFieldError } = useFormErrors<'name' | 'size' | 'birth' | 'weight' | 'form'>();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -84,7 +85,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
 
   const submit = async () => {
     if (saving.current) return;
-    const e: Record<string, string> = {};
+    const e: typeof errors = {};
     if (!name.trim()) e.name = t('errors.name_required');
     if (!size) e.size = t('pets.pickSize');
     const birthDate = birthFrom(year, month, today, existing?.birthDate ?? null);
@@ -143,7 +144,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
           {photoError ? <Txt color={colors.danger}>{photoError}</Txt> : null}
         </View>
       ) : null}
-      <Field label={t('pets.name')} value={name} onChangeText={setName} maxLength={PET_LIMITS.nameMax} error={errors.name} />
+      <Field label={t('pets.name')} value={name} onChangeText={edit(setName, 'name')} noAutocorrect maxLength={PET_LIMITS.nameMax} error={errors.name} />
       <View style={{ gap: space.xs }}>
         <Txt variant="small" muted>{t('pets.species')}</Txt>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
@@ -156,7 +157,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
           label={t('pets.size')}
           options={PET_SIZES.map((s) => ({ value: s, label: sizeText(s) }))}
           value={size ?? ''}
-          onChange={(v) => v !== '' && setSize(v)}
+          onChange={(v) => v !== '' && edit(setSize, 'size')(v)}
         />
         <Txt variant="small" muted>{t('pets.sizeHint')}</Txt>
         {errors.size ? <Txt variant="small" color={colors.danger}>{errors.size}</Txt> : null}
@@ -165,23 +166,24 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
         <Txt variant="small" muted>{t('pets.sex')}</Txt>
         <Segmented<PetSex> label={t('pets.sex')} options={PET_SEXES.map((s) => ({ value: s, label: sexText(s) }))} value={sex} onChange={setSex} />
       </View>
-      <Field label={t('pets.breed')} value={breed} onChangeText={setBreed} maxLength={PET_LIMITS.breedMax} />
+      <Field label={t('pets.breed')} value={breed} onChangeText={setBreed} noAutocorrect maxLength={PET_LIMITS.breedMax} />
       <View style={{ gap: space.xs }}>
         <Txt variant="small" muted>{t('pets.birth')}</Txt>
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <View style={{ flex: 1 }}>
-            <Field label={t('pets.birthYear')} value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} />
+            <Field label={t('pets.birthYear')} value={year} onChangeText={edit(setYear, 'birth')} keyboardType="number-pad" maxLength={4} />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label={t('pets.birthMonth')} value={month} onChangeText={setMonth} keyboardType="number-pad" maxLength={2} />
+            <Field label={t('pets.birthMonth')} value={month} onChangeText={edit(setMonth, 'birth')} keyboardType="number-pad" maxLength={2} />
           </View>
         </View>
         {errors.birth ? <Txt variant="small" color={colors.danger}>{errors.birth}</Txt> : null}
       </View>
-      <Field label={t('pets.weight')} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" maxLength={6} error={errors.weight} />
+      <Field label={t('pets.weight')} value={weight} onChangeText={edit(setWeight, 'weight')} keyboardType="decimal-pad" maxLength={6} error={errors.weight} />
       {existing ? null : <Txt variant="small" muted>{t('pets.photoLater')}</Txt>}
       <Txt variant="small" muted>{t('pets.privacy')}</Txt>
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <CheckAbove show={anyFieldError} />
       <Button label={t('pets.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? (
         <>

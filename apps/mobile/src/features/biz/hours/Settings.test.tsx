@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup } from '@/test/biz';
+import { expectNoAutocorrect, expectRightAbove } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { Settings } from './Settings';
@@ -131,4 +132,32 @@ test('an event service turns group bookings on; the switch is sent only once cha
   await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
   expect(update.mock.calls[1][1]).toMatchObject({ groupBookings: true });
   expect((await backend.biz.getSettings(businessId)).groupBookings).toBe(true);
+});
+
+test('the English business name is not autocorrected; the description is left to the keyboard', async () => {
+  await open();
+  expectNoAutocorrect(screen.getByLabelText(ar.bizSet.nameEn));
+  expect(screen.getByLabelText(ar.bizSet.description).props.autoCorrect).toBeUndefined();
+});
+
+test("a field's error goes as soon as that field is changed, not at the next save", async () => {
+  await open();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.prayerMinutes), '٥');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.maxDays), '0');
+  await press(ar.bizSet.save);
+  expect(await screen.findByText(ar.bizSet.prayerRange)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.prayerMinutes), '٢٠');
+  expect(screen.queryByText(ar.bizSet.prayerRange)).toBeNull();
+  expect(screen.getByText(ar.bizSet.daysRange)).toBeTruthy(); // another field's error stays
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.maxDays), '٣٠');
+  expect(screen.queryByText(ar.bizSet.daysRange)).toBeNull();
+});
+
+test('a refused save says right above the button to check the fields above, until they are fixed', async () => {
+  await open();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.nameEn), 'x'.repeat(81));
+  await press(ar.bizSet.save);
+  expectRightAbove(await screen.findByText(ar.common.checkAbove), ar.bizSet.save);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.nameEn), 'Trial Salon');
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

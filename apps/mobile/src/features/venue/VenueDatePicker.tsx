@@ -1,4 +1,4 @@
-import { hijriParts, hijriSupported } from '@app/core';
+import { hijriMonthEn, hijriParts, hijriSupported } from '@app/core';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -37,11 +37,19 @@ function monthTitle(first: string, lang: Lang): string {
   if (!hijriSupported()) return greg;
   try {
     const last = `${first.slice(0, 8)}${String(daysIn(first)).padStart(2, '0')}`;
-    const month = new Intl.DateTimeFormat(`${tag}-u-ca-islamic-umalqura`, { timeZone: 'UTC', month: 'long' });
-    const year = new Intl.DateTimeFormat(`${tag}-u-ca-islamic-umalqura`, { timeZone: 'UTC', year: 'numeric' });
-    const a = tidy(month.format(noon(first)));
-    const b = tidy(month.format(noon(last)));
-    return t('venue.monthTitle', { greg, hijri: `${a === b ? a : `${a} – ${b}`} ${tidy(year.format(noon(last)))}` });
+    let a: string, b: string, year: string;
+    if (lang === 'ar') {
+      const month = new Intl.DateTimeFormat(`${tag}-u-ca-islamic-umalqura`, { timeZone: 'UTC', month: 'long' });
+      a = tidy(month.format(noon(first)));
+      b = tidy(month.format(noon(last)));
+      year = tidy(new Intl.DateTimeFormat(`${tag}-u-ca-islamic-umalqura`, { timeZone: 'UTC', year: 'numeric' }).format(noon(last)));
+    } else {
+      // Plain English month names, as in every other date (Intl's carry ʻ and ʼ, which the font spaces badly).
+      a = hijriMonthEn(hijriParts(first).month);
+      b = hijriMonthEn(hijriParts(last).month);
+      year = `${hijriParts(last).year} AH`;
+    }
+    return t('venue.monthTitle', { greg, hijri: `${a === b ? a : `${a} – ${b}`} ${year}` });
   } catch {
     return greg;
   }

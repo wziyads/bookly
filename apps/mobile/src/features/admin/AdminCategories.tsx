@@ -29,8 +29,8 @@ function CategoryCard({ c }: { c: Category }) {
   };
   return (
     <Card>
-      <Field label={t('admin.cats.nameArOf', { name: c.nameAr })} value={nameAr} onChangeText={setNameAr} maxLength={60} />
-      <Field label={t('admin.cats.nameEnOf', { name: c.nameAr })} value={nameEn} onChangeText={setNameEn} maxLength={60} />
+      <Field label={t('admin.cats.nameArOf', { name: c.nameAr })} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={60} />
+      <Field label={t('admin.cats.nameEnOf', { name: c.nameAr })} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={60} />
       {message ? <Txt color={message.ok ? colors.primary : colors.danger}>{message.text}</Txt> : null}
       <Button label={t('admin.cats.saveNamed', { name: c.nameAr })} variant="secondary" loading={save.isPending} onPress={() => void submit()} />
     </Card>

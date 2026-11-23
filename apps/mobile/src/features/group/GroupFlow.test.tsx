@@ -6,7 +6,7 @@ import type { ProfilePatch } from '@/data/types';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
 import { getGroupDraft } from '@/state/draft';
-import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { GroupFlow } from './GroupFlow';
 
@@ -253,4 +253,10 @@ test('a lost connection is checked before booking again: the group made meanwhil
 test('a business that takes no groups says so', async () => {
   await renderFlow({ businessId: ids.barber });
   expect(await screen.findByText(ar.group.unavailableTitle)).toBeTruthy();
+});
+
+test("a person's name in the group is not autocorrected", async () => {
+  await renderFlow();
+  await screen.findByText(ar.group.steps.people);
+  expectNoAutocorrect(within(card(2)).getByLabelText(ar.group.name));
 });

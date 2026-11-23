@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup } from '@/test/biz';
-import { mockRouter, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, mockRouter, setMockParams } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { StaffEditor } from './StaffEditor';
@@ -55,4 +55,36 @@ test('deactivating someone with upcoming bookings says how many need attention',
   expect(await screen.findByText(ar.bizEd.affected.one)).toBeTruthy();
   await press(ar.bizEd.showAffected);
   expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/calendar', params: { attention: '1' } });
+});
+
+test("a team member's name is not autocorrected", async () => {
+  const { render } = await businessSetup();
+  setMockParams({ id: 'new' });
+  await render(<BizGate><StaffEditor /></BizGate>);
+  expectNoAutocorrect(await screen.findByLabelText(ar.bizEd.staffName));
+});
+
+test("a field's error goes as soon as that field is changed, not at the next save", async () => {
+  const { render } = await businessSetup();
+  setMockParams({ id: 'new' });
+  await render(<BizGate><StaffEditor /></BizGate>);
+  await fireEvent.changeText(await screen.findByLabelText(ar.bizEd.staffPhone), '12');
+  await press(ar.bizEd.save);
+  expect(await screen.findByText(ar.errors.name_required)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffName), 'عبدالله');
+  expect(screen.queryByText(ar.errors.name_required)).toBeNull();
+  expect(screen.getByText(ar.errors.invalid_phone)).toBeTruthy(); // another field's error stays
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffPhone), '05');
+  expect(screen.queryByText(ar.errors.invalid_phone)).toBeNull();
+});
+
+test('a refused save says right above the button to check the fields above, until they are fixed', async () => {
+  const { render } = await businessSetup();
+  setMockParams({ id: 'new' });
+  await render(<BizGate><StaffEditor /></BizGate>);
+  await screen.findByLabelText(ar.bizEd.staffName);
+  await press(ar.bizEd.save);
+  expectRightAbove(await screen.findByText(ar.common.checkAbove), ar.bizEd.save);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffName), 'عبدالله');
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

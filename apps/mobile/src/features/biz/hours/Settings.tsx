@@ -10,13 +10,14 @@ import { localDigits, toLatinDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
 import { localName, NAME_MAX } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizSettings } from '@/state/bizQueries';
 import { useCategories, useCities } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Card, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { parsePrice, parseWhole } from '../editors/numbers';
@@ -26,6 +27,8 @@ const INTERVALS = [5, 10, 15, 20, 30, 60];
 const HOME_CATEGORIES = ['barber', 'event_service'];
 /** Only event services may take group bookings (spec 8.4). */
 const GROUP_CATEGORY = 'event_service';
+/** The error a typed setting shows under its field, where it is not named like the field. */
+const ERROR_OF: Record<string, string> = { prayerMinutes: 'prayer', jumuahMinutes: 'jumuah', minNotice: 'notice', maxDays: 'days', cancelHours: 'hours' };
 const localPhone = (p: string | null) => (p && /^\+9665\d{8}$/.test(p) ? `0${p.slice(4)}` : p ?? '');
 /** A typed coordinate ("26.33", "٢٦٫٣٣", "-1") inside ±limit; '' means none; undefined means not a number. */
 function parseCoord(s: string, limit: number): number | null | undefined {
@@ -79,16 +82,16 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   const [closesForPrayer, setClosesForPrayer] = useState(initial.closesForPrayer);
   const [interval, setInterval] = useState(initial.slotIntervalMin);
   const [hidePhotos, setHidePhotos] = useState(initial.hideStaffPhotos);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { errors, setErrors, clear, anyFieldError } = useFormErrors<string>();
   const [saved, setSaved] = useState(false);
   const saving = useRef(false);
   const save = useBizAction(business.id, (patch: SettingsPatch) => backend.biz.updateSettings(business.id, patch));
-  const set = (k: keyof typeof f) => (v: string) => { setSaved(false); setF({ ...f, [k]: v }); };
+  const set = (k: keyof typeof f) => (v: string) => { setSaved(false); clear(ERROR_OF[k] ?? k); setF({ ...f, [k]: v }); };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/manage'));
 
   const submit = async () => {
     if (saving.current) return;
-    const e: Record<string, string> = {};
+    const e: typeof errors = {};
     const prayer = parseWhole(f.prayerMinutes, 10, 60);
     if (prayer === null) e.prayer = t('bizSet.prayerRange');
     const jumuah = parseWhole(f.jumuahMinutes, 30, 120);
@@ -165,14 +168,14 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
       </Card>
       {petClinic && !licenceLocked ? (
         <View style={{ gap: space.xs }}>
-          <Field label={t('bizSet.licence')} value={licence} onChangeText={(v) => { setSaved(false); setLicence(v); }} autoCapitalize="characters"
-            autoCorrect={false} maxLength={40} style={{ writingDirection: 'ltr' }} error={errors.licence} />
+          <Field label={t('bizSet.licence')} value={licence} onChangeText={(v) => { setSaved(false); clear('licence'); setLicence(v); }} autoCapitalize="characters"
+            noAutocorrect maxLength={40} style={{ writingDirection: 'ltr' }} error={errors.licence} />
           <Txt variant="small" muted>{t('bizSet.licenceHint')}</Txt>
         </View>
       ) : null}
 
       <Txt variant="heading">{t('bizSet.about')}</Txt>
-      <Field label={t('bizSet.nameEn')} value={f.nameEn} onChangeText={set('nameEn')} error={errors.nameEn} />
+      <Field label={t('bizSet.nameEn')} value={f.nameEn} onChangeText={set('nameEn')} noAutocorrect error={errors.nameEn} />
       <Field label={t('bizSet.description')} value={f.description} onChangeText={set('description')} multiline maxLength={1000} />
       <Field label={t('bizSet.district')} value={f.district} onChangeText={set('district')} />
       <Field label={t('bizSet.address')} value={f.address} onChangeText={set('address')} />
@@ -223,6 +226,7 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
 
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
       {saved ? <Txt color={colors.primary}>{t('bizSet.saved')}</Txt> : null}
+      <CheckAbove show={anyFieldError} />
       <Button label={t('bizSet.save')} loading={save.isPending} onPress={() => void submit()} />
     </Screen>
   );

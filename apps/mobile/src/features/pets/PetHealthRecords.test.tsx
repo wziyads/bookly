@@ -6,7 +6,7 @@ import { t } from '@/i18n';
 import { ar } from '@/i18n/ar';
 import { addDays, dualDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
-import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { PetEditor } from './PetEditor';
 
@@ -186,4 +186,44 @@ test('a next due day that has passed is marked «فات موعده», muted', as
 
 test("deleting a clinic's record names the clinic without assuming its gender: «أضاف هذا السجل: …»", () => {
   expect(t('records.deleteClinicBody', { clinic: 'عيادة رفيق البيطرية' })).toMatch(/^أضاف هذا السجل: عيادة رفيق البيطرية\./);
+});
+
+test('the record name is not autocorrected ("Rabies" was saved as "Raves"); the note is left to the keyboard', async () => {
+  await open(RAAD);
+  await press(ar.records.add);
+  expectNoAutocorrect(screen.getByLabelText(ar.records.name));
+  expect(screen.getByLabelText(ar.records.note).props.autoCorrect).toBeUndefined();
+});
+
+test("a field's error goes as soon as that field is changed, not at the next save", async () => {
+  await open(RAAD);
+  await press(ar.records.add);
+  await press(ar.records.save);
+  expect(screen.getByText(ar.errors.name_required)).toBeTruthy();
+  expect(screen.getByText(ar.records.dateBad)).toBeTruthy();
+  await type(ar.records.name, 'سعار');
+  expect(screen.queryByText(ar.errors.name_required)).toBeNull();
+  expect(screen.getByText(ar.records.dateBad)).toBeTruthy(); // another field's error stays
+  await type(part(ar.records.date, ar.records.day), '١');
+  expect(screen.queryByText(ar.records.dateBad)).toBeNull();
+
+  await typeDate(ar.records.nextDue, '1', '1', '1448');
+  await press(ar.records.save);
+  expect(screen.getByText(ar.records.dateBad)).toBeTruthy();
+  expect(screen.getByText(ar.records.dateHijri)).toBeTruthy();
+  await press(ar.records.noDue); // a quick choice changes the field too
+  expect(screen.queryByText(ar.records.dateHijri)).toBeNull();
+  await press(ar.records.setToday);
+  expect(screen.queryByText(ar.records.dateBad)).toBeNull();
+});
+
+test('a refused save says right above the buttons to check the fields above, until they are fixed', async () => {
+  await open(RAAD);
+  await press(ar.records.add);
+  await press(ar.records.save);
+  expectRightAbove(screen.getByText(ar.common.checkAbove), ar.records.save);
+  await type(ar.records.name, 'سعار');
+  expect(screen.getByText(ar.common.checkAbove)).toBeTruthy(); // the date is still wrong
+  await press(ar.records.setToday);
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

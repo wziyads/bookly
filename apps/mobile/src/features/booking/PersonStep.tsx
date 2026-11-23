@@ -56,6 +56,7 @@ export function PersonStep({ draft, update, service, personGender, onContinue }:
             onChangeText={(name) => setGuest({ name })}
             maxLength={NAME_MAX}
             autoComplete="name"
+            noAutocorrect
             error={tried && errors.name ? t(`errors.${errors.name}`) : undefined}
           />
           <Counter count={draft.guest.name.length} max={NAME_MAX} />

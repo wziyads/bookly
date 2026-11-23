@@ -101,16 +101,21 @@ export function Button({
   );
 }
 
+/**
+ * `noAutocorrect`: the field holds a name or a code, which the keyboard must not "correct" ("Rabies" became "Raves",
+ * "DHPP" "DHPPi"); autocorrect and spell check are off. Free text (notes, descriptions) keeps the keyboard's defaults.
+ */
 export function Field({
   label,
   value,
   onChangeText,
   error,
+  noAutocorrect = false,
   style,
   onFocus,
   onBlur,
   ...rest
-}: TextInputProps & { label: string; value: string; onChangeText: (text: string) => void; error?: string }) {
+}: TextInputProps & { label: string; value: string; onChangeText: (text: string) => void; error?: string; noAutocorrect?: boolean }) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   return (
@@ -121,6 +126,7 @@ export function Field({
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
+        {...(noAutocorrect ? { autoCorrect: false, spellCheck: false } : null)}
         {...rest}
         value={value}
         onChangeText={onChangeText}
@@ -147,6 +153,20 @@ export function Field({
         </Txt>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Right above a form's submit button while fields further up show errors: on a long form they can be off screen, and
+ * pressing the button would otherwise seem to do nothing. Announced when it appears.
+ */
+export function CheckAbove({ show }: { show: boolean }) {
+  const { colors } = useTheme();
+  if (!show) return null;
+  return (
+    <Txt color={colors.danger} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      {t('common.checkAbove')}
+    </Txt>
   );
 }
 

@@ -5,9 +5,10 @@ import { RECORD_LIMITS } from '@/data/pets';
 import { PET_RECORD_KINDS, type PetRecord, type PetRecordInput, type PetRecordKind } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { addMonths, riyadhDay } from '@/lib/dates';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { useClock } from '@/state/clock';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Chip, Field, Segmented, Txt } from '@/theme/ui';
+import { Button, Card, CheckAbove, Chip, Field, Segmented, Txt } from '@/theme/ui';
 
 import { DateInput } from './DateInput';
 import { dayFrom, kindText, NO_DATE, partsOf, recordErrorText, type DateParts } from './recordText';
@@ -30,7 +31,7 @@ export function RecordForm({ existing, startToday = false, save, onDone }: {
   const [given, setGiven] = useState<DateParts>(partsOf(existing?.givenOn ?? (startToday ? today : null), lang));
   const [due, setDue] = useState<DateParts>(partsOf(existing?.nextDue ?? null, lang));
   const [note, setNote] = useState(existing?.note ?? '');
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { errors, setErrors, edit, anyFieldError } = useFormErrors<'name' | 'given' | 'due' | 'form'>();
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
 
@@ -38,10 +39,13 @@ export function RecordForm({ existing, startToday = false, save, onDone }: {
   const dueDay = dayFrom(due);
   // Quick next due days count from the day given (today until it is a real day).
   const dueBase = givenDay && givenDay !== 'bad' && givenDay !== 'hijri' ? givenDay : today;
+  // Typing or a quick choice: the field's error goes at once.
+  const changeGiven = edit(setGiven, 'given');
+  const changeDue = edit(setDue, 'due');
 
   const submit = async () => {
     if (saving.current) return;
-    const e: Record<string, string> = {};
+    const e: typeof errors = {};
     if (!name.trim()) e.name = t('errors.name_required');
     if (givenDay === null || givenDay === 'bad') e.given = t('records.dateBad');
     else if (givenDay === 'hijri') e.given = t('records.dateHijri');
@@ -72,19 +76,20 @@ export function RecordForm({ existing, startToday = false, save, onDone }: {
           <Txt variant="small" muted>{t('records.kind')}</Txt>
           <Segmented<PetRecordKind> label={t('records.kind')} options={PET_RECORD_KINDS.map((k) => ({ value: k, label: kindText(k) }))} value={kind} onChange={setKind} />
         </View>
-        <Field label={t('records.name')} placeholder={t('records.namePlaceholder')} value={name} onChangeText={setName} maxLength={RECORD_LIMITS.nameMax} error={errors.name} />
-        <DateInput label={t('records.date')} value={given} onChange={setGiven} error={errors.given}>
-          <Chip label={t('records.setToday')} selected={givenDay === today} onPress={() => setGiven(partsOf(today, lang))} />
+        <Field label={t('records.name')} placeholder={t('records.namePlaceholder')} value={name} onChangeText={edit(setName, 'name')} noAutocorrect maxLength={RECORD_LIMITS.nameMax} error={errors.name} />
+        <DateInput label={t('records.date')} value={given} onChange={changeGiven} error={errors.given}>
+          <Chip label={t('records.setToday')} selected={givenDay === today} onPress={() => changeGiven(partsOf(today, lang))} />
         </DateInput>
-        <DateInput label={t('records.nextDue')} value={due} onChange={setDue} error={errors.due}>
+        <DateInput label={t('records.nextDue')} value={due} onChange={changeDue} error={errors.due}>
           {DUE_CHOICES.map(([key, months]) => {
             const day = addMonths(dueBase, months);
-            return <Chip key={key} label={t(`records.${key}`)} selected={dueDay === day} onPress={() => setDue(partsOf(day, lang))} />;
+            return <Chip key={key} label={t(`records.${key}`)} selected={dueDay === day} onPress={() => changeDue(partsOf(day, lang))} />;
           })}
-          <Chip label={t('records.noDue')} selected={dueDay === null} onPress={() => setDue(NO_DATE)} />
+          <Chip label={t('records.noDue')} selected={dueDay === null} onPress={() => changeDue(NO_DATE)} />
         </DateInput>
         <Field label={t('records.note')} value={note} onChangeText={setNote} maxLength={RECORD_LIMITS.noteMax} multiline />
         {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+        <CheckAbove show={anyFieldError} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           <Button label={t('records.save')} loading={busy} onPress={() => void submit()} />
           <Button label={t('records.cancel')} variant="secondary" disabled={busy} onPress={onDone} />

@@ -48,9 +48,9 @@ function Form({ existing }: { existing: AdminCity | null }) {
     <Screen scroll>
       <Button label={t('admin.back')} variant="secondary" onPress={back} />
       <Banner title={existing ? t('admin.city.editTitle') : t('admin.city.newTitle')} />
-      <Field label={t('admin.city.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={60} />
-      <Field label={t('admin.city.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={60} />
-      <Field label={t('admin.city.slug')} value={slug} onChangeText={setSlug} autoCapitalize="none" autoCorrect={false} editable={!existing}
+      <Field label={t('admin.city.nameAr')} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={60} />
+      <Field label={t('admin.city.nameEn')} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={60} />
+      <Field label={t('admin.city.slug')} value={slug} onChangeText={setSlug} autoCapitalize="none" noAutocorrect editable={!existing}
         style={{ writingDirection: 'ltr' }} maxLength={40} />
       <Txt variant="small" muted>{t('admin.city.slugHint')}</Txt>
       <Field label={t('admin.city.lat')} value={lat} onChangeText={setLat} keyboardType="decimal-pad" style={{ writingDirection: 'ltr' }} />

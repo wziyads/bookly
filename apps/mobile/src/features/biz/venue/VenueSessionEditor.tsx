@@ -17,7 +17,7 @@ import { Banner } from '@/theme/Banner';
 import { TimeField } from '@/theme/TimeField';
 import { Toggle } from '@/theme/Toggle';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, CheckAbove, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { parsePrice } from '../editors/numbers';
@@ -54,6 +54,13 @@ function SessionForm({ config, existing }: { config: VenueConfig; existing: Venu
   })));
   const [errors, setErrors] = useState<{ name?: string; start?: string; end?: string; form?: string; prices: Record<string, string> }>({ prices: {} });
   const back = () => (router.canGoBack() ? router.back() : router.replace('/biz/venue'));
+  // A field's error goes as soon as that field changes.
+  const clearError = (k: 'name' | 'start' | 'end') => setErrors((x) => (x[k] ? { ...x, [k]: undefined } : x));
+  const clearPrice = (sectionId: string) => setErrors((x) => {
+    if (!x.prices[sectionId]) return x;
+    const { [sectionId]: _gone, ...prices } = x.prices;
+    return { ...x, prices };
+  });
   // The session and the sections priced as saved so far: after a new session's first save its id is kept, so a retry
   // (its prices failed) updates that session instead of adding another, and clears a price it saved that is now empty.
   const savedId = useRef<string | null>(existing?.id ?? null);
@@ -106,11 +113,11 @@ function SessionForm({ config, existing }: { config: VenueConfig; existing: Venu
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={t(existing ? 'bizVenue.sessionEdit' : 'bizVenue.sessionNew')} />
-      <Field label={t('bizVenue.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={VENUE_LIMITS.nameMax} error={errors.name} />
-      <Field label={t('bizVenue.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={VENUE_LIMITS.nameMax} />
+      <Field label={t('bizVenue.nameAr')} value={nameAr} onChangeText={(v) => { clearError('name'); setNameAr(v); }} noAutocorrect maxLength={VENUE_LIMITS.nameMax} error={errors.name} />
+      <Field label={t('bizVenue.nameEn')} value={nameEn} onChangeText={(v) => { clearError('name'); setNameEn(v); }} noAutocorrect maxLength={VENUE_LIMITS.nameMax} />
       <View style={{ flexDirection: 'row', gap: space.md }}>
-        <View style={{ flex: 1 }}><TimeField label={t('bizVenue.start')} value={start} onChangeText={setStart} error={errors.start} /></View>
-        <View style={{ flex: 1 }}><TimeField label={t('bizVenue.end')} value={end} onChangeText={setEnd} error={errors.end} /></View>
+        <View style={{ flex: 1 }}><TimeField label={t('bizVenue.start')} value={start} onChangeText={(v) => { clearError('start'); setStart(v); }} error={errors.start} /></View>
+        <View style={{ flex: 1 }}><TimeField label={t('bizVenue.end')} value={end} onChangeText={(v) => { clearError('end'); setEnd(v); }} error={errors.end} /></View>
       </View>
       <Txt variant="small" muted>{t('bizVenue.timeHint')}</Txt>
       {s && e && endsNextDay(s, e) ? <Txt color={colors.accent}>{t('venue.nextDay')}</Txt> : null}
@@ -120,7 +127,7 @@ function SessionForm({ config, existing }: { config: VenueConfig; existing: Venu
       <Txt variant="small" muted>{t('bizVenue.pricesHint')}</Txt>
       {config.sections.map((sec) => {
         const p = prices[sec.id];
-        const set = (patch: Partial<PriceText>) => setPrices((all) => ({ ...all, [sec.id]: { ...all[sec.id], ...patch } }));
+        const set = (patch: Partial<PriceText>) => { clearPrice(sec.id); setPrices((all) => ({ ...all, [sec.id]: { ...all[sec.id], ...patch } })); };
         const label = (kind: 'weekday' | 'weekend') => t('bizVenue.priceA11y', { kind: t(`bizVenue.${kind}`), section: sectionText(sec.gender) });
         return (
           <Card key={sec.id} style={{ gap: space.sm }}>
@@ -138,6 +145,7 @@ function SessionForm({ config, existing }: { config: VenueConfig; existing: Venu
         );
       })}
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <CheckAbove show={!!(errors.name || errors.start || errors.end) || Object.keys(errors.prices).length > 0} />
       <Button label={t('bizVenue.save')} loading={save.isPending} onPress={() => void submit()} />
     </Screen>
   );

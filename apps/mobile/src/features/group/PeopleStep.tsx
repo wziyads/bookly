@@ -76,6 +76,7 @@ function PersonCard({ n, person, errors, show, business, me, canRemove, onChange
               onChangeText={(name) => onChange({ name })}
               maxLength={NAME_MAX}
               autoComplete="name"
+              noAutocorrect
               error={show && errors.name ? nameError(errors.name) : undefined}
             />
             <Counter count={person.name.length} max={NAME_MAX} />

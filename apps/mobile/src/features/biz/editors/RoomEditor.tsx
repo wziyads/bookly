@@ -5,6 +5,7 @@ import { defaultSectionId, editorSections, type BizRoom, type BizSettings } from
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { NAME_MAX } from '@/lib/names';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizRooms, useBizSettings } from '@/state/bizQueries';
 import { Banner } from '@/theme/Banner';
@@ -35,7 +36,7 @@ function RoomForm({ settings, existing }: { settings: BizSettings; existing: Biz
   const { business } = useBiz();
   const [sectionId, setSectionId] = useState(existing?.sectionId ?? defaultSectionId(settings));
   const [name, setName] = useState(existing?.name ?? '');
-  const [error, setError] = useState<{ name?: string; form?: string }>({});
+  const { errors, setErrors, edit } = useFormErrors<'name' | 'form'>();
   const saving = useRef(false);
   const save = useBizAction(business.id, (input: Parameters<typeof backend.biz.saveRoom>[1]) => backend.biz.saveRoom(business.id, input));
   const remove = useBizAction(business.id, (roomId: string) => backend.biz.deleteRoom(roomId));
@@ -44,13 +45,13 @@ function RoomForm({ settings, existing }: { settings: BizSettings; existing: Biz
 
   const submit = async () => {
     if (saving.current) return;
-    if (!name.trim()) { setError({ name: t('errors.name_required') }); return; }
+    if (!name.trim()) { setErrors({ name: t('errors.name_required') }); return; }
     saving.current = true;
     try {
       await save.mutateAsync({ id: existing?.id, sectionId, name: name.trim() });
       back();
     } catch (e) {
-      setError({ form: errorText(e) });
+      setErrors({ form: errorText(e) });
       saving.current = false;
     }
   };
@@ -60,8 +61,8 @@ function RoomForm({ settings, existing }: { settings: BizSettings; existing: Biz
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={existing ? t('bizEd.editRoom') : t('bizEd.newRoom')} />
       <SectionPicker sections={editorSections(settings)} value={sectionId} onChange={setSectionId} fixed={existing !== null} />
-      <Field label={t('bizEd.roomName')} value={name} onChangeText={setName} maxLength={NAME_MAX} error={error.name} />
-      {error.form ? <Txt color={colors.danger}>{error.form}</Txt> : null}
+      <Field label={t('bizEd.roomName')} value={name} onChangeText={edit(setName, 'name')} noAutocorrect maxLength={NAME_MAX} error={errors.name} />
+      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
       <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? (
         <EditorActions

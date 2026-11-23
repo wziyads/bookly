@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup, renderInBusiness } from '@/test/biz';
-import { mockRouter, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, mockRouter, setMockParams } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { ServiceEditor } from './ServiceEditor';
@@ -103,4 +103,37 @@ describe('home visits', () => {
     expect(save.mock.calls[0][1]).not.toHaveProperty('homeVisit');
     expect((await backend.biz.listServices(businessId)).find((s) => s.id === first.id)?.homeVisit).toBe(true);
   });
+});
+
+test("the service's names are not autocorrected", async () => {
+  setMockParams({ id: 'new' });
+  await renderInBusiness(<BizGate><ServiceEditor /></BizGate>);
+  expectNoAutocorrect(await screen.findByLabelText(ar.bizEd.nameAr));
+  expectNoAutocorrect(screen.getByLabelText(ar.bizEd.nameEn));
+});
+
+test("a field's error goes as soon as that field is changed, not at the next save", async () => {
+  setMockParams({ id: 'new' });
+  await renderInBusiness(<BizGate><ServiceEditor /></BizGate>);
+  await fireEvent.changeText(await screen.findByLabelText(ar.bizEd.duration), '٤');
+  await press(ar.bizEd.save);
+  expect(await screen.findByText(ar.errors.name_required)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.nameAr), 'حلاقة');
+  expect(screen.queryByText(ar.errors.name_required)).toBeNull();
+  expect(screen.getByText(ar.bizEd.durationRange)).toBeTruthy(); // another field's error stays
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.duration), '٣٠');
+  expect(screen.queryByText(ar.bizEd.durationRange)).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.price), '٥٠');
+  expect(screen.queryByText(ar.bizEd.priceInvalid)).toBeNull();
+});
+
+test('a refused save says right above the button to check the fields above, until they are fixed', async () => {
+  setMockParams({ id: 'new' });
+  await renderInBusiness(<BizGate><ServiceEditor /></BizGate>);
+  await screen.findByLabelText(ar.bizEd.nameAr);
+  await press(ar.bizEd.save);
+  expectRightAbove(await screen.findByText(ar.common.checkAbove), ar.bizEd.save);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.nameAr), 'حلاقة');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.price), '٥٠');
+  expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });

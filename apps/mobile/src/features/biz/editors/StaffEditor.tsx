@@ -9,6 +9,7 @@ import { errorText } from '@/i18n/errorText';
 import { toAppError } from '@/lib/errors';
 import { localName, NAME_MAX } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
 import { usePhotoUrls } from '@/state/queries';
@@ -16,7 +17,7 @@ import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { countAffected } from '../calendar/attention';
@@ -58,7 +59,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
   const [phone, setPhone] = useState(localPhone(existing?.phone ?? null));
   const [serviceIds, setServiceIds] = useState<string[]>(existing?.serviceIds ?? []);
   const [showPhoto, setShowPhoto] = useState(existing?.showPhoto ?? false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { errors, setErrors, edit, anyFieldError } = useFormErrors<'name' | 'phone' | 'gender' | 'form'>();
   const [affected, setAffected] = useState<number | null>(null);
   const saving = useRef(false);
   const save = useBizAction(business.id, (input: Parameters<typeof backend.biz.saveStaff>[1]) => backend.biz.saveStaff(business.id, input));
@@ -85,7 +86,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
 
   const submit = async () => {
     if (saving.current) return;
-    const e: Record<string, string> = {};
+    const e: typeof errors = {};
     if (!name.trim()) e.name = t('errors.name_required');
     if (phone.trim() && !normalizeSaPhone(phone)) e.phone = t('errors.invalid_phone');
     if (petClinic && chosenGender === null) e.gender = t('bizEd.pickStaffGender');
@@ -119,16 +120,16 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
             label={t('bizEd.staffGenderLabel')}
             options={[{ value: 'male', label: t('bizEd.male') }, { value: 'female', label: t('bizEd.female') }]}
             value={chosenGender ?? ''}
-            onChange={(g) => g !== '' && setChosenGender(g)}
+            onChange={(g) => g !== '' && edit(setChosenGender, 'gender')(g)}
           />
           {errors.gender ? <Txt variant="small" color={colors.danger}>{errors.gender}</Txt> : null}
         </View>
       ) : (
         <Txt muted>{t('bizEd.staffGender', { gender: gender === 'male' ? t('bizEd.male') : t('bizEd.female') })}</Txt>
       )}
-      <Field label={t('bizEd.staffName')} value={name} onChangeText={setName} maxLength={NAME_MAX} error={errors.name} />
+      <Field label={t('bizEd.staffName')} value={name} onChangeText={edit(setName, 'name')} noAutocorrect maxLength={NAME_MAX} error={errors.name} />
       <Field label={t('bizEd.staffTitle')} value={title} onChangeText={setTitle} maxLength={NAME_MAX} />
-      <Field label={t('bizEd.staffPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} error={errors.phone} />
+      <Field label={t('bizEd.staffPhone')} value={phone} onChangeText={edit(setPhone, 'phone')} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} error={errors.phone} />
       <Txt variant="small" muted>{t('bizEd.staffPhoneHint')}</Txt>
       <Txt variant="small" muted>{t('bizEd.staffServices')}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
@@ -157,6 +158,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
         hint={existing?.linked ? t('bizEd.photoOnlyThem', { name: existing.name }) : undefined}
       />
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <CheckAbove show={anyFieldError} />
       <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
       <AffectedNotice count={affected} />
       {existing ? (

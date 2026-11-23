@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
-import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { AdminCities } from './AdminCities';
 import { CityEditor } from './CityEditor';
@@ -49,4 +49,11 @@ test('a city that is gone gets an admin message', async () => {
   setMockParams({ id: '30000000-0000-4000-8000-c99999999999' });
   await renderWithProviders(<CityEditor />, { signedIn: true });
   expect(await screen.findByText(ar.admin.city.notFound)).toBeTruthy();
+});
+
+test("a city's names are not autocorrected", async () => {
+  setMockParams({ id: 'new' });
+  await renderWithProviders(<CityEditor />, { signedIn: true });
+  expectNoAutocorrect(await screen.findByLabelText(ar.admin.city.nameAr));
+  expectNoAutocorrect(screen.getByLabelText(ar.admin.city.nameEn));
 });
