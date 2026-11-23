@@ -5,7 +5,7 @@ import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
 import { pickImage } from '@/features/biz/photos/pickImage';
 import { getDraft } from '@/state/draft';
-import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { PetEditor } from './PetEditor';
 
@@ -151,4 +151,11 @@ test('the wording: «حيوان آخر», the weight in كجم, a Gregorian birt
   expect(screen.getByLabelText(/ميلادي/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: ar.pets.delete }));
   expect(screen.getByText(/حجوزاته القادمة/)).toBeTruthy();
+});
+
+test("the pet's name and breed are not autocorrected", async () => {
+  await open({ id: 'new' });
+  await screen.findByText(ar.pets.newTitle);
+  expectNoAutocorrect(screen.getByLabelText(ar.pets.name));
+  expectNoAutocorrect(screen.getByLabelText(ar.pets.breed));
 });

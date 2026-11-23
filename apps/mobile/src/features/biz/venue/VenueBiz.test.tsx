@@ -9,7 +9,7 @@ import { BizGate } from '@/features/biz/BizGate';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
 import { DEMO_USER, demoOwner, renderInBusiness } from '@/test/biz';
-import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, mockRouter, renderWithProviders, setMockParams } from '@/test/render';
 
 import { BizVenueBookingDetail } from './BizVenueBookingDetail';
 import { VenueAddonEditor } from './VenueAddonEditor';
@@ -352,4 +352,22 @@ test("the owner's page for a booking made without terms says so from the owner's
   setMockParams({ id: tomorrow.id, day: '2026-11-23' });
   await render(<BizVenueBookingDetail />);
   expect(await screen.findByText(ar.bizVenue.noTermsAccepted)).toBeTruthy();
+});
+
+test("session and add-on names and a dated price's label are not autocorrected", async () => {
+  const { render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  const session = await render(<VenueSessionEditor />);
+  await screen.findByText(ar.bizVenue.sessionNew);
+  expectNoAutocorrect(screen.getByLabelText(ar.bizVenue.nameAr));
+  expectNoAutocorrect(screen.getByLabelText(ar.bizVenue.nameEn));
+  await session.unmount();
+  const addon = await render(<VenueAddonEditor />);
+  await screen.findByText(ar.bizVenue.addonNew);
+  expectNoAutocorrect(screen.getByLabelText(ar.bizVenue.nameAr));
+  expectNoAutocorrect(screen.getByLabelText(ar.bizVenue.nameEn));
+  await addon.unmount();
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  expectNoAutocorrect(screen.getByLabelText(ar.bizVenue.label));
 });

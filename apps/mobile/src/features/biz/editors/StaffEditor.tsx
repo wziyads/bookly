@@ -126,7 +126,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
       ) : (
         <Txt muted>{t('bizEd.staffGender', { gender: gender === 'male' ? t('bizEd.male') : t('bizEd.female') })}</Txt>
       )}
-      <Field label={t('bizEd.staffName')} value={name} onChangeText={setName} maxLength={NAME_MAX} error={errors.name} />
+      <Field label={t('bizEd.staffName')} value={name} onChangeText={setName} noAutocorrect maxLength={NAME_MAX} error={errors.name} />
       <Field label={t('bizEd.staffTitle')} value={title} onChangeText={setTitle} maxLength={NAME_MAX} />
       <Field label={t('bizEd.staffPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} error={errors.phone} />
       <Txt variant="small" muted>{t('bizEd.staffPhoneHint')}</Txt>

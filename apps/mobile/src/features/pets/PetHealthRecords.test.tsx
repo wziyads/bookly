@@ -6,7 +6,7 @@ import { t } from '@/i18n';
 import { ar } from '@/i18n/ar';
 import { addDays, dualDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
-import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { PetEditor } from './PetEditor';
 
@@ -186,4 +186,11 @@ test('a next due day that has passed is marked «فات موعده», muted', as
 
 test("deleting a clinic's record names the clinic without assuming its gender: «أضاف هذا السجل: …»", () => {
   expect(t('records.deleteClinicBody', { clinic: 'عيادة رفيق البيطرية' })).toMatch(/^أضاف هذا السجل: عيادة رفيق البيطرية\./);
+});
+
+test('the record name is not autocorrected ("Rabies" was saved as "Raves"); the note is left to the keyboard', async () => {
+  await open(RAAD);
+  await press(ar.records.add);
+  expectNoAutocorrect(screen.getByLabelText(ar.records.name));
+  expect(screen.getByLabelText(ar.records.note).props.autoCorrect).toBeUndefined();
 });

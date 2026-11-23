@@ -101,16 +101,21 @@ export function Button({
   );
 }
 
+/**
+ * `noAutocorrect`: the field holds a name or a code, which the keyboard must not "correct" ("Rabies" became "Raves",
+ * "DHPP" "DHPPi"); autocorrect and spell check are off. Free text (notes, descriptions) keeps the keyboard's defaults.
+ */
 export function Field({
   label,
   value,
   onChangeText,
   error,
+  noAutocorrect = false,
   style,
   onFocus,
   onBlur,
   ...rest
-}: TextInputProps & { label: string; value: string; onChangeText: (text: string) => void; error?: string }) {
+}: TextInputProps & { label: string; value: string; onChangeText: (text: string) => void; error?: string; noAutocorrect?: boolean }) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   return (
@@ -121,6 +126,7 @@ export function Field({
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
+        {...(noAutocorrect ? { autoCorrect: false, spellCheck: false } : null)}
         {...rest}
         value={value}
         onChangeText={onChangeText}

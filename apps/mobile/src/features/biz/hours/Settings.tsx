@@ -166,13 +166,13 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
       {petClinic && !licenceLocked ? (
         <View style={{ gap: space.xs }}>
           <Field label={t('bizSet.licence')} value={licence} onChangeText={(v) => { setSaved(false); setLicence(v); }} autoCapitalize="characters"
-            autoCorrect={false} maxLength={40} style={{ writingDirection: 'ltr' }} error={errors.licence} />
+            noAutocorrect maxLength={40} style={{ writingDirection: 'ltr' }} error={errors.licence} />
           <Txt variant="small" muted>{t('bizSet.licenceHint')}</Txt>
         </View>
       ) : null}
 
       <Txt variant="heading">{t('bizSet.about')}</Txt>
-      <Field label={t('bizSet.nameEn')} value={f.nameEn} onChangeText={set('nameEn')} error={errors.nameEn} />
+      <Field label={t('bizSet.nameEn')} value={f.nameEn} onChangeText={set('nameEn')} noAutocorrect error={errors.nameEn} />
       <Field label={t('bizSet.description')} value={f.description} onChangeText={set('description')} multiline maxLength={1000} />
       <Field label={t('bizSet.district')} value={f.district} onChangeText={set('district')} />
       <Field label={t('bizSet.address')} value={f.address} onChangeText={set('address')} />

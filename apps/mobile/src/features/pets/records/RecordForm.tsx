@@ -72,7 +72,7 @@ export function RecordForm({ existing, startToday = false, save, onDone }: {
           <Txt variant="small" muted>{t('records.kind')}</Txt>
           <Segmented<PetRecordKind> label={t('records.kind')} options={PET_RECORD_KINDS.map((k) => ({ value: k, label: kindText(k) }))} value={kind} onChange={setKind} />
         </View>
-        <Field label={t('records.name')} placeholder={t('records.namePlaceholder')} value={name} onChangeText={setName} maxLength={RECORD_LIMITS.nameMax} error={errors.name} />
+        <Field label={t('records.name')} placeholder={t('records.namePlaceholder')} value={name} onChangeText={setName} noAutocorrect maxLength={RECORD_LIMITS.nameMax} error={errors.name} />
         <DateInput label={t('records.date')} value={given} onChange={setGiven} error={errors.given}>
           <Chip label={t('records.setToday')} selected={givenDay === today} onPress={() => setGiven(partsOf(today, lang))} />
         </DateInput>

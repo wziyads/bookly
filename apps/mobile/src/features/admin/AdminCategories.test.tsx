@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
-import { memoryStorage, renderWithProviders, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, memoryStorage, renderWithProviders, TEST_NOW } from '@/test/render';
 
 import { AdminCategories } from './AdminCategories';
 
@@ -13,4 +13,10 @@ test('renaming a category saves it for customers', async () => {
   await fireEvent.changeText(field, 'سبا ومساج');
   await fireEvent.press(screen.getByRole('button', { name: ar.admin.cats.saveNamed.replace('{{name}}', 'سبا') }));
   await waitFor(async () => expect((await backend.listCategories()).find((c) => c.slug === 'spa')?.nameAr).toBe('سبا ومساج'));
+});
+
+test("a category's names are not autocorrected", async () => {
+  await renderWithProviders(<AdminCategories />, { signedIn: true });
+  expectNoAutocorrect(await screen.findByLabelText(ar.admin.cats.nameArOf.replace('{{name}}', 'سبا')));
+  expectNoAutocorrect(screen.getByLabelText(ar.admin.cats.nameEnOf.replace('{{name}}', 'سبا')));
 });

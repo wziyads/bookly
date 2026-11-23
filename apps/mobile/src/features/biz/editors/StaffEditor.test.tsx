@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup } from '@/test/biz';
-import { mockRouter, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, mockRouter, setMockParams } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { StaffEditor } from './StaffEditor';
@@ -55,4 +55,11 @@ test('deactivating someone with upcoming bookings says how many need attention',
   expect(await screen.findByText(ar.bizEd.affected.one)).toBeTruthy();
   await press(ar.bizEd.showAffected);
   expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/calendar', params: { attention: '1' } });
+});
+
+test("a team member's name is not autocorrected", async () => {
+  const { render } = await businessSetup();
+  setMockParams({ id: 'new' });
+  await render(<BizGate><StaffEditor /></BizGate>);
+  expectNoAutocorrect(await screen.findByLabelText(ar.bizEd.staffName));
 });

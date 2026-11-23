@@ -10,7 +10,7 @@ import { AppError } from '@/lib/errors';
 import { qk } from '@/state/queries';
 import { useBrowse } from '@/state/browse';
 import { makeBooking, stubBookings } from '@/test/bookings';
-import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
 import { MyBookings } from '@/features/bookings/MyBookings';
 
 import { Profile } from './Profile';
@@ -41,6 +41,11 @@ test('the demo backend is labelled', async () => {
 });
 
 describe('name and gender', () => {
+  test('the name is not autocorrected', async () => {
+    await open();
+    expectNoAutocorrect(await screen.findByLabelText(ar.profile.name));
+  });
+
   test('saving sends the trimmed name and the gender, and says so', async () => {
     const { update } = await open();
     const field = await screen.findByLabelText(ar.profile.name);

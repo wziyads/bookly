@@ -10,7 +10,7 @@ import { AdminHome } from '@/features/admin/AdminHome';
 import { ar } from '@/i18n/ar';
 import { riyadhDay } from '@/lib/dates';
 import { DEMO_USER, demoOwner } from '@/test/biz';
-import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { BizGate } from './BizGate';
 import { BizBookingCard } from './calendar/BizBookingCard';
@@ -82,6 +82,7 @@ describe('settings', () => {
     const update = jest.spyOn(backend.biz, 'updateSettings');
     await render(<Settings />);
     await screen.findByLabelText(ar.bizSet.licence);
+    expectNoAutocorrect(screen.getByLabelText(ar.bizSet.licence));
     await type(ar.bizSet.licence, 'x');
     await press(ar.bizSet.save);
     expect(await screen.findByText(ar.errors.invalid_licence)).toBeTruthy();

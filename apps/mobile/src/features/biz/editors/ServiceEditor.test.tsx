@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup, renderInBusiness } from '@/test/biz';
-import { mockRouter, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, mockRouter, setMockParams } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { ServiceEditor } from './ServiceEditor';
@@ -103,4 +103,11 @@ describe('home visits', () => {
     expect(save.mock.calls[0][1]).not.toHaveProperty('homeVisit');
     expect((await backend.biz.listServices(businessId)).find((s) => s.id === first.id)?.homeVisit).toBe(true);
   });
+});
+
+test("the service's names are not autocorrected", async () => {
+  setMockParams({ id: 'new' });
+  await renderInBusiness(<BizGate><ServiceEditor /></BizGate>);
+  expectNoAutocorrect(await screen.findByLabelText(ar.bizEd.nameAr));
+  expectNoAutocorrect(screen.getByLabelText(ar.bizEd.nameEn));
 });

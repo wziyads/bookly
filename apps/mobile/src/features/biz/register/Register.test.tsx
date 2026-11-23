@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
-import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
 
 import { Register } from './Register';
 
@@ -82,4 +82,14 @@ test('turning the presets off adds no services', async () => {
   await press(ar.biz.reg.submit);
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/calendar'));
   expect(save).not.toHaveBeenCalled();
+});
+
+test('the business names, the CR and the licence are not autocorrected; the address is left to the keyboard', async () => {
+  await open();
+  expectNoAutocorrect(screen.getByLabelText(ar.biz.reg.nameAr));
+  expectNoAutocorrect(screen.getByLabelText(ar.biz.reg.nameEn));
+  expectNoAutocorrect(screen.getByLabelText(ar.biz.reg.cr));
+  expect(screen.getByLabelText(ar.biz.reg.address).props.autoCorrect).toBeUndefined();
+  await press('عيادة بيطرية وتجميل');
+  expectNoAutocorrect(screen.getByLabelText(ar.biz.reg.licence));
 });

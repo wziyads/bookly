@@ -73,7 +73,7 @@ export function NameAndGender() {
   return (
     <View style={{ gap: space.lg }}>
       <View style={{ gap: space.xs }}>
-        <Field label={t('profile.name')} value={name} onChangeText={edit(setName)} textContentType="name" autoComplete="name" />
+        <Field label={t('profile.name')} value={name} onChangeText={edit(setName)} noAutocorrect textContentType="name" autoComplete="name" />
         <Counter count={name.trim().length} max={NAME_MAX} />
       </View>
       <View style={{ gap: space.xs }}>

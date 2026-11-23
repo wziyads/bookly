@@ -61,8 +61,8 @@ function AddonForm({ existing }: { existing: VenueAddon | null }) {
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={t(existing ? 'bizVenue.addonEdit' : 'bizVenue.addonNew')} />
-      <Field label={t('bizVenue.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={VENUE_LIMITS.addonNameMax} />
-      <Field label={t('bizVenue.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={VENUE_LIMITS.addonNameMax} />
+      <Field label={t('bizVenue.nameAr')} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={VENUE_LIMITS.addonNameMax} />
+      <Field label={t('bizVenue.nameEn')} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={VENUE_LIMITS.addonNameMax} />
       <Field label={t('bizVenue.addonPrice')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={errors.price} />
       <Toggle label={t('bizVenue.perGuest')} value={perGuest} onChange={setPerGuest} hint={t('bizVenue.perGuestHint')} />
       <Toggle label={t('bizVenue.active')} value={active} onChange={setActive} />

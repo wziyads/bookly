@@ -60,7 +60,7 @@ function RoomForm({ settings, existing }: { settings: BizSettings; existing: Biz
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={existing ? t('bizEd.editRoom') : t('bizEd.newRoom')} />
       <SectionPicker sections={editorSections(settings)} value={sectionId} onChange={setSectionId} fixed={existing !== null} />
-      <Field label={t('bizEd.roomName')} value={name} onChangeText={setName} maxLength={NAME_MAX} error={error.name} />
+      <Field label={t('bizEd.roomName')} value={name} onChangeText={setName} noAutocorrect maxLength={NAME_MAX} error={error.name} />
       {error.form ? <Txt color={colors.danger}>{error.form}</Txt> : null}
       <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? (

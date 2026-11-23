@@ -129,8 +129,8 @@ export function Register() {
     <Screen scroll>
       <Banner title={t('biz.reg.title')} />
       <Txt muted>{t('biz.reg.intro')}</Txt>
-      <Field label={t('biz.reg.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={NAME_MAX + 20} error={errors.name} />
-      <Field label={t('biz.reg.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={NAME_MAX + 20} />
+      <Field label={t('biz.reg.nameAr')} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={NAME_MAX + 20} error={errors.name} />
+      <Field label={t('biz.reg.nameEn')} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={NAME_MAX + 20} />
       <Choice label={t('biz.reg.category')} error={errors.category}>
         {(categories.data ?? []).map((c) => (
           <Chip key={c.slug} label={localName(c.nameAr, c.nameEn, lang)} selected={category === c.slug} onPress={() => setCategory(c.slug)} />
@@ -151,12 +151,12 @@ export function Register() {
           <Txt variant="small" muted>{t('biz.reg.servesNote')}</Txt>
         </>
       )}
-      <Field label={t('biz.reg.cr')} placeholder={t('biz.reg.crHint')} value={cr} onChangeText={setCr} keyboardType="number-pad"
+      <Field label={t('biz.reg.cr')} placeholder={t('biz.reg.crHint')} value={cr} onChangeText={setCr} noAutocorrect keyboardType="number-pad"
         style={{ writingDirection: 'ltr' }} error={errors.cr} />
       {petClinic ? (
         <View style={{ gap: space.xs }}>
           <Field label={t('biz.reg.licence')} placeholder="VET-2024/118" value={licence} onChangeText={setLicence} autoCapitalize="characters"
-            autoCorrect={false} maxLength={40} style={{ writingDirection: 'ltr' }} error={errors.licence} />
+            noAutocorrect maxLength={40} style={{ writingDirection: 'ltr' }} error={errors.licence} />
           <Txt variant="small" muted>{t('biz.reg.licenceHint')}</Txt>
         </View>
       ) : null}

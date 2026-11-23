@@ -101,7 +101,7 @@ function OverrideForm({ config, existing }: { config: VenueConfig; existing: Ven
       <Segmented<'price' | 'closed'> label={t('bizVenue.kind')} value={closed ? 'closed' : 'price'} onChange={(v) => setClosed(v === 'closed')}
         options={[{ value: 'price', label: t('bizVenue.kindPrice') }, { value: 'closed', label: t('bizVenue.kindClosed') }]} />
       {closed ? null : <Field label={t('bizVenue.price')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={errors.price} />}
-      <Field label={t('bizVenue.label')} value={label} onChangeText={setLabel} placeholder={t('bizVenue.labelPlaceholder')} maxLength={VENUE_LIMITS.labelMax} />
+      <Field label={t('bizVenue.label')} value={label} onChangeText={setLabel} noAutocorrect placeholder={t('bizVenue.labelPlaceholder')} maxLength={VENUE_LIMITS.labelMax} />
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
       <Button label={t('bizVenue.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? <Button label={t('bizVenue.delete')} variant="danger" disabled={remove.isPending} onPress={() => setConfirmDelete(true)} /> : null}

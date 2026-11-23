@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup } from '@/test/biz';
+import { expectNoAutocorrect } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { Settings } from './Settings';
@@ -131,4 +132,10 @@ test('an event service turns group bookings on; the switch is sent only once cha
   await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
   expect(update.mock.calls[1][1]).toMatchObject({ groupBookings: true });
   expect((await backend.biz.getSettings(businessId)).groupBookings).toBe(true);
+});
+
+test('the English business name is not autocorrected; the description is left to the keyboard', async () => {
+  await open();
+  expectNoAutocorrect(screen.getByLabelText(ar.bizSet.nameEn));
+  expect(screen.getByLabelText(ar.bizSet.description).props.autoCorrect).toBeUndefined();
 });

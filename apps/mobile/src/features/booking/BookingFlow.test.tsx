@@ -7,7 +7,7 @@ import { ar } from '@/i18n/ar';
 import { AppError, type AppErrorCode } from '@/lib/errors';
 import { clearDraft, getAttempt, getDraft, setDraft } from '@/state/draft';
 import { qk } from '@/state/queries';
-import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { BookingFlow } from './BookingFlow';
 
@@ -787,4 +787,11 @@ test('a refetch that removes my chosen time tells me it was taken', async () => 
   expect(await screen.findByText(ar.errors.staff_busy)).toBeTruthy();
   expect(getDraft(SERVICE).slot).toBeNull();
   expect(disabled(ar.booking.continue)).toBe(true);
+});
+
+test("a guest's name is not autocorrected", async () => {
+  await renderFlow();
+  await screen.findByText(ar.booking.steps.who);
+  await fireEvent.press(screen.getByRole('radio', { name: ar.booking.guest }));
+  expectNoAutocorrect(screen.getByLabelText(ar.booking.guestName));
 });

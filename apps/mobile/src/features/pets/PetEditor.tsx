@@ -143,7 +143,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
           {photoError ? <Txt color={colors.danger}>{photoError}</Txt> : null}
         </View>
       ) : null}
-      <Field label={t('pets.name')} value={name} onChangeText={setName} maxLength={PET_LIMITS.nameMax} error={errors.name} />
+      <Field label={t('pets.name')} value={name} onChangeText={setName} noAutocorrect maxLength={PET_LIMITS.nameMax} error={errors.name} />
       <View style={{ gap: space.xs }}>
         <Txt variant="small" muted>{t('pets.species')}</Txt>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
@@ -165,7 +165,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
         <Txt variant="small" muted>{t('pets.sex')}</Txt>
         <Segmented<PetSex> label={t('pets.sex')} options={PET_SEXES.map((s) => ({ value: s, label: sexText(s) }))} value={sex} onChange={setSex} />
       </View>
-      <Field label={t('pets.breed')} value={breed} onChangeText={setBreed} maxLength={PET_LIMITS.breedMax} />
+      <Field label={t('pets.breed')} value={breed} onChangeText={setBreed} noAutocorrect maxLength={PET_LIMITS.breedMax} />
       <View style={{ gap: space.xs }}>
         <Txt variant="small" muted>{t('pets.birth')}</Txt>
         <View style={{ flexDirection: 'row', gap: space.sm }}>

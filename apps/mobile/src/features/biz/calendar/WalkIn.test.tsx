@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { renderInBusiness } from '@/test/biz';
-import { mockRouter } from '@/test/render';
+import { expectNoAutocorrect, mockRouter } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { WalkIn } from './WalkIn';
@@ -44,4 +44,10 @@ test('name and phone are optional, and the phone accepts Arabic digits', async (
   await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
   const added = (await backend.biz.bookings(businessId, ...DAY)).find((b) => b.personName === 'ماجد')!;
   expect(added.personPhone).toBe('+966551234567');
+});
+
+test("the walk-in's name is not autocorrected", async () => {
+  await renderInBusiness(<BizGate><WalkIn /></BizGate>);
+  await screen.findByRole('button', { name: ar.bizCal.addWalkIn });
+  expectNoAutocorrect(screen.getByLabelText(ar.bizCal.walkInName));
 });

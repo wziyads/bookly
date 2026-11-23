@@ -106,8 +106,8 @@ function SessionForm({ config, existing }: { config: VenueConfig; existing: Venu
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={t(existing ? 'bizVenue.sessionEdit' : 'bizVenue.sessionNew')} />
-      <Field label={t('bizVenue.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={VENUE_LIMITS.nameMax} error={errors.name} />
-      <Field label={t('bizVenue.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={VENUE_LIMITS.nameMax} />
+      <Field label={t('bizVenue.nameAr')} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={VENUE_LIMITS.nameMax} error={errors.name} />
+      <Field label={t('bizVenue.nameEn')} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={VENUE_LIMITS.nameMax} />
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <View style={{ flex: 1 }}><TimeField label={t('bizVenue.start')} value={start} onChangeText={setStart} error={errors.start} /></View>
         <View style={{ flex: 1 }}><TimeField label={t('bizVenue.end')} value={end} onChangeText={setEnd} error={errors.end} /></View>

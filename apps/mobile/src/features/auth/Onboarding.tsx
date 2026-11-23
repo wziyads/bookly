@@ -60,7 +60,7 @@ export function Onboarding() {
   return (
     <Screen scroll>
       <Banner title={t('auth.onboardingTitle')} />
-      <Field label={t('auth.fullName')} value={fullName} onChangeText={setFullName} textContentType="name" autoComplete="name" />
+      <Field label={t('auth.fullName')} value={fullName} onChangeText={setFullName} noAutocorrect textContentType="name" autoComplete="name" />
       <View style={{ gap: space.xs }}>
         <Txt variant="small" muted>{t('auth.gender')}</Txt>
         <Segmented<Gender | ''>

@@ -102,7 +102,7 @@ export function WalkIn() {
               <Chip key={n} label={n === 0 ? t('bizCal.now') : t('bizCal.inMinutes', { n: localDigits(String(n), lang) })} selected={offset === n} onPress={() => setOffset(n)} />
             ))}
           </View>
-          <Field label={t('bizCal.walkInName')} value={name} onChangeText={setName} maxLength={NAME_MAX} />
+          <Field label={t('bizCal.walkInName')} value={name} onChangeText={setName} noAutocorrect maxLength={NAME_MAX} />
           <Field label={t('bizCal.walkInPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} />
           {error ? <Txt color={colors.danger}>{error}</Txt> : null}
           <Button label={t('bizCal.addWalkIn')} loading={add.isPending} disabled={!chosenStaff} onPress={() => void submit()} />

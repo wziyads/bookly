@@ -113,8 +113,8 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={existing ? t('bizEd.editService') : t('bizEd.newService')} />
       <SectionPicker sections={editorSections(settings)} value={sectionId} onChange={(v) => { setSectionId(v); setStaffIds([]); }} fixed={existing !== null} />
-      <Field label={t('bizEd.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={NAME_MAX} error={errors.name} />
-      <Field label={t('bizEd.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={NAME_MAX} />
+      <Field label={t('bizEd.nameAr')} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={NAME_MAX} error={errors.name} />
+      <Field label={t('bizEd.nameEn')} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={NAME_MAX} />
       <Field label={t('bizEd.duration')} value={duration} onChangeText={setDuration} keyboardType="number-pad" error={errors.duration} />
       <Field label={t('bizEd.buffer')} value={buffer} onChangeText={setBuffer} keyboardType="number-pad" error={errors.buffer} />
       {petClinic ? (

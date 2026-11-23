@@ -40,6 +40,12 @@ afterEach(async () => {
   if (currentLang() !== 'ar') await setLanguage('ar');
 });
 
+/** A field that holds a name or a code: the keyboard neither autocorrects nor spell-checks it ("Rabies" stayed "Raves"). */
+export function expectNoAutocorrect(field: { props: Record<string, unknown> }) {
+  expect(field.props.autoCorrect).toBe(false);
+  expect(field.props.spellCheck).toBe(false);
+}
+
 export interface RenderOptions { backend?: Backend; signedIn?: boolean; profile?: ProfilePatch; lang?: Lang; now?: () => Date }
 
 /** Renders inside the app providers. With signedIn, the customer is signed in (and profiled) before first render. */
