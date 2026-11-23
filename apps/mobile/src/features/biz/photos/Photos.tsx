@@ -8,6 +8,7 @@ import { localDigits } from '@/lib/digits';
 import { useBackend } from '@/state/BackendProvider';
 import { bqk, useBizAction } from '@/state/bizQueries';
 import { usePhotoUrls } from '@/state/queries';
+import { Banner } from '@/theme/Banner';
 import { radius, space, useTheme } from '@/theme/tokens';
 import { Button, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -52,7 +53,7 @@ export function Photos() {
   return (
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
-      <Txt variant="title" heading>{t('bizPhotos.title')}</Txt>
+      <Banner title={t('bizPhotos.title')} />
       <Txt muted>{t('bizPhotos.hint')}</Txt>
       <Txt>{t('bizPhotos.count', { count: localDigits(String(list.length), lang) })}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>

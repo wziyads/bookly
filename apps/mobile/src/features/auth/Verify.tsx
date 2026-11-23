@@ -6,6 +6,7 @@ import { currentLang, t } from '@/i18n';
 import { localDigits, ltrIsolate, toLatinDigits } from '@/lib/digits';
 import { profileComplete } from '@/lib/profile';
 import { useBackend } from '@/state/BackendProvider';
+import { Banner } from '@/theme/Banner';
 import { safeReturnTo } from '@/state/useRequireAuth';
 import { Button, Field, Screen, Txt } from '@/theme/ui';
 
@@ -72,7 +73,7 @@ export function Verify() {
 
   return (
     <Screen scroll>
-      <Txt variant="title">{t('auth.verifyTitle')}</Txt>
+      <Banner title={t('auth.verifyTitle')} />
       <Txt muted>{t('auth.verifySubtitle', { phone: ltrIsolate(phone) })}</Txt>
       <Field
         label={t('auth.code')}

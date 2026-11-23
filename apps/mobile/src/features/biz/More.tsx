@@ -11,6 +11,7 @@ import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizBookings, useBizSettings, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
 import { useMode } from '@/state/mode';
+import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
@@ -61,7 +62,7 @@ export function More() {
 
   return (
     <Screen scroll>
-      <Txt variant="title" heading>{t('biz.tabs.more')}</Txt>
+      <Banner title={t('biz.tabs.more')} />
       <StatusBanner status={business.status} />
       <Card>
         <Txt variant="heading">{localName(business.nameAr, business.nameEn, lang)}</Txt>

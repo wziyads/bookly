@@ -11,6 +11,7 @@ import { localName, NAME_MAX } from '@/lib/names';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
+import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Chip, EmptyState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
@@ -78,7 +79,7 @@ export function WalkIn() {
   return (
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
-      <Txt variant="title" heading>{t('bizCal.walkInTitle')}</Txt>
+      <Banner title={t('bizCal.walkInTitle')} />
       {activeServices.length === 0 ? <EmptyState title={t('bizCal.noServices')} /> : (
         <>
           <Txt variant="small" muted>{t('bizCal.walkInService')}</Txt>

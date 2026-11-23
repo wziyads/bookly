@@ -9,12 +9,15 @@ import { addDays, dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
 import { formatSar } from '@/lib/money';
+import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { bqk, useBizBookings, useBizSettings, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
-import { radius, space, useTheme } from '@/theme/tokens';
-import { Button, Chip, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Banner } from '@/theme/Banner';
+import { Icon } from '@/theme/Icon';
+import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
+import { Chip, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { StatusBanner } from '../StatusBanner';
@@ -110,7 +113,7 @@ export function Calendar() {
               testID={`week-${d}`}
               accessibilityRole="button"
               onPress={() => { setDay(d); setView('day'); }}
-              style={{ padding: space.md, gap: space.xs, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+              style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, ...raised(colors) }}>
               <Txt>{dualDate(d, lang, hijriFirst)}</Txt>
               <Txt muted>{these.length === 1 ? t('bizCal.bookingsOne') : t('bizCal.bookingsCount', { count: count(these.length) })}</Txt>
               {isOwner ? <Txt variant="small" muted>{t('bizCal.completedToday', { count: count(sum.completed), total: money(sum.total) })}</Txt> : null}
@@ -124,12 +127,19 @@ export function Calendar() {
 
   return (
     <Screen scroll>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
-        <Txt variant="title" heading>{t('biz.tabs.calendar')}</Txt>
+      <Banner title={t('biz.tabs.calendar')} subtitle={localName(business.nameAr, business.nameEn, lang)}>
         {business.status === 'approved' ? (
-          <Button label={t('bizCal.walkIn')} onPress={() => router.push('/biz/walk-in')} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('bizCal.walkIn')}
+            onPress={() => router.push('/biz/walk-in')}
+            style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm,
+              paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: colors.gold, opacity: pressed ? 0.85 : 1 })}>
+            <Icon name="add" color={colors.onGold} />
+            <Txt color={colors.onGold} style={{ fontFamily: 'IBMPlexSansArabic_600SemiBold' }}>{t('bizCal.walkIn')}</Txt>
+          </Pressable>
         ) : null}
-      </View>
+      </Banner>
       <StatusBanner status={business.status} />
       <Segmented<'day' | 'week'>
         label={t('biz.tabs.calendar')}

@@ -11,16 +11,16 @@ describe('toBusinessSummary', () => {
   test('maps a search_businesses row, numeric string to number', () => {
     expect(toBusinessSummary({
       business_id: BIZ, name_ar: 'ص', name_en: 'S', category_slug: 'barber', city_id: 'c1', district: 'د',
-      serves: 'men', min_price: '30.00', has_female_staff: false,
+      serves: 'men', min_price: '30.00', has_female_staff: false, cover_path: 'business/b/1.jpg',
     })).toEqual({
       id: BIZ, nameAr: 'ص', nameEn: 'S', categorySlug: 'barber', cityId: 'c1', district: 'د',
-      serves: 'men', minPrice: 30, hasFemaleStaff: false,
+      serves: 'men', minPrice: 30, hasFemaleStaff: false, coverPath: 'business/b/1.jpg',
     });
   });
   test('keeps a null min_price as null', () => {
     expect(toBusinessSummary({
       business_id: BIZ, name_ar: 'ص', name_en: '', category_slug: 'spa', city_id: 'c1', district: '',
-      serves: 'both', min_price: null, has_female_staff: true,
+      serves: 'both', min_price: null, has_female_staff: true, cover_path: null,
     }).minPrice).toBeNull();
   });
 });
@@ -50,6 +50,7 @@ describe('toBusinessDetail', () => {
       staff: [{ id: STF, sectionId: SEC, name: 'خالد', title: 'حلاق', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [SVC] }],
       shifts: [{ weekday: 0, start: '09:00', end: '23:00', schedule: 'regular' }],
       photos: [],
+      coverPath: null,
     });
   });
   test('business photos come in their saved order', () => {

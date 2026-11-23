@@ -168,3 +168,23 @@ describe('demo backend', () => {
     });
   });
 });
+
+describe('demo discovery', () => {
+  test('search by name ignores Arabic spelling differences and works in English', async () => {
+    const b = fresh();
+    expect((await b.searchBusinesses({ query: 'اناقه' })).map((x) => x.id)).toEqual([SEED.ids.barber]);
+    expect((await b.searchBusinesses({ query: 'waha' })).map((x) => x.id)).toEqual([SEED.ids.spa]);
+    expect(await b.searchBusinesses({ query: 'اناقه', category: 'spa' })).toEqual([]);
+    expect((await b.searchBusinesses({})).every((x) => x.coverPath === null)).toBe(true);
+  });
+
+  test('the earliest free time is the first slot of the first day that has one, per section', async () => {
+    const b = fresh();
+    const got = await b.nextFreeSlots([SEED.ids.spa, SEED.ids.events], 'female');
+    const first = (await b.slotsOnDate({ serviceId: SEED.ids.spaWomen, day: DAY, gender: 'female' }))[0];
+    expect(got[SEED.ids.spa]).toBe(first.start);
+    expect(Object.keys(got).sort()).toEqual([SEED.ids.events, SEED.ids.spa].sort());
+    expect(await b.nextFreeSlots([SEED.ids.events], 'male')).toEqual({});
+    expect(await b.nextFreeSlots([], 'male')).toEqual({});
+  });
+});

@@ -25,7 +25,7 @@ test('search by the last digits of the mobile number', async () => {
   await screen.findByText('فهد السبيعي');
   await fireEvent.changeText(screen.getByLabelText(ar.bizClients.search), '٠٢٠٢');
   await waitFor(() => expect(screen.queryByText('فهد السبيعي')).toBeNull());
-  expect(screen.getByText('سلمان العنزي')).toBeTruthy();
+  expect(await screen.findByText('سلمان العنزي')).toBeTruthy();
 });
 
 test('a client who missed two bookings is flagged', async () => {

@@ -13,12 +13,13 @@ const hhmm = (t: string): string => t.slice(0, 5);
 
 export interface SearchRow {
   business_id: string; name_ar: string; name_en: string; category_slug: string; city_id: string;
-  district: string; serves: Serves; min_price: Num | null; has_female_staff: boolean;
+  district: string; serves: Serves; min_price: Num | null; has_female_staff: boolean; cover_path: string | null;
 }
 export function toBusinessSummary(r: SearchRow): BusinessSummary {
   return {
     id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, categorySlug: r.category_slug, cityId: r.city_id,
     district: r.district, serves: r.serves, minPrice: numOrNull(r.min_price), hasFemaleStaff: r.has_female_staff,
+    coverPath: r.cover_path ?? null,
   };
 }
 
@@ -74,6 +75,7 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
     closesForPrayer: b.closes_for_prayer, prayerMinutes: b.prayer_minutes, maxDaysAhead: b.max_days_ahead,
     cancelFreeHours: b.cancel_free_hours, services, staff, shifts,
     photos: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order).map((x) => x.path),
+    coverPath: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order)[0]?.path ?? null,
   };
 }
 

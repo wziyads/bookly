@@ -1,6 +1,10 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import { useContext } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import type { BusinessDetail, Gender } from '@/data/types';
 import { currentLang, t } from '@/i18n';
@@ -10,13 +14,17 @@ import { useOpenLink } from '@/lib/useOpenLink';
 import { ServesBadge } from '@/features/discovery/ServesBadge';
 import { useBrowse } from '@/state/browse';
 import { useBusiness, useCategories, useCities, usePhotoUrls } from '@/state/queries';
-import { space, useTheme } from '@/theme/tokens';
+import { Cover } from '@/theme/Cover';
+import { Icon } from '@/theme/Icon';
+import { minTouch, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { HoursTable } from './HoursTable';
 import { ServiceList } from './ServiceList';
 import { PhotoStrip } from './PhotoStrip';
 import { StaffList } from './StaffList';
+
+const HERO = 230;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -38,6 +46,8 @@ function Details({ business }: { business: BusinessDetail }) {
   const category = useCategories().data?.find((c) => c.slug === business.categorySlug);
   const city = useCities().data?.find((c) => c.id === business.cityId);
   const name = localName(business.nameAr, business.nameEn, lang);
+  const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  const focused = useIsFocused();
 
   const genders = sectionsOf(business.serves);
   // A business serving both asks for a section; the choice is the saved browse gender.
@@ -52,21 +62,39 @@ function Details({ business }: { business: BusinessDetail }) {
   const book = (serviceId: string) =>
     router.push({ pathname: '/book/[serviceId]', params: { serviceId, businessId: business.id } });
 
+  const photos = business.photos ?? [];
+  const where = [category ? localName(category.nameAr, category.nameEn, lang) : null, business.district || null,
+    city ? localName(city.nameAr, city.nameEn, lang) : null].filter((x): x is string => Boolean(x));
+
   return (
-    <Screen scroll>
-      <Button label={t('business.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-      <PhotoStrip photos={business.photos ?? []} urls={urls} />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      {focused ? <StatusBar style="light" /> : null}
+      <Cover url={photos[0] ? urls[photos[0]] : null} categorySlug={business.categorySlug} height={HERO + top}>
+        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={{ position: 'absolute', start: 0, end: 0, bottom: 0, padding: space.lg, paddingTop: space.xxl, gap: space.xs }}>
+          <Txt variant="title" heading color="#FFFFFF">{name}</Txt>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {where.flatMap((part, i) => [
+              ...(i > 0 ? [<Txt key={`sep-${i}`} color="#F3EFE7">{t('card.separator')}</Txt>] : []),
+              <Txt key={`part-${i}`} color="#F3EFE7">{part}</Txt>,
+            ])}
+          </View>
+        </LinearGradient>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('business.back')}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          hitSlop={8}
+          style={{ position: 'absolute', top: top + space.sm, start: space.lg, width: minTouch, height: minTouch, borderRadius: minTouch / 2,
+            backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="chevron-back" color={colors.primary} />
+        </Pressable>
+      </Cover>
+      <View style={{ padding: space.lg, gap: space.xl }}>
       <View style={{ gap: space.sm }}>
-        <Txt variant="title" heading>{name}</Txt>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {category ? <Txt muted>{localName(category.nameAr, category.nameEn, lang)}</Txt> : null}
-          {category && business.district ? <Txt muted>{t('card.separator')}</Txt> : null}
-          {business.district ? <Txt muted>{business.district}</Txt> : null}
-          {business.district && city ? <Txt muted>{t('card.separator')}</Txt> : null}
-          {city ? <Txt muted>{localName(city.nameAr, city.nameEn, lang)}</Txt> : null}
-        </View>
         <ServesBadge serves={business.serves} />
       </View>
+      {photos.length > 1 ? <PhotoStrip photos={photos.slice(1)} urls={urls} /> : null}
       {business.description ? <Txt>{business.description}</Txt> : null}
 
       <Section title={t('business.services')}>
@@ -105,7 +133,9 @@ function Details({ business }: { business: BusinessDetail }) {
         ) : null}
         {linkFailed ? <Txt color={colors.danger}>{t('business.linkFailed')}</Txt> : null}
       </Section>
-    </Screen>
+      </View>
+    </ScrollView>
+    </View>
   );
 }
 

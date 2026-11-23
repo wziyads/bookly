@@ -11,6 +11,7 @@ import { parseTime, shiftsOverlap } from '@/lib/shifts';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizShifts, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
+import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { TimeField } from '@/theme/TimeField';
 import { Toggle } from '@/theme/Toggle';
@@ -101,7 +102,7 @@ function HoursForm({ member, staff, shifts }: { member: BizStaff; staff: BizStaf
   return (
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
-      <Txt variant="title" heading>{t('bizHours.hoursOf', { name: member.name })}</Txt>
+      <Banner title={t('bizHours.hoursOf', { name: member.name })} />
       <Segmented<Schedule>
         label={t('bizHours.title')}
         options={[{ value: 'regular', label: t('bizHours.regular') }, { value: 'ramadan', label: t('bizHours.ramadan') }]}

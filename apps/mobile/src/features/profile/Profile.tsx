@@ -8,6 +8,7 @@ import { BusinessEntry } from '@/features/biz/BusinessEntry';
 import { Invites } from '@/features/biz/staffMode/Invites';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
+import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Loading, Screen, Segmented, Txt } from '@/theme/ui';
@@ -83,7 +84,7 @@ export function Profile() {
 
   return (
     <Screen scroll>
-      <Txt variant="title" heading>{t('profile.title')}</Txt>
+      <Banner title={t('profile.title')} />
       {backend.mode === 'demo' ? <Txt variant="small" color={colors.accent}>{t('profile.demoMode')}</Txt> : null}
       <Invites />
       <NameAndGender />

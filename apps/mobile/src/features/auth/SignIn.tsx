@@ -8,6 +8,7 @@ import { AppError } from '@/lib/errors';
 import { toLatinDigits } from '@/lib/digits';
 import { normalizeSaPhone } from '@/lib/phone';
 import { useBackend } from '@/state/BackendProvider';
+import { Banner } from '@/theme/Banner';
 import { space } from '@/theme/tokens';
 import { Button, Field, Screen, Txt } from '@/theme/ui';
 
@@ -42,7 +43,7 @@ export function SignIn() {
 
   return (
     <Screen scroll>
-      <Txt variant="title">{t('auth.title')}</Txt>
+      <Banner title={t('auth.title')} />
       <Txt muted>{t('auth.subtitle')}</Txt>
       <View style={{ direction: 'ltr', flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
         <Txt variant="heading" style={{ paddingBottom: space.md }}>{PREFIX}</Txt>

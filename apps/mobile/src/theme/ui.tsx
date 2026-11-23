@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -12,13 +12,14 @@ import {
   type TextProps,
   type TextStyle,
   type ViewStyle,
+  StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
 import type { AppErrorCode } from '@/lib/errors';
 
-import { minTouch, radius, space, type, useTheme, type TypeName } from './tokens';
+import { minTouch, radius, raised, space, type, useTheme, type TypeName } from './tokens';
 
 export function Screen({ children, scroll = false }: { children: ReactNode; scroll?: boolean }) {
   const { colors } = useTheme();
@@ -78,10 +79,11 @@ export function Button({
       style={({ pressed }) => ({
         minHeight: minTouch,
         paddingHorizontal: space.xl,
-        borderRadius: radius.md,
+        borderRadius: radius.lg,
         borderWidth: 1,
         borderColor: look.border,
         backgroundColor: look.bg,
+        ...(variant === 'primary' && !inactive ? raised(colors) : null),
         alignItems: 'center',
         justifyContent: 'center',
         flexDirection: 'row',
@@ -102,9 +104,12 @@ export function Field({
   onChangeText,
   error,
   style,
+  onFocus,
+  onBlur,
   ...rest
 }: TextInputProps & { label: string; value: string; onChangeText: (text: string) => void; error?: string }) {
   const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: space.xs }}>
       <Txt variant="small" muted>
@@ -116,14 +121,16 @@ export function Field({
         {...rest}
         value={value}
         onChangeText={onChangeText}
+        onFocus={(e) => { setFocused(true); onFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); onBlur?.(e); }}
         style={[
           {
             ...type.body,
             minHeight: minTouch,
             paddingHorizontal: space.md,
             borderRadius: radius.md,
-            borderWidth: 1,
-            borderColor: error ? colors.danger : colors.border,
+            borderColor: error ? colors.danger : focused ? colors.gold : colors.border,
+            borderWidth: focused ? 1.5 : 1,
             backgroundColor: colors.surface,
             color: colors.text,
             textAlign: 'auto',
@@ -140,8 +147,11 @@ export function Field({
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function Chip({ label, selected, onPress, tone = 'default' }: { label: string; selected: boolean; onPress: () => void; tone?: 'default' | 'hero' }) {
   const { colors } = useTheme();
+  const hero = tone === 'hero';
+  const bg = hero ? (selected ? colors.gold : 'rgba(255,255,255,0.14)') : selected ? colors.primary : colors.surface;
+  const fg = hero ? (selected ? colors.onGold : colors.onHero) : selected ? colors.onPrimary : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -151,13 +161,14 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
         minHeight: minTouch,
         paddingHorizontal: space.lg,
         borderRadius: radius.lg,
-        borderWidth: 1,
+        borderWidth: hero ? 0 : 1,
         borderColor: selected ? colors.primary : colors.border,
-        backgroundColor: selected ? colors.primary : colors.surface,
+        backgroundColor: bg,
         alignItems: 'center',
         justifyContent: 'center',
+        ...(selected && !hero ? raised(colors) : null),
       }}>
-      <Txt color={selected ? colors.onPrimary : colors.text}>{label}</Txt>
+      <Txt color={fg} style={selected ? { fontFamily: 'IBMPlexSansArabic_600SemiBold' } : undefined}>{label}</Txt>
     </Pressable>
   );
 }
@@ -170,10 +181,11 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
         {
           padding: space.lg,
           gap: space.sm,
-          borderRadius: radius.md,
-          borderWidth: 1,
+          borderRadius: radius.lg,
+          borderWidth: StyleSheet.hairlineWidth,
           borderColor: colors.border,
           backgroundColor: colors.surface,
+          ...raised(colors),
         },
         style,
       ]}>
@@ -187,24 +199,26 @@ export function Segmented<T extends string | number>({
   value,
   onChange,
   label,
+  tone = 'default',
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
   label?: string;
+  tone?: 'default' | 'hero';
 }) {
   const { colors } = useTheme();
+  const hero = tone === 'hero';
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
       style={{
         flexDirection: 'row',
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-        overflow: 'hidden',
+        borderRadius: radius.lg,
+        padding: 3,
+        gap: 3,
+        backgroundColor: hero ? 'rgba(255,255,255,0.14)' : colors.border,
       }}>
       {options.map((o) => {
         const selected = o.value === value;
@@ -219,9 +233,11 @@ export function Segmented<T extends string | number>({
               minHeight: minTouch,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: selected ? colors.primary : 'transparent',
+              borderRadius: radius.lg - 3,
+              backgroundColor: selected ? (hero ? colors.gold : colors.primary) : 'transparent',
+              ...(selected ? raised(colors) : null),
             }}>
-            <Txt color={selected ? colors.onPrimary : colors.text}>{o.label}</Txt>
+            <Txt color={selected ? (hero ? colors.onGold : colors.onPrimary) : hero ? colors.onHero : colors.text}>{o.label}</Txt>
           </Pressable>
         );
       })}

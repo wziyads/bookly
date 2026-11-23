@@ -4,7 +4,7 @@ import type { BizBooking } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
 import { formatTime } from '@/lib/dates';
 import { localName } from '@/lib/names';
-import { radius, space, useTheme } from '@/theme/tokens';
+import { radius, space, useTheme, raised } from '@/theme/tokens';
 import { Txt } from '@/theme/ui';
 
 import { Badge, BizStatusBadge } from './BizStatusBadge';
@@ -22,7 +22,7 @@ export function BizBookingCard({ booking: b, showStaff, onPress }: { booking: Bi
       accessibilityRole="button"
       accessibilityLabel={[time, service, person].filter(Boolean).join('، ')}
       onPress={onPress}
-      style={{ padding: space.md, gap: space.xs, borderRadius: radius.md, borderWidth: 1, borderColor: b.conflict ? colors.danger : colors.border, backgroundColor: colors.surface }}>
+      style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, borderWidth: b.conflict ? 1.5 : 0, borderColor: colors.danger, backgroundColor: colors.surface, ...raised(colors) }}>
       <Txt variant="heading">{time}</Txt>
       <Txt>{service}</Txt>
       {person ? <Txt muted>{person}</Txt> : null}

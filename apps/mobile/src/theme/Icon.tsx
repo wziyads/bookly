@@ -27,6 +27,10 @@ const glyphs = {
   briefcase: 'briefcase',
   more: 'ellipsis-horizontal',
   add: 'add-circle',
+  cut: 'cut',
+  leaf: 'leaf',
+  sparkles: 'sparkles',
+  pin: 'location',
 } as const;
 
 export type IconName = keyof typeof glyphs;

@@ -33,7 +33,7 @@ test('the category from the route is applied', async () => {
 
 test('load more appends the next page', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   const spy = jest.fn(async (f: { offset?: number; limit?: number }) =>
     Array.from({ length: 45 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20)));
   backend.searchBusinesses = spy;
@@ -47,7 +47,7 @@ test('load more appends the next page', async () => {
 
 test('a failed load more keeps the list and retries the same page', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   let failSecond = true;
   const spy = jest.fn(async (f: { offset?: number; limit?: number }) => {
     if (f.offset === 20 && failSecond) throw new AppError('network');
@@ -87,7 +87,7 @@ test('a price of 0 means no maximum', async () => {
 
 test('the total is not claimed while more pages exist', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   backend.searchBusinesses = async (f) => Array.from({ length: 25 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20));
   await renderWithProviders(<Search />, { backend });
   expect(await screen.findByText('٢٠+ نتيجة')).toBeTruthy();
@@ -132,4 +132,50 @@ test('a card opens the business', async () => {
   await renderWithProviders(<Search />);
   await fireEvent.press(await screen.findByText('سبا الواحة'));
   expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/business\//));
+});
+
+test('typing a name searches by name after a short pause', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await fireEvent.changeText(await screen.findByLabelText(ar.search.byName), 'اناقه');
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ query: 'اناقه' })));
+  expect(await screen.findByText('صالون الأناقة للرجال')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText('سبا الواحة')).toBeNull());
+});
+
+test('opened from the Home search bar, the name field is focused', async () => {
+  setMockParams({ focus: '1' });
+  await renderWithProviders(<Search />);
+  expect((await screen.findByLabelText(ar.search.byName)).props.autoFocus).toBe(true);
+});
+
+test('earliest free times are fetched per page, so loading more does not refetch or drop the first page', async () => {
+  const backend = createDemoBackend();
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
+  backend.searchBusinesses = jest.fn(async (f: { offset?: number; limit?: number }) =>
+    Array.from({ length: 70 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20)));
+  const free = jest.spyOn(backend, 'nextFreeSlots').mockImplementation(async (ids) => Object.fromEntries(ids.map((id) => [id, '2026-11-22T13:00:00Z'])));
+  await renderWithProviders(<Search />, { backend, signedIn: true });
+  await screen.findByText('منشأة 0');
+  for (let i = 0; i < 3; i++) {
+    await fireEvent.press(await screen.findByText(ar.search.loadMore));
+    await screen.findByText(`منشأة ${20 * (i + 2) - 1 > 69 ? 69 : 20 * (i + 2) - 1}`);
+  }
+  await waitFor(() => expect(screen.getAllByText('اليوم ٤:٠٠ م')).toHaveLength(70));
+  expect(Math.max(...free.mock.calls.map(([ids]) => ids.length))).toBeLessThanOrEqual(20);
+  expect(free.mock.calls.filter(([ids]) => ids.includes('b0'))).toHaveLength(1);
+});
+
+test('while a new name search loads, the current results stay on screen', async () => {
+  const backend = createDemoBackend();
+  const real = backend.searchBusinesses.bind(backend);
+  let hold = false;
+  backend.searchBusinesses = jest.fn((f) => (hold ? new Promise<never>(() => {}) : real(f)));
+  await renderWithProviders(<Search />, { backend });
+  await screen.findByText('صالون الأناقة للرجال');
+  hold = true;
+  await fireEvent.changeText(screen.getByLabelText(ar.search.byName), 'سبا');
+  await waitFor(() => expect(backend.searchBusinesses).toHaveBeenCalledWith(expect.objectContaining({ query: 'سبا' })));
+  expect(screen.getByText('صالون الأناقة للرجال')).toBeTruthy();
 });

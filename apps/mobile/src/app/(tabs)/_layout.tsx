@@ -11,7 +11,7 @@ export default function TabsLayout() {
   // A cold start in business mode lands here (the root anchor); go to the business tabs.
   if (ready && mode === 'business') return <Redirect href="/calendar" />;
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarStyle: { backgroundColor: colors.surface } }}>
+    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted, tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border } }}>
       <Tabs.Screen name="index" options={{ title: t('tabs.home'), tabBarIcon: ({ color }) => <Icon name="home" color={color} /> }} />
       <Tabs.Screen name="bookings" options={{ title: t('tabs.bookings'), tabBarIcon: ({ color }) => <Icon name="calendar" color={color} /> }} />
       <Tabs.Screen name="profile" options={{ title: t('tabs.profile'), tabBarIcon: ({ color }) => <Icon name="person" color={color} /> }} />

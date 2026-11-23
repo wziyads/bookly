@@ -7,7 +7,8 @@ import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { useAuth } from '@/state/AuthProvider';
 import { useBizClients } from '@/state/bizQueries';
-import { radius, space, useTheme } from '@/theme/tokens';
+import { Banner } from '@/theme/Banner';
+import { radius, space, useTheme, raised } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
@@ -36,7 +37,7 @@ export function Clients() {
 
   return (
     <Screen scroll>
-      <Txt variant="title" heading>{t('biz.tabs.clients')}</Txt>
+      <Banner title={t('biz.tabs.clients')} />
       <StatusBanner status={business.status} />
       <Field label={t('bizClients.search')} value={typed} onChangeText={setTyped} />
       {list.isPending ? <Loading /> : list.isError ? <ErrorState code={list.error.code} onRetry={() => void list.refetch()} /> : (
@@ -49,7 +50,7 @@ export function Clients() {
               accessibilityRole="button"
               accessibilityLabel={c.name}
               onPress={() => router.push({ pathname: '/biz/client/[phone]', params: { phone: c.phone } })}
-              style={{ padding: space.md, gap: space.xs, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+              style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, ...raised(colors) }}>
               <Txt variant="heading">{c.name}</Txt>
               <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{c.phone}</Txt>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>

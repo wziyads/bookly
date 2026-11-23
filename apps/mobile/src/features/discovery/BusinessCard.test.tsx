@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test/render';
 
 import { BusinessCard } from './BusinessCard';
 
-const base: BusinessSummary = { id: 'x', nameAr: 'صالون الأناقة', nameEn: 'Al Anaqa', categorySlug: 'barber', cityId: 'c', district: 'حي الصفراء', serves: 'both', minPrice: 200, hasFemaleStaff: true };
+const base: BusinessSummary = { id: 'x', nameAr: 'صالون الأناقة', nameEn: 'Al Anaqa', categorySlug: 'barber', cityId: 'c', district: 'حي الصفراء', serves: 'both', minPrice: 200, hasFemaleStaff: true, coverPath: null };
 
 test('shows the Arabic name, category, district, badge, price and female staff tag', async () => {
   const onPress = jest.fn();
@@ -35,7 +35,7 @@ test('an empty English name falls back to the Arabic name', async () => {
 });
 
 test('no price, no tag when there is nothing to say', async () => {
-  await renderWithProviders(<BusinessCard business={{ ...base, minPrice: null, hasFemaleStaff: false }} onPress={jest.fn()} />);
+  await renderWithProviders(<BusinessCard business={{ ...base, minPrice: null, hasFemaleStaff: false, coverPath: null }} onPress={jest.fn()} />);
   await screen.findByText('حلاق');
   expect(screen.queryByText(ar.card.vat)).toBeNull();
   expect(screen.queryByText(ar.card.femaleStaff)).toBeNull();

@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { AppError, toAppError } from '@/lib/errors';
+import { matchesName } from '@/lib/arabicSearch';
+import { addDays, riyadhDay } from '@/lib/dates';
 import { normalizeSaPhone } from '@/lib/phone';
 
 import type { Backend } from '../backend';
@@ -28,7 +30,7 @@ interface State { session: Session | null; profile: Profile | null; bookings: St
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
   id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district,
-  serves: b.serves, minPrice: b.minPrice, hasFemaleStaff: b.hasFemaleStaff,
+  serves: b.serves, minPrice: b.minPrice, hasFemaleStaff: b.hasFemaleStaff, coverPath: b.photos[0] ?? null,
 });
 
 export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } = {}): Backend {
@@ -117,7 +119,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
         open = new Set(BUSINESSES.filter((b) => b.services.some((sv) => sv.gender === gender
           && slotsFor({ serviceId: sv.id, day, gender }, bookings, now()).length > 0)).map((b) => b.id));
       }
-      const rows = BUSINESSES.filter((b) => (!open || open.has(b.id)) && (!f.category || b.categorySlug === f.category)
+      const rows = BUSINESSES.filter((b) => (!open || open.has(b.id)) && matchesName(f.query ?? '', b.nameAr, b.nameEn)
+        && (!f.category || b.categorySlug === f.category)
         && (!f.cityId || b.cityId === f.cityId)
         && (!f.gender || b.serves === 'both' || b.serves === (f.gender === 'male' ? 'men' : 'women'))
         && (!f.femaleStaff || b.hasFemaleStaff)
@@ -182,6 +185,22 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
         && (upcoming === (b.status === 'confirmed' && Date.parse(b.start) >= t)));
       rows.sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
       return rows.map(toMine);
+    },
+    async nextFreeSlots(ids, gender) {
+      const { bookings } = await load();
+      const today = riyadhDay(now());
+      const out: Record<string, string> = {};
+      for (const id of ids.slice(0, 50)) {
+        const b = BUSINESSES.find((x) => x.id === id);
+        if (!b) continue;
+        for (let d = 0; d < 7 && !out[id]; d++) {
+          const day = addDays(today, d);
+          const starts = b.services.filter((s) => s.gender === gender)
+            .flatMap((s) => slotsFor({ serviceId: s.id, day, gender }, bookings, now()).slice(0, 1).map((x) => x.start));
+          if (starts.length) out[id] = starts.sort()[0];
+        }
+      }
+      return out;
     },
     async photoUrls(paths) { return Object.fromEntries(paths.map((p) => [p, p])); },
     async cancelBooking(id) {

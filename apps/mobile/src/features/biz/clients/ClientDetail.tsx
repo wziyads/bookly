@@ -12,6 +12,7 @@ import { useOpenLink } from '@/lib/useOpenLink';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizClients, useClientHistory } from '@/state/bizQueries';
+import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
@@ -65,7 +66,7 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
   return (
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
-      <Txt variant="title" heading>{name}</Txt>
+      <Banner title={name} />
       <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{phone}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
         <Txt>{visits === 1 ? t('bizClients.visitsOne') : t('bizClients.visits', { count: count(visits) })}</Txt>

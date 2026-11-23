@@ -121,3 +121,20 @@ Still open:
 - Search and sign-in have no visible back button on iPhone (swipe back works).
 - A business's district and description exist in one language only, so English shows them in Arabic.
 - The demo-code hint on sign-in shows `123456` in Latin digits in Arabic.
+
+## UI refresh (warm and premium look, 2026-11-22)
+
+Checked on the iPhone simulator in demo mode, Arabic, light and dark: Home, Search with a name typed (the spelling
+لمسه finds لمسة), a business page, the "who" and time steps, my bookings, profile, the calendar and Manage.
+Fixed on the branch: the inactive tabs could not be seen in dark mode (customer and business tab bars).
+
+Still open:
+
+- Migration `0025_discovery.sql` is live (pushed 2026-11-22; live contract tests 12/12, smoke ok). Measure
+  `next_free_slots` on real businesses once there are some (it checks up to 7 days for up to 20 businesses per call).
+- Expo Go's own gear button sits over the top corner where the business page's round back button and the screen
+  titles are; check the corner in a development build, where the gear is not shown.
+- Not seen on the simulator: a booking card in my bookings (the demo customer has none, and tapping through a
+  booking needs screen control), and typing in the name field (the screenshots used a link; the tests cover typing).
+- Idea: the time step opens with no day chosen; it could open on the day of the earliest free time the card showed.
+- Search has no link parameter for a typed name (`/search?q=`); handy for sharing or a widget later.

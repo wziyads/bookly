@@ -1,7 +1,7 @@
 import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Backend } from '@/data/backend';
-import type { BookingInput, BusinessSummary, MyBooking, SearchFilters, SlotQuery } from '@/data/types';
+import type { BookingInput, BusinessSummary, Gender, MyBooking, SearchFilters, SlotQuery } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useBackend } from './BackendProvider';
@@ -21,6 +21,8 @@ export const qk = {
   myBookings: ['myBookings'] as const,
   myBookingsList: (upcoming: boolean) => ['myBookings', upcoming] as const,
   photoUrls: (paths: string[]) => ['photoUrls', paths] as const,
+  nextFreeAll: ['nextFree'] as const,
+  nextFree: (gender: string, ids: string[]) => ['nextFree', gender, ids] as const,
 };
 
 /** Only a dropped connection is worth retrying; every other AppError would fail again. */
@@ -67,6 +69,8 @@ export function useSearchPages(filters: SearchFilters | null) {
     queryFn: ({ pageParam }) => run(() => b.searchBusinesses({ ...base, limit: SEARCH_PAGE_SIZE, offset: pageParam })),
     getNextPageParam: (last, pages) => (last.length < SEARCH_PAGE_SIZE ? undefined : pages.length * SEARCH_PAGE_SIZE),
     enabled: filters !== null,
+    // Keep the current results on screen while a changed search loads, instead of a spinner after every pause in typing.
+    placeholderData: (previous) => previous,
   });
 }
 
@@ -107,6 +111,7 @@ function useBookingMutation<V, R>(fn: (v: V) => Promise<R>) {
         qc.invalidateQueries({ queryKey: qk.slots }),
         qc.invalidateQueries({ queryKey: qk.myBookings }),
         qc.invalidateQueries({ queryKey: qk.searchAll }),
+        qc.invalidateQueries({ queryKey: qk.nextFreeAll }),
       ]);
     },
   });
@@ -131,5 +136,18 @@ export function usePhotoUrls(paths: string[]) {
     queryFn: () => run(() => b.photoUrls(paths)),
     enabled: paths.length > 0,
     staleTime: 50 * 60_000,
+  });
+}
+
+/** Earliest free start per business for the browsing gender; nothing until a gender is chosen. Refreshed every minute. */
+export function useNextFreeSlots(ids: string[], gender: Gender | null) {
+  const b = useBackend();
+  return useQuery<Record<string, string>, AppError>({
+    queryKey: qk.nextFree(gender ?? '', ids),
+    queryFn: () => run(() => b.nextFreeSlots(ids, gender as Gender)),
+    enabled: gender !== null && ids.length > 0,
+    staleTime: 60_000,
+    // Home is a tab that stays mounted: without this a time already past would stay on the card.
+    refetchInterval: 60_000,
   });
 }

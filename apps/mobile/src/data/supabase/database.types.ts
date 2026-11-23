@@ -851,6 +851,7 @@ export type Database = {
       }
     }
     Functions: {
+      _ar_norm: { Args: { p: string }; Returns: string }
       _booking_conflict: {
         Args: {
           p_business_id: string
@@ -1075,6 +1076,17 @@ export type Database = {
           staff_name: string
         }[]
       }
+      next_free_slots: {
+        Args: {
+          p_business_ids: string[]
+          p_days?: number
+          p_person_gender: Database["public"]["Enums"]["gender"]
+        }
+        Returns: {
+          business_id: string
+          slot_start: string
+        }[]
+      }
       normalize_phone: { Args: { p: string }; Returns: string }
       photo_insertable: { Args: { p_path: string }; Returns: boolean }
       photo_readable: { Args: { p_path: string }; Returns: boolean }
@@ -1089,11 +1101,13 @@ export type Database = {
           p_max_price?: number
           p_offset?: number
           p_person_gender?: Database["public"]["Enums"]["gender"]
+          p_query?: string
         }
         Returns: {
           business_id: string
           category_slug: string
           city_id: string
+          cover_path: string
           district: string
           has_female_staff: boolean
           min_price: number

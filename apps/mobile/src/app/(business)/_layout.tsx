@@ -12,7 +12,7 @@ function BizTabs() {
   const { isOwner } = useBiz();
   const visible = bizTabs(isOwner);
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarStyle: { backgroundColor: colors.surface } }}>
+    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted, tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border } }}>
       {(['calendar', 'clients', 'manage', 'more'] as const).map((name) => (
         <Tabs.Screen
           key={name}

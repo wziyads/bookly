@@ -1,55 +1,59 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import type { Category } from '@/data/types';
 import { currentLang, t } from '@/i18n';
-import { localName } from '@/lib/names';
+import { categoryIcon, categoryTint } from '@/lib/categoryLook';
 import { riyadhDay } from '@/lib/dates';
+import { localName } from '@/lib/names';
+import { useAuth } from '@/state/AuthProvider';
 import { useBrowse } from '@/state/browse';
 import { useClock } from '@/state/clock';
 import { useSearch } from '@/state/queries';
-import { Icon } from '@/theme/Icon';
-import { radius, space, useTheme } from '@/theme/tokens';
+import { HeroHeader } from '@/theme/HeroHeader';
+import { IconTile } from '@/theme/IconTile';
+import { SearchBar } from '@/theme/SearchBar';
+import { minTouch, space, useTheme } from '@/theme/tokens';
 import { ErrorState, Loading, Screen, Txt } from '@/theme/ui';
 
-import { BusinessCard } from './BusinessCard';
+import { BusinessList } from './BusinessList';
 import { CityPicker } from './CityPicker';
 import { GenderPicker } from './GenderPicker';
 import { useReferenceData } from './useReferenceData';
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+const OVERLAP = 26;
+
+function Section({ title, action, children }: { title: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {
+  const { colors } = useTheme();
   return (
     <View style={{ gap: space.md }}>
-      <Txt variant="heading">{title}</Txt>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <Txt variant="heading" heading>{title}</Txt>
+        {action ? (
+          <Pressable accessibilityRole="link" onPress={action.onPress} hitSlop={8} style={{ minHeight: minTouch, justifyContent: 'center' }}>
+            <Txt variant="small" color={colors.primary}>{action.label}</Txt>
+          </Pressable>
+        ) : null}
+      </View>
       {children}
     </View>
   );
 }
 
-function CategoryCards({ categories }: { categories: Category[] }) {
+function CategoryTiles({ categories }: { categories: Category[] }) {
   const { colors } = useTheme();
   const lang = currentLang();
   return (
-    <View style={{ gap: space.md }}>
+    <View style={{ flexDirection: 'row', gap: space.sm }}>
       {categories.map((c) => (
-        <Pressable
+        <IconTile
           key={c.slug}
-          accessibilityRole="button"
+          label={localName(c.nameAr, c.nameEn, lang)}
+          icon={categoryIcon(c.slug)}
+          tint={categoryTint(c.slug, colors)}
           onPress={() => router.push(`/search?category=${c.slug}`)}
-          style={({ pressed }) => ({
-            minHeight: 72,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: space.xl,
-            borderRadius: radius.md,
-            backgroundColor: colors.primary,
-            opacity: pressed ? 0.9 : 1,
-          })}>
-          <Txt variant="title" color={colors.onPrimary}>{localName(c.nameAr, c.nameEn, lang)}</Txt>
-          <Icon name="chevron-forward" color={colors.onPrimary} />
-        </Pressable>
+        />
       ))}
     </View>
   );
@@ -63,18 +67,24 @@ function AvailableToday() {
   if (search.isError) return <ErrorState code={search.error.code} onRetry={() => search.refetch()} />;
   if (!search.data) return <Loading />;
   if (search.data.length === 0) return <Txt muted>{t('home.noneToday')}</Txt>;
-  return (
-    <View style={{ gap: space.md }}>
-      {search.data.map((b) => (
-        <BusinessCard key={b.id} business={b} onPress={() => router.push(`/business/${b.id}`)} />
-      ))}
-    </View>
-  );
+  return <BusinessList businesses={search.data} />;
+}
+
+/** "صباح الخير" before noon in Riyadh, else "مساء الخير"; with the first name when signed in. */
+function useGreeting(): string {
+  const { profile } = useAuth();
+  const now = useClock()();
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', hour12: false }).format(now)) % 24;
+  const greeting = hour < 12 ? t('home.morning') : t('home.evening');
+  const first = profile?.fullName.trim().split(/\s+/)[0];
+  return first ? t('home.greetName', { greeting, name: first }) : greeting;
 }
 
 export function Home() {
+  const { colors } = useTheme();
   const { ready } = useBrowse();
   const ref = useReferenceData();
+  const greeting = useGreeting();
   if (!ready || ref.loading) return <Loading />;
   if (ref.error) {
     return (
@@ -84,19 +94,26 @@ export function Home() {
     );
   }
   return (
-    <Screen scroll>
-      <View style={{ gap: space.xs, paddingTop: space.md }}>
-        <Txt variant="title">{t('home.title')}</Txt>
-        <Txt muted>{t('home.subtitle')}</Txt>
-      </View>
-      <CityPicker cities={ref.cities} />
-      <GenderPicker />
-      <Section title={t('home.categories')}>
-        <CategoryCards categories={ref.categories} />
-      </Section>
-      <Section title={t('home.availableToday')}>
-        <AvailableToday />
-      </Section>
-    </Screen>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+        <HeroHeader overlap={OVERLAP}>
+          <Txt variant="small" color={colors.onHero} style={{ opacity: 0.85 }}>{greeting}</Txt>
+          <Txt variant="title" heading color={colors.onHero}>{t('home.headline')}</Txt>
+          <CityPicker cities={ref.cities} tone="hero" />
+          <GenderPicker tone="hero" />
+        </HeroHeader>
+        <View style={{ marginTop: -OVERLAP, paddingHorizontal: space.lg }}>
+          <SearchBar placeholder={t('home.search')} onPress={() => router.push('/search?focus=1')} />
+        </View>
+        <View style={{ padding: space.lg, gap: space.xl }}>
+          <Section title={t('home.categories')}>
+            <CategoryTiles categories={ref.categories} />
+          </Section>
+          <Section title={t('home.availableToday')} action={{ label: t('home.seeAll'), onPress: () => router.push('/search?today=1') }}>
+            <AvailableToday />
+          </Section>
+        </View>
+      </ScrollView>
+    </View>
   );
 }

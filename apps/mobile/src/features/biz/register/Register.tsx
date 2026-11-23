@@ -17,6 +17,7 @@ import { useBackend } from '@/state/BackendProvider';
 import { bqk } from '@/state/bizQueries';
 import { useMode } from '@/state/mode';
 import { useCategories, useCities } from '@/state/queries';
+import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
 import { Button, Chip, Field, Screen, Txt } from '@/theme/ui';
@@ -120,7 +121,7 @@ export function Register() {
 
   return (
     <Screen scroll>
-      <Txt variant="title" heading>{t('biz.reg.title')}</Txt>
+      <Banner title={t('biz.reg.title')} />
       <Txt muted>{t('biz.reg.intro')}</Txt>
       <Field label={t('biz.reg.nameAr')} value={nameAr} onChangeText={setNameAr} maxLength={NAME_MAX + 20} error={errors.name} />
       <Field label={t('biz.reg.nameEn')} value={nameEn} onChangeText={setNameEn} maxLength={NAME_MAX + 20} />

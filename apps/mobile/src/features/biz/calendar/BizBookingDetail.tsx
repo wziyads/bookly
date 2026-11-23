@@ -14,6 +14,7 @@ import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizBookings } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
+import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
@@ -77,7 +78,7 @@ export function BizBookingDetail() {
   return (
     <Screen scroll>
       {backButton}
-      <Txt variant="title" heading>{t('bizCal.detailTitle')}</Txt>
+      <Banner title={t('bizCal.detailTitle')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
         <BizStatusBadge status={b.status} />
         {b.source === 'walk_in' ? <Badge icon="person" label={t('bizCal.walkInBadge')} color={colors.muted} /> : null}

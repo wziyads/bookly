@@ -12,6 +12,18 @@ const light = {
   border: '#E4DDD0',
   /** Behind a dialog. */
   scrim: 'rgba(0, 0, 0, 0.5)',
+  /** The green header gradient, the gold accent on it, and text on it. */
+  heroStart: '#0B4F44',
+  heroEnd: '#0F6B5C',
+  onHero: '#FFFFFF',
+  gold: '#D4AF6A',
+  onGold: '#0B3B33',
+  /** Soft backgrounds for the category icon tiles. */
+  tileBarber: '#E6F0EC',
+  tileSpa: '#F6EEDF',
+  tileEvent: '#F5E6E8',
+  /** Shadow color for raised cards. */
+  shadow: '#3B2F1E',
 };
 
 const dark: typeof light = {
@@ -25,13 +37,22 @@ const dark: typeof light = {
   danger: '#F2B8B5',
   border: '#35322A',
   scrim: 'rgba(0, 0, 0, 0.6)',
+  heroStart: '#0A2621',
+  heroEnd: '#123F37',
+  onHero: '#F3EFE7',
+  gold: '#E0BD7A',
+  onGold: '#14130F',
+  tileBarber: '#1E3A33',
+  tileSpa: '#3A3122',
+  tileEvent: '#3A2629',
+  shadow: '#000000',
 };
 
 export const colors = { light, dark };
 export type Colors = typeof light;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 8, md: 12, lg: 20 } as const;
+export const radius = { sm: 8, md: 14, lg: 20, xl: 24 } as const;
 /** Smallest allowed size for anything tappable. */
 export const minTouch = 44;
 
@@ -54,4 +75,11 @@ export type TypeName = keyof typeof type;
 export function useTheme(): { colors: Colors; isDark: boolean } {
   const isDark = useColorScheme() === 'dark';
   return { colors: isDark ? colors.dark : colors.light, isDark };
+}
+
+/** A soft raised look for cards and floating bars (iOS shadow plus Android elevation). */
+export function raised(c: Colors, level: 1 | 2 = 1) {
+  return level === 1
+    ? { shadowColor: c.shadow, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 }
+    : { shadowColor: c.shadow, shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 6 };
 }
