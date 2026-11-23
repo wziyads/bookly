@@ -1,4 +1,4 @@
-import { riyadhDay } from '@/lib/dates';
+import { addDays, riyadhDay } from '@/lib/dates';
 
 import type { Backend } from './backend';
 
@@ -17,10 +17,13 @@ async function code(p: Promise<unknown>): Promise<string> {
  * Shared cases every Backend implementation must pass. Test support code: import from test files only.
  * `groups`: the backend has group bookings (0034). Its case only reads and books signed out, so it is safe on the live project.
  * `pets`: the backend has pets (0037). Its case adds one pet and deletes it again, so it is safe on the live project.
+ * `records`: the backend has pet records (0039). Its case adds a pet with one record and deletes both again, so it is safe
+ * on the live project once 0039 is there.
  */
-export function backendContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean } = {}): void {
+export function backendContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean; records?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
+  const recordTest = opts.records ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -121,6 +124,41 @@ export function backendContract(name: string, make: () => Promise<Made>, opts: {
         await backend.deletePet(pet.id);
       }
       expect((await backend.listPets()).some((p) => p.id === pet.id)).toBe(false);
+    });
+
+    // Answered before the database is asked, so safe on a project without pet records too.
+    test('pet records need sign-in', async () => {
+      const { backend } = await make();
+      const pet = '00000000-0000-4000-8000-000000000000';
+      expect(await code(backend.petRecords(pet))).toBe('auth_required');
+      expect(await code(backend.savePetRecord(pet, { kind: 'vaccine', name: 'Rabies', givenOn: '2026-01-01' }))).toBe('auth_required');
+      expect(await code(backend.deletePetRecord(pet))).toBe('auth_required');
+    });
+
+    recordTest("pet records: the owner's record is added, corrected and deleted; the rules are kept; another pet is not theirs", async () => {
+      const { backend, signIn, day } = await make();
+      await signIn();
+      // The day before `day` is today on the live project and a past day in demo: never after the backend's today.
+      const today = addDays(day, -1);
+      const pet = await backend.savePet({ name: 'Contract dog', species: 'dog', size: 'medium' });
+      try {
+        expect(await backend.petRecords(pet.id)).toEqual([]);
+        const id = await backend.savePetRecord(pet.id, { kind: 'vaccine', name: ' Rabies ', givenOn: today, nextDue: day, note: ' contract ' });
+        expect(await backend.petRecords(pet.id)).toEqual([expect.objectContaining({
+          id, petId: pet.id, kind: 'vaccine', name: 'Rabies', givenOn: today, nextDue: day, note: 'contract', addedByOwner: true,
+          businessId: null, clinicNameAr: null, editable: true,
+        })]);
+        expect(await backend.savePetRecord(pet.id, { id, kind: 'checkup', name: 'Check-up', givenOn: today })).toBe(id);
+        expect((await backend.petRecords(pet.id))[0]).toMatchObject({ id, kind: 'checkup', name: 'Check-up', nextDue: null, note: '' });
+        expect(await code(backend.savePetRecord(pet.id, { kind: 'vaccine', name: ' ', givenOn: today }))).toBe('name_required');
+        expect(await code(backend.savePetRecord(pet.id, { kind: 'vaccine', name: 'Rabies', givenOn: today, nextDue: today }))).toBe('invalid');
+        expect(await code(backend.petRecords('00000000-0000-4000-8000-000000000000'))).toBe('not_your_pet');
+        await backend.deletePetRecord(id);
+        expect(await backend.petRecords(pet.id)).toEqual([]);
+        expect(await code(backend.deletePetRecord(id))).toBe('not_found');
+      } finally {
+        await backend.deletePet(pet.id);
+      }
     });
 
     test('signed out createBooking is auth_required', async () => {

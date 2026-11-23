@@ -2,7 +2,7 @@ import type { AdminBackend } from './adminBackend';
 import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, GroupBookingInput, GroupQuery, MyBooking, Profile, ProfilePatch,
-  MyPackage, Pet, PetInput, Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
+  MyPackage, Pet, PetInput, PetRecord, PetRecordInput, Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
 } from './types';
 
 /** The only way screens reach data. Every method rejects with AppError only. */
@@ -58,6 +58,15 @@ export interface Backend {
   deletePet(id: string): Promise<void>;
   /** Sets (from a local image) or removes the photo of one of their pets, once the pet exists. */
   uploadPetPhoto(petId: string, localUri: string | null): Promise<void>;
+  /** The health records of one of their pets (0039), newest first; 'not_your_pet' for any other pet. */
+  petRecords(petId: string): Promise<PetRecord[]>;
+  /**
+   * Adds an older record to one of their pets (labelled "added by owner"), or corrects one they added; resolves to its
+   * id. 'name_required', 'too_long', 'invalid', 'not_your_pet', 'not_found', 'forbidden' (a clinic's record).
+   */
+  savePetRecord(petId: string, input: PetRecordInput): Promise<string>;
+  /** Deletes any record of one of their pets, a clinic's too; 'not_found' otherwise. */
+  deletePetRecord(id: string): Promise<void>;
 }
 
 /** What an Expo push token looks like; the database checks the same. */

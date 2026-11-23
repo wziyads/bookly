@@ -22,6 +22,7 @@ import { Button, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from
 
 import { PetAvatar } from './MyPets';
 import { localDecimal, sexText, sizeText, speciesText } from './petText';
+import { PetHealthRecords } from './records/PetHealthRecords';
 
 const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] : v) ?? '';
 const back = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
@@ -42,7 +43,10 @@ export function birthFrom(year: string, month: string, today: string, saved: str
   return saved?.startsWith(ym) ? saved : `${ym}-01`;
 }
 
-/** Route /pet/[id] (`new` for a new pet); `forService`: added from that service's booking, which then books it. */
+/**
+ * Route /pet/[id] (`new` for a new pet): the pet's details and, once it exists, its health record (reminder notifications
+ * open it). `forService`: added from that service's booking, which then books it.
+ */
 export function PetEditor() {
   const params = useLocalSearchParams<{ id?: string; forService?: string }>();
   const id = one(params.id);
@@ -181,6 +185,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
       <Button label={t('pets.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? (
         <>
+          <PetHealthRecords pet={existing} />
           <Button label={t('pets.delete')} variant="danger" disabled={remove.isPending} onPress={() => { setDeleteError(null); setConfirmDelete(true); }} />
           <ConfirmDialog
             visible={confirmDelete}

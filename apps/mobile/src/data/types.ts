@@ -25,6 +25,21 @@ export type SizePrices = Record<PetSize, number>;
 export interface Pet { id: string; name: string; species: PetSpecies; breed: string; birthDate: string | null; sex: PetSex; weightKg: number | null; size: PetSize; photoPath: string | null; photoUrl: string | null }
 /** A pet to add (no id) or change; left out: no breed, birth date or weight, sex unknown. The photo is set apart, once the pet exists. */
 export interface PetInput { id?: string; name: string; species: PetSpecies; breed?: string; birthDate?: string | null; sex?: PetSex; weightKg?: number | null; size: PetSize }
+/** A pet's health record (0039): a vaccine, a check-up or a treatment. */
+export type PetRecordKind = 'vaccine' | 'checkup' | 'treatment';
+export const PET_RECORD_KINDS: readonly PetRecordKind[] = ['vaccine', 'checkup', 'treatment'];
+/**
+ * One of a pet's health records. Days are YYYY-MM-DD. `addedByOwner`: an older one its owner added (labelled so for
+ * clinics too); otherwise `businessId` and the clinic's names say who added it. `editable`: the caller may correct it
+ * (the owner their own records; a clinic its own, for 7 days).
+ */
+export interface PetRecord {
+  id: string; petId: string; kind: PetRecordKind; name: string; givenOn: string; nextDue: string | null; note: string;
+  addedByOwner: boolean; businessId: string | null; clinicNameAr: string | null; clinicNameEn: string | null; editable: boolean;
+  createdAt: string; updatedAt: string;
+}
+/** A record to add (no id) or correct; left out: no next due day, no note. */
+export interface PetRecordInput { id?: string; kind: PetRecordKind; name: string; givenOn: string; nextDue?: string | null; note?: string }
 /**
  * `homeVisit`: offered as a home visit (only when the business has home visits on too). `sizePrices`: a pet clinic's
  * price per pet size (present only when set; `price` is then the lowest of them).

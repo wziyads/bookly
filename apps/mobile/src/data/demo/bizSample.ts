@@ -4,6 +4,7 @@ import type { BizPet, BizService, BizStaff, ShiftRow } from '../bizTypes';
 import { BARBER_PRESETS } from '../presets';
 import { PET_CLINIC, type Gender } from '../types';
 import type { StoredBizBooking } from './biz';
+import { seedClinicRecords } from './petRecords';
 
 const MIN = 60_000;
 const WINDOWS = [['09:00', '13:00'], ['16:00', '23:00']] as const;
@@ -112,5 +113,8 @@ export function buildSample(category: string, businessId: string, sections: Sect
     make(upcoming[0], a, 'confirmed', 'app', regular, '+966500000201'),
     make(upcoming[1], b, 'confirmed', 'app', other, '+966500000202'),
   ];
-  return { services, staff, shifts, bookings };
+  // A pet clinic's sample pets come with records from their owners and another clinic.
+  const [lulu, raad] = PET_CLIENTS.map((c) => petIds.get(c.phone));
+  const records = petClinic && lulu && raad ? seedClinicRecords(today, { lulu, raad }, newId) : [];
+  return { services, staff, shifts, bookings, records };
 }

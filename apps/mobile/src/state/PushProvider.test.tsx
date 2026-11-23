@@ -20,6 +20,14 @@ test('tapping a notification opens the screen it points to', async () => {
   expect(mockRouter.push).toHaveBeenCalledTimes(1);
 });
 
+test("tapping a pet's due reminder opens that pet's page (0039 sends /pet/<id>), whatever the mode", async () => {
+  await renderWithProviders(<Text>app</Text>, { signedIn: true });
+  const listener = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls.at(-1)![0];
+  listener({ notification: { request: { content: { data: { open: '/pet/32000000-0000-4000-8000-000000000001' } } } } } as never);
+  expect(mockRouter.push).toHaveBeenCalledWith('/pet/32000000-0000-4000-8000-000000000001');
+  expect(JSON.parse((await AsyncStorage.getItem('mode')) ?? '{}').businessId).toBeUndefined();
+});
+
 test('signed in with permission already given, the device registers by itself; signing out removes it', async () => {
   device.isDevice = true;
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ status: 'granted' } as never);

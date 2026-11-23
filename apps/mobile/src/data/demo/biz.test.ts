@@ -37,7 +37,7 @@ const dayRange = () => {
 bizContract('demo', async () => {
   const { backend, businessId } = await owner();
   return { backend, businessId, signOut: () => backend.signOut() };
-}, { groups: true, pets: true });
+}, { groups: true, pets: true, records: true });
 
 describe('demo business backend', () => {
   test('a registered business is approved and comes with sample data for today', async () => {

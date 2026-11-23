@@ -358,3 +358,31 @@ Left as designed: RLS with no policy on closed tables; the `staff_public` define
 check the caller; extensions in `public`; leaked-password protection (no passwords). Revisit with real traffic:
 multiple permissive SELECT policies (admin + read) and unused indexes. Minors: `alter policy` instead of drop/create
 next time; a `lock_timeout` for future migrations that touch hot tables.
+
+## Plan 14 — pet records and reminders (2026-11-23)
+
+Built: vaccines, check-ups and treatments in a closed table read and written only through functions; the owner sees,
+adds (labelled «أضافها المالك»), edits their own and deletes any record; a clinic reads a pet's records once it has a
+booking for the pet (not cancelled before the visit) and always its own, adds after a visit, corrects its own within 7
+days; reminders at 09:00 Riyadh 7 days before and on the day (push, and SMS when the number is on the profile).
+
+Live (2026-11-23, owner's yes): `0039_pet_records.sql` pushed; the `pet-reminders` job is scheduled at 06:00 UTC;
+live tests 32/32 (record checks on).
+
+Review fixes (before live): the reminder SMS names only the kind and the pet («موعد تطعيم لولو بعد ٧ أيام»), never the
+record's free text; names and notes refuse control and direction-override characters; at most 200 records per pet; at
+most 10 reminder pushes and 3 reminder SMS per owner a day (the day's own reminders first).
+
+Owner decisions (as built until told otherwise): a clinic's read access starts with any booking that was not cancelled
+before the visit — a no-show, an upcoming or an unpaid (`pending_payment`) booking counts — and does not end; it sees
+other clinics' names on their records; any active staff member reads (a groomer too); a suspended clinic keeps reading
+and adding, as suspended businesses keep managing their bookings everywhere else; no time limit after a visit for
+adding a record.
+
+Minors from the review: no date sanity on the server beyond "not in the future" (the app floors years at 1900); the
+rendered reminder text is kept in `notifications.body` up to 90 days (deleted with the record or pet); no catch-up for a
+missed day or a record added after 09:00 for that day's stage; walk-ins carry no pet, so no records from them; record
+sections hide on any error but a dropped connection — narrow to "function missing" now 0039 is live; a superseded
+record still shows «الموعد القادم» and overdue dates are not marked; `records.deleteClinicBody` assumes a feminine
+clinic name («أضاف هذا السجل: …» is safer); «لـ» before a Latin or «ال» pet name reads awkwardly; the plan names
+`0038_pet_records.sql` (the file is 0039).

@@ -1,4 +1,4 @@
-import type { OwnerReview } from './types';
+import type { OwnerReview, PetRecord, PetRecordInput } from './types';
 import type {
   BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness, NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput, StaffInvite, TimeOff, WalkInInput, BizPhoto, ClientPackage, PackageInput,
 } from './bizTypes';
@@ -61,4 +61,15 @@ export interface BusinessBackend {
   deletePhoto(photoId: string): Promise<void>;
   /** Sets (from a local image) or removes the staff member's photo; whether customers see it is show_photo's job. */
   setStaffPhoto(staffId: string, localUri: string | null): Promise<void>;
+
+  /**
+   * A pet's health records for the clinic (its owner and active staff; 'forbidden' otherwise), newest first: every record
+   * while it has a booking for the pet not cancelled before the visit, else only the records it added (0039).
+   */
+  clinicPetRecords(businessId: string, petId: string): Promise<PetRecord[]>;
+  /**
+   * Adds a record after a visit (a completed booking, or a confirmed one from its day on; 'no_visit'), or corrects one the
+   * clinic added within 7 days ('too_late'; 'forbidden' for the owner's or another clinic's, 'not_found'). Resolves to its id.
+   */
+  saveClinicRecord(businessId: string, petId: string, input: PetRecordInput): Promise<string>;
 }

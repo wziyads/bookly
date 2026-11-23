@@ -10,9 +10,10 @@ import {
   type BizBooking, type BizClient, type BizPet, type BizRoom, type BizService, type BizSettings, type BizStaff, type ClientPackage,
   type ShiftOverride, type ShiftRow, type TimeOff,
 } from '../bizTypes';
-import { SIZE_PRICE_MAX } from '../pets';
+import { RECORD_LIMITS, recordProblem, SIZE_PRICE_MAX } from '../pets';
 import { PET_CLINIC, PET_SIZES, type BookingStatus, type Gender, type Session, type SizePrices } from '../types';
 import { buildSample } from './bizSample';
+import { sortRecords, toPetRecord, writeRecord, type StoredPetRecord } from './petRecords';
 import { ensureReviews, sorted, toOwnerReview, type ReviewHost } from './reviews';
 
 const MIN = 60_000;
@@ -38,6 +39,8 @@ export interface StoredBizBooking {
   groupId?: string; forSelf?: boolean;
   /** A pet clinic's booking: the pet (its name is the person's name) and the name on its owner's profile, who is the client. */
   pet?: BizPet & { id: string }; bookerName?: string;
+  /** When the booking was cancelled (state saved before pet records has none: counted as before the visit). */
+  cancelledAt?: string;
 }
 type Biz = BizSettings & { ownerId: string; statusNote?: string };
 type Svc = BizService & { businessId: string };
@@ -54,6 +57,8 @@ export interface BizState {
   timeOff: Off[]; bookings: StoredBizBooking[]; notes: { businessId: string; phone: string; note: string }[]; seq: number;
   photos?: { id: string; businessId: string; path: string; sortOrder: number }[];
   packages?: StoredPackage[];
+  /** The records of the sample clinics' pets: the clinics' own and the sample ones. */
+  petRecords?: StoredPetRecord[];
 }
 export const emptyBiz = (): BizState => ({
   businesses: [], services: [], staff: [], rooms: [], shifts: [], overrides: [], timeOff: [], bookings: [], notes: [], seq: 0, photos: [],
@@ -208,6 +213,17 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     && s.phone !== null && s.phone === normalizeSaPhone(phone)
     && ['pending', 'approved'].includes(findBiz(b, s.businessId)?.status ?? ''));
 
+  /** The clinic's owner or one of its active staff (as clinic_pet_records and save_clinic_record): forbidden otherwise. */
+  const clinicOf = (b: BizState, id: string, uid: string): Biz => {
+    const biz = findBiz(b, id);
+    if (!biz || (biz.ownerId !== uid && !myStaffRow(b, id, uid))) fail('forbidden');
+    return biz as Biz;
+  };
+  const petBookings = (b: BizState, businessId: string, petId: string) => b.bookings.filter((k) => k.businessId === businessId && k.pet?.id === petId);
+  /** Cancelled before its visit: the visit never happened (a cancellation without a time counts as before). */
+  const cancelledBefore = (k: StoredBizBooking) => k.status.startsWith('cancelled') && (k.cancelledAt === undefined || k.cancelledAt < k.start);
+  const correctable = (r: StoredPetRecord, now: Date) => now.getTime() < Date.parse(r.createdAt) + RECORD_LIMITS.correctionDays * DAY_MS;
+
   const api: BusinessBackend = {
     async myBusinesses() {
       const { b, uid } = await open();
@@ -248,6 +264,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       b.staff.push(...sample.staff);
       b.shifts.push(...sample.shifts);
       b.bookings.push(...sample.bookings);
+      if (sample.records.length) b.petRecords = [...(b.petRecords ?? []), ...sample.records];
       await ctx.save(st);
       return id;
     },
@@ -592,11 +609,12 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       }
       const before = k.status;
       k.status = status;
+      if (status === 'cancelled_by_business') k.cancelledAt = new Date(now).toISOString();
       applyPackageUse(b, k, before);
       // A group is one booking: cancelling one person cancels every person still to come.
       if (status === 'cancelled_by_business' && k.groupId) {
         for (const g of b.bookings) {
-          if (g.groupId === k.groupId && g.status === 'confirmed' && Date.parse(g.start) > now) g.status = status;
+          if (g.groupId === k.groupId && g.status === 'confirmed' && Date.parse(g.start) > now) { g.status = status; g.cancelledAt = k.cancelledAt; }
         }
       }
       await ctx.save(st);
@@ -772,6 +790,42 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const { st, b, uid } = await open();
       staffOf(b, staffId, uid).photoPath = localUri;
       await ctx.save(st);
+    },
+
+    async clinicPetRecords(businessId, petId) {
+      const { b, uid } = await open();
+      const biz = clinicOf(b, businessId, uid);
+      const now = ctx.now();
+      const all = petBookings(b, businessId, petId).some((k) => !cancelledBefore(k));
+      const rows = (b.petRecords ?? []).filter((r) => r.petId === petId && (all || r.businessId === businessId));
+      return copy(sortRecords(rows.map((r) => toPetRecord(r, r.businessId === businessId && correctable(r, now),
+        r.businessId === businessId ? { nameAr: biz.nameAr, nameEn: biz.nameEn } : findBiz(b, r.businessId ?? '')))));
+    },
+
+    async saveClinicRecord(businessId, petId, input) {
+      const { st, b, uid } = await open();
+      const now = ctx.now();
+      const today = riyadhDay(now);
+      const problem = recordProblem(input, today);
+      if (problem) fail(problem);
+      const biz = clinicOf(b, businessId, uid);
+      const list = (b.petRecords ??= []);
+      let id = input.id;
+      if (id) {
+        const r = list.find((x) => x.id === id && x.petId === petId) ?? fail('not_found');
+        if (r.businessId !== businessId) fail('forbidden'); // the owner's or another clinic's
+        if (!correctable(r, now)) fail('too_late');
+      } else {
+        // After a visit: a completed booking, or a confirmed one from its day on (Riyadh).
+        const visited = petBookings(b, businessId, petId).some((k) => k.status === 'completed'
+          || (k.status === 'confirmed' && riyadhDay(new Date(k.start)) <= today));
+        if (!visited) fail('no_visit');
+        if (list.filter((x) => x.petId === petId).length >= RECORD_LIMITS.maxPerPet) fail('too_many_records');
+        id = newId(b)('r');
+      }
+      writeRecord(list, input, { id, petId, businessId, clinicNameAr: biz.nameAr, clinicNameEn: biz.nameEn }, now);
+      await ctx.save(st);
+      return id;
     },
   };
   return api;

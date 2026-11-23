@@ -26,6 +26,7 @@ import { Button, Card, EmptyState, ErrorState, Loading, Screen, Txt } from '@/th
 import { useBiz } from '../BizGate';
 import { leaveText } from './BizBookingCard';
 import { Badge, BizStatusBadge } from './BizStatusBadge';
+import { ClinicRecords } from './ClinicRecords';
 import { daysRange } from './range';
 
 const CORRECTION_MS = 7 * 86_400_000;
@@ -67,6 +68,9 @@ export function BizBookingDetail() {
   const today = riyadhDay(new Date(now));
   const leave = leaveText(b, lang);
   const correctable = (b.status === 'completed' || b.status === 'no_show') && now <= Date.parse(b.start) + CORRECTION_MS;
+  // A pet's visit may be recorded once it happened: completed, or confirmed from its day on (as save_clinic_record).
+  const bookingDay = riyadhDay(new Date(b.start));
+  const visited = b.status === 'completed' || (b.status === 'confirmed' && bookingDay <= today);
 
   const run = async (status: BizStatus) => {
     setError(null);
@@ -146,6 +150,9 @@ export function BizBookingDetail() {
           loading={action.isPending}
           onPress={() => void run(b.status === 'completed' ? 'no_show' : 'completed')}
         />
+      ) : null}
+      {b.petId ? (
+        <ClinicRecords businessId={business.id} petId={b.petId} canAdd={visited} beforeVisit={b.status === 'confirmed' && bookingDay > today} />
       ) : null}
       {b.status === 'confirmed' ? (
         <Button label={t('bizCal.cancel')} variant="danger" disabled={action.isPending} onPress={() => setConfirmCancel(true)} />

@@ -507,6 +507,7 @@ export type Database = {
           id: string
           kind: Database["public"]["Enums"]["notification_kind"]
           last_error: string | null
+          pet_record_id: string | null
           phone: string | null
           push_request: number | null
           send_after: string
@@ -527,6 +528,7 @@ export type Database = {
           id?: string
           kind: Database["public"]["Enums"]["notification_kind"]
           last_error?: string | null
+          pet_record_id?: string | null
           phone?: string | null
           push_request?: number | null
           send_after?: string
@@ -547,6 +549,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["notification_kind"]
           last_error?: string | null
+          pet_record_id?: string | null
           phone?: string | null
           push_request?: number | null
           send_after?: string
@@ -568,6 +571,13 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_pet_record_id_fkey"
+            columns: ["pet_record_id"]
+            isOneToOne: false
+            referencedRelation: "pet_records"
             referencedColumns: ["id"]
           },
           {
@@ -668,6 +678,60 @@ export type Database = {
             columns: ["service_id"]
             isOneToOne: false
             referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pet_records: {
+        Row: {
+          business_id: string | null
+          created_at: string
+          given_on: string
+          id: string
+          kind: string
+          name: string
+          next_due: string | null
+          note: string
+          pet_id: string
+          updated_at: string
+        }
+        Insert: {
+          business_id?: string | null
+          created_at?: string
+          given_on: string
+          id?: string
+          kind: string
+          name: string
+          next_due?: string | null
+          note?: string
+          pet_id: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string | null
+          created_at?: string
+          given_on?: string
+          id?: string
+          kind?: string
+          name?: string
+          next_due?: string | null
+          note?: string
+          pet_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pet_records_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pet_records_pet_id_fkey"
+            columns: ["pet_id"]
+            isOneToOne: false
+            referencedRelation: "pets"
             referencedColumns: ["id"]
           },
         ]
@@ -1419,6 +1483,7 @@ export type Database = {
         Args: { p_interval_min: number; p_staff_id: string; p_start: string }
         Returns: boolean
       }
+      _pet_record_superseded: { Args: { p_id: string }; Returns: boolean }
       _photo_path_id: {
         Args: { p_kind: string; p_path: string }
         Returns: string
@@ -1696,6 +1761,25 @@ export type Database = {
           travel_fee: number
         }[]
       }
+      clinic_pet_records: {
+        Args: { p_business_id: string; p_pet_id: string }
+        Returns: {
+          added_by_owner: boolean
+          business_id: string
+          clinic_name_ar: string
+          clinic_name_en: string
+          created_at: string
+          editable: boolean
+          given_on: string
+          id: string
+          kind: string
+          name: string
+          next_due: string
+          note: string
+          pet_id: string
+          updated_at: string
+        }[]
+      }
       close_package: { Args: { p_id: string }; Returns: undefined }
       collect_push_results: { Args: never; Returns: number }
       collect_sms_results: { Args: never; Returns: number }
@@ -1737,8 +1821,10 @@ export type Database = {
         Returns: string
       }
       delete_my_account: { Args: never; Returns: undefined }
+      delete_pet_record: { Args: { p_id: string }; Returns: undefined }
       dispatch_notifications: { Args: { p_limit?: number }; Returns: number }
       enqueue_daily_agenda: { Args: { p_day: string }; Returns: number }
+      enqueue_pet_reminders: { Args: { p_day: string }; Returns: number }
       group_slots: {
         Args: {
           p_arrangement: string
@@ -1814,6 +1900,25 @@ export type Database = {
           sessions_total: number
         }[]
       }
+      my_pet_records: {
+        Args: { p_pet_id: string }
+        Returns: {
+          added_by_owner: boolean
+          business_id: string
+          clinic_name_ar: string
+          clinic_name_en: string
+          created_at: string
+          editable: boolean
+          given_on: string
+          id: string
+          kind: string
+          name: string
+          next_due: string
+          note: string
+          pet_id: string
+          updated_at: string
+        }[]
+      }
       my_reviewable_bookings: { Args: never; Returns: string[] }
       my_staff_invites: {
         Args: never
@@ -1872,6 +1977,19 @@ export type Database = {
           reviews: number
         }[]
       }
+      save_clinic_record: {
+        Args: {
+          p_business_id: string
+          p_given_on: string
+          p_id?: string
+          p_kind: string
+          p_name: string
+          p_next_due?: string
+          p_note?: string
+          p_pet_id: string
+        }
+        Returns: string
+      }
       save_package: {
         Args: {
           p_business_id: string
@@ -1881,6 +1999,18 @@ export type Database = {
           p_phone: string
           p_service_id: string
           p_sessions: number
+        }
+        Returns: string
+      }
+      save_pet_record: {
+        Args: {
+          p_given_on: string
+          p_id?: string
+          p_kind: string
+          p_name: string
+          p_next_due?: string
+          p_note?: string
+          p_pet_id: string
         }
         Returns: string
       }
@@ -1977,6 +2107,8 @@ export type Database = {
         | "business_rejected"
         | "business_suspended"
         | "review_request"
+        | "pet_due_7d"
+        | "pet_due_today"
       period_kind: "ramadan" | "eid_fitr" | "eid_adha"
       schedule_kind: "regular" | "ramadan"
       serves: "men" | "women" | "both"
@@ -2134,6 +2266,8 @@ export const Constants = {
         "business_rejected",
         "business_suspended",
         "review_request",
+        "pet_due_7d",
+        "pet_due_today",
       ],
       period_kind: ["ramadan", "eid_fitr", "eid_adha"],
       schedule_kind: ["regular", "ramadan"],

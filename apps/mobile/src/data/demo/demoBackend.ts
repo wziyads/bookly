@@ -8,7 +8,7 @@ import { firstName } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
-import { cleanPet, PET_LIMITS, petProblem, priceFor } from '../pets';
+import { cleanPet, PET_LIMITS, petProblem, priceFor, RECORD_LIMITS, recordProblem } from '../pets';
 import {
   isPetClinic, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type Profile, type SearchFilters,
   type Session,
@@ -19,8 +19,9 @@ import {
 } from './rules';
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
+import { seedOwnerRecords, sortRecords, toPetRecord, writeRecord, type StoredPetRecord } from './petRecords';
 import { ensureReviews, summaries, toReview, visibleFor, type StoredReview } from './reviews';
-import { BUSINESSES, DEMO_PETS } from './seed';
+import { BUSINESSES, DEMO_PETS, SEED } from './seed';
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const isDay = (d: unknown): d is string =>
@@ -45,6 +46,8 @@ interface State {
   reviews?: StoredReview[];
   /** Missing until first read: the demo customer starts with two pets. */
   pets?: StoredPet[]; petSeq?: number;
+  /** Missing until first read: the demo pets start with a few records. */
+  petRecords?: StoredPetRecord[]; recordSeq?: number;
 }
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
@@ -65,7 +68,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const p = raw ? (JSON.parse(raw) as Partial<State>) : {};
       return {
         session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens,
-        reviews: p.reviews, pets: p.pets, petSeq: p.petSeq,
+        reviews: p.reviews, pets: p.pets, petSeq: p.petSeq, petRecords: p.petRecords, recordSeq: p.recordSeq,
       };
     } catch {
       return { session: null, profile: null, bookings: [] };
@@ -115,6 +118,26 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     const pet = petsOf(st).find((p) => p.id === id && p.ownerId === uid);
     if (!pet) throw new AppError('not_found');
     return pet;
+  };
+
+  /** Every pet's records; the first read gives the demo pets still there their first records. */
+  const recordsOf = (st: State): StoredPetRecord[] => {
+    if (st.petRecords) return st.petRecords;
+    const mine = (id: string) => (petsOf(st).some((p) => p.id === id && p.ownerId === USER_ID) ? id : undefined);
+    const clinic = BUSINESSES.find((x) => x.id === SEED.ids.petClinic)!;
+    st.petRecords = seedOwnerRecords(riyadhDay(now()), { lulu: mine(DEMO_PETS[0].id), raad: mine(DEMO_PETS[1].id) },
+      { id: clinic.id, nameAr: clinic.nameAr, nameEn: clinic.nameEn });
+    return st.petRecords;
+  };
+  /** One of the signed-in person's pets, else not_your_pet (as my_pet_records and save_pet_record). */
+  const recordPet = (st: State, uid: string, id: string): StoredPet => {
+    const pet = petsOf(st).find((p) => p.id === id && p.ownerId === uid);
+    if (!pet) throw new AppError('not_your_pet');
+    return pet;
+  };
+  const clinicNames = (id: string | null) => {
+    const b = id ? BUSINESSES.find((x) => x.id === id) : undefined;
+    return b ? { nameAr: b.nameAr, nameEn: b.nameEn } : undefined;
   };
 
   // As the database (0036): a home visit's cancel window counts from when the staff member leaves.
@@ -423,6 +446,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       st.biz = undefined;
       st.pushTokens = (st.pushTokens ?? []).filter((x) => x.userId !== session.userId);
       st.reviews = (st.reviews ?? []).filter((r) => r.authorId !== session.userId);
+      const gone = new Set(petsOf(st).filter((p) => p.ownerId === session.userId).map((p) => p.id));
+      st.petRecords = recordsOf(st).filter((r) => !gone.has(r.petId));
       st.pets = petsOf(st).filter((p) => p.ownerId !== session.userId);
       sessionToken = null;
       await setSession(st, null);
@@ -452,6 +477,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const { st, session: { userId } } = await need();
       const pet = ownPet(st, userId, id);
       st.pets = petsOf(st).filter((p) => p !== pet);
+      st.petRecords = recordsOf(st).filter((r) => r.petId !== id); // its records go with it
       // As the database: the bookings keep the pet's name, not the link.
       for (const b of st.bookings) if (b.petId === id) delete b.petId;
       await save(st);
@@ -459,6 +485,42 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     async uploadPetPhoto(petId, localUri) {
       const { st, session: { userId } } = await need();
       ownPet(st, userId, petId).photoPath = localUri;
+      await save(st);
+    },
+    async petRecords(petId) {
+      const { st, session: { userId } } = await need();
+      recordPet(st, userId, petId);
+      const rows = recordsOf(st).filter((r) => r.petId === petId);
+      await save(st);
+      return copy(sortRecords(rows.map((r) => toPetRecord(r, r.businessId === null, clinicNames(r.businessId)))));
+    },
+    async savePetRecord(petId, input) {
+      const { st, session: { userId } } = await need();
+      const problem = recordProblem(input, riyadhDay(now()));
+      if (problem) throw new AppError(problem);
+      recordPet(st, userId, petId);
+      const list = recordsOf(st);
+      let id = input.id;
+      if (id) {
+        const r = list.find((x) => x.id === id && x.petId === petId);
+        if (!r) throw new AppError('not_found');
+        if (r.businessId !== null) throw new AppError('forbidden'); // a clinic's record is the clinic's
+      } else {
+        if (list.filter((x) => x.petId === petId).length >= RECORD_LIMITS.maxPerPet) throw new AppError('too_many_records');
+        st.recordSeq = (st.recordSeq ?? 10) + 1;
+        id = `33000000-0000-4000-8000-${String(st.recordSeq).padStart(12, '0')}`;
+      }
+      writeRecord(list, input, { id, petId, businessId: null, clinicNameAr: null, clinicNameEn: null }, now());
+      await save(st);
+      return id;
+    },
+    async deletePetRecord(id) {
+      const { st, session: { userId } } = await need();
+      const list = recordsOf(st);
+      // Any record of one of their pets, a clinic's too (the owner can delete all of their pet's data).
+      const r = list.find((x) => x.id === id && petsOf(st).some((p) => p.id === x.petId && p.ownerId === userId));
+      if (!r) throw new AppError('not_found');
+      st.petRecords = list.filter((x) => x !== r);
       await save(st);
     },
     async unregisterPushToken(token) {

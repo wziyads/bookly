@@ -49,18 +49,21 @@ export function Txt({ variant = 'body', muted, color, heading, style, ...rest }:
   return <Text {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]} />;
 }
 
+/** `accessibilityLabel`: what a screen reader says when the visible label needs its context ("تعديل" → "تعديل سجل …"). */
 export function Button({
   label,
   onPress,
   loading = false,
   disabled = false,
   variant = 'primary',
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
   variant?: 'primary' | 'secondary' | 'danger';
+  accessibilityLabel?: string;
 }) {
   const { colors } = useTheme();
   const inactive = disabled || loading;
@@ -72,7 +75,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
