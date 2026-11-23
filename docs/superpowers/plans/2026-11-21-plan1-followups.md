@@ -386,3 +386,23 @@ sections hide on any error but a dropped connection — narrow to "function miss
 record still shows «الموعد القادم» and overdue dates are not marked; `records.deleteClinicBody` assumes a feminine
 clinic name («أضاف هذا السجل: …» is safer); «لـ» before a Latin or «ال» pet name reads awkwardly; the plan names
 `0038_pet_records.sql` (the file is 0039).
+
+## Plan 16 — storage clean-up job (2026-11-23)
+
+Built: an Edge Function `storage-cleanup` removes queued files (`storage_cleanup`: business and staff photos of deleted
+accounts, photos of deleted pets) through the Storage API, 100 per run, oldest first; a job calls it every 15 minutes
+through pg_net with a shared secret; rows are deleted only after Storage confirms removal or that the file is gone;
+failed rows keep a code (never a path) and stop after 5 attempts; outages use no attempt. The business photo insert
+policy now requires exactly `business/<business>/<file>`.
+
+Live (2026-11-23, owner's yes): `0040_storage_cleanup.sql` pushed, `storage-cleanup` deployed (a call without the
+secret is refused with 503), job `storage-cleanup` every 15 minutes; live tests 32/32. Queue empty at the push.
+
+Owner steps still open (`docs/storage-cleanup.md`): set `STORAGE_CLEANUP_SECRET` in the function's secrets and the
+Vault secrets `storage_cleanup_secret` and `project_url`; until then nothing is removed and the queue is kept. After
+the first runs: check the queue drains and that the first run's `gone` count is not large (large means stop and ask).
+
+Minors from the review: the single-file NoSuchKey branch is probably dead; the per-file fallback can exceed the
+function's wall clock when Storage is failing (rows are retried); service_role can call the helpers over RPC (already
+fully trusted); a path that always gets a 5xx is retried every run without using attempts; JSON array → text[] over the
+live API and storage-js's network-error type are unverified until the first live run.

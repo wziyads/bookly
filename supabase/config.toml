@@ -411,6 +411,11 @@ deno_version = 2
 [functions.send-sms]
 verify_jwt = false
 
+# Storage clean-up (Plan 16) is called by the database's cron job through pg_net, without a user token; the shared
+# secret in the x-cleanup-secret header (STORAGE_CLEANUP_SECRET) is checked inside the function instead.
+[functions.storage-cleanup]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

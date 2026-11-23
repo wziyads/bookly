@@ -27,6 +27,9 @@ export async function makeDb() {
   const db = new PGlite({ extensions: { btree_gist } });
   await db.exec(`
     create role anon nologin; create role authenticated nologin;
+    -- The server's role (Edge Functions with the service key). It gets no default privileges here: what the server needs
+    -- must be granted explicitly by the migrations, as Supabase is moving away from default grants on new tables.
+    create role service_role nologin;
     create schema auth;
     create table auth.users (
       id uuid primary key,
