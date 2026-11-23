@@ -28,7 +28,9 @@
 --   * Messages are the ordinary booking kinds; the visit is named «زيارة معاينة» / "Site visit" in place of the service,
 --     in the SMS too (Bookly's own words, not the business's). No review request, and a visit is not reviewable.
 --   * Visits are confirmed at once and the venue sees them in its calendar like any booking: completed, no-show and
---     cancellation as set_booking_status has them.
+--     cancellation as set_booking_status has them, except that cancelling a free visit is never late (the venue's
+--     free-cancel hours are for its sessions). A visit is offered only while an active staff member receives visitors:
+--     deactivating, moving or removing the last one stops offering it until the owner chooses again.
 --
 -- Redefined from their latest text with only the visit change: _slot_check (0037; a visit asks no gender),
 -- create_booking (0037; for the booker only, visit_limit), next_free_slots (0037; never a visit), create_walk_in (0037;
@@ -129,6 +131,22 @@ begin
      where id = v_id;
   end loop;
 end $$;
+
+-- A visit is offered only while an active staff member receives visitors: when the last one is deactivated, moved or
+-- removed from the team, the visit is no longer offered (review I1). Reactivating a staff member does not offer it again
+-- by itself (the owner may have switched visits off); the owner does, from the settings (set_site_visits).
+create function _site_visit_receivers() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_biz uuid := coalesce(new.business_id, old.business_id);
+begin
+  update services s set active = false
+   where s.business_id = v_biz and s.kind = 'site_visit' and s.active
+     and not exists (select 1 from staff_services ss join staff st on st.id = ss.staff_id
+                      where ss.service_id = s.id and st.active);
+  return null;
+end $$;
+create trigger site_visit_receivers after delete or update of active, section_id on staff
+  for each row execute function _site_visit_receivers();
 
 -- ---------------------------------------------------------------- slots and booking
 -- 0037's _slot_check with one change: a site visit asks no gender (any section, staff of either gender), as a pet
@@ -612,6 +630,86 @@ begin
    offset greatest(0, coalesce(p_offset, 0));
 end $$;
 
+-- 0042's set_booking_status with one change: cancelling a free site visit is never a late cancellation (the venue's
+-- free-cancel hours are set for its session bookings, often days; a visit costs nothing to cancel).
+create or replace function set_booking_status(p_booking_id uuid, p_status booking_status)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  b bookings%rowtype;
+  v_biz businesses%rowtype;
+  v_is_booker boolean;
+  v_is_manager boolean;
+  v_con text;
+  v_group uuid;
+  v_first timestamptz;
+begin
+  if v_uid is null then raise exception 'APP:auth_required'; end if;
+  -- A group's people change together: its row is locked before the booking's, so two calls on one group queue.
+  select group_id into v_group from bookings where id = p_booking_id;
+  if v_group is not null then perform 1 from booking_groups where id = v_group for update; end if;
+  select * into b from bookings where id = p_booking_id for update;
+  if b.id is null then raise exception 'APP:not_found'; end if;
+
+  v_is_booker := coalesce(b.booked_by = v_uid, false);
+  v_is_manager := coalesce(
+    is_business_owner(b.business_id)
+    or exists (select 1 from staff s
+                where s.id = b.staff_id and s.profile_id = v_uid and s.active), false);
+
+  if not (v_is_booker or v_is_manager) then raise exception 'APP:forbidden'; end if;
+  if p_status = 'cancelled_by_customer' then
+    if not v_is_booker then raise exception 'APP:forbidden'; end if;
+  elsif p_status in ('cancelled_by_business', 'completed', 'no_show') then
+    if not v_is_manager then raise exception 'APP:forbidden'; end if;
+  end if;
+
+  -- a mis-tap between completed and no-show may be corrected for 7 days after the start
+  if b.status in ('completed', 'no_show') and p_status in ('completed', 'no_show') and p_status <> b.status then
+    if now() > b.starts_at + interval '7 days' then raise exception 'APP:too_late'; end if;
+    begin
+      update bookings set status = p_status where id = b.id;
+    exception when exclusion_violation then
+      -- the no-show's time was given to someone else meanwhile
+      get stacked diagnostics v_con = constraint_name;
+      if v_con = 'bookings_room_no_overlap' then raise exception 'APP:no_room'; end if;
+      raise exception 'APP:staff_busy';
+    end;
+    return;
+  end if;
+
+  if b.status <> 'confirmed'
+     or p_status not in ('cancelled_by_customer', 'cancelled_by_business', 'completed', 'no_show') then
+    raise exception 'APP:invalid_transition';
+  end if;
+
+  if p_status = 'cancelled_by_customer' then
+    -- A home visit counts from when the staff member leaves (busy_from); a visit in the shop from its start.
+    if now() >= (case when b.at_home then b.busy_from else b.starts_at end) then raise exception 'APP:too_late'; end if;
+    select * into v_biz from businesses where id = b.business_id;
+    -- A group is one booking: every person still to come is cancelled, and the free window counts from its first start
+    -- (for home visits, its first departure).
+    v_first := coalesce((select min(case when g.at_home then g.busy_from else g.starts_at end)
+                           from bookings g where g.group_id = b.group_id),
+                        case when b.at_home then b.busy_from else b.starts_at end);
+    update bookings
+       set status = p_status, cancelled_at = now(),
+           late_cancel = (v_first - now() < make_interval(hours => v_biz.cancel_free_hours)
+                          and not exists (select 1 from services v where v.id = b.service_id and v.kind = 'site_visit'))
+     where id = b.id or (group_id = b.group_id and status = 'confirmed' and starts_at > now());
+  elsif p_status = 'cancelled_by_business' then
+    -- Not once an app booking has ended: there is nothing left to cancel (it is completed or a no-show), and the customer
+    -- would be told of it. A walk-in entered by mistake can still be removed: no customer is told of a walk-in.
+    if b.source = 'app' and now() >= b.ends_at then raise exception 'APP:too_late'; end if;
+    update bookings set status = p_status, cancelled_at = now()
+     where id = b.id or (group_id = b.group_id and status = 'confirmed' and starts_at > now());
+  else
+    if now() < b.starts_at then raise exception 'APP:too_early'; end if;
+    update bookings set status = p_status where id = b.id;
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------- messages and reviews
 -- 0037's _notify_booking with one change: no review request after a site visit (it is free and not a service).
 create or replace function _notify_booking() returns trigger
@@ -945,6 +1043,9 @@ end $$;
 -- keep theirs; stated again.
 revoke all on function _guard_site_visit_service() from public, anon, authenticated;
 revoke all on function _guard_site_visit_links() from public, anon, authenticated;
+revoke all on function _site_visit_receivers() from public, anon, authenticated;
+revoke all on function set_booking_status(uuid, booking_status) from public, anon, authenticated;
+grant execute on function set_booking_status(uuid, booking_status) to anon, authenticated;
 revoke all on function _slot_check(uuid, uuid, timestamptz, gender, boolean) from public, anon, authenticated;
 revoke all on function _notify_booking() from public, anon, authenticated;
 revoke all on function _notif_text(uuid, timestamptz) from public, anon, authenticated;

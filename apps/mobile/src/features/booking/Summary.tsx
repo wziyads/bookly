@@ -82,7 +82,10 @@ export function Summary({ data }: { data: SummaryData }) {
         )}
         {data.visit ? null : <Txt color={colors.accent}>{t(home ? 'booking.payAtVisit' : 'booking.payAtBusiness')}</Txt>}
         {/* A home visit's free window counts from when the staff member leaves. */}
-        <Txt variant="small" muted>{t(home ? 'booking.cancelRuleHome' : 'booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
+        {/* A free visit is not held to the venue's free-cancel hours (they are for its sessions). */}
+        {data.visit ? null : (
+          <Txt variant="small" muted>{t(home ? 'booking.cancelRuleHome' : 'booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
+        )}
       </View>
     </Card>
   );

@@ -69,6 +69,7 @@ test('booking a visit: a day and a time (no who or staff step), then «زيار�
   expect(screen.getByText(ar.visit.free)).toBeTruthy();
   expect(screen.queryByText(ar.booking.summary.staff)).toBeNull();
   expect(screen.queryByText(ar.booking.payAtBusiness)).toBeNull();
+  expect(screen.queryByText(/إلغاء مجاني حتى/)).toBeNull(); // the venue's session cancel window is not a visit's
   await press(ar.booking.confirm);
   expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
   expect(create).toHaveBeenCalledWith({ serviceId: ids.venueVisit, start: '2026-11-22T13:00:00.000Z' });
@@ -94,6 +95,8 @@ test('the visit is in My bookings as «زيارة معاينة · {{venue}}»; i
   expect(screen.getByText(ar.visit.title)).toBeTruthy();
   expect(screen.queryByText(ar.bookings.payAtBusiness)).toBeNull();
   await press(ar.bookings.cancel);
+  // tomorrow's visit is inside the venue's 48 free-cancel hours, yet cancelling a free visit is never late
+  expect(screen.queryByText(/إلغاء متأخر/)).toBeNull();
   await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancelConfirm }));
-  await waitFor(async () => expect((await backend.myBookings(false))[0]).toMatchObject({ id, status: 'cancelled_by_customer' }));
+  await waitFor(async () => expect((await backend.myBookings(false))[0]).toMatchObject({ id, status: 'cancelled_by_customer', lateCancel: false }));
 });

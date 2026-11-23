@@ -37,7 +37,8 @@ export function CancelBooking({ booking, group, onCancelled, onNotice }: {
   const busy = useRef(false);
 
   const msAway = Date.parse(group?.firstStart ?? cancelFrom(booking)) - now().getTime();
-  const late = msAway < booking.cancelFreeHours * 3_600_000;
+  // Cancelling a free site visit is never late (the venue's free-cancel hours are for its sessions; 0043).
+  const late = !booking.siteVisit && msAway < booking.cancelFreeHours * 3_600_000;
 
   const confirm = async () => {
     if (busy.current) return;

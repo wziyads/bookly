@@ -452,6 +452,52 @@ test('on top of the live schema (0042), 0043 keeps every service ordinary and ev
   await live.close();
 });
 
+test('a visit stops being offered when its last receiver leaves or is deactivated; the owner offers it again (review I1)', async () => {
+  const active = async id => (await one('select active from services where id = $1', [id])).active;
+  try {
+    await visits(V_OWNER, true, 30, [SUP_M, SUP_F]);
+    const vm = await visitOf(V, MEN);
+    const vf = await visitOf(V, WOMEN);
+    // the men's supervisor is deactivated: the men's visit is no longer offered; the women's still is
+    await call(V_OWNER, 'update staff set active = false where id = $1', [SUP_M]);
+    assert.deepEqual([await active(vm), await active(vf)], [false, true]);
+    // reactivating them does not offer it again by itself (the owner may have switched visits off); the settings do
+    await call(V_OWNER, 'update staff set active = true where id = $1', [SUP_M]);
+    assert.equal(await active(vm), false);
+    await visits(V_OWNER, true, 30, [SUP_M, SUP_F]);
+    assert.equal(await active(vm), true);
+    // the women's only receiver is removed from the team
+    const temp = await staff(V, WOMEN, 'مؤقتة', 'female');
+    await visits(V_OWNER, true, 30, [SUP_M, temp]);
+    assert.equal(await active(vf), true);
+    await call(V_OWNER, 'delete from staff where id = $1', [temp]);
+    assert.deepEqual([await active(vm), await active(vf)], [true, false]);
+    // a section with another active receiver keeps its visit
+    await visits(V_OWNER, true, 30, [SUP_M, OTHER_M, SUP_F]);
+    await call(V_OWNER, 'update staff set active = false where id = $1', [OTHER_M]);
+    assert.equal(await active(vm), true);
+  } finally {
+    await db.query('update staff set active = true where id = any($1)', [[SUP_M, OTHER_M, SUP_F]]);
+    await visits(V_OWNER, true, 30, [SUP_M, SUP_F]);
+    await clean();
+  }
+});
+
+test('cancelling a free visit is never a late cancellation, whatever the venue\'s free-cancel hours (review)', async () => {
+  const before = (await one('select cancel_free_hours from businesses where id = $1', [V])).cancel_free_hours;
+  try {
+    await visits(V_OWNER, true, 30, [SUP_M, SUP_F]);
+    await db.query('update businesses set cancel_free_hours = 48 where id = $1', [V]);
+    const id = await raw(await visitOf(V, MEN), MEN, SUP_M, F.CUST_M, await at(`now() + interval '3 hours'`));
+    await status(F.CUST_M, id, 'cancelled_by_customer');
+    assert.deepEqual(await one('select status::text, late_cancel from bookings where id = $1', [id]),
+      { status: 'cancelled_by_customer', late_cancel: false });
+  } finally {
+    await db.query('update businesses set cancel_free_hours = $2 where id = $1', [V, before]);
+    await clean();
+  }
+});
+
 test('privileges: set_site_visits for clients (anon to hear auth_required); the guards for nobody; the reads keep theirs', async () => {
   const can = async (role, sig) => (await one(`select has_function_privilege($1, $2::regprocedure, 'execute') as ok`, [role, sig])).ok;
   for (const sig of ['set_site_visits(uuid,boolean,int,uuid[])', 'my_bookings(boolean,int,int)',
@@ -460,7 +506,8 @@ test('privileges: set_site_visits for clients (anon to hear auth_required); the 
     'next_free_slots(uuid[],gender,int)', 'submit_review(uuid,int,text)', 'my_reviewable_bookings()']) {
     assert.deepEqual([await can('anon', sig), await can('authenticated', sig), await can('public', sig)], [true, true, false], sig);
   }
-  for (const sig of ['_guard_site_visit_service()', '_guard_site_visit_links()', '_slot_check(uuid,uuid,timestamptz,gender,boolean)',
+  for (const sig of ['_guard_site_visit_service()', '_guard_site_visit_links()', '_site_visit_receivers()',
+    '_slot_check(uuid,uuid,timestamptz,gender,boolean)',
     '_notify_booking()', '_notif_text(uuid,timestamptz)']) {
     for (const role of ['anon', 'authenticated', 'public']) assert.equal(await can(role, sig), false, `${role} ${sig}`);
   }

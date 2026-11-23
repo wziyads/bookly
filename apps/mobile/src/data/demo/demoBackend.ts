@@ -181,7 +181,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       serviceNameAr: service.nameAr, serviceNameEn: service.nameEn,
       staffName: business.staff.find((m) => m.id === b.staffId)?.name ?? '',
       start: b.start, end: b.end, price: b.price, status: b.status, forSelf: b.forSelf, personName: b.personName,
-      lateCancel: now().getTime() >= cancelFrom(b) - business.cancelFreeHours * 3_600_000, notes: b.notes,
+      lateCancel: !isSiteVisit(business, service) && now().getTime() >= cancelFrom(b) - business.cancelFreeHours * 3_600_000, notes: b.notes,
       atHome: b.atHome ?? false, travelFee: b.travelFee ?? 0, homeAddress: b.home?.address ?? null,
       groupId: b.groupId ?? null, groupSize: b.groupId ? all.filter((x) => x.groupId === b.groupId).length : null,
       groupArrangement: b.groupArrangement ?? null, busyFrom: b.busyFrom ?? b.start, petId: b.petId ?? null,
