@@ -6,7 +6,7 @@ import { currentLang } from '@/i18n';
 import { nextSlotLabel } from '@/lib/nextSlot';
 import { useBrowse } from '@/state/browse';
 import { useClock } from '@/state/clock';
-import { useNextFreeSlots, usePhotoUrls } from '@/state/queries';
+import { useNextFreeSlots, usePhotoUrls, useReviewSummaries } from '@/state/queries';
 import { space } from '@/theme/tokens';
 
 import { BusinessCard } from './BusinessCard';
@@ -17,6 +17,7 @@ export function BusinessList({ businesses }: { businesses: BusinessSummary[] }) 
   const now = useClock()();
   const lang = currentLang();
   const free = useNextFreeSlots(businesses.map((b) => b.id), gender);
+  const ratings = useReviewSummaries(businesses.map((b) => b.id));
   const covers = usePhotoUrls(businesses.flatMap((b) => (b.coverPath ? [b.coverPath] : [])));
   return (
     <View style={{ gap: space.md }}>
@@ -28,6 +29,7 @@ export function BusinessList({ businesses }: { businesses: BusinessSummary[] }) 
             business={b}
             coverUrl={b.coverPath ? covers.data?.[b.coverPath] : null}
             nextSlot={at ? nextSlotLabel(at, now, lang) : null}
+            rating={ratings.data?.[b.id] ?? null}
             onPress={() => router.push(`/business/${b.id}`)}
           />
         );

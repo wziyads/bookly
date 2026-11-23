@@ -6,6 +6,7 @@ import { PUSH_TOKEN, type Backend } from '../backend';
 import type { Profile, Session } from '../types';
 import { createSupabaseBusinessBackend } from './biz';
 import { createSupabaseAdminBackend } from './admin';
+import { toReview, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
 import {
   authError, toBusinessDetail, toBusinessSummary, toMyBooking, toProfile, toProfileRow, toSlot,
@@ -215,6 +216,27 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       if (!PUSH_TOKEN.test(token ?? '') || (platform !== 'ios' && platform !== 'android')) throw new AppError('invalid');
       ok(await db.rpc('register_push_token', { p_token: token, p_platform: platform }));
       sessionToken = token;
+    }),
+
+    businessReviews: (businessId, offset = 0) => guard(async () => {
+      const rows = ok(await db.rpc('business_reviews', { p_business_id: businessId, p_limit: 20, p_offset: offset })) as ReviewRow[];
+      return rows.map(toReview);
+    }),
+
+    reviewSummaries: (ids) => guard(async () => {
+      if (ids.length === 0) return {};
+      const rows = ok(await db.rpc('review_summaries', { p_business_ids: ids.slice(0, 50) })) as { business_id: string; average: number | string; reviews: number }[];
+      return Object.fromEntries(rows.map((r) => [r.business_id, { average: Number(r.average), reviews: r.reviews }]));
+    }),
+
+    reviewableBookings: () => guard(async () => {
+      await userId();
+      return (ok(await db.rpc('my_reviewable_bookings')) as string[]) ?? [];
+    }),
+
+    submitReview: (bookingId, rating, body) => guard(async () => {
+      await userId();
+      ok(await db.rpc('submit_review', { p_booking_id: bookingId, p_rating: rating, p_body: body }));
     }),
 
     deleteAccount: () => guard(async () => {

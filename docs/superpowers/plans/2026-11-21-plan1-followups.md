@@ -228,3 +228,20 @@ Still open:
   sign-in accounts; live tests 19/19, smoke ok).
 - The privacy text must describe deletion and what businesses keep (part of the lawyer review).
 - Deletion is final and immediate; no grace period or export of one's data yet.
+
+## Plan 7 — reviews (2026-11-22)
+
+Built: rating a completed visit (1–5 stars, optional text, within 30 days, once) from the booking screen; the
+business page's reviews (average, count, latest reviews and the business's replies); `★ ٤٫٦ (١٢)` on cards; the
+owner's reviews screen with public replies (More → التقييمات); the admin's reviews screen with Hide / Show; a review
+request push two hours after a visit is marked completed; deleting an account deletes its reviews.
+
+Still open:
+
+- Migration `0031_reviews.sql` is live (pushed 2026-11-22, owner's yes; live tests 20/20, smoke ok).
+- The rating filter in search (spec §8.6) — needs another change to `search_businesses`.
+- Editing or deleting one's own review; a business reporting a review to the admins.
+- Not seen on a device: the reviews section and the rating form (no screen control in this session).
+- From the Plan 7 review (minor): two simultaneous submits give "unknown"; the reviews section shows "no reviews yet"
+  while loading; a review request still goes out when a visit is marked completed after 30 days or the business is
+  suspended; admin rows lack the date, service and reply; the reply field starts empty when a reply exists.

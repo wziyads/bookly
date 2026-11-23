@@ -13,6 +13,10 @@ export interface BusinessSummary { id: string; nameAr: string; nameEn: string; c
 export interface Service { id: string; sectionId: string; gender: Gender; nameAr: string; nameEn: string; durationMin: number; price: number; sameGenderStaff: boolean }
 export interface PublicStaff { id: string; sectionId: string; name: string; title: string; gender: Gender; sectionGender: Gender; photoPath: string | null; serviceIds: string[] }
 export interface BusinessDetail extends BusinessSummary { description: string; address: string; phone: string | null; lat: number | null; lng: number | null; closesForPrayer: boolean; prayerMinutes: number; maxDaysAhead: number; cancelFreeHours: number; services: Service[]; staff: PublicStaff[]; shifts: { weekday: number; start: string; end: string; schedule: 'regular' | 'ramadan' }[]; photos: string[] }
+/** A public review: the author's first name only. */
+export interface Review { id: string; rating: number; body: string; author: string; serviceNameAr: string; serviceNameEn: string; createdAt: string; reply: string | null; repliedAt: string | null }
+export interface OwnerReview extends Review { hidden: boolean }
+export interface ReviewSummary { average: number; reviews: number }
 export interface Slot { start: string; end: string; staffIds: string[] }
 export interface SlotQuery { serviceId: string; day: string; gender: Gender; staffId?: string }
 export interface BookingInput { serviceId: string; start: string; staffId?: string; guest?: { name: string; gender: Gender; phone?: string }; notes?: string }

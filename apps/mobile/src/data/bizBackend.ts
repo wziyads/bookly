@@ -1,3 +1,4 @@
+import type { OwnerReview } from './types';
 import type {
   BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness,
   NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput,
@@ -40,6 +41,10 @@ export interface BusinessBackend {
   setStatus(bookingId: string, status: BizStatus): Promise<void>;
 
   clients(businessId: string, search?: string, offset?: number): Promise<BizClient[]>;
+  /** Every review of the business, hidden ones marked (owner and linked staff). */
+  reviews(businessId: string, offset?: number): Promise<OwnerReview[]>;
+  /** Owner only; replaces an earlier reply. */
+  replyToReview(reviewId: string, reply: string): Promise<void>;
   clientHistory(businessId: string, phone: string): Promise<BizBooking[]>;
   setClientNote(businessId: string, phone: string, note: string): Promise<void>;
 

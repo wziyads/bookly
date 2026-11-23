@@ -53,3 +53,8 @@ test('the earliest free time is named in the accessible label', async () => {
   await screen.findByText('حلاق');
   expect(screen.getByRole('button').props.accessibilityLabel).toContain(ar.card.nextSlot.replace('{{when}}', 'اليوم ٤:٠٠ م'));
 });
+
+test('a business with reviews shows its rating', async () => {
+  await renderWithProviders(<BusinessCard business={base} onPress={jest.fn()} rating={{ average: 4.6, reviews: 12 }} />);
+  expect(await screen.findByText('★ ٤٫٦ (١٢)')).toBeTruthy();
+});

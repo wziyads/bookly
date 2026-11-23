@@ -19,6 +19,8 @@ import { Icon } from '@/theme/Icon';
 import { minTouch, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
+import { ReviewsSection } from '@/features/reviews/ReviewsSection';
+
 import { HoursTable } from './HoursTable';
 import { ServiceList } from './ServiceList';
 import { PhotoStrip } from './PhotoStrip';
@@ -117,6 +119,10 @@ function Details({ business }: { business: BusinessDetail }) {
 
       <Section title={t('business.hours')}>
         <HoursTable business={business} />
+      </Section>
+
+      <Section title={t('reviews.title')}>
+        <ReviewsSection businessId={business.id} />
       </Section>
 
       <Section title={t('business.location')}>

@@ -10,6 +10,7 @@ export interface AdminBusiness {
   status: BusinessStatus; statusNote: string; crNumber: string; phone: string | null; ownerName: string; ownerPhone: string | null;
   services: number; staff: number; photos: number; upcoming: number; createdAt: string;
 }
+export interface AdminReview { id: string; businessId: string; businessNameAr: string; businessNameEn: string; rating: number; body: string; author: string; createdAt: string; reply: string | null; hidden: boolean }
 export interface AdminPeriod { id: string; kind: PeriodKind; hijriYear: number; startsOn: string; endsOn: string; adjusted: boolean }
 export interface AdminCity { id: string; slug: string; nameAr: string; nameEn: string; lat: number; lng: number }
 export interface CityInput { id?: string; slug: string; nameAr: string; nameEn: string; lat: number; lng: number }

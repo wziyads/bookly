@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '@/lib/errors';
 
 import type { BusinessBackend } from '../bizBackend';
+import { toOwnerReview, type ReviewRow } from './reviewRows';
 import type { Client } from './client';
 import {
   pgError, SERVICE_COLS, SETTINGS_COLS, STAFF_COLS, toBizBooking, toBizClient, toBizRoom, toBizService, toBizStaff, toInvite,
@@ -244,6 +245,14 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
 
     async setStatus(bookingId, status) {
       await rpc('set_booking_status', { p_booking_id: bookingId, p_status: status });
+    },
+
+    async reviews(id, offset = 0) {
+      return (await rpc<ReviewRow[]>('owner_reviews', { p_business_id: id, p_limit: 50, p_offset: offset })).map(toOwnerReview);
+    },
+
+    async replyToReview(reviewId, reply) {
+      await rpc('reply_to_review', { p_review_id: reviewId, p_reply: reply });
     },
 
     async clients(id, search, offset = 0) {

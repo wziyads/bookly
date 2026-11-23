@@ -2,7 +2,7 @@ import type { AdminBackend } from './adminBackend';
 import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, MyBooking, Profile, ProfilePatch,
-  SearchFilters, Session, Slot, SlotQuery,
+  Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
 } from './types';
 
 /** The only way screens reach data. Every method rejects with AppError only. */
@@ -34,6 +34,14 @@ export interface Backend {
   /** This device's Expo push token for the signed-in user (a token moves to whoever registers it last). */
   registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
   unregisterPushToken(token: string): Promise<void>;
+  /** Visible reviews of a listed business, newest first, 20 at a time. */
+  businessReviews(businessId: string, offset?: number): Promise<Review[]>;
+  /** Average (one decimal) and count per business; businesses without reviews are left out. */
+  reviewSummaries(businessIds: string[]): Promise<Record<string, ReviewSummary>>;
+  /** The signed-in person's bookings they may review now. */
+  reviewableBookings(): Promise<string[]>;
+  /** 1–5 stars, optional text ≤ 500; 'not_reviewable', 'already_reviewed'. */
+  submitReview(bookingId: string, rating: number, body: string): Promise<void>;
   /** Deletes the signed-in person's account and signs out; 'owns_business' while they own a business. */
   deleteAccount(): Promise<void>;
 }

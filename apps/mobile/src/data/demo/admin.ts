@@ -9,6 +9,7 @@ import type { BusinessStatus } from '../bizTypes';
 import type { Category, City, Session } from '../types';
 import type { BizState } from './biz';
 import type { StoredBooking } from './rules';
+import { ensureReviews, sorted, toAdminReview, type ReviewHost } from './reviews';
 import { BUSINESSES, CATEGORIES, CITIES, ids } from './seed';
 
 /** Admin edits in demo mode. They outlive sign-out, like the real reference data. */
@@ -19,7 +20,7 @@ export interface AdminState {
   categories: Category[];
   seq: number;
 }
-interface Host { admin?: AdminState; biz?: BizState; bookings: StoredBooking[]; profile: { fullName: string } | null }
+interface Host extends ReviewHost { admin?: AdminState; biz?: BizState; bookings: StoredBooking[]; profile: { fullName: string } | null }
 export interface DemoAdminContext {
   now(): Date;
   load(): Promise<Host>;
@@ -156,6 +157,18 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
       if ((p.kind === 'ramadan' && days !== 29 && days !== 30) || (p.kind !== 'ramadan' && (days < 1 || days > 5))) fail('invalid');
       if (a.periods.some((o) => o.id !== id && dayNum(o.startsOn) <= e && dayNum(o.endsOn) >= s)) fail('period_overlap');
       Object.assign(p, { startsOn, endsOn, adjusted: true });
+      await ctx.save(st);
+    },
+
+    async listReviews(hidden, offset = 0) {
+      const { st } = await open();
+      return copy(sorted(ensureReviews(st)).filter((r) => hidden === undefined || r.hidden === hidden).slice(offset, offset + 50).map(toAdminReview));
+    },
+
+    async setReviewHidden(id, hidden) {
+      const { st } = await open();
+      const r = ensureReviews(st).find((x) => x.id === id) ?? fail('not_found');
+      r.hidden = hidden;
       await ctx.save(st);
     },
 

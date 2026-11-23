@@ -4,6 +4,8 @@ import type { BizClient, BookingsOptions } from '@/data/bizTypes';
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useAuth } from './AuthProvider';
+import type { OwnerReview } from '@/data/types';
+
 import { useBackend } from './BackendProvider';
 
 /** Query keys for business mode. Everything about one business starts with ['biz', id]. */
@@ -123,5 +125,16 @@ export function useBizAction<A, R>(businessId: string | null, fn: (args: A) => P
         qc.invalidateQueries({ queryKey: bqk.invites }),
       ]);
     },
+  });
+}
+
+/** Every review of the business (owner and linked staff). */
+export function useBizReviews(businessId: string) {
+  const b = useBackend();
+  return useInfiniteQuery<OwnerReview[], AppError, InfiniteData<OwnerReview[], number>, readonly unknown[], number>({
+    queryKey: [...bqk.all(businessId), 'reviews'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => run(() => b.biz.reviews(businessId, pageParam)),
+    getNextPageParam: (last, pages) => (last.length < 50 ? undefined : pages.length * 50),
   });
 }

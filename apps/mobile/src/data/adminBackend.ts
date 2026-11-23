@@ -1,4 +1,4 @@
-import type { AdminBusiness, AdminCity, AdminPeriod, AdminStatus, CityInput } from './adminTypes';
+import type { AdminBusiness, AdminCity, AdminPeriod, AdminReview, AdminStatus, CityInput } from './adminTypes';
 import type { BusinessStatus } from './bizTypes';
 
 /** Admin mode (accounts with profiles.is_admin). Every call by anyone else is 'forbidden'; signed out, 'auth_required'. */
@@ -16,4 +16,7 @@ export interface AdminBackend {
   saveCity(input: CityInput): Promise<string>;
   /** Names only; the three categories are fixed. */
   saveCategory(slug: string, nameAr: string, nameEn: string): Promise<void>;
+  /** Newest first; `hidden` narrows to hidden or shown ones. */
+  listReviews(hidden?: boolean, offset?: number): Promise<AdminReview[]>;
+  setReviewHidden(id: string, hidden: boolean): Promise<void>;
 }

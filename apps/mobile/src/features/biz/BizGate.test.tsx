@@ -53,3 +53,9 @@ test('More switches back to customer mode', async () => {
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   expect(await AsyncStorage.getItem('mode')).toBeNull();
 });
+
+test('More opens the business reviews', async () => {
+  await renderInBusiness(<BizGate><More /></BizGate>);
+  await fireEvent.press(await screen.findByRole('button', { name: ar.reviews.title }));
+  expect(mockRouter.push).toHaveBeenCalledWith('/biz/reviews');
+});
