@@ -15,8 +15,8 @@ import {
 } from '../types';
 import { applyVenueStatus, checkVenueBooking, currentTerms, isVenueDay, venueAvailability, withFromPrice, type VenueModel } from '../venue';
 import {
-  endOf, eligibleStaff, findService, groupServices, groupSlotsFor, groupStarts, homeTravel, leastBusy, offeredTo, overlaps, personKey, planGroup,
-  slotsFor, startProblem, type StoredBooking,
+  endOf, eligibleStaff, findService, groupServices, groupSlotsFor, groupStarts, homeTravel, isSiteVisit, leastBusy, offeredTo, overlaps, personKey,
+  planGroup, slotsFor, startProblem, visitProblem, type StoredBooking,
 } from './rules';
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
@@ -97,9 +97,14 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     return { ...st.profile, isAdmin };
   };
 
-  // Demo has no "completed" step: a confirmed visit that has ended counts, for 30 days.
+  /** A venue's site visit (0043), found by its service. */
+  const isVisitBooking = (b: Pick<StoredBooking, 'businessId' | 'serviceId'>) => {
+    const business = BUSINESSES.find((x) => x.id === b.businessId);
+    return business ? isSiteVisit(business, { id: b.serviceId }) : false;
+  };
+  // Demo has no "completed" step: a confirmed visit that has ended counts, for 30 days. A site visit is never reviewed.
   const canReview = (uid: string, b: StoredBooking) => b.userId === uid && b.status === 'confirmed'
-    && Date.parse(b.end) <= now().getTime() && Date.parse(b.end) >= now().getTime() - 30 * 86_400_000;
+    && Date.parse(b.end) <= now().getTime() && Date.parse(b.end) >= now().getTime() - 30 * 86_400_000 && !isVisitBooking(b);
   // A group is one booking: one review, on any of its people's rows.
   const reviewed = (st: State, b: StoredBooking) => (st.reviews ?? []).some((r) => r.bookingId === b.id
     || (b.groupId !== undefined && st.bookings.some((k) => k.id === r.bookingId && k.groupId === b.groupId)));
@@ -169,7 +174,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
   const cancelFrom = (b: StoredBooking) => Date.parse(b.atHome ? b.busyFrom ?? b.start : b.start);
   const toMine = (b: StoredBooking, all: StoredBooking[]): MyBooking => {
     const business = BUSINESSES.find((x) => x.id === b.businessId)!;
-    const service = business.services.find((x) => x.id === b.serviceId)!;
+    const service = (business.services.find((x) => x.id === b.serviceId) ?? business.siteVisits?.find((x) => x.id === b.serviceId))!;
     return {
       id: b.id, businessId: business.id, businessNameAr: business.nameAr, businessNameEn: business.nameEn,
       businessPhone: business.phone, district: business.district, cancelFreeHours: business.cancelFreeHours,
@@ -180,6 +185,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       atHome: b.atHome ?? false, travelFee: b.travelFee ?? 0, homeAddress: b.home?.address ?? null,
       groupId: b.groupId ?? null, groupSize: b.groupId ? all.filter((x) => x.groupId === b.groupId).length : null,
       groupArrangement: b.groupArrangement ?? null, busyFrom: b.busyFrom ?? b.start, petId: b.petId ?? null,
+      siteVisit: isSiteVisit(business, service),
     };
   };
 
@@ -274,6 +280,9 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       } else if (input.petId) {
         throw new AppError('invalid');
       }
+      // A venue's site visit (0043) is the booker's own, at the venue.
+      const visit = isSiteVisit(business, service);
+      if (visit && (input.guest || input.home)) throw new AppError('invalid');
       const forSelf = !input.guest && !pet;
       const personGender = pet ? profile.gender : input.guest ? input.guest.gender : profile.gender;
       const personName = (pet ? pet.name : input.guest ? input.guest.name : profile.fullName).trim();
@@ -298,17 +307,20 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
 
       const startMs = Date.parse(input.start);
       if (Number.isNaN(startMs)) throw new AppError('invalid');
-      const problem = startProblem(service, startMs, now(), travel);
+      const problem = startProblem(service, startMs, now(), travel) ?? (visit ? visitProblem(business, service, startMs) : null);
       if (problem) throw new AppError(problem);
       const endMs = startMs + service.durationMin * 60_000;
 
       const mine = st.bookings.filter((b) => b.userId === userId);
       if (upcomingCount(mine, business.id) >= BOOKING_LIMIT) throw new AppError('booking_limit');
+      // One upcoming site visit per venue and account.
+      if (visit && mine.some((b) => b.businessId === business.id && isVisitBooking(b) && b.status === 'confirmed'
+        && Date.parse(b.start) > now().getTime())) throw new AppError('visit_limit');
       const key = personKey({ userId, forSelf, personName, petId: pet?.id });
       if (mine.some((b) => personKey(b) === key && overlaps(b, startMs, endMs))) throw new AppError('person_busy');
 
-      // At a pet clinic the booker's gender plays no part.
-      if (!petClinic) {
+      // At a pet clinic the booker's gender plays no part; nor for a venue's site visit.
+      if (!petClinic && !visit) {
         if (!personGender) throw new AppError('gender_required');
         if (personGender !== service.gender) throw new AppError('gender_section');
       }

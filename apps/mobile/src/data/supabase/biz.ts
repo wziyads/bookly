@@ -4,7 +4,7 @@ import { riyadhDay } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 
 import type { BusinessBackend } from '../bizBackend';
-import { cleanLicence } from '../bizTypes';
+import { cleanLicence, NO_SITE_VISITS } from '../bizTypes';
 import { cleanRecord, recordProblem } from '../pets';
 import { PET_CLINIC, VENUE, type VenueType } from '../types';
 import { toPetRecord, type PetRecordRow } from './mappers';
@@ -23,6 +23,9 @@ import {
 } from './bizMappers';
 
 interface Reply { data: unknown; error: unknown; status?: number }
+
+/** Postgres's "no such column": what a database before 0043 answers when asked for services.kind. */
+const UNDEFINED_COLUMN = '42703';
 
 /** A unique file name; Hermes has no crypto.randomUUID. */
 const fileName = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.jpg`;
@@ -75,6 +78,18 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
     const sized = ok<{ id: string; size_prices: unknown }[]>(await db.from('services').select('id, size_prices').eq('business_id', businessId));
     const byId = new Map(sized.map((r) => [r.id, r.size_prices]));
     return rows.map((r) => ({ ...r, size_prices: byId.get(r.id) ?? null }));
+  };
+  /**
+   * A venue's site visit ids (0043), asked apart from its services; null on a database without site visits (no
+   * services.kind before 0043). Any other failure is an error.
+   */
+  const siteVisitIds = async (businessId: string): Promise<Set<string> | null> => {
+    const r = await db.from('services').select('id').eq('business_id', businessId).eq('kind', 'site_visit');
+    if (r.error) {
+      if ((r.error as { code?: unknown }).code === UNDEFINED_COLUMN) return null;
+      throw pgError(r.error);
+    }
+    return new Set(((r.data ?? []) as { id: string }[]).map((x) => x.id));
   };
   const getService = async (businessId: string, id: string) =>
     toBizService((await withSizePrices(businessId, [one(ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('id', id)))]))[0]);
@@ -170,6 +185,29 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
       await rpc('set_venue_booking_status', { p_id: id, p_status: status });
     },
 
+    // Site visits (0043): only a venue's screens call these; a business that is not a venue, or a database without them,
+    // has nothing to set.
+    async siteVisits(businessId) {
+      await userId();
+      if ((await categoryOf(businessId)) !== VENUE) return { ...NO_SITE_VISITS };
+      const r = await db.from('services').select('id, section_id, duration_min, active, staff_services(staff_id)')
+        .eq('business_id', businessId).eq('kind', 'site_visit');
+      if (r.error) {
+        if ((r.error as { code?: unknown }).code === UNDEFINED_COLUMN) return { ...NO_SITE_VISITS };
+        throw pgError(r.error);
+      }
+      const rows = (r.data ?? []) as { id: string; section_id: string; duration_min: number; active: boolean; staff_services: { staff_id: string }[] | null }[];
+      const live = rows.find((x) => x.active) ?? rows[0];
+      return {
+        supported: true, on: rows.some((x) => x.active), minutes: live?.duration_min ?? NO_SITE_VISITS.minutes,
+        staffIds: [...new Set(rows.flatMap((x) => (x.staff_services ?? []).map((s) => s.staff_id)))].sort(),
+      };
+    },
+
+    async setSiteVisits(businessId, input) {
+      await rpc('set_site_visits', { p_business_id: businessId, p_on: input.on, p_minutes: input.minutes, p_staff_ids: input.staffIds });
+    },
+
     async myBusinesses() {
       const rows = await rpc<MyBusinessRow[]>('my_businesses', {});
       // Each one's category, from businesses (its owner and active staff read it; my_businesses does not return it), so
@@ -224,8 +262,13 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
 
     async listServices(id) {
       await userId();
-      return (await withSizePrices(id, ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('business_id', id).order('name_ar'))))
+      const rows = (await withSizePrices(id, ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('business_id', id).order('name_ar'))))
         .map(toBizService);
+      // A venue's site visits (0043) are never listed: no editor, walk-in or staff screen offers one. When they cannot be
+      // read the list still comes (a plain write to a visit is refused or left undone by the database anyway).
+      if ((await categoryOf(id)) !== VENUE) return rows;
+      const visits = await siteVisitIds(id).catch(() => null);
+      return visits ? rows.filter((s) => !visits.has(s.id)) : rows;
     },
 
     async saveService(businessId, input) {

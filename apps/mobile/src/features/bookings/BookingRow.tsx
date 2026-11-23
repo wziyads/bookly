@@ -66,8 +66,15 @@ export function BookingRow({ booking: b }: { booking: MyBooking }) {
   const passed = usePassed(b);
   return (
     <RowCard b={b} passed={passed} onPress={() => router.push(`/booking/${b.id}`)}>
-      <Txt variant="heading">{localName(b.businessNameAr, b.businessNameEn, lang)}</Txt>
-      <Txt>{localName(b.serviceNameAr, b.serviceNameEn, lang)}</Txt>
+      {/* A venue's site visit (0043): «زيارة معاينة · {{venue}}», in Bookly's words. */}
+      {b.siteVisit ? (
+        <Txt variant="heading">{t('visit.cardTitle', { venue: localName(b.businessNameAr, b.businessNameEn, lang) })}</Txt>
+      ) : (
+        <>
+          <Txt variant="heading">{localName(b.businessNameAr, b.businessNameEn, lang)}</Txt>
+          <Txt>{localName(b.serviceNameAr, b.serviceNameEn, lang)}</Txt>
+        </>
+      )}
       {b.forSelf ? null : <Txt muted>{t('bookings.forPerson', { name: b.personName })}</Txt>}
       {b.atHome ? <Txt variant="small" color={colors.accent}>{t('bookings.atHome')}</Txt> : null}
       <Txt variant="small" muted>{when.date}</Txt>

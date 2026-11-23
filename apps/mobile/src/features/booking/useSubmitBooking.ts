@@ -17,16 +17,16 @@ import type { SummaryData } from './Summary';
 
 /**
  * What is sent to book; null when the draft is not ready. `atHome` adds the customer's location and address; `forPet`
- * (a pet clinic) books the draft's pet instead of a person.
+ * (a pet clinic) books the draft's pet instead of a person; `visit` (a venue's site visit) is always the booker's own.
  */
-export function bookingInput(service: Service, d: Draft, atHome = false, forPet = false): BookingInput | null {
+export function bookingInput(service: Service, d: Draft, atHome = false, forPet = false, visit = false): BookingInput | null {
   if (!d.slot) return null;
   const input: BookingInput = { serviceId: service.id, start: d.slot.start };
   if (d.staffId !== 'any') input.staffId = d.staffId;
   if (forPet) {
     if (!d.petId) return null;
     input.petId = d.petId;
-  } else if (d.who === 'guest') {
+  } else if (d.who === 'guest' && !visit) {
     if (!d.guest.gender) return null;
     const phone = d.guest.phone.trim() ? normalizeSaPhone(d.guest.phone) : null;
     input.guest = { name: d.guest.name.trim(), gender: d.guest.gender, ...(phone ? { phone } : null) };
@@ -59,7 +59,7 @@ export type OnDone = (bookingId: string, summary: SummaryData, earlier: boolean)
  * A lost connection leaves an "unconfirmed attempt", and the next press first checks whether that booking
  * was made after all. Everything else stays on Confirm as a message.
  */
-export function useSubmitBooking({ business, service, draft, atHome, forPet = false, summary, meLabel, onDone, onSlotGone, onPlaceProblem }: {
+export function useSubmitBooking({ business, service, draft, atHome, forPet = false, visit = false, summary, meLabel, onDone, onSlotGone, onPlaceProblem }: {
   business: BusinessDetail;
   service: Service;
   draft: Draft;
@@ -67,6 +67,8 @@ export function useSubmitBooking({ business, service, draft, atHome, forPet = fa
   atHome: boolean;
   /** A pet clinic: the draft's pet is booked (the summary's person is its name). */
   forPet?: boolean;
+  /** A venue's site visit (0043): always the booker's own. */
+  visit?: boolean;
   summary: SummaryData | null;
   /** How "for me" reads in a summary. */
   meLabel: string;
@@ -108,7 +110,7 @@ export function useSubmitBooking({ business, service, draft, atHome, forPet = fa
       requireAuth(returnTo, { replace: true });
       return;
     }
-    const input = bookingInput(service, draft, atHome, forPet);
+    const input = bookingInput(service, draft, atHome, forPet, visit);
     if (!input || !summary || !draft.slot) return;
     busy.current = true;
     setLoading(true);
@@ -174,7 +176,7 @@ export function useSubmitBooking({ business, service, draft, atHome, forPet = fa
       busy.current = false;
       setLoading(false);
     }
-  }, [status, requireAuth, returnTo, service, draft, atHome, forPet, summary, qc, backend, business.id, create, meLabel, onDone, onSlotGone, onPlaceProblem]);
+  }, [status, requireAuth, returnTo, service, draft, atHome, forPet, visit, summary, qc, backend, business.id, create, meLabel, onDone, onSlotGone, onPlaceProblem]);
 
   const clearError = useCallback(() => setError(null), []);
   return { submit, loading: loading || (waiting && status === 'loading'), error, clearError };

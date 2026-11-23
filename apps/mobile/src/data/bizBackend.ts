@@ -2,6 +2,7 @@ import type { Amenity, OwnerReview, PetRecord, PetRecordInput, VenueType } from 
 import type {
   BizVenueBooking, VenueAddonInput, VenueConfig, VenueOverrideInput, VenueSessionInput,
   BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness, NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput, StaffInvite, TimeOff, WalkInInput, BizPhoto, ClientPackage, PackageInput,
+  SiteVisitInput, SiteVisitSettings,
 } from './bizTypes';
 
 /** Business mode's data. Every method rejects with AppError only. Times are ISO strings, days YYYY-MM-DD. */
@@ -11,6 +12,7 @@ export interface BusinessBackend {
   getSettings(businessId: string): Promise<BizSettings>;
   updateSettings(businessId: string, patch: SettingsPatch): Promise<BizSettings>;
 
+  /** The business's services; a venue's site visits (0043) are never among them. */
   listServices(businessId: string): Promise<BizService[]>;
   saveService(businessId: string, input: ServiceInput): Promise<BizService>;
   setServiceActive(serviceId: string, active: boolean): Promise<void>;
@@ -96,4 +98,13 @@ export interface BusinessBackend {
   venueBookings(businessId: string, from: string, to: string, includeCancelled?: boolean): Promise<BizVenueBooking[]>;
   /** Completed or no-show after the start (owner or staff; correctable for 7 days); cancelled by the business (owner only). */
   setVenueBookingStatus(id: string, status: BizStatus): Promise<void>;
+
+  // Site visits (0043): a venue's free visits, booked as ordinary slots and run as ordinary bookings.
+  /** On or off, the length and who receives visitors; `supported` false where there is nothing to set (not a venue, before 0043). */
+  siteVisits(businessId: string): Promise<SiteVisitSettings>;
+  /**
+   * The venue's owner switches visits on (30, 45 or 60 minutes: 'invalid'; at least one of its active staff: 'staff_required')
+   * or off (the visits booked stay); 'forbidden' for anyone else, 'invalid' for a business that is not a venue.
+   */
+  setSiteVisits(businessId: string, input: SiteVisitInput): Promise<void>;
 }

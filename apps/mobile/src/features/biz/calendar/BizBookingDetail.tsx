@@ -102,7 +102,8 @@ export function BizBookingDetail() {
         {b.conflict ? <Badge icon="alert" label={t('bizCal.attention')} color={colors.danger} /> : null}
       </View>
       <Card>
-        <Txt variant="heading">{localName(b.serviceNameAr, b.serviceNameEn, lang)}</Txt>
+        {/* A venue's site visit (0043): named in Bookly's words, and free. */}
+        <Txt variant="heading">{b.siteVisit ? t('visit.title') : localName(b.serviceNameAr, b.serviceNameEn, lang)}</Txt>
         <Txt>{dualDate(riyadhDay(new Date(b.start)), lang, hijriFirst)}</Txt>
         <Txt>{t('booking.timeRange', { start: formatTime(b.start, lang), end: formatTime(b.end, lang) })}</Txt>
         {leave ? <Txt color={colors.primary}>{leave}</Txt> : null}
@@ -124,7 +125,7 @@ export function BizBookingDetail() {
           </>
         )}
         <Row label={t('bizCal.staff')} value={b.staffName} />
-        <Row label={t('bizCal.price')} value={formatSar(b.price, lang)} />
+        <Row label={t('bizCal.price')} value={b.siteVisit ? t('visit.free') : formatSar(b.price, lang)} />
         {b.atHome ? <Row label={t('bizCal.travelFee')} value={formatSar(b.travelFee, lang)} /> : null}
         {b.atHome ? <Row label={t('bizCal.total')} value={formatSar(b.price + b.travelFee, lang)} /> : null}
         {b.atHome && b.homeAddress ? <Row label={t('bizCal.address')} value={b.homeAddress} /> : null}

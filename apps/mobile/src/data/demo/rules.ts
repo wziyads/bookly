@@ -1,3 +1,5 @@
+import { prayerTimesFor } from '@app/core';
+
 import { riyadhDay } from '@/lib/dates';
 import { AppError, type AppErrorCode } from '@/lib/errors';
 
@@ -36,12 +38,37 @@ export const personKey = (b: Pick<StoredBooking, 'userId' | 'forSelf' | 'personN
 const riyadhAt = (day: string, minutes: number) =>
   new Date(`${day}T${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00+03:00`);
 
+/** A service, or a venue's site visit (0043, listed apart from its services). */
 export function findService(serviceId: string): { business: BusinessDetail; service: Service } | null {
   for (const business of BUSINESSES) {
-    const service = business.services.find((s) => s.id === serviceId);
+    const service = business.services.find((s) => s.id === serviceId) ?? business.siteVisits?.find((s) => s.id === serviceId);
     if (service) return { business, service };
   }
   return null;
+}
+
+/** A venue's site visit (0043): free, the booker's own, for anyone whatever their gender. */
+export const isSiteVisit = (business: BusinessDetail, service: Pick<Service, 'id'>): boolean =>
+  (business.siteVisits ?? []).some((s) => s.id === service.id);
+
+// The demo venue's visit hours (0043): its supervisor's, Saturday to Thursday 16:00–22:00; it closes 30 minutes for each
+// prayer (from the call; the evening prayer as the app computes it), so a visit never runs into one.
+const VISIT_DAYS = [6, 0, 1, 2, 3, 4];
+const VISIT_OPEN = 16 * 60;
+const VISIT_CLOSE = 22 * 60;
+const PRAYER_MIN = 30;
+
+/** Why a site visit cannot start then: outside its hours (not_on_shift) or into a prayer time (prayer); null when it can. */
+export function visitProblem(business: BusinessDetail, service: Service, startMs: number): 'not_on_shift' | 'prayer' | null {
+  const day = riyadhDay(new Date(startMs));
+  const minutes = (startMs - riyadhAt(day, 0).getTime()) / MIN;
+  if (!VISIT_DAYS.includes(new Date(`${day}T12:00:00Z`).getUTCDay()) || minutes < VISIT_OPEN || minutes + service.durationMin > VISIT_CLOSE) {
+    return 'not_on_shift';
+  }
+  if (!business.closesForPrayer || business.lat === null || business.lng === null) return null;
+  const p = prayerTimesFor({ lat: business.lat, lng: business.lng }, day);
+  const endMs = startMs + service.durationMin * MIN;
+  return [p.fajr, p.dhuhr, p.asr, p.maghrib, p.isha].some((t) => startMs < t.getTime() + PRAYER_MIN * MIN && endMs > t.getTime()) ? 'prayer' : null;
 }
 
 export const staffWho = (business: BusinessDetail, service: Service): PublicStaff[] =>
@@ -83,9 +110,9 @@ export function eligibleStaff(business: BusinessDetail, service: Service, gender
     && (!service.sameGenderStaff || isPetClinic(business) || m.gender === gender));
 }
 
-/** A service is offered to this gender: its own section's, or anyone's at a pet clinic. */
+/** A service is offered to this gender: its own section's, or anyone's at a pet clinic; a venue's site visit to anyone. */
 export const offeredTo = (business: BusinessDetail, service: Service, gender: Gender | null): boolean =>
-  isPetClinic(business) || service.gender === gender;
+  isPetClinic(business) || isSiteVisit(business, service) || service.gender === gender;
 
 export function slotsFor(q: SlotQuery, bookings: StoredBooking[], now: Date): Slot[] {
   const found = findService(q.serviceId);
@@ -94,10 +121,11 @@ export function slotsFor(q: SlotQuery, bookings: StoredBooking[], now: Date): Sl
   const travel = q.atHome ? homeTravel(business, service) : 0;
   if (typeof travel === 'string') return [];
   const staff = eligibleStaff(business, service, q.gender, q.staffId);
+  const visit = isSiteVisit(business, service);
   const slots: Slot[] = [];
   for (let m = OPEN; m + service.durationMin <= CLOSE; m += GRID) {
     const startMs = riyadhAt(q.day, m).getTime();
-    if (startProblem(service, startMs, now, travel)) continue;
+    if (startProblem(service, startMs, now, travel) || (visit && visitProblem(business, service, startMs))) continue;
     const endMs = startMs + service.durationMin * MIN;
     const staffIds = staff.filter((s) => isFree(s.id, startMs - travel * MIN, endMs + travel * MIN, bookings)).map((s) => s.id);
     if (staffIds.length) slots.push({ start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString(), staffIds });

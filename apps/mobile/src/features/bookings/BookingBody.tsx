@@ -60,7 +60,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
       <StatusBadge status={status} passed={passed} />
       <Card style={{ gap: space.md }}>
         <Line label={t('bookings.business')} value={localName(b.businessNameAr, b.businessNameEn, lang)} />
-        <Line label={t('bookings.service')} value={localName(b.serviceNameAr, b.serviceNameEn, lang)} />
+        <Line label={t('bookings.service')} value={b.siteVisit ? t('visit.title') : localName(b.serviceNameAr, b.serviceNameEn, lang)} />
         {b.petId ? (
           <View style={{ gap: space.xs }}>
             <Txt variant="small" muted>{t('bookings.pet')}</Txt>
@@ -80,7 +80,10 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
         ) : null}
         {b.notes ? <Line label={t('bookings.notes')} value={b.notes} /> : null}
         <View style={{ gap: space.xs }}>
-          {b.atHome ? (
+          {b.siteVisit ? (
+            // A venue's site visit (0043) is free: nothing to pay.
+            <Txt variant="heading" color={colors.primary}>{t('visit.free')}</Txt>
+          ) : b.atHome ? (
             <HomePrice
               price={b.price}
               fee={b.travelFee}
@@ -95,7 +98,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
               </View>
             </>
           )}
-          <Txt color={colors.accent}>{t(b.atHome ? 'bookings.payAtVisit' : 'bookings.payAtBusiness')}</Txt>
+          {b.siteVisit ? null : <Txt color={colors.accent}>{t(b.atHome ? 'bookings.payAtVisit' : 'bookings.payAtBusiness')}</Txt>}
         </View>
       </Card>
       {notice ? <Notice text={notice} /> : null}

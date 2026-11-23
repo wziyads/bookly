@@ -21,12 +21,16 @@ async function code(p: Promise<unknown>): Promise<string> {
  * on the live project once 0039 is there.
  * `venues`: the backend has venues (0041). Its case only reads and tries bookings the database refuses, so it is safe on the
  * live project once 0041 is there.
+ * `visits`: the backend has site visits (0043). Its case only reads, and books signed out (auth_required), so it is safe on
+ * the live project once 0043 is there.
  */
-export function backendContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean } = {}): void {
+export function backendContract(name: string, make: () => Promise<Made>,
+  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
   const venueTest = opts.venues ? test : test.skip;
+  const visitTest = opts.visits ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -210,6 +214,22 @@ export function backendContract(name: string, make: () => Promise<Made>, opts: {
         if (v.terms) expect(await code(backend.createVenueBooking({ ...base, guests: 1, termsId: null }))).toBe('terms_required');
       }
       expect(await backend.myVenueBookings(true)).toEqual([]);
+    });
+
+    visitTest("site visits: a venue's visits are read apart from its services, free and the same for anyone; booking one needs sign-in", async () => {
+      const { backend, day } = await make();
+      const date = addDays(day, 1);
+      for (const v of await backend.searchBusinesses({ category: 'venue', limit: 5 })) {
+        const d = await backend.getBusiness(v.id);
+        const visits = d.siteVisits ?? [];
+        expect(d.services.some((s) => visits.some((x) => x.id === s.id))).toBe(false);
+        for (const x of visits) expect(x.price).toBe(0);
+        if (!visits[0]) continue;
+        const female = await backend.slotsOnDate({ serviceId: visits[0].id, day: date, gender: 'female' });
+        const male = await backend.slotsOnDate({ serviceId: visits[0].id, day: date, gender: 'male' });
+        expect(female.map((s) => s.start)).toEqual(male.map((s) => s.start));
+        if (female[0]) expect(await code(backend.createBooking({ serviceId: visits[0].id, start: female[0].start }))).toBe('auth_required');
+      }
     });
 
     test('signed out createBooking is auth_required', async () => {

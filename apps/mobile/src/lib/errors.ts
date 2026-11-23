@@ -6,7 +6,7 @@ export const APP_ERROR_CODES = ['auth_required','booking_limit','forbidden','gen
   'home_unavailable','no_location','address_required','out_of_area','group_unavailable',
   'invalid_licence','pet_required','not_your_pet','too_many_pets','no_visit','too_many_records',
   'over_capacity','section_busy','terms_required','terms_changed','price_changed','closed','addon_unavailable','body_required','overlap',
-  'too_many','not_supported'] as const;
+  'too_many','not_supported','visit_limit','staff_required'] as const;
 export type AppErrorCode = typeof APP_ERROR_CODES[number];
 
 export class AppError extends Error {

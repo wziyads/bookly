@@ -62,5 +62,6 @@ test("a registered venue's upcoming count includes its venue bookings (Plan 17)"
     nameAr: 'قاعة التجربة', nameEn: '', categorySlug: 'venue', cityId: SEED.ids.buraydah, serves: 'both', crNumber: '1010123499', district: '', address: '', phone: '',
   });
   const row = (await b.admin.listBusinesses()).find((r) => r.id === id);
-  expect(row).toMatchObject({ venueType: 'hall', upcoming: 2 }); // tomorrow evening and Thursday's full day
+  // tomorrow evening and Thursday's full day, and tomorrow's site visit (Plan 19: a visit is a booking, as admin_businesses counts it)
+  expect(row).toMatchObject({ venueType: 'hall', upcoming: 3 });
 });

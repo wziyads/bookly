@@ -40,16 +40,16 @@ function Header({ step, steps, onBack }: { step: Step; steps: Step[]; onBack: ()
   return <StepHeader title={t(`booking.steps.${step}`)} n={steps.indexOf(step) + 1} total={steps.length} onBack={onBack} />;
 }
 
-function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; service: Service; openOnConfirm: boolean }) {
+function Flow({ business, service, openOnConfirm, visit }: { business: BusinessDetail; service: Service; openOnConfirm: boolean; visit: boolean }) {
   const { status, profile } = useAuth();
   const qc = useQueryClient();
   const [draft, update] = useDraft(service.id);
   // "Where" is asked only when a home visit is on offer; otherwise every booking is at the business. A pet clinic asks
-  // which pet instead of who.
-  const homeOffered = offersHome(business, service);
+  // which pet instead of who. A venue's site visit (0043) asks only the day and time.
+  const homeOffered = !visit && offersHome(business, service);
   const forPet = isPetClinic(business);
-  const steps = stepsFor(homeOffered, forPet);
-  const [step, setStep] = useState<Step>(() => (openOnConfirm ? firstIncomplete(draft, homeOffered, business, forPet) : steps[0]));
+  const steps = stepsFor(homeOffered, forPet, visit);
+  const [step, setStep] = useState<Step>(() => (openOnConfirm ? firstIncomplete(draft, homeOffered, business, forPet, visit) : steps[0]));
   const [notice, setNotice] = useState<AppErrorCode | null>(null);
   const [done, setDone] = useState<{ id: string; summary: SummaryData; earlier: boolean } | null>(null);
   const now = useClock()();
@@ -76,24 +76,26 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
   // clinic nobody's gender plays a part.
   const profileGender = status === 'ready' ? profile?.gender ?? null : null;
   const personGender = forPet ? null : draft.who === 'guest' ? draft.guest.gender : profileGender;
-  // Until a signed-out customer's gender is known, browse the service's own section; checked after sign-in.
-  const slotGender = personGender ?? service.gender;
+  // Until a signed-out customer's gender is known, browse the service's own section; checked after sign-in. A site visit
+  // is for anyone, whatever their gender (the server asks none): its own section's slots.
+  const slotGender = visit ? service.gender : personGender ?? service.gender;
   // Never a step the draft cannot support (for example Confirm after the slot was cleared elsewhere), nor
   // "where" once the business stopped offering home visits.
-  const reach = firstIncomplete(current, homeOffered, business, forPet);
+  const reach = firstIncomplete(current, homeOffered, business, forPet, visit);
   const capped = !steps.includes(step) || steps.indexOf(step) > steps.indexOf(reach);
   // Keep the stored step in line, so finishing the capped step still needs Continue.
   if (capped) setStep(reach);
-  const view: Step = sectionProblem(personGender, service) ? 'who' : capped ? reach : step;
+  const view: Step = !visit && sectionProblem(personGender, service) ? 'who' : capped ? reach : step;
 
   const staffName = draft.staffId === 'any' ? null : business.staff.find((p) => p.id === draft.staffId)?.name ?? null;
   const meLabel = profile?.fullName ? t('booking.meName', { name: profile.fullName }) : t('booking.meOnly');
-  const person = forPet ? pet?.name ?? '' : draft.who === 'guest' ? draft.guest.name.trim() : meLabel;
+  const person = forPet ? pet?.name ?? '' : draft.who === 'guest' && !visit ? draft.guest.name.trim() : meLabel;
   const summary: SummaryData | null = current.slot && (!forPet || pet)
     ? {
       business, service, slot: current.slot, person, staff: staffName ?? t('booking.anyStaff'),
       home: atHome ? { address: current.home.address.trim(), fee: business.homeFee } : null,
       ...(pet ? { forPet: true, price: priceFor(service, pet.size), petSize: pet.size } : null),
+      ...(visit ? { visit: true } : null),
     }
     : null;
 
@@ -116,7 +118,7 @@ function Flow({ business, service, openOnConfirm }: { business: BusinessDetail; 
     setNotice(code);
     setStep('where');
   };
-  const booking = useSubmitBooking({ business, service, draft: current, atHome, forPet, summary, meLabel, onDone, onSlotGone, onPlaceProblem });
+  const booking = useSubmitBooking({ business, service, draft: current, atHome, forPet, visit, summary, meLabel, onDone, onSlotGone, onPlaceProblem });
 
   const go = (next: Step) => {
     booking.clearError();
@@ -219,9 +221,11 @@ function Loader({ serviceId, businessId, openOnConfirm }: { serviceId: string; b
     if (query.error.code === 'not_found') return <Unavailable />;
     return <ErrorState code={query.error.code} onRetry={() => void query.refetch()} />;
   }
-  const service = query.data.services.find((s) => s.id === serviceId);
+  // A venue's site visit (0043) is booked with this same flow; it is listed apart from the services.
+  const visit = query.data.siteVisits?.find((s) => s.id === serviceId);
+  const service = query.data.services.find((s) => s.id === serviceId) ?? visit;
   if (!service) return <Unavailable />;
-  return <Flow business={query.data} service={service} openOnConfirm={openOnConfirm} />;
+  return <Flow business={query.data} service={service} openOnConfirm={openOnConfirm} visit={visit !== undefined} />;
 }
 
 const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] : v) ?? '';

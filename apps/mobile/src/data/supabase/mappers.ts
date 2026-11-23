@@ -42,12 +42,14 @@ export interface BusinessParts {
   staffServices: { staff_id: string; service_id: string }[];
   photos?: { path: string; sort_order: number }[];
   shifts: { staff_id: string; weekday: number; start_time: string; end_time: string; schedule: 'regular' | 'ramadan' }[];
+  /** A venue's site visits among `services` (0043): read for venues only, left out elsewhere. */
+  siteVisitIds?: string[];
 }
 export function toBusinessDetail(p: BusinessParts): BusinessDetail {
   const b = p.business;
   const sectionGender = new Map(p.sections.map((s) => [s.id, s.gender]));
   // A service or staff member whose section is unknown is dropped rather than guessed.
-  const services = p.services.flatMap((s) => {
+  const all = p.services.flatMap((s) => {
     const gender = sectionGender.get(s.section_id);
     const sizePrices = toSizePrices(s.size_prices);
     return gender === undefined ? [] : [{
@@ -56,6 +58,9 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
       homeVisit: s.home_visit === true, ...(sizePrices ? { sizePrices } : null),
     }];
   });
+  // A venue's site visits are never among its services (nor in its price); they are listed apart.
+  const visitIds = new Set(p.siteVisitIds ?? []);
+  const services = all.filter((s) => !visitIds.has(s.id));
   const staff = p.staff.flatMap((m) => {
     const section = sectionGender.get(m.section_id);
     return section === undefined ? [] : [{
@@ -87,6 +92,7 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
     groupBookings: b.group_bookings === true, services, staff, shifts,
     photos: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order).map((x) => x.path),
     coverPath: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order)[0]?.path ?? null,
+    ...(p.siteVisitIds ? { siteVisits: all.filter((s) => visitIds.has(s.id)) } : null),
   };
 }
 
@@ -106,6 +112,8 @@ export interface MyBookingRow {
   busy_from?: string | null;
   /** 0037: the pet the booking is for; absent before it. */
   pet_id?: string | null;
+  /** 0043: the booking is a venue's site visit; absent before it. */
+  site_visit?: boolean | null;
 }
 const arrangement = (v: string | null | undefined): GroupArrangement | null => (v === 'together' || v === 'sequence' ? v : null);
 export function toMyBooking(r: MyBookingRow): MyBooking {
@@ -117,7 +125,7 @@ export function toMyBooking(r: MyBookingRow): MyBooking {
     personName: r.person_name, lateCancel: r.late_cancel, notes: r.notes,
     atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
     groupId: r.group_id ?? null, groupSize: r.group_size ?? null, groupArrangement: arrangement(r.group_arrangement),
-    busyFrom: iso(r.busy_from ?? r.starts_at), petId: r.pet_id ?? null,
+    busyFrom: iso(r.busy_from ?? r.starts_at), petId: r.pet_id ?? null, siteVisit: r.site_visit === true,
   };
 }
 

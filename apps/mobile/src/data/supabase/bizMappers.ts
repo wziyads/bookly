@@ -139,6 +139,8 @@ export interface BizBookingRow {
   /** 0037: the booked pet; its basics only for the owner and the booking's staff (client_history: the kind only). */
   pet_id?: string | null; pet_species?: string | null; pet_breed?: string | null; pet_size?: string | null; pet_sex?: string | null;
   pet_birth_date?: string | null;
+  /** 0043: the booking is a venue's site visit; absent from client_history and before 0043. */
+  site_visit?: boolean | null;
 }
 const listed = <T extends string>(list: readonly T[], v: string | null | undefined): T | null => (list.includes(v as T) ? (v as T) : null);
 export const toBizBooking = (r: BizBookingRow): BizBooking => ({
@@ -154,6 +156,7 @@ export const toBizBooking = (r: BizBookingRow): BizBooking => ({
     species: listed<PetSpecies>(PET_SPECIES, r.pet_species) ?? 'other', breed: r.pet_breed ?? null, size: listed<PetSize>(PET_SIZES, r.pet_size),
     sex: listed<PetSex>(PET_SEXES, r.pet_sex), birthDate: r.pet_birth_date ?? null,
   } : null,
+  siteVisit: r.site_visit === true,
 });
 
 export interface ClientRow { phone: string; name: string; visits: number; no_shows: number; upcoming: number; last_visit: string | null; note: string }
