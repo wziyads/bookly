@@ -3,7 +3,7 @@ import type { BookingStatus, Gender, Serves } from './types';
 export type BusinessStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 export type BizRole = 'owner' | 'staff';
 
-export interface MyBusiness { id: string; nameAr: string; nameEn: string; status: BusinessStatus; role: BizRole; staffId: string | null }
+export interface MyBusiness { id: string; nameAr: string; nameEn: string; status: BusinessStatus; role: BizRole; staffId: string | null; statusNote: string }
 
 export interface NewBusiness {
   nameAr: string; nameEn: string; categorySlug: string; cityId: string; serves: Serves;

@@ -138,3 +138,28 @@ Still open:
   booking needs screen control), and typing in the name field (the screenshots used a link; the tests cover typing).
 - Idea: the time step opens with no day chosen; it could open on the day of the earliest free time the card showed.
 - Search has no link parameter for a typed name (`/search?q=`); handy for sharing or a widget later.
+
+## Plan 4a — admin mode inside the app (2026-11-22)
+
+Checked on the iPhone simulator in demo mode (Arabic): the admin home with the waiting business, a business review,
+Ramadan and Eid dates, the new-city form and category names. Fixed on the branch: the "waiting" tab label wrapped.
+
+Still open:
+
+- A web admin panel (Next.js, spec §10) for wave 1b, when disputes and refunds need a bigger screen.
+- Migration `0026_admin.sql` is live (pushed 2026-11-22; live tests 18/18 including the admin contract, smoke ok).
+  The `+966500000101` test account is an admin on the live project (owner's yes, 2026-11-22).
+- Before the pilot, make the owner's own account an admin (`update profiles set is_admin = true where phone = …`)
+  once real SMS sign-in works, and take admin away from the `+966500000101` test account with the other test data.
+- Prayer data for the three seeded cities ends on 2028-12-31; a city added in the app gets about two years from the
+  day it is added. Before then, re-run `generate-calendar.ts` with a later `--to` and save added cities again.
+- `prayer_times.isha` is no longer read (Isha is derived from Maghrib and the Ramadan period). Keep it until the
+  Ramadan periods cover every year that has prayer rows (a Ramadan without a period would get the 90-minute Isha).
+- Check the reject/suspend reason box with the on-screen keyboard on a device (it now moves up with the keyboard).
+- From the final review (minor): repeated period saves can drift past three days; the generator's "do nothing" also
+  blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; linked staff see the
+  reason; a rejected owner gets no next step; Arabic plurals for a count of one ("١ حجوزات"); the live admin test
+  suspends a real listed business for a moment (use a dedicated test business before the pilot).
+- The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b (notifications).
+- Not seen on the simulator (no screen control): the Profile entry, the reject dialog, and the owner's banner after
+  a decision. The tests cover each.

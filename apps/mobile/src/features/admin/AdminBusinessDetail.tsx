@@ -1,0 +1,133 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import type { AdminStatus } from '@/data/adminTypes';
+import { ADMIN_LIMITS } from '@/data/adminTypes';
+import { currentLang, t } from '@/i18n';
+import { errorText } from '@/i18n/errorText';
+import { dualDate, riyadhDay } from '@/lib/dates';
+import { localDigits } from '@/lib/digits';
+import { toAppError } from '@/lib/errors';
+import { localName } from '@/lib/names';
+import { useAdminAction, useAdminBusinesses } from '@/state/adminQueries';
+import { useAuth } from '@/state/AuthProvider';
+import { useBackend } from '@/state/BackendProvider';
+import { useCategories, useCities } from '@/state/queries';
+import { Banner } from '@/theme/Banner';
+import { ConfirmDialog } from '@/theme/ConfirmDialog';
+import { useTheme } from '@/theme/tokens';
+import { Button, Card, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+
+function Fact({ label, value, ltr }: { label: string; value: string; ltr?: boolean }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <Txt variant="small" muted>{label}</Txt>
+      <Txt style={ltr ? { writingDirection: 'ltr' } : undefined}>{value}</Txt>
+    </View>
+  );
+}
+
+/** One business, everything an admin needs to decide, and the decisions its status allows. */
+export function AdminBusinessDetail() {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const lang = currentLang();
+  const backend = useBackend();
+  const hijriFirst = useAuth().profile?.hijriFirst ?? true;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const list = useAdminBusinesses();
+  const categories = useCategories().data;
+  const cities = useCities().data;
+  const decide = useAdminAction((v: { status: AdminStatus; note?: string }) => backend.admin.setBusinessStatus(String(id), v.status, v.note));
+  const [dialog, setDialog] = useState<'rejected' | 'suspended' | null>(null);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+
+  if (list.isPending) return <Loading />;
+  if (list.isError) return <ErrorState code={list.error.code} onRetry={() => void list.refetch()} />;
+  const b = list.data.find((x) => x.id === id);
+  if (!b) return <Screen><Txt color={colors.danger}>{t('admin.notFound')}</Txt><Button label={t('admin.back')} variant="secondary" onPress={back} /></Screen>;
+
+  const category = categories?.find((c) => c.slug === b.categorySlug);
+  const city = cities?.find((c) => c.id === b.cityId);
+  const n = (v: number) => localDigits(String(v), lang);
+  // Booking-worded codes read wrong here; say what happened to the business.
+  const message = (e: unknown) => {
+    const code = toAppError(e).code;
+    return code === 'invalid_transition' ? t('admin.staleStatus') : code === 'not_found' ? t('admin.notFound') : errorText(e);
+  };
+
+  const approve = async () => {
+    setError(null);
+    try { await decide.mutateAsync({ status: 'approved' }); } catch (e) { setError(message(e)); }
+  };
+  const open = (kind: 'rejected' | 'suspended') => {
+    setNote('');
+    setError(null);
+    setDialog(kind);
+    void list.refetch(); // a fresh count of upcoming bookings before a suspension
+  };
+  const confirm = async () => {
+    if (!dialog) return;
+    if (!note.trim()) { setError(t('errors.note_required')); return; }
+    setError(null);
+    try {
+      await decide.mutateAsync({ status: dialog, note: note.trim() });
+      setDialog(null);
+    } catch (e) {
+      setError(message(e));
+    }
+  };
+
+  return (
+    <Screen scroll>
+      <Button label={t('admin.back')} variant="secondary" onPress={back} />
+      <Banner title={localName(b.nameAr, b.nameEn, lang)} subtitle={t(`admin.tabs.${b.status}`)} />
+      <Card>
+        <Fact label={t('admin.owner')} value={b.ownerName} />
+        {b.ownerPhone ? <Fact label={t('admin.ownerPhone')} value={b.ownerPhone} ltr /> : null}
+        {b.phone ? <Fact label={t('admin.businessPhone')} value={b.phone} ltr /> : null}
+        <Fact label={t('admin.cr')} value={b.crNumber} ltr />
+        <Fact label={t('admin.servesLabel')} value={t(`serves.${b.serves}`)} />
+        <Txt muted>
+          {[category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang), b.district || null]
+            .filter(Boolean).join(` ${t('card.separator')} `)}
+        </Txt>
+        <Txt>{t('admin.counts', { services: n(b.services), staff: n(b.staff), photos: n(b.photos) })}</Txt>
+        <Txt>{t('admin.upcoming', { count: n(b.upcoming) })}</Txt>
+        <Txt variant="small" muted>{t('admin.registered', { date: dualDate(riyadhDay(new Date(b.createdAt)), lang, hijriFirst) })}</Txt>
+        {b.statusNote ? <Fact label={t('admin.noteLabel')} value={b.statusNote} /> : null}
+      </Card>
+
+      {b.status === 'pending' || b.status === 'rejected' ? (
+        <Button label={t('admin.approve')} loading={decide.isPending && dialog === null} onPress={() => void approve()} />
+      ) : null}
+      {b.status === 'suspended' ? (
+        <Button label={t('admin.reinstate')} loading={decide.isPending && dialog === null} onPress={() => void approve()} />
+      ) : null}
+      {b.status === 'approved' ? <Button label={t('admin.suspend')} variant="secondary" onPress={() => open('suspended')} /> : null}
+      {b.status === 'pending' || b.status === 'suspended' ? (
+        <Button label={t('admin.reject')} variant="secondary" onPress={() => open('rejected')} />
+      ) : null}
+      {error && dialog === null ? <Txt color={colors.danger}>{error}</Txt> : null}
+
+      <ConfirmDialog
+        visible={dialog !== null}
+        title={dialog === 'suspended' ? t('admin.suspendTitle') : t('admin.rejectTitle')}
+        confirmLabel={dialog === 'suspended' ? t('admin.suspendConfirm') : t('admin.rejectConfirm')}
+        cancelLabel={t('admin.keep')}
+        destructive
+        loading={decide.isPending}
+        onConfirm={() => void confirm()}
+        onCancel={() => { setDialog(null); setError(null); }}>
+        <Txt muted>{t('admin.reasonHint')}</Txt>
+        {dialog === 'suspended' && b.upcoming > 0 ? <Txt>{t('admin.suspendBookings', { count: n(b.upcoming) })}</Txt> : null}
+        <Field label={t('admin.reason')} value={note} onChangeText={setNote} maxLength={ADMIN_LIMITS.noteMax} multiline
+          submitBehavior="blurAndSubmit" returnKeyType="done" />
+        {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      </ConfirmDialog>
+    </Screen>
+  );
+}

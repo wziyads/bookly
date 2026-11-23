@@ -219,6 +219,8 @@ export type Database = {
           serves: Database["public"]["Enums"]["serves"]
           slot_interval_min: number
           status: Database["public"]["Enums"]["business_status"]
+          status_changed_at: string | null
+          status_note: string
         }
         Insert: {
           address?: string
@@ -245,6 +247,8 @@ export type Database = {
           serves: Database["public"]["Enums"]["serves"]
           slot_interval_min?: number
           status?: Database["public"]["Enums"]["business_status"]
+          status_changed_at?: string | null
+          status_note?: string
         }
         Update: {
           address?: string
@@ -271,6 +275,8 @@ export type Database = {
           serves?: Database["public"]["Enums"]["serves"]
           slot_interval_min?: number
           status?: Database["public"]["Enums"]["business_status"]
+          status_changed_at?: string | null
+          status_note?: string
         }
         Relationships: [
           {
@@ -291,19 +297,25 @@ export type Database = {
       }
       calendar_periods: {
         Row: {
+          adjusted: boolean
           ends_on: string
+          hijri_year: number
           id: string
           kind: Database["public"]["Enums"]["period_kind"]
           starts_on: string
         }
         Insert: {
+          adjusted?: boolean
           ends_on: string
+          hijri_year: number
           id?: string
           kind: Database["public"]["Enums"]["period_kind"]
           starts_on: string
         }
         Update: {
+          adjusted?: boolean
           ends_on?: string
+          hijri_year?: number
           id?: string
           kind?: Database["public"]["Enums"]["period_kind"]
           starts_on?: string
@@ -908,11 +920,56 @@ export type Database = {
           shift_start: string
         }[]
       }
+      admin_businesses: {
+        Args: { p_status?: Database["public"]["Enums"]["business_status"] }
+        Returns: {
+          business_id: string
+          category_slug: string
+          city_id: string
+          cr_number: string
+          created_at: string
+          district: string
+          name_ar: string
+          name_en: string
+          owner_name: string
+          owner_phone: string
+          phone: string
+          photos: number
+          serves: Database["public"]["Enums"]["serves"]
+          services: number
+          staff: number
+          status: Database["public"]["Enums"]["business_status"]
+          status_changed_at: string
+          status_note: string
+          upcoming: number
+        }[]
+      }
+      admin_save_category: {
+        Args: { p_name_ar: string; p_name_en: string; p_slug: string }
+        Returns: undefined
+      }
+      admin_save_city: {
+        Args: {
+          p_id: string
+          p_lat: number
+          p_lng: number
+          p_name_ar: string
+          p_name_en: string
+          p_prayer?: Json
+          p_slug: string
+        }
+        Returns: string
+      }
       admin_set_business_status: {
         Args: {
           p_business_id: string
+          p_note?: string
           p_status: Database["public"]["Enums"]["business_status"]
         }
+        Returns: undefined
+      }
+      admin_set_period: {
+        Args: { p_ends_on: string; p_id: string; p_starts_on: string }
         Returns: undefined
       }
       answer_staff_invite: {
@@ -1064,6 +1121,7 @@ export type Database = {
           role: string
           staff_id: string
           status: Database["public"]["Enums"]["business_status"]
+          status_note: string
         }[]
       }
       my_staff_invites: {

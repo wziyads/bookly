@@ -1,3 +1,4 @@
+import type { AdminBackend } from './adminBackend';
 import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, MyBooking, Profile, ProfilePatch,
@@ -9,6 +10,8 @@ export interface Backend {
   readonly mode: 'demo' | 'live';
   /** Business mode (owners and linked staff). */
   readonly biz: BusinessBackend;
+  /** Admin mode (admin accounts only). */
+  readonly admin: AdminBackend;
   getSession(): Promise<Session | null>;
   onAuthChange(cb: (s: Session | null) => void): () => void;
   requestCode(phone: string): Promise<void>; // phone already normalised

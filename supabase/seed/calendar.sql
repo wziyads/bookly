@@ -2404,28 +2404,16 @@ on conflict (city_id, day) do update set
   fajr = excluded.fajr, dhuhr = excluded.dhuhr, asr = excluded.asr,
   maghrib = excluded.maghrib, isha = excluded.isha;
 
-delete from calendar_periods where (kind::text, starts_on) in (
-  select kind, starts_on::date from (values
-  ('ramadan', '2027-02-08', '2027-03-08'),
-  ('eid_fitr', '2027-03-09', '2027-03-11'),
-  ('eid_adha', '2027-05-16', '2027-05-19'),
-  ('ramadan', '2028-01-28', '2028-02-25'),
-  ('eid_fitr', '2028-02-26', '2028-02-28'),
-  ('eid_adha', '2028-05-05', '2028-05-08'),
-  ('ramadan', '2029-01-16', '2029-02-13'),
-  ('eid_fitr', '2029-02-14', '2029-02-16'),
-  ('eid_adha', '2029-04-24', '2029-04-27')
-  ) as v(kind, starts_on, ends_on)
-);
-insert into calendar_periods (kind, starts_on, ends_on)
-select kind::period_kind, starts_on::date, ends_on::date from (values
-  ('ramadan', '2027-02-08', '2027-03-08'),
-  ('eid_fitr', '2027-03-09', '2027-03-11'),
-  ('eid_adha', '2027-05-16', '2027-05-19'),
-  ('ramadan', '2028-01-28', '2028-02-25'),
-  ('eid_fitr', '2028-02-26', '2028-02-28'),
-  ('eid_adha', '2028-05-05', '2028-05-08'),
-  ('ramadan', '2029-01-16', '2029-02-13'),
-  ('eid_fitr', '2029-02-14', '2029-02-16'),
-  ('eid_adha', '2029-04-24', '2029-04-27')
-) as v(kind, starts_on, ends_on);
+insert into calendar_periods (kind, hijri_year, starts_on, ends_on)
+select kind::period_kind, hijri_year, starts_on::date, ends_on::date from (values
+  ('ramadan', 1448, '2027-02-08', '2027-03-08'),
+  ('eid_fitr', 1448, '2027-03-09', '2027-03-11'),
+  ('eid_adha', 1448, '2027-05-16', '2027-05-19'),
+  ('ramadan', 1449, '2028-01-28', '2028-02-25'),
+  ('eid_fitr', 1449, '2028-02-26', '2028-02-28'),
+  ('eid_adha', 1449, '2028-05-05', '2028-05-08'),
+  ('ramadan', 1450, '2029-01-16', '2029-02-13'),
+  ('eid_fitr', 1450, '2029-02-14', '2029-02-16'),
+  ('eid_adha', 1450, '2029-04-24', '2029-04-27')
+) as v(kind, hijri_year, starts_on, ends_on)
+on conflict (kind, hijri_year) do nothing;

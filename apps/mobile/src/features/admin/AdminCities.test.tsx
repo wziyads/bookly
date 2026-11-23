@@ -1,0 +1,52 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import { ar } from '@/i18n/ar';
+import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+
+import { AdminCities } from './AdminCities';
+import { CityEditor } from './CityEditor';
+
+const newBackend = () => createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+
+test('the cities list opens the editor for a new city and for an existing one', async () => {
+  await renderWithProviders(<AdminCities />, { signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp('بريدة') }));
+  expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/admin\/city\/.+/));
+  await fireEvent.press(screen.getByRole('button', { name: ar.admin.city.add }));
+  expect(mockRouter.push).toHaveBeenCalledWith('/admin/city/new');
+});
+
+async function fill(lat: string, lng: string) {
+  await fireEvent.changeText(await screen.findByLabelText(ar.admin.city.nameAr), 'البكيرية');
+  await fireEvent.changeText(screen.getByLabelText(ar.admin.city.nameEn), 'Al Bukayriyah');
+  await fireEvent.changeText(screen.getByLabelText(ar.admin.city.slug), 'al-bukayriyah');
+  await fireEvent.changeText(screen.getByLabelText(ar.admin.city.lat), lat);
+  await fireEvent.changeText(screen.getByLabelText(ar.admin.city.lng), lng);
+  await fireEvent.press(screen.getByRole('button', { name: ar.admin.city.save }));
+}
+
+test('a new city with Arabic digits is saved and listed', async () => {
+  setMockParams({ id: 'new' });
+  const backend = newBackend();
+  const spy = jest.spyOn(backend.admin, 'saveCity');
+  await renderWithProviders(<CityEditor />, { backend, signedIn: true });
+  await fill('٢٦٫١٤', '٤٣٫٦٦');
+  await waitFor(() => expect(spy).toHaveBeenCalledWith({ slug: 'al-bukayriyah', nameAr: 'البكيرية', nameEn: 'Al Bukayriyah', lat: 26.14, lng: 43.66 }));
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect((await backend.listCities()).some((c) => c.nameAr === 'البكيرية')).toBe(true);
+});
+
+test('coordinates outside Saudi Arabia show the error and stay on the form', async () => {
+  setMockParams({ id: 'new' });
+  await renderWithProviders(<CityEditor />, { signedIn: true });
+  await fill('40', '44');
+  expect(await screen.findByText(ar.errors.invalid)).toBeTruthy();
+  expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
+test('a city that is gone gets an admin message', async () => {
+  setMockParams({ id: '30000000-0000-4000-8000-c99999999999' });
+  await renderWithProviders(<CityEditor />, { signedIn: true });
+  expect(await screen.findByText(ar.admin.city.notFound)).toBeTruthy();
+});

@@ -38,7 +38,7 @@ export function Clients() {
   return (
     <Screen scroll>
       <Banner title={t('biz.tabs.clients')} />
-      <StatusBanner status={business.status} />
+      <StatusBanner status={business.status} note={business.statusNote} />
       <Field label={t('bizClients.search')} value={typed} onChangeText={setTyped} />
       {list.isPending ? <Loading /> : list.isError ? <ErrorState code={list.error.code} onRetry={() => void list.refetch()} /> : (
         <>

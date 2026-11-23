@@ -1,0 +1,51 @@
+import { adminContract } from '../admin.contract';
+import { createDemoBackend } from './demoBackend';
+import { SEED } from './seed';
+
+const NOW = new Date('2026-11-22T06:00:00Z');
+const memoryStorage = () => {
+  const m = new Map<string, string>();
+  return { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => { m.set(k, v); } };
+};
+async function signedIn(admin = true) {
+  const backend = createDemoBackend({ now: () => NOW, storage: memoryStorage(), admin });
+  await backend.verifyCode('+966500000101', '123456');
+  return backend;
+}
+
+adminContract('demo', async () => ({ backend: await signedIn(), nonAdmin: () => signedIn(false) }));
+
+test('the demo user is an admin unless told otherwise', async () => {
+  expect((await (await signedIn()).getProfile()).isAdmin).toBe(true);
+  expect((await (await signedIn(false)).getProfile()).isAdmin).toBe(false);
+});
+
+test('the pending sample is first and can be approved', async () => {
+  const b = await signedIn();
+  const [first] = await b.admin.listBusinesses();
+  expect(first).toEqual(expect.objectContaining({ nameAr: 'صالون الريادة', status: 'pending', ownerName: 'عبدالله القحطاني', ownerPhone: '+966500000150' }));
+  await b.admin.setBusinessStatus(first.id, 'approved');
+  expect((await b.admin.listBusinesses('approved')).some((x) => x.id === first.id)).toBe(true);
+});
+
+test('a suspended seed business is not found by customers', async () => {
+  const b = await signedIn();
+  await b.admin.setBusinessStatus(SEED.ids.spa, 'suspended', 'مراجعة');
+  await expect(b.getBusiness(SEED.ids.spa)).rejects.toMatchObject({ code: 'not_found' });
+});
+
+test('a moved period is kept and marked adjusted; an added city is listed for customers', async () => {
+  const b = await signedIn();
+  const ramadan = (await b.admin.listPeriods()).find((p) => p.kind === 'ramadan')!;
+  const minus1 = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  await b.admin.setPeriod(ramadan.id, minus1(ramadan.startsOn), minus1(ramadan.endsOn));
+  expect((await b.admin.listPeriods()).find((p) => p.id === ramadan.id)).toEqual(expect.objectContaining({ startsOn: minus1(ramadan.startsOn), adjusted: true }));
+  const id = await b.admin.saveCity({ slug: 'al-bukayriyah', nameAr: 'البكيرية', nameEn: 'Al Bukayriyah', lat: 26.14, lng: 43.66 });
+  expect((await b.listCities()).find((c) => c.id === id)?.nameAr).toBe('البكيرية');
+  await expect(b.admin.saveCity({ slug: 'buraydah', nameAr: 'ب', nameEn: 'B', lat: 26.3, lng: 43.9 })).rejects.toMatchObject({ code: 'duplicate' });
+});
+
+test('signed out, admin calls need sign-in', async () => {
+  const b = createDemoBackend({ now: () => NOW, storage: memoryStorage() });
+  await expect(b.admin.listBusinesses()).rejects.toMatchObject({ code: 'auth_required' });
+});

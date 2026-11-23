@@ -1,0 +1,18 @@
+import type { BusinessStatus } from './bizTypes';
+import type { Serves } from './types';
+
+/** What an admin may set; a business only becomes pending by registering. */
+export type AdminStatus = 'approved' | 'rejected' | 'suspended';
+export type PeriodKind = 'ramadan' | 'eid_fitr' | 'eid_adha';
+
+export interface AdminBusiness {
+  id: string; nameAr: string; nameEn: string; categorySlug: string; cityId: string; district: string; serves: Serves;
+  status: BusinessStatus; statusNote: string; crNumber: string; phone: string | null; ownerName: string; ownerPhone: string | null;
+  services: number; staff: number; photos: number; upcoming: number; createdAt: string;
+}
+export interface AdminPeriod { id: string; kind: PeriodKind; hijriYear: number; startsOn: string; endsOn: string; adjusted: boolean }
+export interface AdminCity { id: string; slug: string; nameAr: string; nameEn: string; lat: number; lng: number }
+export interface CityInput { id?: string; slug: string; nameAr: string; nameEn: string; lat: number; lng: number }
+
+/** Limits shared by demo and live (the database enforces the same). */
+export const ADMIN_LIMITS = { noteMax: 300, periodMoveDays: 3, saudi: { lat: [16, 33], lng: [34, 56] }, slug: /^[a-z0-9-]{2,40}$/ } as const;

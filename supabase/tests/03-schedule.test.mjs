@@ -29,7 +29,7 @@ test('no shifts on a day off', async () => {
 
 test('ramadan schedule applies only inside the period', async () => {
   await db.query(`insert into shifts (staff_id, schedule, weekday, start_time, end_time) values ($1,'ramadan',0,'21:00','03:00')`, [F.S2]);
-  await db.query(`insert into calendar_periods (kind, starts_on, ends_on) values ('ramadan','2030-01-05','2030-02-03')`);
+  await db.query(`insert into calendar_periods (kind, hijri_year, starts_on, ends_on) values ('ramadan',1451,'2030-01-05','2030-02-03')`);
   try {
     assert.deepEqual(await shifts(F.S2, '2030-01-06'), [iso('2030-01-06 21:00', '2030-01-07 03:00')]);
     assert.deepEqual(await shifts(F.S2, '2030-02-10'), [iso('2030-02-10 16:00', '2030-02-10 22:00')]);

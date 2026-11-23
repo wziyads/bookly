@@ -12,8 +12,9 @@ import type {
 import {
   endOf, eligibleStaff, findService, leastBusy, overlaps, personKey, slotsFor, startProblem, type StoredBooking,
 } from './rules';
+import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
-import { BUSINESSES, CATEGORIES, CITIES } from './seed';
+import { BUSINESSES } from './seed';
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const isDay = (d: unknown): d is string =>
@@ -26,15 +27,17 @@ const USER_ID = '00000000-0000-4000-8000-f00000000001';
 const BOOKING_LIMIT = 3;
 
 interface Storage { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> }
-interface State { session: Session | null; profile: Profile | null; bookings: StoredBooking[]; biz?: BizState }
+interface State { session: Session | null; profile: Profile | null; bookings: StoredBooking[]; biz?: BizState; admin?: AdminState }
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
   id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district,
   serves: b.serves, minPrice: b.minPrice, hasFemaleStaff: b.hasFemaleStaff, coverPath: b.photos[0] ?? null,
 });
 
-export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } = {}): Backend {
+/** `admin: false` makes the demo user an ordinary customer (the default demo user is also an admin). */
+export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; admin?: boolean } = {}): Backend {
   const now = opts.now ?? (() => new Date());
+  const isAdmin = opts.admin ?? true;
   const storage = opts.storage ?? AsyncStorage;
   let loaded: Promise<State> | null = null;
   const listeners = new Set<(s: Session | null) => void>();
@@ -42,7 +45,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
   const load = (): Promise<State> => (loaded ??= storage.getItem(KEY).then((raw) => {
     try {
       const p = raw ? (JSON.parse(raw) as Partial<State>) : {};
-      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz };
+      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin };
     } catch {
       return { session: null, profile: null, bookings: [] };
     }
@@ -62,7 +65,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
   };
   const profileOf = (st: State): Profile => {
     if (!st.profile) throw new AppError('auth_required');
-    return st.profile;
+    return { ...st.profile, isAdmin };
   };
 
   const toMine = (b: StoredBooking): MyBooking => {
@@ -80,16 +83,19 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
 
   const biz = createDemoBiz({ now, need, save: (st) => save(st as State) });
 
+  const admin = createDemoAdmin({ now, load, need, save: (st) => save(st as State), isAdmin });
+
   const api: Backend = {
     mode: 'demo',
     biz,
+    admin,
     getSession: async () => (await load()).session,
     onAuthChange(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
     async requestCode() {},
     async verifyCode(phone, code) {
       if (code !== CODE) throw new AppError('bad_code');
       const st = await load();
-      st.profile = { id: USER_ID, fullName: '', gender: null, locale: 'ar', hijriFirst: true, consentedAt: null, ...st.profile, phone };
+      st.profile = { id: USER_ID, fullName: '', gender: null, locale: 'ar', hijriFirst: true, consentedAt: null, ...st.profile, phone, isAdmin };
       const s = { userId: USER_ID, phone };
       await setSession(st, s);
       return s;
@@ -104,10 +110,10 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
       const { st } = await need();
       st.profile = { ...profileOf(st), ...patch };
       await save(st);
-      return st.profile;
+      return profileOf(st);
     },
-    listCities: async () => copy(CITIES),
-    listCategories: async () => copy(CATEGORIES),
+    listCities: async () => customerCities(await load()),
+    listCategories: async () => customerCategories(await load()),
     async searchBusinesses(f: SearchFilters) {
       let open: Set<string> | null = null;
       if (f.day !== undefined) {
@@ -119,7 +125,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
         open = new Set(BUSINESSES.filter((b) => b.services.some((sv) => sv.gender === gender
           && slotsFor({ serviceId: sv.id, day, gender }, bookings, now()).length > 0)).map((b) => b.id));
       }
-      const rows = BUSINESSES.filter((b) => (!open || open.has(b.id)) && matchesName(f.query ?? '', b.nameAr, b.nameEn)
+      const hidden = hiddenSeedIds(await load());
+      const rows = BUSINESSES.filter((b) => !hidden.has(b.id) && (!open || open.has(b.id)) && matchesName(f.query ?? '', b.nameAr, b.nameEn)
         && (!f.category || b.categorySlug === f.category)
         && (!f.cityId || b.cityId === f.cityId)
         && (!f.gender || b.serves === 'both' || b.serves === (f.gender === 'male' ? 'men' : 'women'))
@@ -130,7 +137,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
     },
     async getBusiness(id) {
       const b = BUSINESSES.find((x) => x.id === id);
-      if (!b) throw new AppError('not_found');
+      if (!b || hiddenSeedIds(await load()).has(id)) throw new AppError('not_found');
       return copy(b);
     },
     async slotsOnDate(q) { validDay(q.day); return slotsFor(q, (await load()).bookings, now()); },

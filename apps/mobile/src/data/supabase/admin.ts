@@ -1,0 +1,92 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { CITY_PRAYER_DAYS, prayerRows } from '@/lib/cityPrayer';
+import { riyadhDay } from '@/lib/dates';
+import { AppError } from '@/lib/errors';
+
+import type { AdminBackend } from '../adminBackend';
+import type { AdminBusiness, AdminCity, AdminPeriod, PeriodKind } from '../adminTypes';
+import type { BusinessStatus } from '../bizTypes';
+import type { Serves } from '../types';
+import { pgError } from './bizMappers';
+import type { Client } from './client';
+
+interface Reply { data: unknown; error: unknown; status?: number }
+function ok<T>(r: Reply): T {
+  if (r.error) {
+    if (r.status === 401) throw new AppError('auth_required');
+    throw pgError(r.error);
+  }
+  return r.data as T;
+}
+const iso = (s: string) => new Date(s).toISOString();
+
+export interface AdminBusinessRow {
+  business_id: string; name_ar: string; name_en: string; category_slug: string; city_id: string; district: string; serves: string;
+  status: string; status_note: string; cr_number: string; phone: string | null; owner_name: string; owner_phone: string | null;
+  services: number; staff: number; photos: number; upcoming: number; created_at: string;
+}
+export const toAdminBusiness = (r: AdminBusinessRow): AdminBusiness => ({
+  id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, categorySlug: r.category_slug, cityId: r.city_id, district: r.district,
+  serves: r.serves as Serves, status: r.status as BusinessStatus, statusNote: r.status_note, crNumber: r.cr_number, phone: r.phone,
+  ownerName: r.owner_name, ownerPhone: r.owner_phone, services: r.services, staff: r.staff, photos: r.photos, upcoming: r.upcoming,
+  createdAt: iso(r.created_at),
+});
+export interface PeriodRow { id: string; kind: string; hijri_year: number; starts_on: string; ends_on: string; adjusted: boolean }
+export const toAdminPeriod = (r: PeriodRow): AdminPeriod => ({
+  id: r.id, kind: r.kind as PeriodKind, hijriYear: r.hijri_year, startsOn: r.starts_on, endsOn: r.ends_on, adjusted: r.adjusted,
+});
+interface CityRow { id: string; slug: string; name_ar: string; name_en: string; lat: number; lng: number }
+const toAdminCity = (r: CityRow): AdminCity => ({ id: r.id, slug: r.slug, nameAr: r.name_ar, nameEn: r.name_en, lat: r.lat, lng: r.lng });
+
+/** The live admin backend: admin_* database functions; plain reads check is_admin() first so non-admins get 'forbidden'. */
+export function createSupabaseAdminBackend(client: Client, userId: () => Promise<string>, now: () => Date = () => new Date()): AdminBackend {
+  const db = client as unknown as SupabaseClient;
+  const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
+    await userId();
+    return ok<T>(await db.rpc(fn, args));
+  };
+  const mustBeAdmin = async () => {
+    if (!(await rpc<boolean>('is_admin', {}))) throw new AppError('forbidden');
+  };
+
+  return {
+    async listBusinesses(status) {
+      return (await rpc<AdminBusinessRow[]>('admin_businesses', status ? { p_status: status } : {})).map(toAdminBusiness);
+    },
+    async setBusinessStatus(id, status, note = '') {
+      await rpc('admin_set_business_status', { p_business_id: id, p_status: status, p_note: note });
+    },
+    async listPeriods() {
+      await mustBeAdmin();
+      const rows = ok<PeriodRow[]>(await db.from('calendar_periods').select('id, kind, hijri_year, starts_on, ends_on, adjusted').order('starts_on'));
+      return rows.map(toAdminPeriod);
+    },
+    async setPeriod(id, startsOn, endsOn) {
+      await rpc('admin_set_period', { p_id: id, p_starts_on: startsOn, p_ends_on: endsOn });
+    },
+    async listCities() {
+      await mustBeAdmin();
+      return ok<CityRow[]>(await db.from('cities').select('id, slug, name_ar, name_en, lat, lng').order('name_en')).map(toAdminCity);
+    },
+    async saveCity(input) {
+      await userId();
+      let moved = true;
+      if (input.id) {
+        const rows = ok<CityRow[]>(await db.from('cities').select('id, slug, name_ar, name_en, lat, lng').eq('id', input.id));
+        if (rows.length === 0) throw new AppError('not_found');
+        moved = rows[0].lat !== input.lat || rows[0].lng !== input.lng;
+      }
+      // Only computed when the database will accept the city (coordinates in range), to keep a bad entry cheap.
+      const inSaudi = input.lat >= 16 && input.lat <= 33 && input.lng >= 34 && input.lng <= 56;
+      const prayer = moved && inSaudi ? prayerRows({ lat: input.lat, lng: input.lng }, riyadhDay(now()), CITY_PRAYER_DAYS) : null;
+      return rpc<string>('admin_save_city', {
+        p_id: input.id ?? null, p_slug: input.slug, p_name_ar: input.nameAr, p_name_en: input.nameEn, p_lat: input.lat, p_lng: input.lng,
+        p_prayer: prayer,
+      });
+    },
+    async saveCategory(slug, nameAr, nameEn) {
+      await rpc('admin_save_category', { p_slug: slug, p_name_ar: nameAr, p_name_en: nameEn });
+    },
+  };
+}

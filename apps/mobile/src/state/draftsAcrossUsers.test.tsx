@@ -21,7 +21,7 @@ function backendWithSessions() {
     onAuthChange: (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
     getProfile: async () => ({
       id: session?.userId ?? '', fullName: 'عميل', phone: session?.phone ?? null, gender: 'male', locale: 'ar', hijriFirst: true,
-      consentedAt: '2026-11-01T00:00:00Z',
+      consentedAt: '2026-11-01T00:00:00Z', isAdmin: false,
     }),
     signOut: async () => emit(null),
   };

@@ -25,10 +25,10 @@ export function pgError(e: unknown): AppError {
   return mapped;
 }
 
-export interface MyBusinessRow { business_id: string; name_ar: string; name_en: string; status: string; role: string; staff_id: string | null }
+export interface MyBusinessRow { business_id: string; name_ar: string; name_en: string; status: string; role: string; staff_id: string | null; status_note?: string | null }
 export const toMyBusiness = (r: MyBusinessRow): MyBusiness => ({
   id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, status: r.status as BusinessStatus,
-  role: r.role === 'staff' ? 'staff' : 'owner', staffId: r.staff_id,
+  role: r.role === 'staff' ? 'staff' : 'owner', staffId: r.staff_id, statusNote: r.status_note ?? '',
 });
 
 export const SETTINGS_COLS = 'id, name_ar, name_en, description, district, address, phone, lat, lng, category_slug, city_id, serves, '

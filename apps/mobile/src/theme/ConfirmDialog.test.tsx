@@ -34,3 +34,8 @@ test('while loading neither button can be pressed', async () => {
   expect(onConfirm).not.toHaveBeenCalled();
   expect(onCancel).not.toHaveBeenCalled();
 });
+
+test('the dialog moves up with the keyboard, so a text field in it never hides the buttons', async () => {
+  await render(<ConfirmDialog visible title="t" confirmLabel="ok" cancelLabel="no" onConfirm={() => {}} onCancel={() => {}} />);
+  expect(screen.getByTestId('confirm-dialog-keyboard')).toBeTruthy();
+});
