@@ -63,3 +63,17 @@ test("a team member's name is not autocorrected", async () => {
   await render(<BizGate><StaffEditor /></BizGate>);
   expectNoAutocorrect(await screen.findByLabelText(ar.bizEd.staffName));
 });
+
+test("a field's error goes as soon as that field is changed, not at the next save", async () => {
+  const { render } = await businessSetup();
+  setMockParams({ id: 'new' });
+  await render(<BizGate><StaffEditor /></BizGate>);
+  await fireEvent.changeText(await screen.findByLabelText(ar.bizEd.staffPhone), '12');
+  await press(ar.bizEd.save);
+  expect(await screen.findByText(ar.errors.name_required)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffName), 'عبدالله');
+  expect(screen.queryByText(ar.errors.name_required)).toBeNull();
+  expect(screen.getByText(ar.errors.invalid_phone)).toBeTruthy(); // another field's error stays
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffPhone), '05');
+  expect(screen.queryByText(ar.errors.invalid_phone)).toBeNull();
+});

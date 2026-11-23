@@ -371,3 +371,44 @@ test("session and add-on names and a dated price's label are not autocorrected",
   await screen.findByText(ar.bizVenue.overrideNew);
   expectNoAutocorrect(screen.getByLabelText(ar.bizVenue.label));
 });
+
+test("in the venue editors a field's error goes as soon as that field is changed, not at the next save", async () => {
+  const { render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  const session = await render(<VenueSessionEditor />);
+  await screen.findByText(ar.bizVenue.sessionNew);
+  const menWeekday = fill(ar.bizVenue.priceA11y, { kind: ar.bizVenue.weekday, section: ar.venue.section.male });
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.start), '12');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.end), '13');
+  await fireEvent.changeText(screen.getByLabelText(menWeekday), '٣٠٠٠');
+  await press(ar.bizVenue.save);
+  expect(await screen.findAllByText(ar.bizVenue.badTime)).toHaveLength(2);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.start), '12:00');
+  expect(screen.getAllByText(ar.bizVenue.badTime)).toHaveLength(1); // the end's stays
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.end), '13:00');
+  expect(screen.queryByText(ar.bizVenue.badTime)).toBeNull();
+  expect(screen.getByText(ar.bizVenue.priceBoth)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(menWeekday), '');
+  expect(screen.queryByText(ar.bizVenue.priceBoth)).toBeNull();
+  await session.unmount();
+
+  const addon = await render(<VenueAddonEditor />);
+  await screen.findByText(ar.bizVenue.addonNew);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.nameAr), 'عشاء');
+  await press(ar.bizVenue.save);
+  expect(await screen.findByText(ar.bizVenue.badAddonPrice)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.addonPrice), '٨٥');
+  expect(screen.queryByText(ar.bizVenue.badAddonPrice)).toBeNull();
+  await addon.unmount();
+
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  await press(ar.bizVenue.save);
+  expect(await screen.findByText(ar.bizVenue.badDates)).toBeTruthy();
+  expect(screen.getByText(ar.bizVenue.badPrice)).toBeTruthy();
+  await fireEvent.changeText(within(screen.getByTestId('override-from')).getByLabelText(fill(ar.records.part, { field: ar.bizVenue.from, part: ar.records.day })), '1');
+  expect(screen.queryByText(ar.bizVenue.badDates)).toBeNull();
+  expect(screen.getByText(ar.bizVenue.badPrice)).toBeTruthy(); // another field's error stays
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.price), '٩٠٠٠');
+  expect(screen.queryByText(ar.bizVenue.badPrice)).toBeNull();
+});

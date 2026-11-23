@@ -139,3 +139,16 @@ test('the English business name is not autocorrected; the description is left to
   expectNoAutocorrect(screen.getByLabelText(ar.bizSet.nameEn));
   expect(screen.getByLabelText(ar.bizSet.description).props.autoCorrect).toBeUndefined();
 });
+
+test("a field's error goes as soon as that field is changed, not at the next save", async () => {
+  await open();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.prayerMinutes), '٥');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.maxDays), '0');
+  await press(ar.bizSet.save);
+  expect(await screen.findByText(ar.bizSet.prayerRange)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.prayerMinutes), '٢٠');
+  expect(screen.queryByText(ar.bizSet.prayerRange)).toBeNull();
+  expect(screen.getByText(ar.bizSet.daysRange)).toBeTruthy(); // another field's error stays
+  await fireEvent.changeText(screen.getByLabelText(ar.bizSet.maxDays), '٣٠');
+  expect(screen.queryByText(ar.bizSet.daysRange)).toBeNull();
+});

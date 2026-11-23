@@ -111,3 +111,18 @@ test("the service's names are not autocorrected", async () => {
   expectNoAutocorrect(await screen.findByLabelText(ar.bizEd.nameAr));
   expectNoAutocorrect(screen.getByLabelText(ar.bizEd.nameEn));
 });
+
+test("a field's error goes as soon as that field is changed, not at the next save", async () => {
+  setMockParams({ id: 'new' });
+  await renderInBusiness(<BizGate><ServiceEditor /></BizGate>);
+  await fireEvent.changeText(await screen.findByLabelText(ar.bizEd.duration), '٤');
+  await press(ar.bizEd.save);
+  expect(await screen.findByText(ar.errors.name_required)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.nameAr), 'حلاقة');
+  expect(screen.queryByText(ar.errors.name_required)).toBeNull();
+  expect(screen.getByText(ar.bizEd.durationRange)).toBeTruthy(); // another field's error stays
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.duration), '٣٠');
+  expect(screen.queryByText(ar.bizEd.durationRange)).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.price), '٥٠');
+  expect(screen.queryByText(ar.bizEd.priceInvalid)).toBeNull();
+});

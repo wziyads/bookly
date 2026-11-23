@@ -9,6 +9,7 @@ import { currentLang, t } from '@/i18n';
 import { localDigits } from '@/lib/digits';
 import { errorText } from '@/i18n/errorText';
 import { NAME_MAX } from '@/lib/names';
+import { useFormErrors } from '@/lib/useFormErrors';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
 import { Banner } from '@/theme/Banner';
@@ -60,7 +61,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
   const [needsRoom, setNeedsRoom] = useState(existing?.needsRoom ?? false);
   const [homeVisit, setHomeVisit] = useState(existing?.homeVisit ?? false);
   const [staffIds, setStaffIds] = useState<string[]>(existing?.staffIds ?? []);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { errors, setErrors, clear, edit } = useFormErrors<'name' | 'duration' | 'buffer' | 'sizes' | 'price' | 'form'>();
   const saving = useRef(false);
   const save = useBizAction(business.id, (input: Parameters<typeof backend.biz.saveService>[1]) => backend.biz.saveService(business.id, input));
   const remove = useBizAction(business.id, (svcId: string) => backend.biz.deleteService(svcId));
@@ -74,7 +75,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
 
   const submit = async () => {
     if (saving.current) return;
-    const e: Record<string, string> = {};
+    const e: typeof errors = {};
     if (!nameAr.trim()) e.name = t('errors.name_required');
     if (minutes === null) e.duration = t('bizEd.durationRange');
     const buf = parseWhole(buffer, 0, 120);
@@ -113,22 +114,22 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={existing ? t('bizEd.editService') : t('bizEd.newService')} />
       <SectionPicker sections={editorSections(settings)} value={sectionId} onChange={(v) => { setSectionId(v); setStaffIds([]); }} fixed={existing !== null} />
-      <Field label={t('bizEd.nameAr')} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={NAME_MAX} error={errors.name} />
+      <Field label={t('bizEd.nameAr')} value={nameAr} onChangeText={edit(setNameAr, 'name')} noAutocorrect maxLength={NAME_MAX} error={errors.name} />
       <Field label={t('bizEd.nameEn')} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={NAME_MAX} />
-      <Field label={t('bizEd.duration')} value={duration} onChangeText={setDuration} keyboardType="number-pad" error={errors.duration} />
-      <Field label={t('bizEd.buffer')} value={buffer} onChangeText={setBuffer} keyboardType="number-pad" error={errors.buffer} />
+      <Field label={t('bizEd.duration')} value={duration} onChangeText={edit(setDuration, 'duration')} keyboardType="number-pad" error={errors.duration} />
+      <Field label={t('bizEd.buffer')} value={buffer} onChangeText={edit(setBuffer, 'buffer')} keyboardType="number-pad" error={errors.buffer} />
       {petClinic ? (
-        <Toggle label={t('bizEd.sizePrices')} value={bySize} onChange={setBySize} hint={t('bizEd.sizePricesHint')} />
+        <Toggle label={t('bizEd.sizePrices')} value={bySize} onChange={edit(setBySize, 'sizes', 'price')} hint={t('bizEd.sizePricesHint')} />
       ) : null}
       {petClinic && bySize ? (
         <View style={{ gap: space.sm }}>
-          <Field label={t('bizEd.priceSmall')} value={sizes.small} onChangeText={(v) => setSizes({ ...sizes, small: v })} keyboardType="decimal-pad" />
-          <Field label={t('bizEd.priceMedium')} value={sizes.medium} onChangeText={(v) => setSizes({ ...sizes, medium: v })} keyboardType="decimal-pad" />
-          <Field label={t('bizEd.priceLarge')} value={sizes.large} onChangeText={(v) => setSizes({ ...sizes, large: v })} keyboardType="decimal-pad" />
+          <Field label={t('bizEd.priceSmall')} value={sizes.small} onChangeText={(v) => { clear('sizes'); setSizes({ ...sizes, small: v }); }} keyboardType="decimal-pad" />
+          <Field label={t('bizEd.priceMedium')} value={sizes.medium} onChangeText={(v) => { clear('sizes'); setSizes({ ...sizes, medium: v }); }} keyboardType="decimal-pad" />
+          <Field label={t('bizEd.priceLarge')} value={sizes.large} onChangeText={(v) => { clear('sizes'); setSizes({ ...sizes, large: v }); }} keyboardType="decimal-pad" />
           {errors.sizes ? <Txt variant="small" color={colors.danger}>{errors.sizes}</Txt> : null}
         </View>
       ) : (
-        <Field label={t('bizEd.price')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={errors.price} />
+        <Field label={t('bizEd.price')} value={price} onChangeText={edit(setPrice, 'price')} keyboardType="decimal-pad" error={errors.price} />
       )}
       {petClinic ? null : (
         <Toggle label={t('bizEd.sameGender')} value={spa || sameGender} onChange={setSameGender} disabled={spa} hint={spa ? t('bizEd.sameGenderSpa') : undefined} />

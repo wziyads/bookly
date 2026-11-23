@@ -93,3 +93,26 @@ test('the business names, the CR and the licence are not autocorrected; the addr
   await press('عيادة بيطرية وتجميل');
   expectNoAutocorrect(screen.getByLabelText(ar.biz.reg.licence));
 });
+
+test("a field's error goes as soon as that field is changed, not at the next press of Register", async () => {
+  await open();
+  await press(ar.biz.reg.submit);
+  expect(await screen.findByText(ar.errors.name_required)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.biz.reg.nameAr), 'صالون الأمل');
+  expect(screen.queryByText(ar.errors.name_required)).toBeNull();
+  expect(screen.getByText(ar.biz.reg.categoryRequired)).toBeTruthy(); // another field's error stays
+  await press('حلاق');
+  expect(screen.queryByText(ar.biz.reg.categoryRequired)).toBeNull();
+  await press('بريدة');
+  expect(screen.queryByText(ar.biz.reg.cityRequired)).toBeNull();
+  await press(ar.biz.reg.servesMen);
+  expect(screen.queryByText(ar.biz.reg.servesRequired)).toBeNull();
+  expect(screen.getByText(ar.errors.bad_cr)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.biz.reg.cr), '1');
+  expect(screen.queryByText(ar.errors.bad_cr)).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText(ar.biz.reg.phone), '12');
+  await press(ar.biz.reg.submit);
+  expect(await screen.findByText(ar.errors.invalid_phone)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(ar.biz.reg.phone), '05');
+  expect(screen.queryByText(ar.errors.invalid_phone)).toBeNull();
+});
