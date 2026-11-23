@@ -20,6 +20,7 @@ export const qk = {
   /** Prefix of every my-bookings query. */
   myBookings: ['myBookings'] as const,
   myBookingsList: (upcoming: boolean) => ['myBookings', upcoming] as const,
+  photoUrls: (paths: string[]) => ['photoUrls', paths] as const,
 };
 
 /** Only a dropped connection is worth retrying; every other AppError would fail again. */
@@ -120,4 +121,15 @@ export function useCreateBooking() {
 export function useCancelBooking() {
   const b = useBackend();
   return useBookingMutation<string, void>((id) => b.cancelBooking(id));
+}
+
+/** Viewable URLs for photo paths; signed URLs last an hour, so they are reused for 50 minutes. */
+export function usePhotoUrls(paths: string[]) {
+  const b = useBackend();
+  return useQuery<Record<string, string>, AppError>({
+    queryKey: qk.photoUrls(paths),
+    queryFn: () => run(() => b.photoUrls(paths)),
+    enabled: paths.length > 0,
+    staleTime: 50 * 60_000,
+  });
 }

@@ -161,6 +161,38 @@ export type Database = {
           },
         ]
       }
+      business_photos: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          path: string
+          sort_order: number
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          path: string
+          sort_order?: number
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          path?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_photos_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       businesses: {
         Row: {
           address: string
@@ -325,6 +357,35 @@ export type Database = {
           slug?: string
         }
         Relationships: []
+      }
+      client_notes: {
+        Row: {
+          business_id: string
+          note: string
+          phone: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          note?: string
+          phone: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          note?: string
+          phone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_notes_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       prayer_times: {
         Row: {
@@ -612,6 +673,7 @@ export type Database = {
           business_id: string
           gender: Database["public"]["Enums"]["gender"]
           id: string
+          invite_declined_at: string | null
           name: string
           phone: string | null
           photo_path: string | null
@@ -625,6 +687,7 @@ export type Database = {
           business_id: string
           gender: Database["public"]["Enums"]["gender"]
           id?: string
+          invite_declined_at?: string | null
           name: string
           phone?: string | null
           photo_path?: string | null
@@ -638,6 +701,7 @@ export type Database = {
           business_id?: string
           gender?: Database["public"]["Enums"]["gender"]
           id?: string
+          invite_declined_at?: string | null
           name?: string
           phone?: string | null
           photo_path?: string | null
@@ -787,10 +851,23 @@ export type Database = {
       }
     }
     Functions: {
+      _booking_conflict: {
+        Args: {
+          p_business_id: string
+          p_busy_until: string
+          p_source: Database["public"]["Enums"]["booking_source"]
+          p_staff_active: boolean
+          p_staff_id: string
+          p_start: string
+          p_status: Database["public"]["Enums"]["booking_status"]
+        }
+        Returns: boolean
+      }
       _booking_end: {
         Args: { p_service_id: string; p_start: string }
         Returns: string
       }
+      _client_phone: { Args: { p: string }; Returns: string }
       _free_room: {
         Args: { p_busy_until: string; p_section_id: string; p_start: string }
         Returns: string
@@ -798,6 +875,10 @@ export type Database = {
       _on_grid: {
         Args: { p_interval_min: number; p_staff_id: string; p_start: string }
         Returns: boolean
+      }
+      _photo_path_id: {
+        Args: { p_kind: string; p_path: string }
+        Returns: string
       }
       _prayer_data_ok: {
         Args: { p_business_id: string; p_from: string; p_to: string }
@@ -833,6 +914,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      answer_staff_invite: {
+        Args: { p_accept: boolean; p_staff_id: string }
+        Returns: undefined
+      }
       available_slots: {
         Args: {
           p_day: string
@@ -847,19 +932,74 @@ export type Database = {
         }[]
       }
       business_bookings: {
-        Args: { p_business_id: string; p_from: string; p_to: string }
+        Args: {
+          p_business_id: string
+          p_from: string
+          p_include_cancelled?: boolean
+          p_staff_id?: string
+          p_to: string
+        }
         Returns: {
+          busy_until: string
+          conflict: boolean
           ends_at: string
           id: string
+          late_cancel: boolean
           notes: string
           person_first_name: string
           person_gender: Database["public"]["Enums"]["gender"]
           person_name: string
           person_phone: string
+          price: number
           room_id: string
           service_id: string
+          service_name_ar: string
+          service_name_en: string
           source: Database["public"]["Enums"]["booking_source"]
           staff_id: string
+          staff_name: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+        }[]
+      }
+      business_clients: {
+        Args: {
+          p_business_id: string
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+        }
+        Returns: {
+          last_visit: string
+          name: string
+          no_shows: number
+          note: string
+          phone: string
+          upcoming: number
+          visits: number
+        }[]
+      }
+      client_history: {
+        Args: { p_business_id: string; p_phone: string }
+        Returns: {
+          busy_until: string
+          conflict: boolean
+          ends_at: string
+          id: string
+          late_cancel: boolean
+          notes: string
+          person_first_name: string
+          person_gender: Database["public"]["Enums"]["gender"]
+          person_name: string
+          person_phone: string
+          price: number
+          room_id: string
+          service_id: string
+          service_name_ar: string
+          service_name_en: string
+          source: Database["public"]["Enums"]["booking_source"]
+          staff_id: string
+          staff_name: string
           starts_at: string
           status: Database["public"]["Enums"]["booking_status"]
         }[]
@@ -879,6 +1019,7 @@ export type Database = {
       create_walk_in: {
         Args: {
           p_person_name?: string
+          p_person_phone?: string
           p_service_id: string
           p_staff_id: string
           p_start?: string
@@ -889,7 +1030,7 @@ export type Database = {
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }
       is_business_staff: { Args: { p_business_id: string }; Returns: boolean }
       is_business_visible: { Args: { p_business_id: string }; Returns: boolean }
-      link_staff_account: { Args: never; Returns: number }
+      leave_staff: { Args: { p_staff_id: string }; Returns: undefined }
       my_bookings: {
         Args: { p_limit?: number; p_offset?: number; p_upcoming?: boolean }
         Returns: {
@@ -913,7 +1054,31 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"]
         }[]
       }
+      my_businesses: {
+        Args: never
+        Returns: {
+          business_id: string
+          name_ar: string
+          name_en: string
+          role: string
+          staff_id: string
+          status: Database["public"]["Enums"]["business_status"]
+        }[]
+      }
+      my_staff_invites: {
+        Args: never
+        Returns: {
+          business_id: string
+          business_name_ar: string
+          business_name_en: string
+          staff_id: string
+          staff_name: string
+        }[]
+      }
       normalize_phone: { Args: { p: string }; Returns: string }
+      photo_insertable: { Args: { p_path: string }; Returns: boolean }
+      photo_readable: { Args: { p_path: string }; Returns: boolean }
+      photo_writable: { Args: { p_path: string }; Returns: boolean }
       search_businesses: {
         Args: {
           p_category?: string
@@ -941,6 +1106,22 @@ export type Database = {
         Args: {
           p_booking_id: string
           p_status: Database["public"]["Enums"]["booking_status"]
+        }
+        Returns: undefined
+      }
+      set_client_note: {
+        Args: { p_business_id: string; p_note: string; p_phone: string }
+        Returns: undefined
+      }
+      set_my_photo_visible: {
+        Args: { p_staff_id: string; p_visible: boolean }
+        Returns: undefined
+      }
+      set_staff_shifts: {
+        Args: {
+          p_schedule: Database["public"]["Enums"]["schedule_kind"]
+          p_shifts: Json
+          p_staff_id: string
         }
         Returns: undefined
       }

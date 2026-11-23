@@ -1,0 +1,89 @@
+import type { Backend } from './backend';
+
+/**
+ * make() returns a backend whose signed-in user owns `businessId` (approved), which has at least one active staff
+ * member, plus a way to sign out. Test support code: import from test files only.
+ */
+type Made = { backend: Backend; businessId: string; signOut(): Promise<void> };
+
+async function code(p: Promise<unknown>): Promise<string> {
+  try {
+    await p;
+    return 'resolved';
+  } catch (e) {
+    return (e as { code?: string }).code ?? 'raw';
+  }
+}
+
+const HOUR = 3_600_000;
+
+export function bizContract(name: string, make: () => Promise<Made>): void {
+  describe(`${name} business backend contract`, () => {
+    test('the owner sees their business with the owner role', async () => {
+      const { backend, businessId } = await make();
+      const mine = await backend.biz.myBusinesses();
+      expect(mine.find((b) => b.id === businessId)).toMatchObject({ role: 'owner', staffId: null });
+    });
+
+    test('settings round-trip, and out-of-range values are invalid', async () => {
+      const { backend, businessId } = await make();
+      const before = await backend.biz.getSettings(businessId);
+      try {
+        const after = await backend.biz.updateSettings(businessId, { prayerMinutes: 20 });
+        expect(after.prayerMinutes).toBe(20);
+        expect((await backend.biz.getSettings(businessId)).prayerMinutes).toBe(20);
+        expect(await code(backend.biz.updateSettings(businessId, { prayerMinutes: 5 }))).toBe('invalid');
+      } finally {
+        await backend.biz.updateSettings(businessId, { prayerMinutes: before.prayerMinutes });
+      }
+    });
+
+    test('overlapping shifts on one day are refused', async () => {
+      const { backend, businessId } = await make();
+      const [staff] = (await backend.biz.listStaff(businessId)).filter((s) => s.active);
+      expect(await code(backend.biz.setShifts(staff.id, 'regular', [
+        { weekday: 1, start: '09:00', end: '12:00' }, { weekday: 1, start: '11:00', end: '13:00' },
+      ]))).toBe('shift_overlap');
+    });
+
+    test('a service is created, updated, booked by a walk-in, then refuses delete and is deactivated', async () => {
+      const { backend, businessId } = await make();
+      const settings = await backend.biz.getSettings(businessId);
+      const [staff] = (await backend.biz.listStaff(businessId)).filter((s) => s.active);
+      const nameAr = `[DEMO] contract ${Date.now()}`;
+      const created = await backend.biz.saveService(businessId, {
+        sectionId: staff.sectionId, nameAr, nameEn: '', durationMin: 30, bufferMin: 0, price: 50,
+        sameGenderStaff: false, throughPrayer: false, needsRoom: false, staffIds: [staff.id],
+      });
+      expect(created).toMatchObject({ nameAr, price: 50, active: true, staffIds: [staff.id] });
+      expect(settings.sections.some((s) => s.id === created.sectionId)).toBe(true);
+      const updated = await backend.biz.saveService(businessId, { ...created, price: 55 });
+      expect(updated.id).toBe(created.id);
+      expect((await backend.biz.listServices(businessId)).find((s) => s.id === created.id)?.price).toBe(55);
+
+      // a quiet minute far ahead, so a real calendar is not disturbed
+      const start = new Date(Math.floor((Date.now() + 40 * 24 * HOUR) / (15 * 60_000)) * 15 * 60_000 + 3 * 60_000);
+      const from = new Date(start.getTime() - HOUR).toISOString();
+      const to = new Date(start.getTime() + HOUR).toISOString();
+      const walkIn = await backend.biz.addWalkIn({ serviceId: created.id, staffId: staff.id, start: start.toISOString(), name: 'Contract' });
+      try {
+        const listed = (await backend.biz.bookings(businessId, from, to)).find((b) => b.id === walkIn);
+        expect(listed).toMatchObject({ source: 'walk_in', status: 'confirmed', serviceId: created.id, staffId: staff.id, price: 55 });
+        expect(await code(backend.biz.deleteService(created.id))).toBe('in_use');
+      } finally {
+        await backend.biz.setStatus(walkIn, 'cancelled_by_business');
+        await backend.biz.setServiceActive(created.id, false);
+      }
+      expect((await backend.biz.bookings(businessId, from, to)).some((b) => b.id === walkIn)).toBe(false);
+      expect((await backend.biz.bookings(businessId, from, to, { includeCancelled: true })).find((b) => b.id === walkIn)?.status)
+        .toBe('cancelled_by_business');
+      expect((await backend.biz.listServices(businessId)).find((s) => s.id === created.id)?.active).toBe(false);
+    });
+
+    test('signed out, business data needs a session', async () => {
+      const { backend, signOut } = await make();
+      await signOut();
+      expect(await code(backend.biz.myBusinesses())).toBe('auth_required');
+    });
+  });
+}

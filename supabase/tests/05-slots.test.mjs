@@ -203,6 +203,8 @@ test('staff_cannot without a staff_services row', async () => {
 test('gender_staff when same_gender_staff and staff gender differs', async () => {
   const when = ry('2030-01-06 10:00');
   await db.query('alter table staff disable trigger user');
+  // 0019 forces same_gender_staff on for spa services; switch the trigger off to test _slot_check's own branch
+  await db.query('alter table services disable trigger user');
   try {
     await db.query(`update staff set gender = 'female' where id = $1`, [F.TM]);
     assert.equal(await check(F.MASSAGE_M, F.TM, when, 'male'), 'gender_staff');
@@ -212,6 +214,7 @@ test('gender_staff when same_gender_staff and staff gender differs', async () =>
     await db.query('update services set same_gender_staff = true where id = $1', [F.MASSAGE_M]);
     await db.query(`update staff set gender = 'male' where id = $1`, [F.TM]);
     await db.query('alter table staff enable trigger user');
+    await db.query('alter table services enable trigger user');
   }
   assert.equal(await check(F.MASSAGE_M, F.TM, when, 'male'), null);
 });

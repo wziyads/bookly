@@ -41,23 +41,26 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - ~~Migration `0018_person_lock.sql` must be pushed to the live project.~~ Done: pushed 2026-11-21, 18/18 in sync.
   Still owed: a two-connection race test for the per-account lock.
 
-## Plan 3 — business mode
-- **Photo consent:** the owner can currently switch a staff member's photo to public. Once a staff row is
-  linked, only that staff member may turn `show_photo` on (the owner may always turn it off). Keep the
-  Storage bucket private and serve paths through the same rule.
-- **Staff linking:** require `auth.users.phone_confirmed_at` in `link_staff_account`, and add a confirmation
-  step so a user is not silently attached to every business that typed their number.
-- `business_bookings` should return `busy_until`, `price`, `late_cancel`, and let the caller hide cancelled rows.
-- Walk-ins take no phone number; correcting a mis-tapped completed / no-show is impossible; deleting staff
-  or services that have bookings raises a raw database error (deactivate instead).
-- Linked staff can read the `reason` of colleagues' time off.
-- Decide what happens to existing bookings when staff are deactivated, time off is added, or shifts change.
+## Plan 3 — business mode (done, 2026-11-22)
+- ~~Photo consent~~: once linked, only the staff member may make their photo public; the owner may hide it
+  (0019, Task 1). Storage bucket `photos` is private and served through the same rule (0023, Task 13).
+- ~~Staff linking~~: needs `auth.users.phone_confirmed_at` and the person's yes (`my_staff_invites`,
+  `answer_staff_invite`; `link_staff_account` dropped) (0020, Task 2).
+- ~~`business_bookings` fields~~: names, `busy_until`, `price`, `late_cancel`, a `conflict` flag, a staff filter and
+  hidden cancelled rows (0021/0022, Tasks 3–4).
+- ~~Walk-ins without a phone; no correction of completed / no-show; raw errors on delete~~: walk-ins take an optional
+  phone; completed ⇄ no-show for 7 days; deletes of booked rows raise `in_use` (0019/0021, Tasks 1 and 3).
+- ~~Staff could read colleagues' time-off reasons~~ (0019, Task 1).
+- ~~What happens to bookings when staff, time off or shifts change~~: decided, they stay and are flagged "needs
+  attention", with a count after each edit (Tasks 3, 9, 10).
+- ~~An approved owner can change the CR number, name and category with no re-review~~ (moved from Plan 4): locked
+  after approval (0019, Task 1).
+- Not done in Plan 3: special Eid prices (no schema yet), packages, staff uploading their own photo.
 
 ## Plan 4 — admin panel and notifications
 - Re-running the calendar generator overwrites admin edits to period end dates and duplicates periods whose
   start date was adjusted. Fix before admin date adjustment ships. Shifting Ramadan must also move the
   120-minute Isha rule. A city added by an admin has no prayer data.
-- An approved owner can change the CR number, name, and category with no re-review.
 - Changing `serves` as an admin does not create the missing section.
 - PDPL account deletion needs an anonymising function (deleting a user currently fails on foreign keys).
 - Add indexes used by the row-level-security checks (`staff(business_id)`, `staff(profile_id)`,
@@ -70,6 +73,12 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   provider with a real Saudi one (waits on the commercial registration and SMS sender name, spec §13).
   Until then only the test numbers can sign in. Owner decision (2026-11-21): the two test sign-in numbers stay
   on until the pilot.
+- From Plan 3: an admin approval screen (new businesses stay pending until then; admins have no update policy on
+  `businesses` yet); notify the customer when a business cancels; an audit log of completed / no-show corrections;
+  Eid special prices; an Arabic photo-permission text in `app.json` (`expo-image-picker` plugin); undo the live owner
+  change on "[DEMO] Test Barber" (now owned by the `+966500000101` test account) before the pilot, with the other
+  `[DEMO]` rows. Live test runs leave inactive `[DEMO] contract …` services on that business.
+- Demo mode cannot show staff mode alone (one user who is also the owner); consider a sample linked staff member.
 
 ## Customer app — checks and clean-up before release (from Plan 2)
 - On-device checks not yet run (list in `apps/mobile/README.md`): Hermes Intl and Hijri formatting on iOS and

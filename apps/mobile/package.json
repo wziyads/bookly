@@ -12,6 +12,8 @@
     "expo": "~58.0.26",
     "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
     "expo-router": "~58.0.32",
@@ -50,7 +52,7 @@
     "lint": "expo lint",
     "test": "TZ=America/New_York jest",
     "typecheck": "tsc --noEmit",
-    "test:live": "LIVE_CONTRACT=1 TZ=America/New_York jest src/data/supabase/live.contract.test.ts",
+    "test:live": "LIVE_CONTRACT=1 TZ=America/New_York jest --runInBand src/data/supabase/live.contract.test.ts src/data/supabase/biz.live.test.ts",
     "smoke:live": "node scripts/smoke-live.mjs"
   },
   "private": true

@@ -32,6 +32,7 @@ export interface BusinessParts {
   services: { id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; price: Num; same_gender_staff: boolean }[];
   staff: { id: string; section_id: string; name: string; title: string; gender: Gender; photo_path: string | null }[];
   staffServices: { staff_id: string; service_id: string }[];
+  photos?: { path: string; sort_order: number }[];
   shifts: { staff_id: string; weekday: number; start_time: string; end_time: string; schedule: 'regular' | 'ramadan' }[];
 }
 export function toBusinessDetail(p: BusinessParts): BusinessDetail {
@@ -72,6 +73,7 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
     description: b.description, address: b.address, phone: b.phone, lat: b.lat, lng: b.lng,
     closesForPrayer: b.closes_for_prayer, prayerMinutes: b.prayer_minutes, maxDaysAhead: b.max_days_ahead,
     cancelFreeHours: b.cancel_free_hours, services, staff, shifts,
+    photos: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order).map((x) => x.path),
   };
 }
 

@@ -7,6 +7,7 @@ import { AuthProvider } from './AuthProvider';
 import { BackendProvider } from './BackendProvider';
 import { BrowseProvider } from './browse';
 import { ClockProvider, realClock } from './clock';
+import { ModeProvider } from './mode';
 import { shouldRetry } from './queries';
 
 const makeClient = () => new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } });
@@ -17,9 +18,11 @@ export function AppProviders({ backend, queryClient, now = realClock, children }
     <BackendProvider backend={backend}>
       <QueryClientProvider client={client}>
         <AuthProvider>
-          <ClockProvider now={now}>
-            <BrowseProvider>{children}</BrowseProvider>
-          </ClockProvider>
+          <ModeProvider>
+            <ClockProvider now={now}>
+              <BrowseProvider>{children}</BrowseProvider>
+            </ClockProvider>
+          </ModeProvider>
         </AuthProvider>
       </QueryClientProvider>
     </BackendProvider>

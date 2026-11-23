@@ -1,0 +1,131 @@
+import { AppError, toAppError } from '@/lib/errors';
+
+import type {
+  BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BusinessStatus, MyBusiness, ServiceInput,
+  SettingsPatch, ShiftOverride, ShiftRow, StaffInvite, TimeOff,
+} from '../bizTypes';
+import type { BookingStatus, Gender, Serves } from '../types';
+
+const iso = (t: string) => new Date(t).toISOString();
+const num = (n: number | string) => (typeof n === 'number' ? n : Number(n));
+
+/** HH:MM:SS (Postgres time) → HH:MM. */
+export const wall = (t: string): string => t.slice(0, 5);
+
+// Constraint and input errors the database raises without an APP: code.
+const INVALID = new Set(['23514', '23502', '22P02', '22007', '22008', '22003', '22023']);
+
+/** A PostgREST error as an AppError: check and syntax failures are 'invalid', a refused RLS write is 'forbidden'. */
+export function pgError(e: unknown): AppError {
+  const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
+  const mapped = toAppError(e);
+  if (mapped.code !== 'unknown') return mapped;
+  if (INVALID.has(code)) return new AppError('invalid');
+  if (code === '42501') return new AppError('forbidden');
+  return mapped;
+}
+
+export interface MyBusinessRow { business_id: string; name_ar: string; name_en: string; status: string; role: string; staff_id: string | null }
+export const toMyBusiness = (r: MyBusinessRow): MyBusiness => ({
+  id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, status: r.status as BusinessStatus,
+  role: r.role === 'staff' ? 'staff' : 'owner', staffId: r.staff_id,
+});
+
+export const SETTINGS_COLS = 'id, name_ar, name_en, description, district, address, phone, lat, lng, category_slug, city_id, serves, '
+  + 'cr_number, status, hide_staff_photos, closes_for_prayer, prayer_minutes, jumuah_minutes, slot_interval_min, min_notice_min, '
+  + 'max_days_ahead, cancel_free_hours';
+export interface SettingsRow {
+  id: string; name_ar: string; name_en: string; description: string; district: string; address: string; phone: string | null;
+  lat: number | null; lng: number | null; category_slug: string; city_id: string; serves: string; cr_number: string; status: string;
+  hide_staff_photos: boolean; closes_for_prayer: boolean; prayer_minutes: number; jumuah_minutes: number; slot_interval_min: number;
+  min_notice_min: number; max_days_ahead: number; cancel_free_hours: number;
+}
+export const toSettings = (r: SettingsRow, sections: { id: string; gender: string }[]): BizSettings => ({
+  id: r.id, nameAr: r.name_ar, nameEn: r.name_en, description: r.description, district: r.district, address: r.address,
+  phone: r.phone, lat: r.lat, lng: r.lng, categorySlug: r.category_slug, cityId: r.city_id, serves: r.serves as Serves,
+  crNumber: r.cr_number, status: r.status as BusinessStatus, hideStaffPhotos: r.hide_staff_photos, closesForPrayer: r.closes_for_prayer,
+  prayerMinutes: r.prayer_minutes, jumuahMinutes: r.jumuah_minutes, slotIntervalMin: r.slot_interval_min, minNoticeMin: r.min_notice_min,
+  maxDaysAhead: r.max_days_ahead, cancelFreeHours: r.cancel_free_hours,
+  sections: sections.map((s) => ({ id: s.id, gender: s.gender as Gender })),
+});
+
+const SETTINGS_KEYS: Record<keyof SettingsPatch, string> = {
+  nameEn: 'name_en', description: 'description', district: 'district', address: 'address', phone: 'phone', lat: 'lat', lng: 'lng',
+  hideStaffPhotos: 'hide_staff_photos', closesForPrayer: 'closes_for_prayer', prayerMinutes: 'prayer_minutes',
+  jumuahMinutes: 'jumuah_minutes', slotIntervalMin: 'slot_interval_min', minNoticeMin: 'min_notice_min',
+  maxDaysAhead: 'max_days_ahead', cancelFreeHours: 'cancel_free_hours',
+};
+/** Only the fields an owner may change; an empty phone clears it. */
+export function toSettingsRow(p: SettingsPatch): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, col] of Object.entries(SETTINGS_KEYS)) {
+    if (!(k in p)) continue;
+    const v = p[k as keyof SettingsPatch];
+    out[col] = k === 'phone' && (v === '' || v === undefined) ? null : v;
+  }
+  return out;
+}
+
+export const SERVICE_COLS = 'id, section_id, name_ar, name_en, duration_min, buffer_min, price, same_gender_staff, through_prayer, '
+  + 'needs_room, active, staff_services(staff_id)';
+export interface ServiceRow {
+  id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; buffer_min: number; price: number | string;
+  same_gender_staff: boolean; through_prayer: boolean; needs_room: boolean; active: boolean; staff_services: { staff_id: string }[];
+}
+export const toBizService = (r: ServiceRow): BizService => ({
+  id: r.id, sectionId: r.section_id, nameAr: r.name_ar, nameEn: r.name_en, durationMin: r.duration_min, bufferMin: r.buffer_min,
+  price: num(r.price), sameGenderStaff: r.same_gender_staff, throughPrayer: r.through_prayer, needsRoom: r.needs_room,
+  active: r.active, staffIds: (r.staff_services ?? []).map((x) => x.staff_id),
+});
+/** The writable columns of a service (section and business are set on insert only). */
+export const toServiceRow = (s: ServiceInput) => ({
+  name_ar: s.nameAr.trim(), name_en: (s.nameEn ?? '').trim(), duration_min: s.durationMin, buffer_min: s.bufferMin, price: s.price,
+  same_gender_staff: s.sameGenderStaff, through_prayer: s.throughPrayer, needs_room: s.needsRoom,
+});
+
+export const STAFF_COLS = 'id, section_id, name, title, phone, gender, show_photo, photo_path, active, profile_id, staff_services(service_id)';
+export interface StaffRow {
+  id: string; section_id: string; name: string; title: string; phone: string | null; gender: string; show_photo: boolean;
+  photo_path: string | null; active: boolean; profile_id: string | null; staff_services: { service_id: string }[];
+}
+export const toBizStaff = (r: StaffRow): BizStaff => ({
+  id: r.id, sectionId: r.section_id, name: r.name, title: r.title, phone: r.phone, gender: r.gender as Gender, showPhoto: r.show_photo,
+  photoPath: r.photo_path, active: r.active, linked: r.profile_id !== null, serviceIds: (r.staff_services ?? []).map((x) => x.service_id),
+});
+
+export const toBizRoom = (r: { id: string; section_id: string; name: string; active: boolean }): BizRoom =>
+  ({ id: r.id, sectionId: r.section_id, name: r.name, active: r.active });
+
+export const toShiftRow = (r: { staff_id: string; schedule: string; weekday: number; start_time: string; end_time: string }): ShiftRow =>
+  ({ staffId: r.staff_id, schedule: r.schedule === 'ramadan' ? 'ramadan' : 'regular', weekday: r.weekday, start: wall(r.start_time), end: wall(r.end_time) });
+
+export const toOverride = (r: { id: string; staff_id: string; day: string; start_time: string; end_time: string }): ShiftOverride =>
+  ({ id: r.id, staffId: r.staff_id, day: r.day, start: wall(r.start_time), end: wall(r.end_time) });
+
+export const toTimeOff = (r: { id: string; staff_id: string | null; starts_at: string; ends_at: string; reason: string }): TimeOff =>
+  ({ id: r.id, staffId: r.staff_id, startsAt: iso(r.starts_at), endsAt: iso(r.ends_at), reason: r.reason });
+
+export interface BizBookingRow {
+  id: string; service_id: string; service_name_ar: string; service_name_en: string; staff_id: string; staff_name: string;
+  room_id: string | null; starts_at: string; ends_at: string; busy_until: string; status: string; source: string;
+  person_first_name: string; person_name: string | null; person_phone: string | null; person_gender: string; notes: string | null;
+  price: number | string; late_cancel: boolean; conflict: boolean;
+}
+export const toBizBooking = (r: BizBookingRow): BizBooking => ({
+  id: r.id, serviceId: r.service_id, serviceNameAr: r.service_name_ar, serviceNameEn: r.service_name_en, staffId: r.staff_id,
+  staffName: r.staff_name, roomId: r.room_id, start: iso(r.starts_at), end: iso(r.ends_at), busyUntil: iso(r.busy_until),
+  status: r.status as BookingStatus, source: r.source === 'walk_in' ? 'walk_in' : 'app', personFirstName: r.person_first_name,
+  personName: r.person_name, personPhone: r.person_phone, personGender: r.person_gender as Gender, notes: r.notes,
+  price: num(r.price), lateCancel: r.late_cancel, conflict: r.conflict,
+});
+
+export interface ClientRow { phone: string; name: string; visits: number; no_shows: number; upcoming: number; last_visit: string | null; note: string }
+export const toBizClient = (r: ClientRow): BizClient => ({
+  phone: r.phone, name: r.name, visits: r.visits, noShows: r.no_shows, upcoming: r.upcoming,
+  lastVisit: r.last_visit === null ? null : iso(r.last_visit), note: r.note,
+});
+
+export interface InviteRow { staff_id: string; business_id: string; business_name_ar: string; business_name_en: string; staff_name: string }
+export const toInvite = (r: InviteRow): StaffInvite => ({
+  staffId: r.staff_id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en, staffName: r.staff_name,
+});

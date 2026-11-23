@@ -49,7 +49,12 @@ describe('toBusinessDetail', () => {
       services: [{ id: SVC, sectionId: SEC, gender: 'male', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, price: 45.5, sameGenderStaff: false }],
       staff: [{ id: STF, sectionId: SEC, name: 'خالد', title: 'حلاق', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [SVC] }],
       shifts: [{ weekday: 0, start: '09:00', end: '23:00', schedule: 'regular' }],
+      photos: [],
     });
+  });
+  test('business photos come in their saved order', () => {
+    const r = toBusinessDetail({ ...parts, photos: [{ path: 'business/b/2.jpg', sort_order: 1 }, { path: 'business/b/1.jpg', sort_order: 0 }] });
+    expect(r.photos).toEqual(['business/b/1.jpg', 'business/b/2.jpg']);
   });
   test('staff carry the gender of their section even when their own differs', () => {
     const r = toBusinessDetail({

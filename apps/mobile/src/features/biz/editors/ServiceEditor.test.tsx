@@ -1,0 +1,73 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { ar } from '@/i18n/ar';
+import { businessSetup, renderInBusiness } from '@/test/biz';
+import { mockRouter, setMockParams } from '@/test/render';
+
+import { BizGate } from '../BizGate';
+import { ServiceEditor } from './ServiceEditor';
+
+const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+const toggle = (name: string) => screen.getByRole('switch', { name });
+
+test('a new long service defaults to continuing through prayer, and is saved with the chosen staff', async () => {
+  setMockParams({ id: 'new' });
+  const { backend, businessId } = await renderInBusiness(<BizGate><ServiceEditor /></BizGate>);
+  await fireEvent.changeText(await screen.findByLabelText(ar.bizEd.nameAr), 'حلاقة عريس');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.duration), '١٢٠');
+  expect(toggle(ar.bizEd.throughPrayer).props.value).toBe(true);
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.price), '٢٥٠');
+  const [first] = await backend.biz.listStaff(businessId);
+  await press(first.name);
+  await press(ar.bizEd.save);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  const saved = (await backend.biz.listServices(businessId)).find((s) => s.nameAr === 'حلاقة عريس')!;
+  expect(saved).toMatchObject({ durationMin: 120, price: 250, throughPrayer: true, staffIds: [first.id] });
+});
+
+test('out-of-range numbers are shown under their fields and nothing is saved', async () => {
+  setMockParams({ id: 'new' });
+  const { backend } = await renderInBusiness(<BizGate><ServiceEditor /></BizGate>);
+  const save = jest.spyOn(backend.biz, 'saveService');
+  await fireEvent.changeText(await screen.findByLabelText(ar.bizEd.nameAr), 'x');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.duration), '٤');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizEd.price), '-1');
+  await press(ar.bizEd.save);
+  expect(await screen.findByText(ar.bizEd.durationRange)).toBeTruthy();
+  expect(screen.getByText(ar.bizEd.priceInvalid)).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
+});
+
+test('in a spa, same-gender staff is on and cannot be turned off', async () => {
+  setMockParams({ id: 'new' });
+  await renderInBusiness(<BizGate><ServiceEditor /></BizGate>, { input: { categorySlug: 'spa', serves: 'women' } });
+  const sw = await screen.findByRole('switch', { name: ar.bizEd.sameGender });
+  expect(sw.props.value).toBe(true);
+  expect(sw.props.disabled).toBe(true);
+  expect(screen.getByText(ar.bizEd.sameGenderSpa)).toBeTruthy();
+});
+
+test('deleting a booked service offers to deactivate it instead', async () => {
+  const { backend, businessId, render } = await businessSetup();
+  const booked = (await backend.biz.listServices(businessId))[0]; // the sample bookings use it
+  setMockParams({ id: booked.id });
+  await render(<BizGate><ServiceEditor /></BizGate>);
+  await screen.findByRole('button', { name: ar.bizEd.delete });
+  await press(ar.bizEd.delete);
+  await press(ar.bizEd.deleteConfirm);
+  expect(await screen.findByText(ar.bizEd.inUse)).toBeTruthy();
+  await press(ar.bizEd.deactivate);
+  await waitFor(async () => expect((await backend.biz.listServices(businessId)).find((s) => s.id === booked.id)?.active).toBe(false));
+});
+
+test('an unused service can be deleted', async () => {
+  const { backend, businessId, render } = await businessSetup();
+  const svc = (await backend.biz.listServices(businessId))[3]; // kids haircut: no sample bookings
+  setMockParams({ id: svc.id });
+  await render(<BizGate><ServiceEditor /></BizGate>);
+  await screen.findByRole('button', { name: ar.bizEd.delete });
+  await press(ar.bizEd.delete);
+  await press(ar.bizEd.deleteConfirm);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect((await backend.biz.listServices(businessId)).some((s) => s.id === svc.id)).toBe(false);
+});

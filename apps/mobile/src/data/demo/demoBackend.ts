@@ -10,6 +10,7 @@ import type {
 import {
   endOf, eligibleStaff, findService, leastBusy, overlaps, personKey, slotsFor, startProblem, type StoredBooking,
 } from './rules';
+import { createDemoBiz, type BizState } from './biz';
 import { BUSINESSES, CATEGORIES, CITIES } from './seed';
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
@@ -23,7 +24,7 @@ const USER_ID = '00000000-0000-4000-8000-f00000000001';
 const BOOKING_LIMIT = 3;
 
 interface Storage { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> }
-interface State { session: Session | null; profile: Profile | null; bookings: StoredBooking[] }
+interface State { session: Session | null; profile: Profile | null; bookings: StoredBooking[]; biz?: BizState }
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
   id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district,
@@ -39,7 +40,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
   const load = (): Promise<State> => (loaded ??= storage.getItem(KEY).then((raw) => {
     try {
       const p = raw ? (JSON.parse(raw) as Partial<State>) : {};
-      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [] };
+      return { session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz };
     } catch {
       return { session: null, profile: null, bookings: [] };
     }
@@ -75,8 +76,11 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
     };
   };
 
+  const biz = createDemoBiz({ now, need, save: (st) => save(st as State) });
+
   const api: Backend = {
     mode: 'demo',
+    biz,
     getSession: async () => (await load()).session,
     onAuthChange(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
     async requestCode() {},
@@ -88,7 +92,11 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
       await setSession(st, s);
       return s;
     },
-    async signOut() { await setSession(await load(), null); },
+    async signOut() {
+      const st = await load();
+      st.biz = undefined; // business data in demo belongs to the session
+      await setSession(st, null);
+    },
     async getProfile() { return profileOf((await need()).st); },
     async updateProfile(patch) {
       const { st } = await need();
@@ -175,6 +183,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
       rows.sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
       return rows.map(toMine);
     },
+    async photoUrls(paths) { return Object.fromEntries(paths.map((p) => [p, p])); },
     async cancelBooking(id) {
       const { st, session: { userId } } = await need();
       const b = st.bookings.find((x) => x.id === id && x.userId === userId);
@@ -187,12 +196,15 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage } 
   };
 
   // Whatever a method throws, callers only ever see an AppError.
-  const guarded: Record<string, unknown> = { ...api };
-  for (const [k, f] of Object.entries(api)) {
-    if (typeof f !== 'function' || k === 'onAuthChange') continue;
-    guarded[k] = async (...args: unknown[]) => {
-      try { return await (f as (...a: unknown[]) => Promise<unknown>)(...args); } catch (e) { throw toAppError(e); }
-    };
-  }
-  return guarded as unknown as Backend;
+  const guard = <T extends object>(o: T, skip: string[] = []): T => {
+    const out = { ...o } as Record<string, unknown>;
+    for (const [k, f] of Object.entries(o)) {
+      if (typeof f !== 'function' || skip.includes(k)) continue;
+      out[k] = async (...args: unknown[]) => {
+        try { return await (f as (...a: unknown[]) => Promise<unknown>)(...args); } catch (e) { throw toAppError(e); }
+      };
+    }
+    return out as T;
+  };
+  return { ...guard(api, ['onAuthChange']), biz: guard(biz) };
 }

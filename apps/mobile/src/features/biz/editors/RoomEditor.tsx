@@ -1,0 +1,75 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+
+import type { BizRoom, BizSettings } from '@/data/bizTypes';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errorText';
+import { NAME_MAX } from '@/lib/names';
+import { useBackend } from '@/state/BackendProvider';
+import { useBizAction, useBizRooms, useBizSettings } from '@/state/bizQueries';
+import { useTheme } from '@/theme/tokens';
+import { Button, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+
+import { useBiz } from '../BizGate';
+import { EditorActions } from './EditorActions';
+import { SectionPicker } from './SectionPicker';
+
+export function RoomEditor() {
+  const { business } = useBiz();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const settings = useBizSettings(business.id);
+  const rooms = useBizRooms(business.id);
+  if (settings.isPending || rooms.isPending) return <Loading />;
+  const failed = settings.error ?? rooms.error;
+  if (failed) return <ErrorState code={failed.code} onRetry={() => { void settings.refetch(); void rooms.refetch(); }} />;
+  const existing = id === 'new' ? null : rooms.data!.find((r) => r.id === id) ?? null;
+  if (id !== 'new' && !existing) return <ErrorState code="not_found" />;
+  return <RoomForm key={existing?.id ?? 'new'} settings={settings.data!} existing={existing} />;
+}
+
+function RoomForm({ settings, existing }: { settings: BizSettings; existing: BizRoom | null }) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const backend = useBackend();
+  const { business } = useBiz();
+  const [sectionId, setSectionId] = useState(existing?.sectionId ?? settings.sections[0]?.id ?? '');
+  const [name, setName] = useState(existing?.name ?? '');
+  const [error, setError] = useState<{ name?: string; form?: string }>({});
+  const saving = useRef(false);
+  const save = useBizAction(business.id, (input: Parameters<typeof backend.biz.saveRoom>[1]) => backend.biz.saveRoom(business.id, input));
+  const remove = useBizAction(business.id, (roomId: string) => backend.biz.deleteRoom(roomId));
+  const setActive = useBizAction(business.id, (v: { roomId: string; active: boolean }) => backend.biz.setRoomActive(v.roomId, v.active));
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/manage'));
+
+  const submit = async () => {
+    if (saving.current) return;
+    if (!name.trim()) { setError({ name: t('errors.name_required') }); return; }
+    saving.current = true;
+    try {
+      await save.mutateAsync({ id: existing?.id, sectionId, name: name.trim() });
+      back();
+    } catch (e) {
+      setError({ form: errorText(e) });
+      saving.current = false;
+    }
+  };
+
+  return (
+    <Screen scroll>
+      <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
+      <Txt variant="title" heading>{existing ? t('bizEd.editRoom') : t('bizEd.newRoom')}</Txt>
+      <SectionPicker sections={settings.sections} value={sectionId} onChange={setSectionId} fixed={existing !== null} />
+      <Field label={t('bizEd.roomName')} value={name} onChangeText={setName} maxLength={NAME_MAX} error={error.name} />
+      {error.form ? <Txt color={colors.danger}>{error.form}</Txt> : null}
+      <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
+      {existing ? (
+        <EditorActions
+          active={existing.active}
+          remove={() => remove.mutateAsync(existing.id)}
+          setActive={(active) => setActive.mutateAsync({ roomId: existing.id, active })}
+          onRemoved={back}
+        />
+      ) : null}
+    </Screen>
+  );
+}

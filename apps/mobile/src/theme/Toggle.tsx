@@ -1,0 +1,28 @@
+import { Switch, View } from 'react-native';
+
+import { minTouch, space, useTheme } from './tokens';
+import { Txt } from './ui';
+
+/** A labelled on/off switch with an optional hint under it. */
+export function Toggle({ label, value, onChange, disabled = false, hint }: {
+  label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean; hint?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: space.xs }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: minTouch }}>
+        <Txt style={{ flex: 1 }}>{label}</Txt>
+        <Switch
+          accessibilityLabel={label}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: value, disabled }}
+          value={value}
+          disabled={disabled}
+          onValueChange={onChange}
+          trackColor={{ true: colors.primary, false: colors.border }}
+        />
+      </View>
+      {hint ? <Txt variant="small" muted>{hint}</Txt> : null}
+    </View>
+  );
+}

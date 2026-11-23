@@ -28,6 +28,8 @@ const MATRIX = {
   time_off:         { anon: [], authenticated: ALL },
   bookings:         { anon: [], authenticated: S },
   staff_public:     { anon: S, authenticated: S },
+  client_notes:     { anon: [], authenticated: [] },
+  business_photos:  { anon: S, authenticated: ['select', 'insert', 'delete'] },
 };
 
 test('table privileges match the least-privilege matrix exactly', async () => {
