@@ -15,6 +15,8 @@ export interface BizSettings {
   phone: string | null; lat: number | null; lng: number | null; categorySlug: string; cityId: string; serves: Serves;
   crNumber: string; status: BusinessStatus; hideStaffPhotos: boolean; closesForPrayer: boolean; prayerMinutes: number;
   jumuahMinutes: number; slotIntervalMin: number; minNoticeMin: number; maxDaysAhead: number; cancelFreeHours: number;
+  /** Home visits (barbers and event services only): radius 1–50 km, travel fee 0–500 SAR, travel time 0–120 minutes each way. */
+  homeVisits: boolean; homeRadiusKm: number; homeFee: number; homeTravelMin: number;
   sections: { id: string; gender: Gender }[];
 }
 /** What an owner may change from the app; the rest needs an admin once approved. */
@@ -23,8 +25,11 @@ export type SettingsPatch = Partial<Omit<BizSettings, 'id' | 'nameAr' | 'categor
 export interface BizService {
   id: string; sectionId: string; nameAr: string; nameEn: string; durationMin: number; bufferMin: number; price: number;
   sameGenderStaff: boolean; throughPrayer: boolean; needsRoom: boolean; active: boolean; staffIds: string[];
+  /** Offered as a home visit (when the business has home visits on). */
+  homeVisit: boolean;
 }
-export type ServiceInput = Omit<BizService, 'id' | 'active'> & { id?: string };
+/** Leaving out `homeVisit` keeps what is saved (off for a new service). */
+export type ServiceInput = Omit<BizService, 'id' | 'active' | 'homeVisit'> & { id?: string; homeVisit?: boolean };
 
 export interface BizStaff {
   id: string; sectionId: string; name: string; title: string; phone: string | null; gender: Gender;
@@ -48,6 +53,8 @@ export interface BizBooking {
   roomId: string | null; start: string; end: string; busyUntil: string; status: BookingStatus; source: 'app' | 'walk_in';
   personFirstName: string; personName: string | null; personPhone: string | null; personGender: Gender;
   notes: string | null; price: number; lateCancel: boolean; conflict: boolean;
+  /** A home visit: the travel fee, and the address and location (null unless the caller is the owner or the booking's staff). */
+  atHome: boolean; travelFee: number; homeAddress: string | null; homeLat: number | null; homeLng: number | null;
 }
 export interface BookingsOptions { staffId?: string; includeCancelled?: boolean }
 export interface WalkInInput { serviceId: string; staffId: string; start?: string; name?: string; phone?: string }

@@ -18,9 +18,11 @@ import { Toggle } from '@/theme/Toggle';
 import { Button, Card, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
-import { parseWhole } from '../editors/numbers';
+import { parsePrice, parseWhole } from '../editors/numbers';
 
 const INTERVALS = [5, 10, 15, 20, 30, 60];
+/** Only these may offer home visits (spec 8.4); the database refuses the rest. */
+const HOME_CATEGORIES = ['barber', 'event_service'];
 const localPhone = (p: string | null) => (p && /^\+9665\d{8}$/.test(p) ? `0${p.slice(4)}` : p ?? '');
 /** A typed coordinate ("26.33", "٢٦٫٣٣", "-1") inside ±limit; '' means none; undefined means not a number. */
 function parseCoord(s: string, limit: number): number | null | undefined {
@@ -61,7 +63,10 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
     phone: localPhone(initial.phone), lat: initial.lat === null ? '' : String(initial.lat), lng: initial.lng === null ? '' : String(initial.lng),
     prayerMinutes: String(initial.prayerMinutes), jumuahMinutes: String(initial.jumuahMinutes), minNotice: String(initial.minNoticeMin),
     maxDays: String(initial.maxDaysAhead), cancelHours: String(initial.cancelFreeHours),
+    homeRadius: String(initial.homeRadiusKm), homeFee: String(initial.homeFee), homeTravel: String(initial.homeTravelMin),
   });
+  const homeAllowed = HOME_CATEGORIES.includes(initial.categorySlug);
+  const [homeVisits, setHomeVisits] = useState(initial.homeVisits);
   const [closesForPrayer, setClosesForPrayer] = useState(initial.closesForPrayer);
   const [interval, setInterval] = useState(initial.slotIntervalMin);
   const [hidePhotos, setHidePhotos] = useState(initial.hideStaffPhotos);
@@ -91,6 +96,22 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
     if (lng === undefined) e.lng = t('bizSet.lngRange');
     if (f.phone.trim() && !normalizeSaPhone(f.phone)) e.phone = t('errors.invalid_phone');
     if (f.nameEn.trim().length > NAME_MAX) e.nameEn = t('errors.too_long');
+    // Home visits: only for the categories that may offer them; the numbers only matter while they are on.
+    let home: SettingsPatch = {};
+    if (homeAllowed && homeVisits) {
+      const radius = parseWhole(f.homeRadius, 1, 50);
+      if (radius === null) e.homeRadius = t('bizSet.homeRadiusRange');
+      const fee = parsePrice(f.homeFee);
+      if (fee === null || fee > 500) e.homeFee = t('bizSet.homeFeeRange');
+      const travel = parseWhole(f.homeTravel, 0, 120);
+      if (travel === null) e.homeTravel = t('bizSet.homeTravelRange');
+      // Without the business's location no home time can be offered (the customer would find none).
+      if (lat === null) e.lat = t('bizSet.homeLocationRequired');
+      if (lng === null) e.lng = t('bizSet.homeLocationRequired');
+      home = { homeVisits: true, homeRadiusKm: radius as number, homeFee: fee as number, homeTravelMin: travel as number };
+    } else if (homeAllowed) {
+      home = { homeVisits: false };
+    }
     setErrors(e);
     if (Object.keys(e).length) return;
     saving.current = true;
@@ -100,6 +121,7 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
         phone: f.phone.trim() ? (normalizeSaPhone(f.phone) as string) : null, lat: lat as number | null, lng: lng as number | null,
         closesForPrayer, prayerMinutes: prayer as number, jumuahMinutes: jumuah as number, slotIntervalMin: interval,
         minNoticeMin: notice as number, maxDaysAhead: days as number, cancelFreeHours: hours as number, hideStaffPhotos: hidePhotos,
+        ...home,
       });
       setSaved(true);
     } catch (err) {
@@ -152,6 +174,22 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
       <Field label={t('bizSet.maxDays')} value={f.maxDays} onChangeText={set('maxDays')} keyboardType="number-pad" error={errors.days} />
       <Field label={t('bizSet.cancelHours')} value={f.cancelHours} onChangeText={set('cancelHours')} keyboardType="number-pad" error={errors.hours} />
       <Toggle label={t('bizSet.hidePhotos')} value={hidePhotos} onChange={(v) => { setSaved(false); setHidePhotos(v); }} />
+
+      {homeAllowed ? (
+        <>
+          <Txt variant="heading">{t('bizSet.homeVisits')}</Txt>
+          <Toggle label={t('bizSet.homeVisitsOn')} value={homeVisits} onChange={(v) => { setSaved(false); setHomeVisits(v); }} hint={t('bizSet.homeVisitsHint')} />
+          {homeVisits ? (
+            <>
+              {f.lat.trim() === '' || f.lng.trim() === '' ? <Txt color={colors.danger}>{t('bizSet.homeNeedsLocation')}</Txt> : null}
+              <Field label={t('bizSet.homeRadius')} value={f.homeRadius} onChangeText={set('homeRadius')} keyboardType="number-pad" error={errors.homeRadius} />
+              <Txt variant="small" muted>{t('bizSet.homeRadiusHint')}</Txt>
+              <Field label={t('bizSet.homeFee')} value={f.homeFee} onChangeText={set('homeFee')} keyboardType="decimal-pad" error={errors.homeFee} />
+              <Field label={t('bizSet.homeTravel')} value={f.homeTravel} onChangeText={set('homeTravel')} keyboardType="number-pad" error={errors.homeTravel} />
+            </>
+          ) : null}
+        </>
+      ) : null}
 
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
       {saved ? <Txt color={colors.primary}>{t('bizSet.saved')}</Txt> : null}

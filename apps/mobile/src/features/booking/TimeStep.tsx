@@ -15,12 +15,13 @@ import { Button, Chip, EmptyState, ErrorState, Loading, Txt } from '@/theme/ui';
 
 import { Notice } from './parts';
 
-/** Step 3: a day chip, then a time from that day's free slots. */
-export function TimeStep({ business, service, gender, staffId, day, slot, notice, onDay, onSlot, onSlotStale, onContinue }: {
+/** A day chip, then a time from that day's free slots (for a home visit, slots that leave room for the travel). */
+export function TimeStep({ business, service, gender, staffId, atHome, day, slot, notice, onDay, onSlot, onSlotStale, onContinue }: {
   business: BusinessDetail;
   service: Service;
   gender: Gender;
   staffId: string | 'any';
+  atHome: boolean;
   day: string | null;
   slot: Slot | null;
   notice: AppErrorCode | null;
@@ -33,7 +34,9 @@ export function TimeStep({ business, service, gender, staffId, day, slot, notice
   const lang = currentLang();
   const now = useClock()();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
-  const slots = useSlots(day ? { serviceId: service.id, day, gender, ...(staffId === 'any' ? null : { staffId }) } : null);
+  const slots = useSlots(day
+    ? { serviceId: service.id, day, gender, ...(staffId === 'any' ? null : { staffId }), ...(atHome ? { atHome: true } : null) }
+    : null);
 
   // Only a slot from the list as loaded now can be kept or continued with.
   const listed = slot !== null && slots.data !== undefined && slots.data.some((s) => s.start === slot.start);

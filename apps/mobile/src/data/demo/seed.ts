@@ -26,18 +26,21 @@ export const CATEGORIES: Category[] = [
 const shifts = (): BusinessDetail['shifts'] =>
   [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '23:00', schedule: 'regular' as const }));
 
-const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0, maxDaysAhead: 30, cancelFreeHours: 2, shifts: shifts(), photos: [] as string[], coverPath: null };
+const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0, maxDaysAhead: 30, cancelFreeHours: 2, shifts: shifts(), photos: [] as string[], coverPath: null, homeVisits: false, homeFee: 0 };
+
+/** Home-visit settings the customer side does not see: the sample businesses use the database defaults. */
+export const DEMO_HOME = { radiusKm: 10, travelMin: 30 };
 
 export const BUSINESSES: BusinessDetail[] = [
   {
     ...common, id: ids.barber, nameAr: 'صالون الأناقة للرجال', nameEn: 'Al Anaqa Men Salon', categorySlug: 'barber',
     district: 'حي الصفراء', serves: 'men', minPrice: 30, hasFemaleStaff: false,
     description: 'صالون حلاقة رجالي بخدمة سريعة وأسعار مناسبة.', address: 'شارع الملك عبدالعزيز، بريدة',
-    phone: '+966551110001', lat: 26.3260, lng: 43.9750,
+    phone: '+966551110001', lat: 26.3260, lng: 43.9750, homeVisits: true, homeFee: 25,
     services: [
-      { id: ids.barberHaircut, sectionId: ids.barberSection, gender: 'male', nameAr: 'قص شعر', nameEn: 'Haircut', durationMin: 30, price: 30, sameGenderStaff: false },
-      { id: ids.barberBeard, sectionId: ids.barberSection, gender: 'male', nameAr: 'تحديد وتشذيب اللحية', nameEn: 'Beard trim', durationMin: 45, price: 45, sameGenderStaff: false },
-      { id: ids.barberFull, sectionId: ids.barberSection, gender: 'male', nameAr: 'قص شعر وحلاقة لحية', nameEn: 'Haircut and beard', durationMin: 60, price: 60, sameGenderStaff: false },
+      { id: ids.barberHaircut, sectionId: ids.barberSection, gender: 'male', nameAr: 'قص شعر', nameEn: 'Haircut', durationMin: 30, price: 30, sameGenderStaff: false, homeVisit: false },
+      { id: ids.barberBeard, sectionId: ids.barberSection, gender: 'male', nameAr: 'تحديد وتشذيب اللحية', nameEn: 'Beard trim', durationMin: 45, price: 45, sameGenderStaff: false, homeVisit: false },
+      { id: ids.barberFull, sectionId: ids.barberSection, gender: 'male', nameAr: 'قص شعر وحلاقة لحية', nameEn: 'Haircut and beard', durationMin: 60, price: 60, sameGenderStaff: false, homeVisit: true },
     ],
     staff: [
       { id: ids.barberStaff1, sectionId: ids.barberSection, name: 'خالد العتيبي', title: 'حلاق أول', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.barberHaircut, ids.barberBeard, ids.barberFull] },
@@ -50,8 +53,8 @@ export const BUSINESSES: BusinessDetail[] = [
     description: 'سبا للرجال والنساء في قسمين منفصلين، مع جلسات مساج للاسترخاء.', address: 'طريق الأمير سلطان، بريدة',
     phone: '+966551110002', lat: 26.3380, lng: 43.9900,
     services: [
-      { id: ids.spaMen, sectionId: ids.spaMenSection, gender: 'male', nameAr: 'مساج استرخاء للرجال', nameEn: 'Relaxation massage (men)', durationMin: 60, price: 200, sameGenderStaff: true },
-      { id: ids.spaWomen, sectionId: ids.spaWomenSection, gender: 'female', nameAr: 'مساج استرخاء للنساء', nameEn: 'Relaxation massage (women)', durationMin: 60, price: 200, sameGenderStaff: true },
+      { id: ids.spaMen, sectionId: ids.spaMenSection, gender: 'male', nameAr: 'مساج استرخاء للرجال', nameEn: 'Relaxation massage (men)', durationMin: 60, price: 200, sameGenderStaff: true, homeVisit: false },
+      { id: ids.spaWomen, sectionId: ids.spaWomenSection, gender: 'female', nameAr: 'مساج استرخاء للنساء', nameEn: 'Relaxation massage (women)', durationMin: 60, price: 200, sameGenderStaff: true, homeVisit: false },
     ],
     staff: [
       { id: ids.spaStaffMan, sectionId: ids.spaMenSection, name: 'سعد القحطاني', title: 'أخصائي مساج', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.spaMen] },
@@ -62,9 +65,9 @@ export const BUSINESSES: BusinessDetail[] = [
     ...common, id: ids.events, nameAr: 'لمسة عروس للمكياج', nameEn: 'Lamsat Aroos Makeup', categorySlug: 'event_service',
     district: 'حي الإسكان', serves: 'women', minPrice: 1500, hasFemaleStaff: true,
     description: 'مكياج عرائس وللمناسبات الخاصة على يد خبيرات.', address: 'شارع التخصصي، بريدة',
-    phone: '+966551110003', lat: 26.3100, lng: 43.9600,
+    phone: '+966551110003', lat: 26.3100, lng: 43.9600, homeVisits: true, homeFee: 100,
     services: [
-      { id: ids.bridal, sectionId: ids.eventsSection, gender: 'female', nameAr: 'مكياج عروس', nameEn: 'Bridal makeup', durationMin: 180, price: 1500, sameGenderStaff: false },
+      { id: ids.bridal, sectionId: ids.eventsSection, gender: 'female', nameAr: 'مكياج عروس', nameEn: 'Bridal makeup', durationMin: 180, price: 1500, sameGenderStaff: false, homeVisit: true },
     ],
     staff: [
       { id: ids.eventsStaff, sectionId: ids.eventsSection, name: 'ريم الشمري', title: 'خبيرة مكياج', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.bridal] },

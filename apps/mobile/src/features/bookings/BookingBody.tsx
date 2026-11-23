@@ -11,7 +11,7 @@ import { useClock } from '@/state/clock';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, Screen, Txt } from '@/theme/ui';
 
-import { Notice } from '@/features/booking/parts';
+import { HomePrice, Notice } from '@/features/booking/parts';
 
 import { usePassed, useBookingWhen } from './BookingRow';
 import { RateVisit } from '@/features/reviews/RateVisit';
@@ -57,14 +57,31 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
         {b.staffName ? <Line label={t('bookings.staff')} value={b.staffName} /> : null}
         <Line label={t('bookings.date')} value={when.date} />
         <Line label={t('bookings.time')} value={when.time} />
+        {b.atHome ? (
+          <View style={{ gap: space.xs }}>
+            <Txt variant="small" muted>{t('bookings.place')}</Txt>
+            <Txt>{t('bookings.atHome')}</Txt>
+            {b.homeAddress ? <Txt muted>{b.homeAddress}</Txt> : null}
+          </View>
+        ) : null}
         {b.notes ? <Line label={t('bookings.notes')} value={b.notes} /> : null}
         <View style={{ gap: space.xs }}>
-          <Txt variant="small" muted>{t('bookings.price')}</Txt>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm }}>
-            <Txt variant="heading">{formatSar(b.price, lang)}</Txt>
-            <Txt variant="small" muted>{t('bookings.vat')}</Txt>
-          </View>
-          <Txt color={colors.accent}>{t('bookings.payAtBusiness')}</Txt>
+          {b.atHome ? (
+            <HomePrice
+              price={b.price}
+              fee={b.travelFee}
+              labels={{ service: t('bookings.servicePrice'), fee: t('bookings.travelFee'), total: t('bookings.total'), vat: t('bookings.vat') }}
+            />
+          ) : (
+            <>
+              <Txt variant="small" muted>{t('bookings.price')}</Txt>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm }}>
+                <Txt variant="heading">{formatSar(b.price, lang)}</Txt>
+                <Txt variant="small" muted>{t('bookings.vat')}</Txt>
+              </View>
+            </>
+          )}
+          <Txt color={colors.accent}>{t(b.atHome ? 'bookings.payAtVisit' : 'bookings.payAtBusiness')}</Txt>
         </View>
       </Card>
       {notice ? <Notice text={notice} /> : null}

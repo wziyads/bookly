@@ -30,28 +30,34 @@ test('settings rows and patches', () => {
     id: 'b', name_ar: 'ص', name_en: '', description: 'd', district: 'x', address: 'a', phone: null, lat: 26.3, lng: 43.9,
     category_slug: 'barber', city_id: 'c', serves: 'both', cr_number: '1010123456', status: 'approved', hide_staff_photos: false,
     closes_for_prayer: true, prayer_minutes: 30, jumuah_minutes: 60, slot_interval_min: 15, min_notice_min: 30,
-    max_days_ahead: 60, cancel_free_hours: 2,
+    max_days_ahead: 60, cancel_free_hours: 2, home_visits: true, home_radius_km: 15, home_fee: '20.00', home_travel_min: 25,
   } as const;
   expect(toSettings(row, [{ id: 's1', gender: 'male' }])).toEqual({
     id: 'b', nameAr: 'ص', nameEn: '', description: 'd', district: 'x', address: 'a', phone: null, lat: 26.3, lng: 43.9,
     categorySlug: 'barber', cityId: 'c', serves: 'both', crNumber: '1010123456', status: 'approved', hideStaffPhotos: false,
     closesForPrayer: true, prayerMinutes: 30, jumuahMinutes: 60, slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60,
-    cancelFreeHours: 2, sections: [{ id: 's1', gender: 'male' }],
+    cancelFreeHours: 2, homeVisits: true, homeRadiusKm: 15, homeFee: 20, homeTravelMin: 25, sections: [{ id: 's1', gender: 'male' }],
   });
   expect(toSettingsRow({ prayerMinutes: 20, hideStaffPhotos: true, phone: '' }))
     .toEqual({ prayer_minutes: 20, hide_staff_photos: true, phone: null });
+  expect(toSettingsRow({ homeVisits: true, homeRadiusKm: 12, homeFee: 30, homeTravelMin: 40 }))
+    .toEqual({ home_visits: true, home_radius_km: 12, home_fee: 30, home_travel_min: 40 });
   expect(toSettingsRow({})).toEqual({});
 });
 
 test('service rows: numeric price as text, staff from the join', () => {
   const s = toBizService({
     id: 'v', section_id: 's', name_ar: 'قص', name_en: 'Cut', duration_min: 30, buffer_min: 5, price: '45.50',
-    same_gender_staff: false, through_prayer: true, needs_room: false, active: true, staff_services: [{ staff_id: 'a' }, { staff_id: 'b' }],
+    same_gender_staff: false, through_prayer: true, needs_room: false, active: true, home_visit: true,
+    staff_services: [{ staff_id: 'a' }, { staff_id: 'b' }],
   });
   expect(s).toEqual({ id: 'v', sectionId: 's', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, bufferMin: 5, price: 45.5,
-    sameGenderStaff: false, throughPrayer: true, needsRoom: false, active: true, staffIds: ['a', 'b'] });
+    sameGenderStaff: false, throughPrayer: true, needsRoom: false, active: true, homeVisit: true, staffIds: ['a', 'b'] });
   expect(toServiceRow({ ...s, nameAr: ' قص ' })).toEqual({ name_ar: 'قص', name_en: 'Cut', duration_min: 30, buffer_min: 5,
-    price: 45.5, same_gender_staff: false, through_prayer: true, needs_room: false });
+    price: 45.5, same_gender_staff: false, through_prayer: true, needs_room: false, home_visit: true });
+  // Without the switch (an older caller), the column is left as it is.
+  const { homeVisit: _h, ...older } = s;
+  expect(toServiceRow(older)).not.toHaveProperty('home_visit');
 });
 
 test('staff rows say whether an account is linked, never which', () => {
@@ -72,17 +78,28 @@ test('rooms, shifts, overrides and time off', () => {
     .toEqual({ id: 't', staffId: null, startsAt: '2026-12-01T21:00:00.000Z', endsAt: '2026-12-02T21:00:00.000Z', reason: 'Eid' });
 });
 
-test('calendar rows', () => {
-  expect(toBizBooking({
+describe('calendar rows', () => {
+  const row = {
     id: 'k', service_id: 'v', service_name_ar: 'قص', service_name_en: 'Cut', staff_id: 'm', staff_name: 'خالد', room_id: null,
     starts_at: '2026-11-22T07:00:00+00:00', ends_at: '2026-11-22T07:30:00+00:00', busy_until: '2026-11-22T07:40:00+00:00',
     status: 'confirmed', source: 'walk_in', person_first_name: 'Omar', person_name: null, person_phone: null, person_gender: 'male',
     notes: null, price: '40.00', late_cancel: false, conflict: true,
-  })).toEqual({
-    id: 'k', serviceId: 'v', serviceNameAr: 'قص', serviceNameEn: 'Cut', staffId: 'm', staffName: 'خالد', roomId: null,
-    start: '2026-11-22T07:00:00.000Z', end: '2026-11-22T07:30:00.000Z', busyUntil: '2026-11-22T07:40:00.000Z',
-    status: 'confirmed', source: 'walk_in', personFirstName: 'Omar', personName: null, personPhone: null, personGender: 'male',
-    notes: null, price: 40, lateCancel: false, conflict: true,
+    busy_from: '2026-11-22T07:00:00+00:00', at_home: false, travel_fee: '0.00', home_address: null, home_lat: null, home_lng: null,
+  };
+  test('a visit at the business', () => {
+    expect(toBizBooking(row)).toEqual({
+      id: 'k', serviceId: 'v', serviceNameAr: 'قص', serviceNameEn: 'Cut', staffId: 'm', staffName: 'خالد', roomId: null,
+      start: '2026-11-22T07:00:00.000Z', end: '2026-11-22T07:30:00.000Z', busyUntil: '2026-11-22T07:40:00.000Z',
+      status: 'confirmed', source: 'walk_in', personFirstName: 'Omar', personName: null, personPhone: null, personGender: 'male',
+      notes: null, price: 40, lateCancel: false, conflict: true,
+      atHome: false, travelFee: 0, homeAddress: null, homeLat: null, homeLng: null,
+    });
+  });
+  test('a home visit: the fee, and the address and location when the caller may see them', () => {
+    expect(toBizBooking({ ...row, source: 'app', at_home: true, travel_fee: '25.00', home_address: 'حي الريان', home_lat: 26.31, home_lng: 43.97 }))
+      .toMatchObject({ atHome: true, travelFee: 25, homeAddress: 'حي الريان', homeLat: 26.31, homeLng: 43.97 });
+    expect(toBizBooking({ ...row, source: 'app', at_home: true, travel_fee: 25 }))
+      .toMatchObject({ atHome: true, travelFee: 25, homeAddress: null, homeLat: null, homeLng: null });
   });
 });
 

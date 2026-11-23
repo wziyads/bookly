@@ -9,7 +9,7 @@ import { Txt } from '@/theme/ui';
 
 import { Badge, BizStatusBadge } from './BizStatusBadge';
 
-/** One booking in the calendar: time, service, who, and badges for walk-ins, status and "needs attention". */
+/** One booking in the calendar: time, service, who, and badges for walk-ins, home visits, status and "needs attention". */
 export function BizBookingCard({ booking: b, showStaff, onPress }: { booking: BizBooking; showStaff: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -20,16 +20,18 @@ export function BizBookingCard({ booking: b, showStaff, onPress }: { booking: Bi
     <Pressable
       testID={`booking-${b.id}`}
       accessibilityRole="button"
-      accessibilityLabel={[time, service, person].filter(Boolean).join('، ')}
+      accessibilityLabel={[time, service, person, b.atHome ? t('bizCal.homeVisit') : ''].filter(Boolean).join('، ')}
       onPress={onPress}
       style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, borderWidth: b.conflict ? 1.5 : 0, borderColor: colors.danger, backgroundColor: colors.surface, ...raised(colors) }}>
       <Txt variant="heading">{time}</Txt>
       <Txt>{service}</Txt>
       {person ? <Txt muted>{person}</Txt> : null}
       {showStaff ? <Txt variant="small" muted>{b.staffName}</Txt> : null}
+      {b.atHome && b.homeAddress ? <Txt variant="small" muted numberOfLines={2}>{b.homeAddress}</Txt> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
         <BizStatusBadge status={b.status} />
         {b.source === 'walk_in' ? <Badge icon="person" label={t('bizCal.walkInBadge')} color={colors.muted} /> : null}
+        {b.atHome ? <Badge icon="home" label={t('bizCal.homeVisit')} color={colors.primary} /> : null}
         {b.conflict ? <Badge icon="alert" label={t('bizCal.attention')} color={colors.danger} /> : null}
       </View>
     </Pressable>

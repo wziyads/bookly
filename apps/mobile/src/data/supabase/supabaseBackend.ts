@@ -1,5 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-
 import { AppError, toAppError } from '@/lib/errors';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
@@ -14,7 +12,7 @@ import {
 } from './mappers';
 
 const PROFILE_COLS = 'id, full_name, phone, gender, locale, hijri_first, consented_at, is_admin';
-const BUSINESS_COLS = 'id, name_ar, name_en, category_slug, city_id, district, serves, description, address, phone, lat, lng, closes_for_prayer, prayer_minutes, max_days_ahead, cancel_free_hours';
+const BUSINESS_COLS = 'id, name_ar, name_en, category_slug, city_id, district, serves, description, address, phone, lat, lng, closes_for_prayer, prayer_minutes, max_days_ahead, cancel_free_hours, home_visits, home_fee';
 const isDay = (d: unknown): d is string =>
   typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 
@@ -144,21 +142,21 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       const [business, sections, services, staff, staffServices, photos] = await Promise.all([
         db.from('businesses').select(BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
         db.from('sections').select('id, gender').eq('business_id', id),
-        db.from('services').select('id, section_id, name_ar, name_en, duration_min, price, same_gender_staff')
+        db.from('services').select('id, section_id, name_ar, name_en, duration_min, price, same_gender_staff, home_visit')
           .eq('business_id', id).eq('active', true).order('price'),
         db.from('staff_public').select('id, section_id, name, title, gender, photo_path').eq('business_id', id),
         db.from('staff_services').select('staff_id, service_id, services!inner(business_id)').eq('services.business_id', id),
-        (db as unknown as SupabaseClient).from('business_photos').select('path, sort_order').eq('business_id', id),
+        db.from('business_photos').select('path, sort_order').eq('business_id', id),
       ]);
-      const biz = ok(business);
+      const biz = ok(business as Reply<BusinessParts['business'] | null>);
       if (!biz) throw new AppError('not_found');
       const staffRows = ok(staff) as unknown as BusinessParts['staff'];
       const shifts = staffRows.length === 0 ? [] : ok(await db.from('shifts')
         .select('staff_id, weekday, start_time, end_time, schedule').in('staff_id', staffRows.map((s) => s.id)));
       return toBusinessDetail({
-        business: biz as BusinessParts['business'],
+        business: biz,
         sections: ok(sections),
-        services: ok(services),
+        services: ok(services as Reply<BusinessParts['services']>),
         staff: staffRows,
         staffServices: ok(staffServices).map((r) => ({ staff_id: r.staff_id, service_id: r.service_id })),
         shifts,
@@ -168,9 +166,11 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
     slotsOnDate: (q) => guard(async () => {
       if (!isDay(q.day)) throw new AppError('invalid');
+      // p_at_home only for a home visit, so a visit at the business sends exactly what it always did.
       const rows = ok(await db.rpc('slots_on_date', {
         p_service_id: q.serviceId, p_date: q.day, p_person_gender: q.gender, p_staff_id: q.staffId,
-      }));
+        ...(q.atHome ? { p_at_home: true } : null),
+      }) as Reply<{ slot_start: string; slot_end: string; staff_ids: string[] }[]>);
       return rows.map(toSlot);
     }),
 
@@ -183,7 +183,10 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         p_person_phone: input.guest?.phone,
         p_person_gender: input.guest?.gender,
         p_notes: input.notes ?? '',
-      }));
+        ...(input.home ? {
+          p_at_home: true, p_home_lat: input.home.lat, p_home_lng: input.home.lng, p_home_address: input.home.address.trim(),
+        } : null),
+      }) as Reply<unknown>);
       if (typeof id !== 'string') throw new AppError('unknown');
       return id;
     }),

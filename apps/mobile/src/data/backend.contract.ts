@@ -53,6 +53,20 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       }
     });
 
+    // Read-only, so safe on the live project: no home visit is booked here.
+    test('home visits: a business says whether it offers them; a service that does not has no home slots', async () => {
+      const { backend, day } = await make();
+      const [first] = await backend.searchBusinesses({ limit: 1 });
+      const detail = await backend.getBusiness(first.id);
+      expect(typeof detail.homeVisits).toBe('boolean');
+      expect(typeof detail.homeFee).toBe('number');
+      for (const s of detail.services) expect(typeof s.homeVisit).toBe('boolean');
+      const notAtHome = detail.services.find((s) => !(detail.homeVisits && s.homeVisit));
+      if (notAtHome) {
+        expect(await backend.slotsOnDate({ serviceId: notAtHome.id, day, gender: notAtHome.gender, atHome: true })).toEqual([]);
+      }
+    });
+
     test('signed out createBooking is auth_required', async () => {
       const { backend, maleService, day } = await make();
       const [first] = await backend.slotsOnDate({ serviceId: maleService, day, gender: 'male' });

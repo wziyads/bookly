@@ -1,3 +1,4 @@
 {
-  "NSPhotoLibraryUsageDescription": "The app uses your photos so you can add pictures of your business and team."
+  "NSPhotoLibraryUsageDescription": "The app uses your photos so you can add pictures of your business and team.",
+  "NSLocationWhenInUseUsageDescription": "The app uses your location only when you choose a home visit, to check that you are within the business's service area."
 }

@@ -12,9 +12,11 @@ import { myBookingsQuery, qk, useCreateBooking } from '@/state/queries';
 import { useRequireAuth } from '@/state/useRequireAuth';
 
 import { findExistingBooking } from './existingBooking';
+import { isPlaceProblem } from './rules';
 import type { SummaryData } from './Summary';
 
-export function bookingInput(service: Service, d: Draft): BookingInput | null {
+/** What is sent to book; null when the draft is not ready. `atHome` adds the customer's location and address. */
+export function bookingInput(service: Service, d: Draft, atHome = false): BookingInput | null {
   if (!d.slot) return null;
   const input: BookingInput = { serviceId: service.id, start: d.slot.start };
   if (d.staffId !== 'any') input.staffId = d.staffId;
@@ -25,6 +27,12 @@ export function bookingInput(service: Service, d: Draft): BookingInput | null {
   }
   const notes = d.notes.trim();
   if (notes) input.notes = notes;
+  if (atHome) {
+    const { lat, lng } = d.home;
+    const address = d.home.address.trim();
+    if (lat === null || lng === null || !address) return null;
+    input.home = { lat, lng, address };
+  }
   return input;
 }
 
@@ -41,19 +49,22 @@ export type OnDone = (bookingId: string, summary: SummaryData, earlier: boolean)
 
 /**
  * Confirm: sends a customer who is not signed in to sign in (coming back to Confirm), books once per tap,
- * and sorts failures. A gone slot goes back to Time. A lost connection leaves an "unconfirmed attempt",
- * and the next press first checks whether that booking was made after all. Everything else stays on
- * Confirm as a message.
+ * and sorts failures. A gone slot goes back to Time; a refused place (out of the area) goes back to Where.
+ * A lost connection leaves an "unconfirmed attempt", and the next press first checks whether that booking
+ * was made after all. Everything else stays on Confirm as a message.
  */
-export function useSubmitBooking({ business, service, draft, summary, meLabel, onDone, onSlotGone }: {
+export function useSubmitBooking({ business, service, draft, atHome, summary, meLabel, onDone, onSlotGone, onPlaceProblem }: {
   business: BusinessDetail;
   service: Service;
   draft: Draft;
+  /** A home visit: the draft's location and address are sent. */
+  atHome: boolean;
   summary: SummaryData | null;
   /** How "for me" reads in a summary. */
   meLabel: string;
   onDone: OnDone;
   onSlotGone: (code: AppErrorCode) => void;
+  onPlaceProblem: (code: AppErrorCode) => void;
 }) {
   const backend = useBackend();
   const qc = useQueryClient();
@@ -89,7 +100,7 @@ export function useSubmitBooking({ business, service, draft, summary, meLabel, o
       requireAuth(returnTo, { replace: true });
       return;
     }
-    const input = bookingInput(service, draft);
+    const input = bookingInput(service, draft, atHome);
     if (!input || !summary || !draft.slot) return;
     busy.current = true;
     setLoading(true);
@@ -115,6 +126,7 @@ export function useSubmitBooking({ business, service, draft, summary, meLabel, o
             slot: { start: found.start, end: found.end, staffIds: [] },
             person: found.forSelf ? meLabel : found.personName,
             staff: found.staffName || t('booking.anyStaff'),
+            home: found.atHome ? { address: found.homeAddress ?? '', fee: found.travelFee } : null,
           }, earlier);
           return;
         }
@@ -134,6 +146,8 @@ export function useSubmitBooking({ business, service, draft, summary, meLabel, o
       if (isSlotGone(code)) {
         void qc.invalidateQueries({ queryKey: qk.slots });
         onSlotGone(code);
+      } else if (isPlaceProblem(code)) {
+        onPlaceProblem(code);
       } else {
         setError(code);
         if (code === 'auth_required') {
@@ -149,7 +163,7 @@ export function useSubmitBooking({ business, service, draft, summary, meLabel, o
       busy.current = false;
       setLoading(false);
     }
-  }, [status, requireAuth, returnTo, service, draft, summary, qc, backend, business.id, create, meLabel, onDone, onSlotGone]);
+  }, [status, requireAuth, returnTo, service, draft, atHome, summary, qc, backend, business.id, create, meLabel, onDone, onSlotGone, onPlaceProblem]);
 
   const clearError = useCallback(() => setError(null), []);
   return { submit, loading: loading || (waiting && status === 'loading'), error, clearError };

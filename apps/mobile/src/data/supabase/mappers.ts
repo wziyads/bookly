@@ -28,9 +28,10 @@ export interface BusinessParts {
     id: string; name_ar: string; name_en: string; category_slug: string; city_id: string; district: string;
     serves: Serves; description: string; address: string; phone: string | null; lat: number | null; lng: number | null;
     closes_for_prayer: boolean; prayer_minutes: number; max_days_ahead: number; cancel_free_hours: number;
+    home_visits: boolean; home_fee: Num;
   };
   sections: { id: string; gender: Gender }[];
-  services: { id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; price: Num; same_gender_staff: boolean }[];
+  services: { id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; price: Num; same_gender_staff: boolean; home_visit: boolean }[];
   staff: { id: string; section_id: string; name: string; title: string; gender: Gender; photo_path: string | null }[];
   staffServices: { staff_id: string; service_id: string }[];
   photos?: { path: string; sort_order: number }[];
@@ -45,6 +46,7 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
     return gender === undefined ? [] : [{
       id: s.id, sectionId: s.section_id, gender,
       nameAr: s.name_ar, nameEn: s.name_en, durationMin: s.duration_min, price: num(s.price), sameGenderStaff: s.same_gender_staff,
+      homeVisit: s.home_visit === true,
     }];
   });
   const staff = p.staff.flatMap((m) => {
@@ -73,7 +75,7 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
     hasFemaleStaff: staff.some((m) => m.gender === 'female'),
     description: b.description, address: b.address, phone: b.phone, lat: b.lat, lng: b.lng,
     closesForPrayer: b.closes_for_prayer, prayerMinutes: b.prayer_minutes, maxDaysAhead: b.max_days_ahead,
-    cancelFreeHours: b.cancel_free_hours, services, staff, shifts,
+    cancelFreeHours: b.cancel_free_hours, homeVisits: b.home_visits === true, homeFee: num(b.home_fee ?? 0), services, staff, shifts,
     photos: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order).map((x) => x.path),
     coverPath: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order)[0]?.path ?? null,
   };
@@ -88,6 +90,7 @@ export interface MyBookingRow {
   district: string; cancel_free_hours: number; service_name_ar: string; service_name_en: string; staff_name: string;
   starts_at: string; ends_at: string; price: Num; status: BookingStatus; for_self: boolean; person_name: string;
   late_cancel: boolean; notes: string;
+  at_home: boolean; travel_fee: Num; home_address: string | null; home_lat: number | null; home_lng: number | null;
 }
 export function toMyBooking(r: MyBookingRow): MyBooking {
   return {
@@ -96,6 +99,7 @@ export function toMyBooking(r: MyBookingRow): MyBooking {
     serviceNameAr: r.service_name_ar, serviceNameEn: r.service_name_en, staffName: r.staff_name,
     start: iso(r.starts_at), end: iso(r.ends_at), price: num(r.price), status: r.status, forSelf: r.for_self,
     personName: r.person_name, lateCancel: r.late_cancel, notes: r.notes,
+    atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
   };
 }
 
