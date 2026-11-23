@@ -1071,6 +1071,7 @@ export type Database = {
           duration_min: number
           home_visit: boolean
           id: string
+          kind: string
           name_ar: string
           name_en: string
           needs_room: boolean
@@ -1087,6 +1088,7 @@ export type Database = {
           duration_min: number
           home_visit?: boolean
           id?: string
+          kind?: string
           name_ar: string
           name_en?: string
           needs_room?: boolean
@@ -1103,6 +1105,7 @@ export type Database = {
           duration_min?: number
           home_visit?: boolean
           id?: string
+          kind?: string
           name_ar?: string
           name_en?: string
           needs_room?: boolean
@@ -2154,6 +2157,7 @@ export type Database = {
           service_id: string
           service_name_ar: string
           service_name_en: string
+          site_visit: boolean
           source: Database["public"]["Enums"]["booking_source"]
           staff_id: string
           staff_name: string
@@ -2397,6 +2401,7 @@ export type Database = {
           price: number
           service_name_ar: string
           service_name_en: string
+          site_visit: boolean
           staff_name: string
           starts_at: string
           status: Database["public"]["Enums"]["booking_status"]
@@ -2666,6 +2671,15 @@ export type Database = {
       }
       set_my_photo_visible: {
         Args: { p_staff_id: string; p_visible: boolean }
+        Returns: undefined
+      }
+      set_site_visits: {
+        Args: {
+          p_business_id: string
+          p_minutes?: number
+          p_on: boolean
+          p_staff_ids?: string[]
+        }
         Returns: undefined
       }
       set_staff_shifts: {

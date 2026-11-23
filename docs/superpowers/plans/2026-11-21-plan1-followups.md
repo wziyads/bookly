@@ -457,7 +457,10 @@ notifications vs Hijri first in the app; stiff English place copy; the venue fil
 
 ## Plan 19 — venue site visits (2026-11-23)
 
-Built (`0043_site_visits.sql`, not live yet): a venue's owner switches free site visits on (30/45/60 minutes, the staff
+Live (2026-11-23, owner's yes): `0043_site_visits.sql` pushed; types regenerated; live visit checks on; live tests
+37/37 (the customer live suite now backs off up to four times when the auth service refuses a burst of code requests).
+
+Built (`0043_site_visits.sql`): a venue's owner switches free site visits on (30/45/60 minutes, the staff
 who receive visitors, their hours with the existing hours editor); customers book a visit from the venue page through the
 ordinary slot flow («زيارة مجانية»; any section, any gender; one upcoming visit per venue); visits appear in My bookings
 and the venue's Calendar tab, keep the ordinary reminders, are never reviewable and never late to cancel; the visit

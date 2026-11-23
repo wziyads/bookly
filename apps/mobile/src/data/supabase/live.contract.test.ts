@@ -17,7 +17,7 @@ const CODE = '123456';
 const MALE_SERVICE = 'de300000-0000-4000-8000-0000000000d1';
 
 if (process.env.LIVE_CONTRACT === '1') {
-  jest.setTimeout(60_000);
+  jest.setTimeout(120_000);
   const used: Backend[] = [];
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -36,7 +36,10 @@ if (process.env.LIVE_CONTRACT === '1') {
       maleService: MALE_SERVICE,
       day: addDays(riyadhDay(new Date()), 1),
       signIn: async () => {
-        try { await backend.requestCode(PHONE); } catch { await sleep(2000); await backend.requestCode(PHONE); }
+        // The auth service refuses bursts of code requests (429): back off and try again, up to four times.
+        for (const wait of [5000, 15000, 30000, 0]) {
+          try { await backend.requestCode(PHONE); break; } catch (e) { if (!wait) throw e; await sleep(wait); }
+        }
         await backend.verifyCode(PHONE, CODE);
         await cleanUp(backend);
         await backend.updateProfile({ fullName: '', gender: null });
@@ -44,7 +47,7 @@ if (process.env.LIVE_CONTRACT === '1') {
     };
   // 0034, 0037, 0039 and 0041 are live; the group case reads, and books only signed out (auth_required). 0043 (site
   // visits) is not live yet: its case stays off until it is.
-  }, { groups: true, pets: true, records: true, venues: true, visits: false });
+  }, { groups: true, pets: true, records: true, venues: true, visits: true });
 
   afterAll(async () => {
     for (const b of used) {
