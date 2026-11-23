@@ -17,6 +17,8 @@ export interface BizSettings {
   jumuahMinutes: number; slotIntervalMin: number; minNoticeMin: number; maxDaysAhead: number; cancelFreeHours: number;
   /** Home visits (barbers and event services only): radius 1–50 km, travel fee 0–500 SAR, travel time 0–120 minutes each way. */
   homeVisits: boolean; homeRadiusKm: number; homeFee: number; homeTravelMin: number;
+  /** Group bookings (event services only). */
+  groupBookings: boolean;
   sections: { id: string; gender: Gender }[];
 }
 /** What an owner may change from the app; the rest needs an admin once approved. */
@@ -55,6 +57,8 @@ export interface BizBooking {
   notes: string | null; price: number; lateCancel: boolean; conflict: boolean;
   /** A home visit: the travel fee, and the address and location (null unless the caller is the owner or the booking's staff). */
   atHome: boolean; travelFee: number; homeAddress: string | null; homeLat: number | null; homeLng: number | null;
+  /** A person of a group booking: the group and how many people it has (null for a single booking). */
+  groupId: string | null; groupSize: number | null;
 }
 export interface BookingsOptions { staffId?: string; includeCancelled?: boolean }
 export interface WalkInInput { serviceId: string; staffId: string; start?: string; name?: string; phone?: string }

@@ -1,7 +1,9 @@
 import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Backend } from '@/data/backend';
-import type { BookingInput, BusinessSummary, Gender, MyBooking, MyPackage, Review, ReviewSummary, SearchFilters, SlotQuery } from '@/data/types';
+import type {
+  BookingInput, BusinessSummary, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Review, ReviewSummary, SearchFilters, SlotQuery,
+} from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useBackend } from './BackendProvider';
@@ -17,6 +19,7 @@ export const qk = {
   /** Prefix of every slots query; invalidate this after a booking change. */
   slots: ['slots'] as const,
   slotsFor: (q: SlotQuery) => ['slots', q] as const,
+  groupSlotsFor: (q: GroupQuery) => ['slots', 'group', q] as const,
   /** Prefix of every my-bookings query. */
   myBookings: ['myBookings'] as const,
   myBookingsList: (upcoming: boolean) => ['myBookings', upcoming] as const,
@@ -93,6 +96,16 @@ export function useSlots(query: SlotQuery | null) {
   });
 }
 
+/** A group's start times on a day; pass null until every person, the arrangement and the day are chosen. */
+export function useGroupSlots(query: GroupQuery | null) {
+  const b = useBackend();
+  return useQuery<string[], AppError>({
+    queryKey: query ? qk.groupSlotsFor(query) : qk.slots,
+    queryFn: () => run(() => b.groupSlots(query as GroupQuery)),
+    enabled: query !== null,
+  });
+}
+
 /** The my-bookings query, shared by the hook and by callers that fetch it imperatively. */
 export const myBookingsQuery = (b: Backend, upcoming: boolean) => ({
   queryKey: qk.myBookingsList(upcoming),
@@ -125,6 +138,12 @@ function useBookingMutation<V, R>(fn: (v: V) => Promise<R>) {
 export function useCreateBooking() {
   const b = useBackend();
   return useBookingMutation<BookingInput, string>((input) => b.createBooking(input));
+}
+
+/** Resolves to the new group's id. */
+export function useCreateGroupBooking() {
+  const b = useBackend();
+  return useBookingMutation<GroupBookingInput, string>((input) => b.createGroupBooking(input));
 }
 
 export function useCancelBooking() {

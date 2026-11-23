@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import type { Gender, Slot } from '@/data/types';
+import type { Gender, GroupArrangement, Slot } from '@/data/types';
 
 /** The choices of a booking in progress. Kept outside React so they survive the trip to sign-in. */
 export interface Draft {
@@ -61,10 +61,60 @@ export function clearDraft(serviceId: string): void {
   if (drafts.delete(serviceId)) emit();
 }
 
+/** One person of a group in progress. `self`: the customer (name and gender from the profile). `key` tells cards apart. */
+export interface GroupDraftPerson { key: string; self: boolean; name: string; gender: Gender | null; serviceId: string | null }
+/** The choices of a group booking in progress, per business; `start` is the group's first start. */
+export interface GroupDraft {
+  people: GroupDraftPerson[];
+  arrangement: GroupArrangement;
+  day: string | null;
+  start: string | null;
+  notes: string;
+  /** For the next person's key. */
+  seq: number;
+}
+
+export const newGroupPerson = (n: number, self = false): GroupDraftPerson => ({ key: `p${n}`, self, name: '', gender: null, serviceId: null });
+export const emptyGroupDraft = (): GroupDraft => ({
+  people: [newGroupPerson(1, true), newGroupPerson(2)], arrangement: 'together', day: null, start: null, notes: '', seq: 2,
+});
+
+const EMPTY_GROUP: GroupDraft = emptyGroupDraft();
+const groupDrafts = new Map<string, GroupDraft>();
+
+export const getGroupDraft = (businessId: string): GroupDraft => groupDrafts.get(businessId) ?? EMPTY_GROUP;
+
+export function setGroupDraft(businessId: string, patch: Partial<GroupDraft>): void {
+  groupDrafts.set(businessId, { ...getGroupDraft(businessId), ...patch });
+  emit();
+}
+
+/** A group request whose answer was lost: its first start and size, checked against My Bookings before asking again. */
+export interface GroupAttempt { start: string; size: number }
+const groupAttempts = new Map<string, GroupAttempt>();
+export const getGroupAttempt = (businessId: string): GroupAttempt | null => groupAttempts.get(businessId) ?? null;
+export const setGroupAttempt = (businessId: string, a: GroupAttempt): void => { groupAttempts.set(businessId, a); };
+export const clearGroupAttempt = (businessId: string): void => { groupAttempts.delete(businessId); };
+
+/** Clears one business's group draft and its unconfirmed attempt (after the group was booked). */
+export function clearGroupDraft(businessId: string): void {
+  groupAttempts.delete(businessId);
+  if (groupDrafts.delete(businessId)) emit();
+}
+
+/** The group draft for a business and an updater that merges a change into it. */
+export function useGroupDraft(businessId: string): [GroupDraft, (patch: Partial<GroupDraft>) => void] {
+  const draft = useSyncExternalStore(subscribe, () => getGroupDraft(businessId), () => getGroupDraft(businessId));
+  const update = useCallback((patch: Partial<GroupDraft>) => setGroupDraft(businessId, patch), [businessId]);
+  return [draft, update];
+}
+
 /** Forgets every draft and attempt: another customer must never see them (sign-out, a different user). */
 export function clearAllDrafts(): void {
   attempts.clear();
   drafts.clear();
+  groupAttempts.clear();
+  groupDrafts.clear();
   emit();
 }
 

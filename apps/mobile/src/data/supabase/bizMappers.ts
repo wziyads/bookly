@@ -33,13 +33,14 @@ export const toMyBusiness = (r: MyBusinessRow): MyBusiness => ({
 
 export const SETTINGS_COLS = 'id, name_ar, name_en, description, district, address, phone, lat, lng, category_slug, city_id, serves, '
   + 'cr_number, status, hide_staff_photos, closes_for_prayer, prayer_minutes, jumuah_minutes, slot_interval_min, min_notice_min, '
-  + 'max_days_ahead, cancel_free_hours, home_visits, home_radius_km, home_fee, home_travel_min';
+  + 'max_days_ahead, cancel_free_hours, home_visits, home_radius_km, home_fee, home_travel_min, group_bookings';
 export interface SettingsRow {
   id: string; name_ar: string; name_en: string; description: string; district: string; address: string; phone: string | null;
   lat: number | null; lng: number | null; category_slug: string; city_id: string; serves: string; cr_number: string; status: string;
   hide_staff_photos: boolean; closes_for_prayer: boolean; prayer_minutes: number; jumuah_minutes: number; slot_interval_min: number;
   min_notice_min: number; max_days_ahead: number; cancel_free_hours: number;
   home_visits: boolean; home_radius_km: number; home_fee: number | string; home_travel_min: number;
+  group_bookings: boolean;
 }
 export const toSettings = (r: SettingsRow, sections: { id: string; gender: string }[]): BizSettings => ({
   id: r.id, nameAr: r.name_ar, nameEn: r.name_en, description: r.description, district: r.district, address: r.address,
@@ -48,6 +49,7 @@ export const toSettings = (r: SettingsRow, sections: { id: string; gender: strin
   prayerMinutes: r.prayer_minutes, jumuahMinutes: r.jumuah_minutes, slotIntervalMin: r.slot_interval_min, minNoticeMin: r.min_notice_min,
   maxDaysAhead: r.max_days_ahead, cancelFreeHours: r.cancel_free_hours,
   homeVisits: r.home_visits, homeRadiusKm: r.home_radius_km, homeFee: num(r.home_fee), homeTravelMin: r.home_travel_min,
+  groupBookings: r.group_bookings === true,
   sections: sections.map((s) => ({ id: s.id, gender: s.gender as Gender })),
 });
 
@@ -57,6 +59,7 @@ const SETTINGS_KEYS: Record<keyof SettingsPatch, string> = {
   jumuahMinutes: 'jumuah_minutes', slotIntervalMin: 'slot_interval_min', minNoticeMin: 'min_notice_min',
   maxDaysAhead: 'max_days_ahead', cancelFreeHours: 'cancel_free_hours',
   homeVisits: 'home_visits', homeRadiusKm: 'home_radius_km', homeFee: 'home_fee', homeTravelMin: 'home_travel_min',
+  groupBookings: 'group_bookings',
 };
 /** Only the fields an owner may change; an empty phone clears it. */
 export function toSettingsRow(p: SettingsPatch): Record<string, unknown> {
@@ -116,6 +119,8 @@ export interface BizBookingRow {
   person_first_name: string; person_name: string | null; person_phone: string | null; person_gender: string; notes: string | null;
   price: number | string; late_cancel: boolean; conflict: boolean;
   busy_from?: string; at_home: boolean; travel_fee: number | string; home_address?: string | null; home_lat?: number | null; home_lng?: number | null;
+  /** 0034: null for a single booking; absent from client_history and on a database without group bookings. */
+  group_id?: string | null; group_size?: number | null;
 }
 export const toBizBooking = (r: BizBookingRow): BizBooking => ({
   id: r.id, serviceId: r.service_id, serviceNameAr: r.service_name_ar, serviceNameEn: r.service_name_en, staffId: r.staff_id,
@@ -124,7 +129,7 @@ export const toBizBooking = (r: BizBookingRow): BizBooking => ({
   personName: r.person_name, personPhone: r.person_phone, personGender: r.person_gender as Gender, notes: r.notes,
   price: num(r.price), lateCancel: r.late_cancel, conflict: r.conflict,
   atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
-  homeLat: r.home_lat ?? null, homeLng: r.home_lng ?? null,
+  homeLat: r.home_lat ?? null, homeLng: r.home_lng ?? null, groupId: r.group_id ?? null, groupSize: r.group_size ?? null,
 });
 
 export interface ClientRow { phone: string; name: string; visits: number; no_shows: number; upcoming: number; last_visit: string | null; note: string }

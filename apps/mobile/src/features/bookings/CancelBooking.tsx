@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import type { MyBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
 import { hoursPhrase } from '@/lib/hoursPhrase';
 import { toAppError } from '@/lib/errors';
@@ -11,8 +12,17 @@ import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { useTheme } from '@/theme/tokens';
 import { Button, Txt } from '@/theme/ui';
 
-/** The cancel button, its confirmation (with the late warning when due) and the outcome message. */
-export function CancelBooking({ booking, onCancelled, onNotice }: { booking: MyBooking; onCancelled: () => void; onNotice: (text: string | null) => void }) {
+/**
+ * The cancel button, its confirmation (with the late warning when due) and the outcome message. For a group,
+ * `booking` is a person still to come (cancelling them cancels the group) and the free window counts from the
+ * group's first start.
+ */
+export function CancelBooking({ booking, group, onCancelled, onNotice }: {
+  booking: MyBooking;
+  group?: { size: number; firstStart: string };
+  onCancelled: () => void;
+  onNotice: (text: string | null) => void;
+}) {
   const { colors } = useTheme();
   const now = useClock();
   const cancel = useCancelBooking();
@@ -20,7 +30,7 @@ export function CancelBooking({ booking, onCancelled, onNotice }: { booking: MyB
   const [retryNote, setRetryNote] = useState<string | null>(null); // a dropped connection, dialog stays
   const busy = useRef(false);
 
-  const msAway = Date.parse(booking.start) - now().getTime();
+  const msAway = Date.parse(group?.firstStart ?? booking.start) - now().getTime();
   const late = msAway < booking.cancelFreeHours * 3_600_000;
 
   const confirm = async () => {
@@ -46,7 +56,7 @@ export function CancelBooking({ booking, onCancelled, onNotice }: { booking: MyB
   return (
     <>
       <Button
-        label={t('bookings.cancel')}
+        label={t(group ? 'bookings.groupCancel' : 'bookings.cancel')}
         variant="danger"
         onPress={() => {
           onNotice(null);
@@ -57,13 +67,13 @@ export function CancelBooking({ booking, onCancelled, onNotice }: { booking: MyB
       <ConfirmDialog
         visible={open}
         destructive
-        title={t('bookings.cancelTitle')}
-        confirmLabel={t('bookings.cancelConfirm')}
+        title={t(group ? 'bookings.groupCancelTitle' : 'bookings.cancelTitle')}
+        confirmLabel={t(group ? 'bookings.groupCancelConfirm' : 'bookings.cancelConfirm')}
         cancelLabel={t('bookings.cancelKeep')}
         loading={cancel.isPending}
         onConfirm={() => void confirm()}
         onCancel={() => setOpen(false)}>
-        <Txt>{t('bookings.cancelBody')}</Txt>
+        <Txt>{group ? t('bookings.groupCancelBody', { people: countText('group.people', group.size) }) : t('bookings.cancelBody')}</Txt>
         {late ? (
           <Txt color={colors.accent}>
             {t('bookings.lateCancelWarning', { hours: hoursPhrase(booking.cancelFreeHours, currentLang()) })}

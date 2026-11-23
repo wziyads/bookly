@@ -12,7 +12,7 @@ import {
 } from './mappers';
 
 const PROFILE_COLS = 'id, full_name, phone, gender, locale, hijri_first, consented_at, is_admin';
-const BUSINESS_COLS = 'id, name_ar, name_en, category_slug, city_id, district, serves, description, address, phone, lat, lng, closes_for_prayer, prayer_minutes, max_days_ahead, cancel_free_hours, home_visits, home_fee';
+const BUSINESS_COLS = 'id, name_ar, name_en, category_slug, city_id, district, serves, description, address, phone, lat, lng, closes_for_prayer, prayer_minutes, max_days_ahead, cancel_free_hours, home_visits, home_fee, group_bookings';
 const isDay = (d: unknown): d is string =>
   typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 
@@ -187,6 +187,26 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
           p_at_home: true, p_home_lat: input.home.lat, p_home_lng: input.home.lng, p_home_address: input.home.address.trim(),
         } : null),
       }) as Reply<unknown>);
+      if (typeof id !== 'string') throw new AppError('unknown');
+      return id;
+    }),
+
+    groupSlots: (q) => guard(async () => {
+      if (!isDay(q.day)) throw new AppError('invalid');
+      const rows = ok(await db.rpc('group_slots', {
+        p_business_id: q.businessId, p_date: q.day, p_arrangement: q.arrangement,
+        p_people: q.people.map((p) => ({ service_id: p.serviceId, gender: p.gender })),
+      }));
+      return rows.map((r) => new Date(r.start_at).toISOString()).sort();
+    }),
+
+    createGroupBooking: (input) => guard(async () => {
+      const id = ok(await db.rpc('create_group_booking', {
+        p_business_id: input.businessId, p_start: input.start, p_arrangement: input.arrangement,
+        // The booker's own name and gender come from the profile in the database.
+        p_people: input.people.map((p) => ({ service_id: p.serviceId, name: p.name.trim(), gender: p.gender, self: p.self })),
+        p_notes: (input.notes ?? '').trim(),
+      }));
       if (typeof id !== 'string') throw new AppError('unknown');
       return id;
     }),

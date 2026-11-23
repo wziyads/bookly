@@ -39,6 +39,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      booking_groups: {
+        Row: {
+          arrangement: string
+          booked_by: string | null
+          business_id: string
+          created_at: string
+          id: string
+        }
+        Insert: {
+          arrangement: string
+          booked_by?: string | null
+          business_id: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          arrangement?: string
+          booked_by?: string | null
+          business_id?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_groups_booked_by_fkey"
+            columns: ["booked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_groups_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           at_home: boolean
@@ -50,6 +89,7 @@ export type Database = {
           created_at: string
           ends_at: string
           for_self: boolean
+          group_id: string | null
           home_address: string | null
           home_lat: number | null
           home_lng: number | null
@@ -79,6 +119,7 @@ export type Database = {
           created_at?: string
           ends_at: string
           for_self?: boolean
+          group_id?: string | null
           home_address?: string | null
           home_lat?: number | null
           home_lng?: number | null
@@ -108,6 +149,7 @@ export type Database = {
           created_at?: string
           ends_at?: string
           for_self?: boolean
+          group_id?: string | null
           home_address?: string | null
           home_lat?: number | null
           home_lng?: number | null
@@ -140,6 +182,13 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "booking_groups"
             referencedColumns: ["id"]
           },
           {
@@ -222,6 +271,7 @@ export type Database = {
           created_at: string
           description: string
           district: string
+          group_bookings: boolean
           hide_staff_photos: boolean
           home_fee: number
           home_radius_km: number
@@ -254,6 +304,7 @@ export type Database = {
           created_at?: string
           description?: string
           district?: string
+          group_bookings?: boolean
           hide_staff_photos?: boolean
           home_fee?: number
           home_radius_km?: number
@@ -286,6 +337,7 @@ export type Database = {
           created_at?: string
           description?: string
           district?: string
+          group_bookings?: boolean
           hide_staff_photos?: boolean
           home_fee?: number
           home_radius_km?: number
@@ -1233,6 +1285,44 @@ export type Database = {
         Args: { p_busy_until: string; p_section_id: string; p_start: string }
         Returns: string
       }
+      _group_assign: { Args: { p_ok: Json }; Returns: string[] }
+      _group_candidates: {
+        Args: {
+          p_gender: Database["public"]["Enums"]["gender"]
+          p_grid: boolean
+          p_service_id: string
+          p_start: string
+        }
+        Returns: {
+          code: string
+          n: number
+          staff_id: string
+        }[]
+      }
+      _group_match: {
+        Args: { p_ok: Json; p_used?: string[] }
+        Returns: string[]
+      }
+      _group_rooms_ok: {
+        Args: { p_services: string[]; p_start: string }
+        Returns: boolean
+      }
+      _group_services: {
+        Args: { p_arrangement: string; p_business_id: string; p_people: Json }
+        Returns: string[]
+      }
+      _group_starts: {
+        Args: { p_arrangement: string; p_services: string[]; p_start: string }
+        Returns: string[]
+      }
+      _group_told: {
+        Args: {
+          p_booking: string
+          p_group: string
+          p_kind: Database["public"]["Enums"]["notification_kind"]
+        }
+        Returns: boolean
+      }
       _http_post: { Args: { p_body: Json; p_url: string }; Returns: number }
       _http_response: {
         Args: { p_id: number }
@@ -1409,6 +1499,8 @@ export type Database = {
           busy_until: string
           conflict: boolean
           ends_at: string
+          group_id: string
+          group_size: number
           home_address: string
           home_lat: number
           home_lng: number
@@ -1531,6 +1623,16 @@ export type Database = {
         }
         Returns: string
       }
+      create_group_booking: {
+        Args: {
+          p_arrangement: string
+          p_business_id: string
+          p_notes?: string
+          p_people: Json
+          p_start: string
+        }
+        Returns: string
+      }
       create_walk_in: {
         Args: {
           p_person_name?: string
@@ -1544,6 +1646,17 @@ export type Database = {
       delete_my_account: { Args: never; Returns: undefined }
       dispatch_notifications: { Args: { p_limit?: number }; Returns: number }
       enqueue_daily_agenda: { Args: { p_day: string }; Returns: number }
+      group_slots: {
+        Args: {
+          p_arrangement: string
+          p_business_id: string
+          p_date: string
+          p_people: Json
+        }
+        Returns: {
+          start_at: string
+        }[]
+      }
       is_admin: { Args: never; Returns: boolean }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }
       is_business_staff: { Args: { p_business_id: string }; Returns: boolean }
@@ -1561,6 +1674,9 @@ export type Database = {
           district: string
           ends_at: string
           for_self: boolean
+          group_arrangement: string
+          group_id: string
+          group_size: number
           home_address: string
           home_lat: number
           home_lng: number

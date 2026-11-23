@@ -17,7 +17,9 @@ async function code(p: Promise<unknown>): Promise<string> {
 
 const HOUR = 3_600_000;
 
-export function bizContract(name: string, make: () => Promise<Made>): void {
+/** `groups`: the backend has group bookings (0034). Its case changes the switch only on an event service, and puts it back. */
+export function bizContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean } = {}): void {
+  const groupTest = opts.groups ? test : test.skip;
   describe(`${name} business backend contract`, () => {
     test('the owner sees their business with the owner role', async () => {
       const { backend, businessId } = await make();
@@ -51,6 +53,21 @@ export function bizContract(name: string, make: () => Promise<Made>): void {
         await backend.biz.updateSettings(businessId, {
           homeRadiusKm: before.homeRadiusKm, homeFee: before.homeFee, homeTravelMin: before.homeTravelMin,
         });
+      }
+    });
+
+    groupTest('group bookings: only an event service may take them', async () => {
+      const { backend, businessId } = await make();
+      const before = await backend.biz.getSettings(businessId);
+      expect(typeof before.groupBookings).toBe('boolean');
+      if (before.categorySlug !== 'event_service') {
+        expect(await code(backend.biz.updateSettings(businessId, { groupBookings: true }))).toBe('invalid');
+        return;
+      }
+      try {
+        expect((await backend.biz.updateSettings(businessId, { groupBookings: !before.groupBookings })).groupBookings).toBe(!before.groupBookings);
+      } finally {
+        await backend.biz.updateSettings(businessId, { groupBookings: before.groupBookings });
       }
     });
 

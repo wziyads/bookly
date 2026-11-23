@@ -13,8 +13,12 @@ async function code(p: Promise<unknown>): Promise<string> {
   }
 }
 
-/** Shared cases every Backend implementation must pass. Test support code: import from test files only. */
-export function backendContract(name: string, make: () => Promise<Made>): void {
+/**
+ * Shared cases every Backend implementation must pass. Test support code: import from test files only.
+ * `groups`: the backend has group bookings (0034). Its case only reads and books signed out, so it is safe on the live project.
+ */
+export function backendContract(name: string, make: () => Promise<Made>, opts: { groups?: boolean } = {}): void {
+  const groupTest = opts.groups ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -67,6 +71,30 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       }
     });
 
+    // Read-only, so safe on the live project: no group is booked here.
+    groupTest('group bookings: a business says whether it takes groups; one that does not refuses group times; booking needs sign-in', async () => {
+      const { backend, day } = await make();
+      const details = await Promise.all((await backend.searchBusinesses({ limit: 20 })).map((b) => backend.getBusiness(b.id)));
+      for (const d of details) expect(typeof d.groupBookings).toBe('boolean');
+      const pair = (s: { id: string; gender: 'male' | 'female' }) => [{ serviceId: s.id, gender: s.gender }, { serviceId: s.id, gender: s.gender }];
+      const without = details.find((d) => !d.groupBookings && d.services.length > 0);
+      if (without) {
+        expect(await code(backend.groupSlots({ businessId: without.id, day, arrangement: 'together', people: pair(without.services[0]) })))
+          .toBe('group_unavailable');
+      }
+      const taking = details.find((d) => d.groupBookings && d.services.length > 0);
+      if (taking) {
+        const starts = await backend.groupSlots({ businessId: taking.id, day, arrangement: 'sequence', people: pair(taking.services[0]) });
+        expect(starts).toEqual([...starts].sort());
+        for (const s of starts) expect(riyadhDay(new Date(s))).toBe(day);
+        const s = taking.services[0];
+        expect(await code(backend.createGroupBooking({
+          businessId: taking.id, start: starts[0] ?? new Date().toISOString(), arrangement: 'sequence',
+          people: [{ serviceId: s.id, name: 'A', gender: s.gender, self: false }, { serviceId: s.id, name: 'B', gender: s.gender, self: false }],
+        }))).toBe('auth_required');
+      }
+    });
+
     test('signed out createBooking is auth_required', async () => {
       const { backend, maleService, day } = await make();
       const [first] = await backend.slotsOnDate({ serviceId: maleService, day, gender: 'male' });
@@ -89,7 +117,7 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       expect((await backend.slotsOnDate(q)).some((s) => s.start === first.start)).toBe(false);
       const upcoming = (await backend.myBookings(true)).filter((b) => b.id === id);
       expect(upcoming).toHaveLength(1);
-      expect(upcoming[0]).toMatchObject({ status: 'confirmed', forSelf: true });
+      expect(upcoming[0]).toMatchObject({ status: 'confirmed', forSelf: true, groupId: null, groupSize: null, groupArrangement: null });
 
       expect(await code(backend.createBooking({ serviceId: maleService, start: first.start }))).toBe('person_busy');
       expect(await code(backend.createBooking({

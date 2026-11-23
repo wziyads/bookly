@@ -7,8 +7,9 @@ export const ids = {
   barber: id('b', 1), spa: id('b', 2), events: id('b', 3),
   barberSection: id('a', 1), spaMenSection: id('a', 2), spaWomenSection: id('a', 3), eventsSection: id('a', 4),
   barberHaircut: id('d', 1), barberBeard: id('d', 2), barberFull: id('d', 3),
-  spaMen: id('d', 4), spaWomen: id('d', 5), bridal: id('d', 6),
+  spaMen: id('d', 4), spaWomen: id('d', 5), bridal: id('d', 6), evening: id('d', 7),
   barberStaff1: id('e', 1), barberStaff2: id('e', 2), spaStaffMan: id('e', 3), spaStaffWoman: id('e', 4), eventsStaff: id('e', 5),
+  eventsStaff2: id('e', 6),
 };
 
 export const CITIES: City[] = [
@@ -26,7 +27,7 @@ export const CATEGORIES: Category[] = [
 const shifts = (): BusinessDetail['shifts'] =>
   [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '09:00', end: '23:00', schedule: 'regular' as const }));
 
-const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0, maxDaysAhead: 30, cancelFreeHours: 2, shifts: shifts(), photos: [] as string[], coverPath: null, homeVisits: false, homeFee: 0 };
+const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0, maxDaysAhead: 30, cancelFreeHours: 2, shifts: shifts(), photos: [] as string[], coverPath: null, homeVisits: false, homeFee: 0, groupBookings: false };
 
 /** Home-visit settings the customer side does not see: the sample businesses use the database defaults. */
 export const DEMO_HOME = { radiusKm: 10, travelMin: 30 };
@@ -63,14 +64,18 @@ export const BUSINESSES: BusinessDetail[] = [
   },
   {
     ...common, id: ids.events, nameAr: 'لمسة عروس للمكياج', nameEn: 'Lamsat Aroos Makeup', categorySlug: 'event_service',
-    district: 'حي الإسكان', serves: 'women', minPrice: 1500, hasFemaleStaff: true,
+    district: 'حي الإسكان', serves: 'women', minPrice: 400, hasFemaleStaff: true,
     description: 'مكياج عرائس وللمناسبات الخاصة على يد خبيرات.', address: 'شارع التخصصي، بريدة',
     phone: '+966551110003', lat: 26.3100, lng: 43.9600, homeVisits: true, homeFee: 100,
+    // Two make-up artists for both services, so a group of two can be booked together.
+    groupBookings: true,
     services: [
       { id: ids.bridal, sectionId: ids.eventsSection, gender: 'female', nameAr: 'مكياج عروس', nameEn: 'Bridal makeup', durationMin: 180, price: 1500, sameGenderStaff: false, homeVisit: true },
+      { id: ids.evening, sectionId: ids.eventsSection, gender: 'female', nameAr: 'مكياج سهرة', nameEn: 'Evening makeup', durationMin: 90, price: 400, sameGenderStaff: false, homeVisit: false },
     ],
     staff: [
-      { id: ids.eventsStaff, sectionId: ids.eventsSection, name: 'ريم الشمري', title: 'خبيرة مكياج', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.bridal] },
+      { id: ids.eventsStaff, sectionId: ids.eventsSection, name: 'ريم الشمري', title: 'خبيرة مكياج', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.bridal, ids.evening] },
+      { id: ids.eventsStaff2, sectionId: ids.eventsSection, name: 'لمى العنزي', title: 'خبيرة مكياج', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.bridal, ids.evening] },
     ],
   },
 ];

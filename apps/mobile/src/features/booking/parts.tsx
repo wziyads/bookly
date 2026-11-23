@@ -1,11 +1,42 @@
 import { useEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, View } from 'react-native';
 
 import { currentLang, t } from '@/i18n';
 import { localDigits } from '@/lib/digits';
 import { formatSar } from '@/lib/money';
-import { space, useTheme } from '@/theme/tokens';
+import { Icon } from '@/theme/Icon';
+import { minTouch, space, useTheme } from '@/theme/tokens';
 import { Card, Txt } from '@/theme/ui';
+
+/** A booking flow's header: back, "step n of total", the progress bar and the step's title. */
+export function StepHeader({ title, n, total, onBack }: { title: string; n: number; total: number; onBack: () => void }) {
+  const { colors } = useTheme();
+  const lang = currentLang();
+  return (
+    <View style={{ gap: space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('booking.back')}
+          onPress={onBack}
+          hitSlop={space.sm}
+          style={{ minHeight: minTouch, minWidth: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+          <Icon name="chevron-back" color={colors.primary} />
+          <Txt color={colors.primary}>{t('booking.back')}</Txt>
+        </Pressable>
+        <Txt variant="small" muted>
+          {t('booking.progress', { n: localDigits(String(n), lang), total: localDigits(String(total), lang) })}
+        </Txt>
+      </View>
+      <View style={{ flexDirection: 'row', gap: space.xs }}>
+        {Array.from({ length: total }, (_, i) => (
+          <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < n - 1 ? colors.primary : i === n - 1 ? colors.gold : colors.border }} />
+        ))}
+      </View>
+      <Txt variant="title" heading>{title}</Txt>
+    </View>
+  );
+}
 
 /**
  * A message the customer must not miss. Android reads it through the live region; iOS has no live

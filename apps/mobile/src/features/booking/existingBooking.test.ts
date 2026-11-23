@@ -6,12 +6,14 @@ const row = (patch: Partial<MyBooking> = {}): MyBooking => ({
   id: 'b1', businessId: 'biz', businessNameAr: 'منشأة', businessNameEn: 'Biz', businessPhone: null, district: '',
   cancelFreeHours: 2, serviceNameAr: 'قص شعر', serviceNameEn: 'Haircut', staffName: '', start: '2026-11-22T06:30:00.000Z',
   end: '2026-11-22T07:00:00.000Z', price: 30, status: 'confirmed', forSelf: true, personName: 'أحمد', lateCancel: false, notes: '',
-  atHome: false, travelFee: 0, homeAddress: null,
+  atHome: false, travelFee: 0, homeAddress: null, groupId: null, groupSize: null, groupArrangement: null,
   ...patch,
 });
 const target = { businessId: 'biz', serviceNameAr: 'قص شعر', start: '2026-11-22T06:30:00.000Z', forSelf: true, personName: '' };
 
 test('the same business, service and start is found', () => expect(findExistingBooking([row()], target)?.id).toBe('b1'));
+test('a person of a group booking is not the lost single booking', () =>
+  expect(findExistingBooking([row({ groupId: 'g1', groupSize: 2, groupArrangement: 'together' })], target)).toBeNull());
 test('the same instant written with another offset still matches', () =>
   expect(findExistingBooking([row({ start: '2026-11-22T09:30:00+03:00' })], target)?.id).toBe('b1'));
 test('a pending payment row counts', () => expect(findExistingBooking([row({ status: 'pending_payment' })], target)?.id).toBe('b1'));

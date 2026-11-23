@@ -1,6 +1,9 @@
 import { riyadhDay } from '@/lib/dates';
+import { AppError, type AppErrorCode } from '@/lib/errors';
 
-import type { BookingStatus, BusinessDetail, Gender, HomeLocation, PublicStaff, Service, Slot, SlotQuery } from '../types';
+import type {
+  BookingStatus, BusinessDetail, Gender, GroupArrangement, HomeLocation, PublicStaff, Service, Slot, SlotQuery,
+} from '../types';
 import { BUSINESSES, DEMO_HOME } from './seed';
 
 export interface StoredBooking {
@@ -10,6 +13,8 @@ export interface StoredBooking {
   /** The staff member's busy time, travel included (state saved before home visits has the service time only). */
   busyFrom?: string; busyUntil?: string;
   atHome?: boolean; travelFee?: number; home?: HomeLocation;
+  /** A person of a group booking (state saved before groups has none). */
+  groupId?: string; groupArrangement?: GroupArrangement;
 }
 
 const MIN = 60_000;
@@ -97,4 +102,95 @@ export function leastBusy(candidates: PublicStaff[], startMs: number, endMs: num
   const load = (s: PublicStaff) => bookings.filter((b) => b.staffId === s.id && isActive(b.status) && riyadhDay(new Date(b.start)) === day).length;
   const free = candidates.filter((s) => isFree(s.id, startMs - travelMin * MIN, endMs + travelMin * MIN, bookings));
   return free.reduce<PublicStaff | null>((best, s) => (best === null || load(s) < load(best) ? s : best), null);
+}
+
+// ---------------------------------------------------------------- group bookings (the database's 0034, simplified)
+
+const MAX_PEOPLE = 6;
+const isGender = (g: unknown): g is Gender | null => g === null || g === undefined || g === 'male' || g === 'female';
+
+/**
+ * The people's services in order, checked as the database does: 'invalid' for a bad arrangement, fewer than 2 or more
+ * than 6 people, a malformed person or another business's service; 'group_unavailable' when the business takes no groups.
+ */
+export function groupServices(q: { businessId: string; arrangement: string; people: { serviceId: string; gender: Gender | null }[] }):
+  { business: BusinessDetail; services: Service[] } {
+  if (q.arrangement !== 'together' && q.arrangement !== 'sequence') throw new AppError('invalid');
+  if (!Array.isArray(q.people) || q.people.length < 2 || q.people.length > MAX_PEOPLE) throw new AppError('invalid');
+  if (q.people.some((p) => typeof p !== 'object' || p === null || typeof p.serviceId !== 'string' || !isGender(p.gender))) throw new AppError('invalid');
+  const business = BUSINESSES.find((b) => b.id === q.businessId);
+  if (!business?.groupBookings) throw new AppError('group_unavailable');
+  const services = q.people.map((p) => business.services.find((s) => s.id === p.serviceId));
+  if (services.some((s) => !s)) throw new AppError('invalid');
+  return { business, services: services as Service[] };
+}
+
+/** Each person's start: everyone at once, or each when the previous person's service ends (demo services have no buffer). */
+export function groupStarts(services: Service[], startMs: number, arrangement: GroupArrangement): number[] {
+  const starts = [startMs];
+  for (let i = 1; i < services.length; i++) {
+    starts.push(arrangement === 'together' ? startMs : starts[i - 1] + services[i - 1].durationMin * MIN);
+  }
+  return starts;
+}
+
+/** Why a person cannot start then, in the database's words; `grid`: the start must be on the grid. */
+function groupTimeProblem(service: Service, startMs: number, now: Date, grid: boolean): AppErrorCode | null {
+  const minutes = (startMs - riyadhAt(riyadhDay(new Date(startMs)), 0).getTime()) / MIN;
+  if (grid && minutes % GRID !== 0) return 'off_grid';
+  if (minutes < OPEN || minutes + service.durationMin > CLOSE) return 'not_on_shift';
+  return startMs < now.getTime() + LEAD * MIN ? 'too_soon' : null;
+}
+
+/** A different staff member for every person (backtracking), or null. */
+function distinctStaff(candidates: string[][]): string[] | null {
+  const chosen: string[] = [];
+  const pick = (i: number): boolean => {
+    if (i === candidates.length) return true;
+    for (const id of candidates[i]) {
+      if (chosen.includes(id)) continue;
+      chosen.push(id);
+      if (pick(i + 1)) return true;
+      chosen.pop();
+    }
+    return false;
+  };
+  return pick(0) ? [...chosen] : null;
+}
+
+/**
+ * Places every person: their start and a staff member each (together: all different; one after another: the least
+ * busy free one, the same one allowed). The start must be on the grid for everyone together, for the first person one
+ * after another. Otherwise the first refusal: the first person nobody can take gives their reason (gender, time),
+ * else staff_busy.
+ */
+export function planGroup(business: BusinessDetail, services: Service[], genders: (Gender | null)[], startMs: number,
+  arrangement: GroupArrangement, bookings: StoredBooking[], now: Date): { starts: number[]; staffIds: string[] } | AppErrorCode {
+  const starts = groupStarts(services, startMs, arrangement);
+  const day = riyadhDay(new Date(startMs));
+  const load = (id: string) => bookings.filter((b) => b.staffId === id && isActive(b.status) && riyadhDay(new Date(b.start)) === day).length;
+  const candidates: string[][] = [];
+  for (const [i, service] of services.entries()) {
+    const gender = genders[i];
+    const reason = !gender ? 'gender_required' : gender !== service.gender ? 'gender_section'
+      : groupTimeProblem(service, starts[i], now, arrangement === 'together' || i === 0);
+    const endMs = starts[i] + service.durationMin * MIN;
+    const free = reason || !gender ? [] : eligibleStaff(business, service, gender).filter((m) => isFree(m.id, starts[i], endMs, bookings))
+      .sort((a, b) => load(a.id) - load(b.id) || a.id.localeCompare(b.id));
+    if (free.length === 0) return reason ?? 'staff_busy';
+    candidates.push(free.map((m) => m.id));
+  }
+  const staffIds = arrangement === 'together' ? distinctStaff(candidates) : candidates.map((c) => c[0]);
+  return staffIds ? { starts, staffIds } : 'staff_busy';
+}
+
+/** The group's starts on the day (Riyadh grid) where every person can be placed. */
+export function groupSlotsFor(business: BusinessDetail, services: Service[], genders: (Gender | null)[], day: string,
+  arrangement: GroupArrangement, bookings: StoredBooking[], now: Date): string[] {
+  const out: string[] = [];
+  for (let m = OPEN; m < CLOSE; m += GRID) {
+    const startMs = riyadhAt(day, m).getTime();
+    if (typeof planGroup(business, services, genders, startMs, arrangement, bookings, now) !== 'string') out.push(new Date(startMs).toISOString());
+  }
+  return out;
 }

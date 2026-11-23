@@ -15,6 +15,44 @@ import { Button, Chip, EmptyState, ErrorState, Loading, Txt } from '@/theme/ui';
 
 import { Notice } from './parts';
 
+/** The bookable days (today first) as chips. */
+export function DayChips({ maxDaysAhead, day, onDay }: { maxDaysAhead: number; day: string | null; onDay: (day: string) => void }) {
+  const lang = currentLang();
+  const now = useClock()();
+  const label = (d: string) => {
+    const rel = relativeDayKey(d, now);
+    if (rel) return t(`booking.${rel}`);
+    const weekday = t(`business.weekday.${riyadhWeekday(new Date(`${d}T12:00:00Z`))}`);
+    return t('booking.dayChip', { weekday, day: localDigits(String(Number(d.slice(8))), lang) });
+  };
+  return (
+    <ScrollView horizontal accessibilityLabel={t('booking.days')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+      {dayChips(now, maxDaysAhead).map((d) => (
+        <Chip key={d} label={label(d)} selected={day === d} onPress={() => onDay(d)} />
+      ))}
+    </ScrollView>
+  );
+}
+
+/** Start times as chips, by part of the day. */
+export function TimeChips<T extends { start: string }>({ slots, selected, onPick }: { slots: T[]; selected: string | null; onPick: (slot: T) => void }) {
+  const lang = currentLang();
+  return (
+    <>
+      {groupSlots(slots).map((g) => (
+        <View key={g.part} style={{ gap: space.sm }}>
+          <Txt variant="small" muted heading>{t(`booking.part.${g.part}`)}</Txt>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {g.slots.map((s) => (
+              <Chip key={s.start} label={formatTime(s.start, lang)} selected={selected === s.start} onPress={() => onPick(s)} />
+            ))}
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
+
 /** A day chip, then a time from that day's free slots (for a home visit, slots that leave room for the travel). */
 export function TimeStep({ business, service, gender, staffId, atHome, day, slot, notice, onDay, onSlot, onSlotStale, onContinue }: {
   business: BusinessDetail;
@@ -32,7 +70,6 @@ export function TimeStep({ business, service, gender, staffId, atHome, day, slot
   onContinue: () => void;
 }) {
   const lang = currentLang();
-  const now = useClock()();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const slots = useSlots(day
     ? { serviceId: service.id, day, gender, ...(staffId === 'any' ? null : { staffId }), ...(atHome ? { atHome: true } : null) }
@@ -45,22 +82,11 @@ export function TimeStep({ business, service, gender, staffId, atHome, day, slot
     if (stale) onSlotStale();
   }, [stale, onSlotStale]);
 
-  const label = (d: string) => {
-    const rel = relativeDayKey(d, now);
-    if (rel) return t(`booking.${rel}`);
-    const weekday = t(`business.weekday.${riyadhWeekday(new Date(`${d}T12:00:00Z`))}`);
-    return t('booking.dayChip', { weekday, day: localDigits(String(Number(d.slice(8))), lang) });
-  };
-
   return (
     <View style={{ gap: space.lg }}>
       {notice ? <Notice text={t(`errors.${notice}`)} /> : null}
 
-      <ScrollView horizontal accessibilityLabel={t('booking.days')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
-        {dayChips(now, business.maxDaysAhead).map((d) => (
-          <Chip key={d} label={label(d)} selected={day === d} onPress={() => onDay(d)} />
-        ))}
-      </ScrollView>
+      <DayChips maxDaysAhead={business.maxDaysAhead} day={day} onDay={onDay} />
 
       {day === null ? (
         <Txt muted>{t('booking.pickDay')}</Txt>
@@ -74,16 +100,7 @@ export function TimeStep({ business, service, gender, staffId, atHome, day, slot
           ) : slots.data.length === 0 ? (
             <EmptyState title={t('booking.noSlotsTitle')} hint={t('booking.noSlotsHint')} />
           ) : (
-            groupSlots(slots.data).map((g) => (
-              <View key={g.part} style={{ gap: space.sm }}>
-                <Txt variant="small" muted heading>{t(`booking.part.${g.part}`)}</Txt>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                  {g.slots.map((s) => (
-                    <Chip key={s.start} label={formatTime(s.start, lang)} selected={slot?.start === s.start} onPress={() => onSlot(s)} />
-                  ))}
-                </View>
-              </View>
-            ))
+            <TimeChips slots={slots.data} selected={slot?.start ?? null} onPick={onSlot} />
           )}
         </>
       )}

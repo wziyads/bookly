@@ -14,8 +14,9 @@ const riyadhHour = (iso: string) => {
 
 const partOf = (h: number): DayPart => (h < 4 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening');
 
-export function groupSlots(slots: Slot[]): { part: DayPart; slots: Slot[] }[] {
-  const by: Record<DayPart, Slot[]> = { night: [], morning: [], afternoon: [], evening: [] };
+/** Slots (or anything with a start) by part of the day in Riyadh, in order. */
+export function groupSlots<T extends Pick<Slot, 'start'>>(slots: T[]): { part: DayPart; slots: T[] }[] {
+  const by: Record<DayPart, T[]> = { night: [], morning: [], afternoon: [], evening: [] };
   for (const s of slots) by[partOf(riyadhHour(s.start))].push(s);
   return ORDER.filter((part) => by[part].length > 0).map((part) => ({ part, slots: by[part] }));
 }

@@ -2,7 +2,7 @@ import type { Lang } from '@/i18n';
 import { AppError, toAppError } from '@/lib/errors';
 
 import type {
-  BookingStatus, BusinessDetail, BusinessSummary, Gender, MyBooking, Profile, ProfilePatch, Serves, Slot,
+  BookingStatus, BusinessDetail, BusinessSummary, Gender, GroupArrangement, MyBooking, Profile, ProfilePatch, Serves, Slot,
 } from '../types';
 
 type Num = number | string;
@@ -29,6 +29,7 @@ export interface BusinessParts {
     serves: Serves; description: string; address: string; phone: string | null; lat: number | null; lng: number | null;
     closes_for_prayer: boolean; prayer_minutes: number; max_days_ahead: number; cancel_free_hours: number;
     home_visits: boolean; home_fee: Num;
+    group_bookings: boolean;
   };
   sections: { id: string; gender: Gender }[];
   services: { id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; price: Num; same_gender_staff: boolean; home_visit: boolean }[];
@@ -75,7 +76,8 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
     hasFemaleStaff: staff.some((m) => m.gender === 'female'),
     description: b.description, address: b.address, phone: b.phone, lat: b.lat, lng: b.lng,
     closesForPrayer: b.closes_for_prayer, prayerMinutes: b.prayer_minutes, maxDaysAhead: b.max_days_ahead,
-    cancelFreeHours: b.cancel_free_hours, homeVisits: b.home_visits === true, homeFee: num(b.home_fee ?? 0), services, staff, shifts,
+    cancelFreeHours: b.cancel_free_hours, homeVisits: b.home_visits === true, homeFee: num(b.home_fee ?? 0),
+    groupBookings: b.group_bookings === true, services, staff, shifts,
     photos: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order).map((x) => x.path),
     coverPath: [...(p.photos ?? [])].sort((x, y) => x.sort_order - y.sort_order)[0]?.path ?? null,
   };
@@ -91,7 +93,10 @@ export interface MyBookingRow {
   starts_at: string; ends_at: string; price: Num; status: BookingStatus; for_self: boolean; person_name: string;
   late_cancel: boolean; notes: string;
   at_home: boolean; travel_fee: Num; home_address: string | null; home_lat: number | null; home_lng: number | null;
+  /** 0034: null for a single booking; absent on a database without group bookings. */
+  group_id?: string | null; group_size?: number | null; group_arrangement?: string | null;
 }
+const arrangement = (v: string | null | undefined): GroupArrangement | null => (v === 'together' || v === 'sequence' ? v : null);
 export function toMyBooking(r: MyBookingRow): MyBooking {
   return {
     id: r.id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en,
@@ -100,8 +105,10 @@ export function toMyBooking(r: MyBookingRow): MyBooking {
     start: iso(r.starts_at), end: iso(r.ends_at), price: num(r.price), status: r.status, forSelf: r.for_self,
     personName: r.person_name, lateCancel: r.late_cancel, notes: r.notes,
     atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
+    groupId: r.group_id ?? null, groupSize: r.group_size ?? null, groupArrangement: arrangement(r.group_arrangement),
   };
 }
+
 
 export interface ProfileRow {
   id: string; full_name: string; phone: string | null; gender: Gender | null; locale: string; hijri_first: boolean;

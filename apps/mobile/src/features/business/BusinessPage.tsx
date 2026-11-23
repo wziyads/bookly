@@ -63,6 +63,7 @@ function Details({ business }: { business: BusinessDetail }) {
 
   const book = (serviceId: string) =>
     router.push({ pathname: '/book/[serviceId]', params: { serviceId, businessId: business.id } });
+  const bookGroup = () => router.push({ pathname: '/group/[businessId]', params: { businessId: business.id } });
 
   const photos = business.photos ?? [];
   const where = [category ? localName(category.nameAr, category.nameEn, lang) : null, business.district || null,
@@ -109,6 +110,12 @@ function Details({ business }: { business: BusinessDetail }) {
           />
         ) : null}
         {section === null ? <Txt muted>{t('business.pickSection')}</Txt> : <ServiceList services={services} onBook={book} />}
+        {business.groupBookings ? (
+          <View style={{ gap: space.xs }}>
+            <Button label={t('business.bookGroup')} variant="secondary" onPress={bookGroup} />
+            <Txt variant="small" muted>{t('business.bookGroupHint')}</Txt>
+          </View>
+        ) : null}
       </Section>
 
       {section === null ? null : (

@@ -31,7 +31,7 @@ describe('toBusinessDetail', () => {
       id: BIZ, name_ar: 'ص', name_en: 'S', category_slug: 'barber', city_id: 'c1', district: 'د', serves: 'men' as const,
       description: 'وصف', address: 'عنوان', phone: '+966551110001', lat: 26.3, lng: 43.9,
       closes_for_prayer: true, prayer_minutes: 30, max_days_ahead: 60, cancel_free_hours: 2,
-      home_visits: true, home_fee: '25.00',
+      home_visits: true, home_fee: '25.00', group_bookings: false,
     },
     sections: [{ id: SEC, gender: 'male' as const }],
     services: [{ id: SVC, section_id: SEC, name_ar: 'قص', name_en: 'Cut', duration_min: 30, price: '45.50', same_gender_staff: false, home_visit: true }],
@@ -47,7 +47,7 @@ describe('toBusinessDetail', () => {
       id: BIZ, nameAr: 'ص', nameEn: 'S', categorySlug: 'barber', cityId: 'c1', district: 'د', serves: 'men',
       minPrice: 45.5, hasFemaleStaff: false, description: 'وصف', address: 'عنوان', phone: '+966551110001',
       lat: 26.3, lng: 43.9, closesForPrayer: true, prayerMinutes: 30, maxDaysAhead: 60, cancelFreeHours: 2,
-      homeVisits: true, homeFee: 25,
+      homeVisits: true, homeFee: 25, groupBookings: false,
       services: [{ id: SVC, sectionId: SEC, gender: 'male', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, price: 45.5, sameGenderStaff: false, homeVisit: true }],
       staff: [{ id: STF, sectionId: SEC, name: 'خالد', title: 'حلاق', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [SVC] }],
       shifts: [{ weekday: 0, start: '09:00', end: '23:00', schedule: 'regular' }],
@@ -83,6 +83,10 @@ describe('toBusinessDetail', () => {
     expect(r).toMatchObject({ homeVisits: false, homeFee: 0 });
     expect(r.services[0].homeVisit).toBe(false);
   });
+  test('group bookings: as the row says', () => {
+    expect(toBusinessDetail({ ...parts, business: { ...parts.business, group_bookings: true } }).groupBookings).toBe(true);
+    expect(toBusinessDetail(parts).groupBookings).toBe(false);
+  });
   test('no services gives null minPrice', () => {
     expect(toBusinessDetail({ ...parts, services: [], staffServices: [] }).minPrice).toBeNull();
   });
@@ -107,7 +111,15 @@ describe('toMyBooking', () => {
       cancelFreeHours: 2, serviceNameAr: 'قص', serviceNameEn: 'Cut', staffName: 'خالد',
       start: '2026-11-22T09:00:00.000Z', end: '2026-11-22T09:30:00.000Z', price: 45, status: 'confirmed',
       forSelf: true, personName: 'سارة', lateCancel: false, notes: '', atHome: false, travelFee: 0, homeAddress: null,
+      groupId: null, groupSize: null, groupArrangement: null,
     });
+  });
+  test('a person of a group carries the group, its size and arrangement; a single booking has nulls', () => {
+    expect(toMyBooking({ ...row, group_id: 'g1', group_size: 3, group_arrangement: 'sequence' }))
+      .toMatchObject({ groupId: 'g1', groupSize: 3, groupArrangement: 'sequence' });
+    expect(toMyBooking({ ...row, group_id: null, group_size: null, group_arrangement: null }))
+      .toMatchObject({ groupId: null, groupSize: null, groupArrangement: null });
+    expect(toMyBooking({ ...row, group_id: 'g1', group_size: 2, group_arrangement: 'together' }).groupArrangement).toBe('together');
   });
   test('a home visit carries the travel fee and the address', () => {
     expect(toMyBooking({ ...row, at_home: true, travel_fee: '25.50', home_address: 'حي الريان، شارع ٥', home_lat: 26.3, home_lng: 43.9 }))

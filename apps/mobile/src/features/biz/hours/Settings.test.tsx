@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup } from '@/test/biz';
@@ -107,4 +107,28 @@ describe('home visits', () => {
     expect(await screen.findByText(ar.bizSet.saved)).toBeTruthy();
     expect(update.mock.calls[0][1]).not.toHaveProperty('homeVisits');
   });
+});
+
+test('group bookings: no switch for a barber, and saving does not mention them', async () => {
+  const { update } = await open();
+  expect(screen.queryByText(ar.bizSet.groupBookings)).toBeNull();
+  await press(ar.bizSet.save);
+  expect(await screen.findByText(ar.bizSet.saved)).toBeTruthy();
+  expect(update.mock.calls[0][1]).not.toHaveProperty('groupBookings');
+});
+
+test('an event service turns group bookings on; the switch is sent only once changed', async () => {
+  const { backend, businessId, render } = await businessSetup({ categorySlug: 'event_service', serves: 'women' });
+  const update = jest.spyOn(backend.biz, 'updateSettings');
+  await render(<BizGate><Settings /></BizGate>);
+  expect(await screen.findByText(ar.bizSet.groupBookings)).toBeTruthy();
+  expect(screen.getByText(ar.bizSet.groupBookingsHint)).toBeTruthy();
+  await press(ar.bizSet.save);
+  await screen.findByText(ar.bizSet.saved);
+  expect(update.mock.calls[0][1]).not.toHaveProperty('groupBookings');
+  await fireEvent(screen.getByRole('switch', { name: ar.bizSet.groupBookingsOn }), 'valueChange', true);
+  await press(ar.bizSet.save);
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+  expect(update.mock.calls[1][1]).toMatchObject({ groupBookings: true });
+  expect((await backend.biz.getSettings(businessId)).groupBookings).toBe(true);
 });
