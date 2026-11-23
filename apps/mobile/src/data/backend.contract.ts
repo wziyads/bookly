@@ -177,12 +177,23 @@ export function backendContract(name: string, make: () => Promise<Made>, opts: {
 
     venueTest('venues: a listed venue shows its sessions and a date\'s prices; too many guests and missing terms are refused, nothing is stored', async () => {
       const { backend, signIn, day } = await make();
+      const NONE = '00000000-0000-4000-8000-000000000000';
+      const date = addDays(day, 3);
+      expect(await backend.venueAvailability(NONE, date)).toEqual([]);
       const [venue] = await backend.searchBusinesses({ category: 'venue', limit: 1 });
-      expect(venue).toBeDefined();
+      if (!venue) {
+        // No venue listed yet (live before the first one is approved): the functions still answer with their codes,
+        // and the arrays reach the server (an unknown venue is unavailable, not a type error).
+        await signIn();
+        expect(await backend.myVenueBookings(true)).toEqual([]);
+        expect(await code(backend.createVenueBooking({
+          businessId: NONE, day: date, sessionId: NONE, sectionIds: [NONE], guests: 1, addonIds: [NONE], termsId: null, expectedTotal: 0,
+        }))).toBe('unavailable');
+        return;
+      }
       const v = await backend.getVenue(venue.id);
       expect(v.sections.length).toBeGreaterThan(0);
       for (const s of v.sessions) expect(s.start).toMatch(/^\d\d:\d\d$/);
-      const date = addDays(day, 3);
       const rows = await backend.venueAvailability(venue.id, date);
       expect(rows.map((r) => r.startTime)).toEqual([...rows.map((r) => r.startTime)].sort());
       for (const r of rows) {
@@ -190,7 +201,6 @@ export function backendContract(name: string, make: () => Promise<Made>, opts: {
         expect(r.free).toBe(r.reason === null);
         expect(Date.parse(r.end)).toBeGreaterThan(Date.parse(r.start));
       }
-      expect(await backend.venueAvailability('00000000-0000-4000-8000-000000000000', date)).toEqual([]);
       await signIn();
       expect(Array.isArray(await backend.myVenueBookings(true))).toBe(true);
       const free = rows.find((r) => r.free);

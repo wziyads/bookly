@@ -406,3 +406,33 @@ Minors from the review: the single-file NoSuchKey branch is probably dead; the p
 function's wall clock when Storage is failing (rows are retried); service_role can call the helpers over RPC (already
 fully trusted); a path that always gets a 5xx is retried every run without using attempts; JSON array → text[] over the
 live API and storage-js's network-error type are unverified until the first live run.
+
+## Plan 17 — venues core (2026-11-23)
+
+Built: the `venue` category (halls, istirahas, chalets) with sections' capacity, amenities, named sessions (may end the
+next day), weekday/weekend prices per session and section, dated overrides (a price or closed; a closure always wins),
+add-ons and versioned terms; customers book date → session → section(s) → guests → add-ons → terms, confirmed at once
+and paid at the venue for now; an exclusion constraint keeps one section from two overlapping bookings; the owner's
+settings and bookings list; the venue type in the admin list.
+
+Live (2026-11-23, owner's yes): `0041_venues.sql` pushed; types regenerated; live venue checks on (with no venue listed
+yet they check the functions' codes; the full walk-through runs once a venue is approved); live tests 35/35.
+
+Review fixes (before live): a closure wins over any price on its days; venue SMS leave the owner's session name out;
+a customer may add the other section to their own night.
+
+Owner decisions (as built until told otherwise): a venue without terms takes bookings with nothing to accept; at most 3
+upcoming bookings per venue per account; weekend = Thursday, Friday, Saturday dates; min notice = after today; only the
+owner cancels for the venue (staff complete / no-show); no 2-hour reminder.
+
+Next for venues (later plans): online deposits and payment/refund schedules, site visits, Tabby/Tamara (need the payment
+gateway). Pre-existing, all categories: service and business names reach booking SMS as written — filter or leave them
+out of SMS like the venue session name.
+
+Minors from the review: the app's date search needs a gender and offers 60 days (venues need neither and book months
+ahead); the session editor saves session then prices separately (a failure can leave a duplicate session); the owner can
+cancel after the event ended (the customer gets a cancellation message); session names are not frozen on bookings; the
+accepted terms text is not viewable once a newer version is published; notification dates have no year or Hijri date;
+"earlier request was booked" can show the current draft; the Calendar tab waits on settings for every business;
+«القاعة» is used for istirahas and chalets too; terms cannot be withdrawn; `venue_bookings.booked_by` has no delete
+action (as `bookings.booked_by`).
