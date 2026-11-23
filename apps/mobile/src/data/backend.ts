@@ -3,6 +3,7 @@ import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, GroupBookingInput, GroupQuery, MyBooking, Profile, ProfilePatch,
   MyPackage, Pet, PetInput, PetRecord, PetRecordInput, Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
+  VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails,
 } from './types';
 
 /** The only way screens reach data. Every method rejects with AppError only. */
@@ -67,6 +68,19 @@ export interface Backend {
   savePetRecord(petId: string, input: PetRecordInput): Promise<string>;
   /** Deletes any record of one of their pets, a clinic's too; 'not_found' otherwise. */
   deletePetRecord(id: string): Promise<void>;
+  /**
+   * A venue's sections (with their capacity), active sessions (with base prices and the "from" price), active add-ons and
+   * current terms (0041). Read only for a venue, so no other business depends on 0041.
+   */
+  getVenue(businessId: string): Promise<VenueDetails>;
+  /** Each active session's offered sections on a day, with that day's price and whether free; none for what is not a listed venue. */
+  venueAvailability(businessId: string, day: string): Promise<VenueAvailabilityRow[]>;
+  /** Books a session for the signed-in customer, confirmed at once; resolves to its id. Refusals in create_venue_booking's order. */
+  createVenueBooking(input: VenueBookingInput): Promise<string>;
+  /** The signed-in person's venue bookings: upcoming soonest first, or the rest latest first. */
+  myVenueBookings(upcoming: boolean): Promise<VenueBooking[]>;
+  /** The customer cancels before the start ('too_late' after); late inside the venue's free-cancel hours. */
+  cancelVenueBooking(id: string): Promise<void>;
 }
 
 /** What an Expo push token looks like; the database checks the same. */

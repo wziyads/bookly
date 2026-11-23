@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import type { BizBooking } from '@/data/bizTypes';
+import { VENUE } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { countText } from '@/i18n/count';
 import { addDays, dualDate, riyadhDay } from '@/lib/dates';
@@ -22,6 +23,7 @@ import { Chip, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@
 
 import { useBiz } from '../BizGate';
 import { StatusBanner } from '../StatusBanner';
+import { VenueCalendar } from '../venue/VenueCalendar';
 import { bookingsAhead } from './attention';
 import { BizBookingCard } from './BizBookingCard';
 import { dayChipLabel } from './dayLabel';
@@ -30,7 +32,15 @@ import { daysRange } from './range';
 
 const PAST_DAYS = 7;
 
+/** The calendar tab: a venue's bookings for a venue (0041), else the day and week of appointments. */
 export function Calendar() {
+  const { business } = useBiz();
+  const settings = useBizSettings(business.id);
+  if (settings.isPending) return <Loading />;
+  return settings.data?.categorySlug === VENUE ? <VenueCalendar /> : <ServiceCalendar />;
+}
+
+function ServiceCalendar() {
   const router = useRouter();
   const { colors } = useTheme();
   const lang = currentLang();

@@ -1,5 +1,5 @@
 import type { BusinessStatus } from './bizTypes';
-import type { Serves } from './types';
+import type { Serves, VenueType } from './types';
 
 /** What an admin may set; a business only becomes pending by registering. */
 export type AdminStatus = 'approved' | 'rejected' | 'suspended';
@@ -11,6 +11,8 @@ export interface AdminBusiness {
   services: number; staff: number; photos: number; upcoming: number; createdAt: string;
   /** A pet clinic's veterinary licence, shown next to the CR (null elsewhere). */
   vetLicence: string | null;
+  /** A venue's type (null elsewhere, and until the venue says). */
+  venueType: VenueType | null;
 }
 export interface AdminReview { id: string; businessId: string; businessNameAr: string; businessNameEn: string; rating: number; body: string; author: string; createdAt: string; reply: string | null; hidden: boolean }
 export interface AdminPeriod { id: string; kind: PeriodKind; hijriYear: number; startsOn: string; endsOn: string; adjusted: boolean }

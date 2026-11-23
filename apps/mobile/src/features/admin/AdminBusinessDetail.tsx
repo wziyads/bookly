@@ -92,6 +92,7 @@ export function AdminBusinessDetail() {
         {b.phone ? <Fact label={t('admin.businessPhone')} value={b.phone} ltr /> : null}
         <Fact label={t('admin.cr')} value={b.crNumber} ltr />
         {b.vetLicence ? <Fact label={t('admin.vetLicence')} value={b.vetLicence} ltr /> : null}
+        {b.venueType ? <Fact label={t('admin.venueType')} value={t(`venue.type.${b.venueType}`)} /> : null}
         <Fact label={t('admin.servesLabel')} value={t(`serves.${b.serves}`)} />
         <Txt muted>
           {[category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang), b.district || null]

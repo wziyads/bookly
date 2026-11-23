@@ -1,0 +1,81 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import type { BizVenueBooking } from '@/data/bizTypes';
+import { bookedSections } from '@/features/venue/VenueBookingDetail';
+import { guestsText, isoRange, sar, sectionText } from '@/features/venue/venueText';
+import { currentLang, t } from '@/i18n';
+import { addDays, dualDate, riyadhDay } from '@/lib/dates';
+import { localName } from '@/lib/names';
+import { useAuth } from '@/state/AuthProvider';
+import { useBizVenueBookings } from '@/state/bizQueries';
+import { useClock } from '@/state/clock';
+import { Banner } from '@/theme/Banner';
+import { Toggle } from '@/theme/Toggle';
+import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
+import { Button, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
+
+import { useBiz } from '../BizGate';
+import { BizStatusBadge } from '../calendar/BizStatusBadge';
+import { StatusBanner } from '../StatusBanner';
+
+const SPAN = 30;
+/** The start of a Riyadh day as ISO (Riyadh has no daylight saving time). */
+export const dayStart = (day: string): string => new Date(`${day}T00:00:00+03:00`).toISOString();
+
+function Card({ b, owner, onPress }: { b: BizVenueBooking; owner: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const lang = currentLang();
+  const hijriFirst = useAuth().profile?.hijriFirst ?? true;
+  const who = (owner ? b.personName : null) || b.personFirstName;
+  const line = t('bizVenue.cardLine', { session: localName(b.sessionNameAr, b.sessionNameEn, lang), time: isoRange(b.start, b.end) });
+  const guests = t('bizVenue.cardGuests', { guests: guestsText(b.guests), sections: bookedSections(b).map(sectionText).join('، ') });
+  const date = dualDate(b.day, lang, hijriFirst);
+  return (
+    <Pressable testID={`venue-booking-${b.id}`} accessibilityRole="button" accessibilityLabel={[date, line, who, guests, t(`bizCal.status.${b.status}`)].join('، ')}
+      onPress={onPress}
+      style={({ pressed }) => ({ minHeight: minTouch, padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface,
+        opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
+      <Txt variant="small" color={colors.primary}>{date}</Txt>
+      <Txt variant="heading">{line}</Txt>
+      <Txt>{who}</Txt>
+      <Txt variant="small" muted>{guests}</Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+        <BizStatusBadge status={b.status} />
+        <Txt variant="small" muted>{sar(b.total)}</Txt>
+      </View>
+    </Pressable>
+  );
+}
+
+/** A venue's calendar (owner and staff): its bookings 30 days at a time, cancelled ones on request; each opens its page. */
+export function VenueCalendar() {
+  const router = useRouter();
+  const lang = currentLang();
+  const hijriFirst = useAuth().profile?.hijriFirst ?? true;
+  const { business, isOwner } = useBiz();
+  const today = riyadhDay(useClock()());
+  const [from, setFrom] = useState(today);
+  const [cancelled, setCancelled] = useState(false);
+  const list = useBizVenueBookings(business.id, { from: dayStart(from), to: dayStart(addDays(from, SPAN)) }, cancelled);
+  const open = (b: BizVenueBooking) => router.push({ pathname: '/biz/venue-booking/[id]', params: { id: b.id, day: b.day } });
+
+  return (
+    <Screen scroll>
+      <Banner title={t('bizVenue.bookings')} subtitle={localName(business.nameAr, business.nameEn, lang)} />
+      <StatusBanner status={business.status} note={business.statusNote} />
+      <Txt variant="heading" heading>
+        {t('bizVenue.range', { from: dualDate(from, lang, hijriFirst), to: dualDate(addDays(from, SPAN - 1), lang, hijriFirst) })}
+      </Txt>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <View style={{ flex: 1 }}><Button label={t('bizVenue.prev')} variant="secondary" onPress={() => setFrom(addDays(from, -SPAN))} /></View>
+        <View style={{ flex: 1 }}><Button label={t('bizVenue.next')} variant="secondary" onPress={() => setFrom(addDays(from, SPAN))} /></View>
+      </View>
+      <Toggle label={t('bizVenue.showCancelled')} value={cancelled} onChange={setCancelled} />
+      {list.isPending ? <Loading /> : list.isError ? <ErrorState code={list.error.code} onRetry={() => void list.refetch()} />
+        : list.data.length === 0 ? <EmptyState title={t('bizVenue.noBookings')} />
+          : list.data.map((b) => <Card key={b.id} b={b} owner={isOwner} onPress={() => open(b)} />)}
+    </Screen>
+  );
+}

@@ -3,6 +3,7 @@ import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryCli
 import type { Backend } from '@/data/backend';
 import type {
   BookingInput, BusinessSummary, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Pet, PetRecord, Review, ReviewSummary, SearchFilters, SlotQuery,
+  VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails,
 } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
@@ -32,6 +33,11 @@ export const qk = {
   nextFree: (gender: string, ids: string[]) => ['nextFree', gender, ids] as const,
   pets: ['pets'] as const,
   petRecords: (petId: string) => ['petRecords', petId] as const,
+  venue: (id: string) => ['venue', id] as const,
+  /** Under the slots prefix: a booking change makes it stale like any other free times. */
+  venueAvailability: (id: string, day: string) => ['slots', 'venue', id, day] as const,
+  /** Under the my-bookings prefix, so every booking change refreshes it too. */
+  myVenueBookings: (upcoming: boolean) => ['myBookings', 'venue', upcoming] as const,
 };
 
 /** Only a dropped connection is worth retrying; every other AppError would fail again. */
@@ -250,4 +256,42 @@ export function usePetRecordAction<V, R>(petId: string, fn: (v: V) => Promise<R>
     mutationFn: (v) => run(() => fn(v)),
     onSettled: async () => { await qc.invalidateQueries({ queryKey: qk.petRecords(petId) }); },
   });
+}
+
+/** A venue's sections, sessions, add-ons and current terms (0041); only asked for a venue. */
+export function useVenue(businessId: string, enabled = true) {
+  const b = useBackend();
+  return useQuery<VenueDetails, AppError>({ queryKey: qk.venue(businessId), queryFn: () => run(() => b.getVenue(businessId)), enabled });
+}
+
+/** Each session's sections on a day, with that day's price and whether free; pass null until a day is chosen. */
+export function useVenueAvailability(businessId: string, day: string | null) {
+  const b = useBackend();
+  return useQuery<VenueAvailabilityRow[], AppError>({
+    queryKey: day ? qk.venueAvailability(businessId, day) : qk.slots,
+    queryFn: () => run(() => b.venueAvailability(businessId, day as string)),
+    enabled: day !== null,
+  });
+}
+
+/** The my-venue-bookings query, shared by the hook and by callers that fetch it imperatively. */
+export const myVenueBookingsQuery = (b: Backend, upcoming: boolean) => ({
+  queryKey: qk.myVenueBookings(upcoming),
+  queryFn: () => run(() => b.myVenueBookings(upcoming)),
+});
+
+export function useMyVenueBookings(upcoming: boolean, enabled = true) {
+  const b = useBackend();
+  return useQuery<VenueBooking[], AppError>({ ...myVenueBookingsQuery(b, upcoming), enabled });
+}
+
+/** Resolves to the new venue booking's id. */
+export function useCreateVenueBooking() {
+  const b = useBackend();
+  return useBookingMutation<VenueBookingInput, string>((input) => b.createVenueBooking(input));
+}
+
+export function useCancelVenueBooking() {
+  const b = useBackend();
+  return useBookingMutation<string, void>((id) => b.cancelVenueBooking(id));
 }

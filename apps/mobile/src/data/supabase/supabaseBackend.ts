@@ -5,12 +5,19 @@ import { AppError, toAppError } from '@/lib/errors';
 
 import { PUSH_TOKEN, type Backend } from '../backend';
 import { cleanPet, cleanRecord, petProblem, recordProblem } from '../pets';
-import { isPetClinic, type Profile, type Session } from '../types';
+import { isPetClinic, isVenue, type Profile, type Session } from '../types';
+import { isVenueDay } from '../venue';
 import { createSupabaseBusinessBackend } from './biz';
 import { pgError } from './bizMappers';
 import { createSupabaseAdminBackend } from './admin';
 import { toReview, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
+import {
+  sortSections, toAmenities, toVenueAddon, toVenueAvailability, toVenueBooking, toVenueSection, toVenueSessions, toVenueTerms, VENUE_ADDON_COLS,
+  VENUE_PRICE_COLS, VENUE_SECTION_COLS, VENUE_SESSION_COLS, VENUE_TERMS_COLS,
+  type MyVenueBookingRow, type VenueAddonRow, type VenueAvailabilityDbRow, type VenuePriceRow, type VenueSectionRow, type VenueSessionRow,
+  type VenueTermsRow,
+} from './venueRows';
 import {
   authError, PET_COLS, toBusinessDetail, toBusinessSummary, toMyBooking, toPet, toPetRecord, toProfile, toProfileRow, toSlot,
   type BusinessParts, type MyBookingRow, type PetRecordRow, type PetRow, type ProfileRow, type SearchRow,
@@ -187,10 +194,14 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         const byId = new Map(sized.map((r) => [r.id, r.size_prices]));
         serviceRows = serviceRows.map((s) => ({ ...s, size_prices: byId.get(s.id) ?? null }));
       }
+      // A venue's type and amenities (0041) for a venue only, so every other business asks exactly what it did before.
+      const venue = isVenue({ categorySlug: biz.category_slug })
+        ? okPg<{ venue_type: string | null; amenities: unknown } | null>(await raw.from('businesses').select('venue_type, amenities').eq('id', id).maybeSingle())
+        : null;
       const staffRows = ok(staff) as unknown as BusinessParts['staff'];
       const shifts = staffRows.length === 0 ? [] : ok(await db.from('shifts')
         .select('staff_id, weekday, start_time, end_time, schedule').in('staff_id', staffRows.map((s) => s.id)));
-      return toBusinessDetail({
+      const detail = toBusinessDetail({
         business: biz,
         sections: ok(sections),
         services: serviceRows,
@@ -199,6 +210,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         shifts,
         photos: ok(photos as Reply<{ path: string; sort_order: number }[]>),
       });
+      return venue ? { ...detail, venueType: (venue.venue_type ?? null) as NonNullable<typeof detail.venueType> | null, amenities: toAmenities(venue.amenities) } : detail;
     }),
 
     slotsOnDate: (q) => guard(async () => {
@@ -380,6 +392,51 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     deletePetRecord: (id) => guard(async () => {
       await userId();
       okPg(await raw.rpc('delete_pet_record', { p_id: id }));
+    }, pgError),
+
+    // Venues (0041): read and written through the untyped client until the generated types have them. Only a venue's page
+    // and the venue flow call these, so nothing else depends on 0041.
+    getVenue: (businessId) => guard(async () => {
+      const [sections, sessions, prices, addons, terms] = await Promise.all([
+        raw.from('sections').select(VENUE_SECTION_COLS).eq('business_id', businessId),
+        raw.from('venue_sessions').select(VENUE_SESSION_COLS).eq('business_id', businessId).eq('active', true),
+        raw.from('venue_prices').select(VENUE_PRICE_COLS).eq('business_id', businessId),
+        raw.from('venue_addons').select(VENUE_ADDON_COLS).eq('business_id', businessId).eq('active', true).order('name_ar').order('id'),
+        raw.from('venue_terms').select(VENUE_TERMS_COLS).eq('business_id', businessId).order('version', { ascending: false }).limit(1),
+      ]);
+      const sectionRows = sortSections(okPg<VenueSectionRow[]>(sections).map(toVenueSection));
+      const current = okPg<VenueTermsRow[]>(terms)[0];
+      return {
+        sections: sectionRows,
+        sessions: toVenueSessions(okPg<VenueSessionRow[]>(sessions), okPg<VenuePriceRow[]>(prices), sectionRows),
+        addons: okPg<VenueAddonRow[]>(addons).map(toVenueAddon),
+        terms: current ? toVenueTerms(current) : null,
+      };
+    }, pgError),
+
+    venueAvailability: (businessId, day) => guard(async () => {
+      if (!isVenueDay(day)) throw new AppError('invalid');
+      return okPg<VenueAvailabilityDbRow[]>(await raw.rpc('venue_availability', { p_business_id: businessId, p_date: day })).map(toVenueAvailability);
+    }, pgError),
+
+    createVenueBooking: (input) => guard(async () => {
+      await userId();
+      const id = okPg<unknown>(await raw.rpc('create_venue_booking', {
+        p_business_id: input.businessId, p_date: input.day, p_session_id: input.sessionId, p_section_ids: input.sectionIds, p_guests: input.guests,
+        p_addons: input.addonIds, p_terms_id: input.termsId, p_notes: (input.notes ?? '').trim(), p_expected_total: input.expectedTotal,
+      }));
+      if (typeof id !== 'string') throw new AppError('unknown');
+      return id;
+    }, pgError),
+
+    myVenueBookings: (upcoming) => guard(async () => {
+      await userId();
+      return okPg<MyVenueBookingRow[]>(await raw.rpc('my_venue_bookings', { p_upcoming: upcoming })).map(toVenueBooking);
+    }, pgError),
+
+    cancelVenueBooking: (id) => guard(async () => {
+      await userId();
+      okPg(await raw.rpc('set_venue_booking_status', { p_id: id, p_status: 'cancelled_by_customer' }));
     }, pgError),
 
     // Works signed out too: a session that expired before sign-out still lets the device remove its token.

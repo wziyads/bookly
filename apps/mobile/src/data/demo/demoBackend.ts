@@ -10,9 +10,10 @@ import { normalizeSaPhone } from '@/lib/phone';
 import { PUSH_TOKEN, type Backend } from '../backend';
 import { cleanPet, PET_LIMITS, petProblem, priceFor, RECORD_LIMITS, recordProblem } from '../pets';
 import {
-  isPetClinic, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type Profile, type SearchFilters,
-  type Session,
+  isPetClinic, isVenue, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type Profile, type SearchFilters,
+  type Session, type VenueBooking,
 } from '../types';
+import { applyVenueStatus, checkVenueBooking, currentTerms, isVenueDay, venueAvailability, withFromPrice, type VenueModel } from '../venue';
 import {
   endOf, eligibleStaff, findService, groupServices, groupSlotsFor, groupStarts, homeTravel, leastBusy, offeredTo, overlaps, personKey, planGroup,
   slotsFor, startProblem, type StoredBooking,
@@ -22,6 +23,7 @@ import { createDemoBiz, type BizState } from './biz';
 import { seedOwnerRecords, sortRecords, toPetRecord, writeRecord, type StoredPetRecord } from './petRecords';
 import { ensureReviews, summaries, toReview, visibleFor, type StoredReview } from './reviews';
 import { BUSINESSES, DEMO_PETS, SEED } from './seed';
+import { demoVenueModel, othersVenueBookings, type StoredBizVenueBooking } from './venueSeed';
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const isDay = (d: unknown): d is string =>
@@ -48,6 +50,8 @@ interface State {
   pets?: StoredPet[]; petSeq?: number;
   /** Missing until first read: the demo pets start with a few records. */
   petRecords?: StoredPetRecord[]; recordSeq?: number;
+  /** The customer's venue bookings at the demo venue (state saved before venues has none). */
+  venueBookings?: StoredBizVenueBooking[]; venueSeq?: number;
 }
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
@@ -69,6 +73,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       return {
         session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens,
         reviews: p.reviews, pets: p.pets, petSeq: p.petSeq, petRecords: p.petRecords, recordSeq: p.recordSeq,
+        venueBookings: p.venueBookings, venueSeq: p.venueSeq,
       };
     } catch {
       return { session: null, profile: null, bookings: [] };
@@ -140,6 +145,25 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     return b ? { nameAr: b.nameAr, nameEn: b.nameEn } : undefined;
   };
 
+  /** A listed venue's model (the demo has one), or null for anything else (as venue_availability: no rows). */
+  const venueOf = (st: State, id: string): VenueModel | null =>
+    (id === SEED.ids.venue && !hiddenSeedIds(st).has(id) ? demoVenueModel(now()) : null);
+  /** Every booking holding a section of the demo venue: someone else's, and the customer's. */
+  const heldAtVenue = (st: State) => [...othersVenueBookings(now()), ...(st.venueBookings ?? [])];
+  const toVenueBooking = (b: StoredBizVenueBooking): VenueBooking => {
+    const business = BUSINESSES.find((x) => x.id === b.businessId)!;
+    const model = demoVenueModel(now());
+    const session = model.sessions.find((x) => x.id === b.sessionId);
+    return {
+      id: b.id, businessId: business.id, businessNameAr: business.nameAr, businessNameEn: business.nameEn, businessPhone: business.phone,
+      district: business.district, venueType: business.venueType ?? null, cancelFreeHours: business.cancelFreeHours, sessionId: b.sessionId,
+      sessionNameAr: session?.nameAr ?? '', sessionNameEn: session?.nameEn ?? '', day: b.day, start: b.start, end: b.end, status: b.status,
+      guests: b.guests, priceLines: copy(b.priceLines), total: b.total, notes: b.notes, termsId: b.termsId,
+      termsVersion: model.terms.find((x) => x.id === b.termsId)?.version ?? null, termsAcceptedAt: b.termsAcceptedAt, lateCancel: b.lateCancel,
+      cancelledAt: b.cancelledAt, createdAt: b.createdAt,
+    };
+  };
+
   // As the database (0036): a home visit's cancel window counts from when the staff member leaves.
   const cancelFrom = (b: StoredBooking) => Date.parse(b.atHome ? b.busyFrom ?? b.start : b.start);
   const toMine = (b: StoredBooking, all: StoredBooking[]): MyBooking => {
@@ -202,12 +226,20 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       let open: Set<string> | null = null;
       if (f.day !== undefined) {
         validDay(f.day);
-        if (!f.gender) throw new AppError('gender_required');
-        const { bookings } = await load();
+        // A venue is booked for an event: searching venues by date needs no gender (0041).
+        if (!f.gender && f.category !== 'venue') throw new AppError('gender_required');
+        const st = await load();
         const day = f.day;
         const gender = f.gender;
-        open = new Set(BUSINESSES.filter((b) => b.services.some((sv) => offeredTo(b, sv, gender)
-          && slotsFor({ serviceId: sv.id, day, gender }, bookings, now()).length > 0)).map((b) => b.id));
+        const today = riyadhDay(now());
+        open = new Set(BUSINESSES.filter((b) => {
+          if (isVenue(b)) {
+            const m = venueOf(st, b.id);
+            return m !== null && venueAvailability(m, day, heldAtVenue(st), today).some((r) => r.free);
+          }
+          return gender !== undefined && b.services.some((sv) => offeredTo(b, sv, gender)
+            && slotsFor({ serviceId: sv.id, day, gender }, st.bookings, now()).length > 0);
+        }).map((b) => b.id));
       }
       const hidden = hiddenSeedIds(await load());
       const rows = BUSINESSES.filter((b) => !hidden.has(b.id) && (!open || open.has(b.id)) && matchesName(f.query ?? '', b.nameAr, b.nameEn)
@@ -442,6 +474,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       if (st.biz?.businesses.some((x) => x.ownerId === session.userId)) throw new AppError('owns_business');
       // Demo keeps one person's data: it all goes.
       st.bookings = [];
+      st.venueBookings = [];
       st.profile = null;
       st.biz = undefined;
       st.pushTokens = (st.pushTokens ?? []).filter((x) => x.userId !== session.userId);
@@ -521,6 +554,58 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const r = list.find((x) => x.id === id && petsOf(st).some((p) => p.id === x.petId && p.ownerId === userId));
       if (!r) throw new AppError('not_found');
       st.petRecords = list.filter((x) => x !== r);
+      await save(st);
+    },
+    async getVenue(businessId) {
+      const m = venueOf(await load(), businessId);
+      if (!m) return { sections: [], sessions: [], addons: [], terms: null };
+      return copy({
+        sections: m.sections, sessions: withFromPrice(m.sessions.filter((s) => s.active), m.sections),
+        addons: m.addons.filter((a) => a.active), terms: currentTerms(m),
+      });
+    },
+    async venueAvailability(businessId, day) {
+      if (!isVenueDay(day)) throw new AppError('invalid');
+      const st = await load();
+      const m = venueOf(st, businessId);
+      return m ? venueAvailability(m, day, heldAtVenue(st), riyadhDay(now())) : [];
+    },
+    // create_venue_booking's order of checks; a refusal stores nothing.
+    async createVenueBooking(input) {
+      const { st, session: { userId } } = await need();
+      const profile = profileOf(st);
+      const fallback: VenueModel = {
+        businessId: input.businessId, approved: false, maxDaysAhead: 0, cancelFreeHours: 0, venueType: null, amenities: [], sections: [], sessions: [],
+        overrides: [], addons: [], terms: [],
+      };
+      const m = venueOf(st, input.businessId) ?? fallback;
+      const mine = (st.venueBookings ?? []).filter((b) => b.userId === userId);
+      const ok = checkVenueBooking(m, input, { name: profile.fullName, today: riyadhDay(now()), now: now(), mine, held: heldAtVenue(st) });
+      st.venueSeq = (st.venueSeq ?? 0) + 1;
+      const id = `12000000-0000-4000-8000-${String(st.venueSeq).padStart(12, '0')}`;
+      (st.venueBookings ??= []).push({
+        id, businessId: m.businessId, userId, sessionId: input.sessionId, day: input.day, sectionIds: [...input.sectionIds], start: ok.start, end: ok.end,
+        status: 'confirmed', guests: input.guests, personName: profile.fullName.trim(), personPhone: profile.phone, notes: ok.notes,
+        priceLines: ok.lines, total: ok.total, termsId: ok.termsId, termsAcceptedAt: ok.termsId ? now().toISOString() : null, lateCancel: false,
+        cancelledAt: null, createdAt: now().toISOString(),
+      });
+      await save(st);
+      return id;
+    },
+    async myVenueBookings(upcoming) {
+      const { st, session: { userId } } = await need();
+      const t = now().getTime();
+      const rows = (st.venueBookings ?? []).filter((b) => b.userId === userId
+        && upcoming === ((b.status === 'confirmed' || b.status === 'pending_payment') && Date.parse(b.end) > t));
+      rows.sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)) || a.id.localeCompare(b.id));
+      return rows.map(toVenueBooking);
+    },
+    async cancelVenueBooking(id) {
+      const { st, session: { userId } } = await need();
+      const b = (st.venueBookings ?? []).find((x) => x.id === id);
+      if (!b) throw new AppError('not_found');
+      const business = BUSINESSES.find((x) => x.id === b.businessId);
+      applyVenueStatus(b, 'cancelled_by_customer', { booker: b.userId === userId, owner: false, staff: false }, now(), business?.cancelFreeHours ?? 0, []);
       await save(st);
     },
     async unregisterPushToken(token) {

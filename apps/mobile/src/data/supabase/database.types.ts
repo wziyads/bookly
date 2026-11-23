@@ -273,6 +273,7 @@ export type Database = {
       businesses: {
         Row: {
           address: string
+          amenities: string[]
           cancel_free_hours: number
           category_slug: string
           city_id: string
@@ -303,10 +304,12 @@ export type Database = {
           status: Database["public"]["Enums"]["business_status"]
           status_changed_at: string | null
           status_note: string
+          venue_type: string | null
           vet_licence: string | null
         }
         Insert: {
           address?: string
+          amenities?: string[]
           cancel_free_hours?: number
           category_slug: string
           city_id: string
@@ -337,10 +340,12 @@ export type Database = {
           status?: Database["public"]["Enums"]["business_status"]
           status_changed_at?: string | null
           status_note?: string
+          venue_type?: string | null
           vet_licence?: string | null
         }
         Update: {
           address?: string
+          amenities?: string[]
           cancel_free_hours?: number
           category_slug?: string
           city_id?: string
@@ -371,6 +376,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["business_status"]
           status_changed_at?: string | null
           status_note?: string
+          venue_type?: string | null
           vet_licence?: string | null
         }
         Relationships: [
@@ -515,6 +521,7 @@ export type Database = {
           sms_request: number | null
           status: string
           user_id: string | null
+          venue_booking_id: string | null
         }
         Insert: {
           attempts?: number
@@ -536,6 +543,7 @@ export type Database = {
           sms_request?: number | null
           status?: string
           user_id?: string | null
+          venue_booking_id?: string | null
         }
         Update: {
           attempts?: number
@@ -557,6 +565,7 @@ export type Database = {
           sms_request?: number | null
           status?: string
           user_id?: string | null
+          venue_booking_id?: string | null
         }
         Relationships: [
           {
@@ -585,6 +594,13 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_venue_booking_id_fkey"
+            columns: ["venue_booking_id"]
+            isOneToOne: false
+            referencedRelation: "venue_bookings"
             referencedColumns: ["id"]
           },
         ]
@@ -1021,16 +1037,19 @@ export type Database = {
       sections: {
         Row: {
           business_id: string
+          capacity: number | null
           gender: Database["public"]["Enums"]["gender"]
           id: string
         }
         Insert: {
           business_id: string
+          capacity?: number | null
           gender: Database["public"]["Enums"]["gender"]
           id?: string
         }
         Update: {
           business_id?: string
+          capacity?: number | null
           gender?: Database["public"]["Enums"]["gender"]
           id?: string
         }
@@ -1368,6 +1387,420 @@ export type Database = {
           },
         ]
       }
+      venue_addons: {
+        Row: {
+          active: boolean
+          business_id: string
+          created_at: string
+          id: string
+          name_ar: string
+          name_en: string
+          per_guest: boolean
+          price: number
+        }
+        Insert: {
+          active?: boolean
+          business_id: string
+          created_at?: string
+          id?: string
+          name_ar: string
+          name_en?: string
+          per_guest?: boolean
+          price: number
+        }
+        Update: {
+          active?: boolean
+          business_id?: string
+          created_at?: string
+          id?: string
+          name_ar?: string
+          name_en?: string
+          per_guest?: boolean
+          price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_addons_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_booking_addons: {
+        Row: {
+          addon_id: string
+          amount: number
+          booking_id: string
+          name_ar: string
+          name_en: string
+          per_guest: boolean
+          quantity: number
+          unit_price: number
+        }
+        Insert: {
+          addon_id: string
+          amount: number
+          booking_id: string
+          name_ar: string
+          name_en?: string
+          per_guest: boolean
+          quantity: number
+          unit_price: number
+        }
+        Update: {
+          addon_id?: string
+          amount?: number
+          booking_id?: string
+          name_ar?: string
+          name_en?: string
+          per_guest?: boolean
+          quantity?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_booking_addons_addon_id_fkey"
+            columns: ["addon_id"]
+            isOneToOne: false
+            referencedRelation: "venue_addons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_booking_addons_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "venue_bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_booking_sections: {
+        Row: {
+          booking_id: string
+          business_id: string
+          ends_at: string
+          price: number
+          section_id: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+        }
+        Insert: {
+          booking_id: string
+          business_id: string
+          ends_at: string
+          price: number
+          section_id: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+        }
+        Update: {
+          booking_id?: string
+          business_id?: string
+          ends_at?: string
+          price?: number
+          section_id?: string
+          starts_at?: string
+          status?: Database["public"]["Enums"]["booking_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_booking_sections_booking_id_business_id_status_start_fkey"
+            columns: [
+              "booking_id",
+              "business_id",
+              "status",
+              "starts_at",
+              "ends_at",
+            ]
+            isOneToOne: false
+            referencedRelation: "venue_bookings"
+            referencedColumns: [
+              "id",
+              "business_id",
+              "status",
+              "starts_at",
+              "ends_at",
+            ]
+          },
+          {
+            foreignKeyName: "venue_booking_sections_section_id_business_id_fkey"
+            columns: ["section_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "sections"
+            referencedColumns: ["id", "business_id"]
+          },
+        ]
+      }
+      venue_bookings: {
+        Row: {
+          booked_by: string | null
+          business_id: string
+          cancelled_at: string | null
+          created_at: string
+          ends_at: string
+          event_date: string
+          guests: number
+          id: string
+          late_cancel: boolean
+          notes: string
+          person_name: string
+          person_phone: string | null
+          price_lines: Json
+          session_id: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+          terms_accepted_at: string | null
+          terms_id: string | null
+          total: number
+        }
+        Insert: {
+          booked_by?: string | null
+          business_id: string
+          cancelled_at?: string | null
+          created_at?: string
+          ends_at: string
+          event_date: string
+          guests: number
+          id?: string
+          late_cancel?: boolean
+          notes?: string
+          person_name: string
+          person_phone?: string | null
+          price_lines?: Json
+          session_id: string
+          starts_at: string
+          status?: Database["public"]["Enums"]["booking_status"]
+          terms_accepted_at?: string | null
+          terms_id?: string | null
+          total: number
+        }
+        Update: {
+          booked_by?: string | null
+          business_id?: string
+          cancelled_at?: string | null
+          created_at?: string
+          ends_at?: string
+          event_date?: string
+          guests?: number
+          id?: string
+          late_cancel?: boolean
+          notes?: string
+          person_name?: string
+          person_phone?: string | null
+          price_lines?: Json
+          session_id?: string
+          starts_at?: string
+          status?: Database["public"]["Enums"]["booking_status"]
+          terms_accepted_at?: string | null
+          terms_id?: string | null
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_bookings_booked_by_fkey"
+            columns: ["booked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_bookings_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_bookings_session_id_business_id_fkey"
+            columns: ["session_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "venue_sessions"
+            referencedColumns: ["id", "business_id"]
+          },
+          {
+            foreignKeyName: "venue_bookings_terms_id_business_id_fkey"
+            columns: ["terms_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "venue_terms"
+            referencedColumns: ["id", "business_id"]
+          },
+        ]
+      }
+      venue_price_overrides: {
+        Row: {
+          business_id: string
+          closed: boolean
+          created_at: string
+          ends_on: string
+          id: string
+          label: string
+          price: number | null
+          section_id: string | null
+          session_id: string | null
+          starts_on: string
+        }
+        Insert: {
+          business_id: string
+          closed?: boolean
+          created_at?: string
+          ends_on: string
+          id?: string
+          label?: string
+          price?: number | null
+          section_id?: string | null
+          session_id?: string | null
+          starts_on: string
+        }
+        Update: {
+          business_id?: string
+          closed?: boolean
+          created_at?: string
+          ends_on?: string
+          id?: string
+          label?: string
+          price?: number | null
+          section_id?: string | null
+          session_id?: string | null
+          starts_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_price_overrides_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_price_overrides_section_id_business_id_fkey"
+            columns: ["section_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "sections"
+            referencedColumns: ["id", "business_id"]
+          },
+          {
+            foreignKeyName: "venue_price_overrides_session_id_business_id_fkey"
+            columns: ["session_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "venue_sessions"
+            referencedColumns: ["id", "business_id"]
+          },
+        ]
+      }
+      venue_prices: {
+        Row: {
+          business_id: string
+          section_id: string
+          session_id: string
+          weekday_price: number
+          weekend_price: number
+        }
+        Insert: {
+          business_id: string
+          section_id: string
+          session_id: string
+          weekday_price: number
+          weekend_price: number
+        }
+        Update: {
+          business_id?: string
+          section_id?: string
+          session_id?: string
+          weekday_price?: number
+          weekend_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_prices_section_id_business_id_fkey"
+            columns: ["section_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "sections"
+            referencedColumns: ["id", "business_id"]
+          },
+          {
+            foreignKeyName: "venue_prices_session_id_business_id_fkey"
+            columns: ["session_id", "business_id"]
+            isOneToOne: false
+            referencedRelation: "venue_sessions"
+            referencedColumns: ["id", "business_id"]
+          },
+        ]
+      }
+      venue_sessions: {
+        Row: {
+          active: boolean
+          business_id: string
+          created_at: string
+          end_time: string
+          id: string
+          name_ar: string
+          name_en: string
+          start_time: string
+        }
+        Insert: {
+          active?: boolean
+          business_id: string
+          created_at?: string
+          end_time: string
+          id?: string
+          name_ar: string
+          name_en?: string
+          start_time: string
+        }
+        Update: {
+          active?: boolean
+          business_id?: string
+          created_at?: string
+          end_time?: string
+          id?: string
+          name_ar?: string
+          name_en?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_sessions_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_terms: {
+        Row: {
+          body: string
+          business_id: string
+          created_at: string
+          id: string
+          version: number
+        }
+        Insert: {
+          body: string
+          business_id: string
+          created_at?: string
+          id?: string
+          version: number
+        }
+        Update: {
+          body?: string
+          business_id?: string
+          created_at?: string
+          id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_terms_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       staff_public: {
@@ -1524,6 +1957,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      _queue_venue: {
+        Args: {
+          p_after: string
+          p_booking: string
+          p_business: string
+          p_channel: string
+          p_kind: Database["public"]["Enums"]["notification_kind"]
+          p_phone: string
+          p_user: string
+        }
+        Returns: undefined
+      }
       _retry_push: {
         Args: { p_error: string; p_req: number }
         Returns: undefined
@@ -1555,6 +2000,22 @@ export type Database = {
           shift_start: string
         }[]
       }
+      _venue_for_owner: { Args: { p_business_id: string }; Returns: undefined }
+      _venue_price: {
+        Args: { p_date: string; p_section_id: string; p_session_id: string }
+        Returns: {
+          kind: string
+          price: number
+        }[]
+      }
+      _venue_section_free: {
+        Args: { p_from: string; p_section_id: string; p_to: string }
+        Returns: boolean
+      }
+      _venue_times: {
+        Args: { p_date: string; p_end: string; p_start: string }
+        Returns: Record<string, unknown>
+      }
       admin_businesses: {
         Args: { p_status?: Database["public"]["Enums"]["business_status"] }
         Returns: {
@@ -1577,6 +2038,7 @@ export type Database = {
           status_changed_at: string
           status_note: string
           upcoming: number
+          venue_type: string
           vet_licence: string
         }[]
       }
@@ -1739,6 +2201,36 @@ export type Database = {
           service_name_en: string
         }[]
       }
+      business_venue_bookings: {
+        Args: {
+          p_business_id: string
+          p_from: string
+          p_include_cancelled?: boolean
+          p_to: string
+        }
+        Returns: {
+          cancelled_at: string
+          created_at: string
+          ends_at: string
+          event_date: string
+          guests: number
+          id: string
+          late_cancel: boolean
+          notes: string
+          person_first_name: string
+          person_name: string
+          person_phone: string
+          price_lines: Json
+          session_id: string
+          session_name_ar: string
+          session_name_en: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+          terms_accepted_at: string
+          terms_version: number
+          total: number
+        }[]
+      }
       cleanup_notifications: { Args: never; Returns: number }
       client_history: {
         Args: { p_business_id: string; p_phone: string }
@@ -1822,6 +2314,20 @@ export type Database = {
         }
         Returns: string
       }
+      create_venue_booking: {
+        Args: {
+          p_addons?: Json
+          p_business_id: string
+          p_date: string
+          p_expected_total?: number
+          p_guests: number
+          p_notes?: string
+          p_section_ids: string[]
+          p_session_id: string
+          p_terms_id?: string
+        }
+        Returns: string
+      }
       create_walk_in: {
         Args: {
           p_person_name?: string
@@ -1834,6 +2340,7 @@ export type Database = {
       }
       delete_my_account: { Args: never; Returns: undefined }
       delete_pet_record: { Args: { p_id: string }; Returns: undefined }
+      delete_venue_override: { Args: { p_id: string }; Returns: undefined }
       dispatch_notifications: { Args: { p_limit?: number }; Returns: number }
       enqueue_daily_agenda: { Args: { p_day: string }; Returns: number }
       enqueue_pet_reminders: { Args: { p_day: string }; Returns: number }
@@ -1942,6 +2449,36 @@ export type Database = {
           staff_name: string
         }[]
       }
+      my_venue_bookings: {
+        Args: { p_limit?: number; p_offset?: number; p_upcoming?: boolean }
+        Returns: {
+          business_id: string
+          business_name_ar: string
+          business_name_en: string
+          business_phone: string
+          cancel_free_hours: number
+          cancelled_at: string
+          created_at: string
+          district: string
+          ends_at: string
+          event_date: string
+          guests: number
+          id: string
+          late_cancel: boolean
+          notes: string
+          price_lines: Json
+          session_id: string
+          session_name_ar: string
+          session_name_en: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+          terms_accepted_at: string
+          terms_id: string
+          terms_version: number
+          total: number
+          venue_type: string
+        }[]
+      }
       next_free_slots: {
         Args: {
           p_business_ids: string[]
@@ -1973,6 +2510,10 @@ export type Database = {
       photo_insertable: { Args: { p_path: string }; Returns: boolean }
       photo_readable: { Args: { p_path: string }; Returns: boolean }
       photo_writable: { Args: { p_path: string }; Returns: boolean }
+      publish_venue_terms: {
+        Args: { p_body: string; p_business_id: string }
+        Returns: string
+      }
       register_push_token: {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
@@ -2026,6 +2567,57 @@ export type Database = {
         }
         Returns: string
       }
+      save_venue_addon: {
+        Args: {
+          p_active?: boolean
+          p_business_id: string
+          p_id?: string
+          p_name_ar: string
+          p_name_en: string
+          p_per_guest: boolean
+          p_price: number
+        }
+        Returns: string
+      }
+      save_venue_override: {
+        Args: {
+          p_business_id: string
+          p_closed: boolean
+          p_ends_on: string
+          p_id?: string
+          p_label?: string
+          p_price: number
+          p_section_id: string
+          p_session_id: string
+          p_starts_on: string
+        }
+        Returns: string
+      }
+      save_venue_prices: {
+        Args: {
+          p_section_id: string
+          p_session_id: string
+          p_weekday_price: number
+          p_weekend_price: number
+        }
+        Returns: undefined
+      }
+      save_venue_section: {
+        Args: { p_capacity: number; p_section_id: string }
+        Returns: undefined
+      }
+      save_venue_session: {
+        Args: {
+          p_active?: boolean
+          p_business_id: string
+          p_end_time: string
+          p_id?: string
+          p_name_ar: string
+          p_name_en: string
+          p_start_time: string
+        }
+        Returns: string
+      }
       search_businesses: {
         Args: {
           p_category?: string
@@ -2074,6 +2666,13 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_venue_booking_status: {
+        Args: {
+          p_id: string
+          p_status: Database["public"]["Enums"]["booking_status"]
+        }
+        Returns: undefined
+      }
       slots_on_date: {
         Args: {
           p_at_home?: boolean
@@ -2094,6 +2693,25 @@ export type Database = {
         Returns: string
       }
       unregister_push_token: { Args: { p_token: string }; Returns: undefined }
+      venue_availability: {
+        Args: { p_business_id: string; p_date: string }
+        Returns: {
+          capacity: number
+          end_time: string
+          ends_at: string
+          free: boolean
+          price: number
+          price_kind: string
+          reason: string
+          section_gender: Database["public"]["Enums"]["gender"]
+          section_id: string
+          session_id: string
+          session_name_ar: string
+          session_name_en: string
+          start_time: string
+          starts_at: string
+        }[]
+      }
     }
     Enums: {
       booking_source: "app" | "walk_in"

@@ -11,6 +11,8 @@ export const ids = {
   barberStaff1: id('e', 1), barberStaff2: id('e', 2), spaStaffMan: id('e', 3), spaStaffWoman: id('e', 4), eventsStaff: id('e', 5),
   eventsStaff2: id('e', 6),
   petClinic: id('b', 4), petSection: id('a', 5), petCheckup: id('d', 8), petGrooming: id('d', 9), petVet: id('e', 7), petGroomer: id('e', 8),
+  venue: id('b', 5), venueMen: id('a', 6), venueWomen: id('a', 7), venueEvening: id('9', 1), venueFullDay: id('9', 2),
+  venueSound: id('8', 1), venueCatering: id('8', 2), venueTerms: id('7', 1), venueEid: id('6', 1), venueEidClosed: id('6', 2),
 };
 
 export const CITIES: City[] = [
@@ -24,6 +26,7 @@ export const CATEGORIES: Category[] = [
   { slug: 'spa', nameAr: 'سبا', nameEn: 'Spa' },
   { slug: 'event_service', nameAr: 'خدمات المناسبات', nameEn: 'Event services' },
   { slug: 'pet_clinic', nameAr: 'عيادة بيطرية وتجميل', nameEn: 'Pet clinic & grooming' },
+  { slug: 'venue', nameAr: 'قاعات واستراحات', nameEn: 'Halls & istirahas' },
 ];
 
 const shifts = (): BusinessDetail['shifts'] =>
@@ -95,6 +98,14 @@ export const BUSINESSES: BusinessDetail[] = [
       { id: ids.petVet, sectionId: ids.petSection, name: 'د. فهد السبيعي', title: 'طبيب بيطري', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.petCheckup, ids.petGrooming] },
       { id: ids.petGroomer, sectionId: ids.petSection, name: 'سلمان الرشيدي', title: 'مختص تجميل حيوانات', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.petGrooming] },
     ],
+  },
+  {
+    // A venue (0041): booked as a session on a date, per section; its sessions, prices, add-ons and terms are in venueSeed.
+    ...common, id: ids.venue, nameAr: 'قاعة الريان للاحتفالات', nameEn: 'Al Rayyan Hall', categorySlug: 'venue',
+    district: 'حي الخليج', serves: 'both', minPrice: 5000, hasFemaleStaff: false, maxDaysAhead: 365, cancelFreeHours: 48, shifts: [],
+    description: 'قاعة أفراح ومناسبات بقسمين منفصلين للرجال والنساء، بمواقف واسعة ومسرح وصوتيات.', address: 'طريق الملك عبدالله، بريدة',
+    phone: '+966551110005', lat: 26.3550, lng: 43.9450, services: [], staff: [],
+    venueType: 'hall', amenities: ['parking', 'prayer_room', 'private_entrance', 'sound_system', 'stage'],
   },
 ];
 

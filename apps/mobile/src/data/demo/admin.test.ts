@@ -49,3 +49,18 @@ test('signed out, admin calls need sign-in', async () => {
   const b = createDemoBackend({ now: () => NOW, storage: memoryStorage() });
   await expect(b.admin.listBusinesses()).rejects.toMatchObject({ code: 'auth_required' });
 });
+
+test('the list carries a venue\'s type (null elsewhere), as admin_businesses does (Plan 17)', async () => {
+  const rows = await (await signedIn()).admin.listBusinesses();
+  expect(rows.find((r) => r.id === SEED.ids.venue)?.venueType).toBe('hall');
+  expect(rows.find((r) => r.id === SEED.ids.barber)?.venueType).toBeNull();
+});
+
+test("a registered venue's upcoming count includes its venue bookings (Plan 17)", async () => {
+  const b = await signedIn();
+  const id = await b.biz.registerBusiness({
+    nameAr: 'قاعة التجربة', nameEn: '', categorySlug: 'venue', cityId: SEED.ids.buraydah, serves: 'both', crNumber: '1010123499', district: '', address: '', phone: '',
+  });
+  const row = (await b.admin.listBusinesses()).find((r) => r.id === id);
+  expect(row).toMatchObject({ venueType: 'hall', upcoming: 2 }); // tomorrow evening and Thursday's full day
+});

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { editorSections } from '@/data/bizTypes';
+import { VENUE } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
@@ -60,13 +61,21 @@ export function Manage() {
     const s = settings.data?.sections.find((x) => x.id === id);
     return named && s ? sectionLabel(s.gender) : undefined;
   };
-  const showRooms = settings.data?.categorySlug === 'spa' || both || (rooms.data?.length ?? 0) > 0 || (services.data ?? []).some((s) => s.needsRoom);
+  // A venue is set up as a venue (0041): no services, working hours, closures or rooms.
+  const venue = settings.data?.categorySlug === VENUE;
+  const showRooms = !venue && (settings.data?.categorySlug === 'spa' || both || (rooms.data?.length ?? 0) > 0 || (services.data ?? []).some((s) => s.needsRoom));
   const go = (pathname: '/biz/service/[id]' | '/biz/staff/[id]' | '/biz/room/[id]', id: string) => router.push({ pathname, params: { id } } as Href);
 
   return (
     <Screen scroll>
       <Banner title={t('biz.tabs.manage')} />
       <StatusBanner status={business.status} />
+      {venue ? (
+        <View style={{ gap: space.sm }}>
+          <Txt variant="heading">{t('bizVenue.section')}</Txt>
+          <Row title={t('bizVenue.settingsRow')} detail={t('bizVenue.settingsHint')} inactive={false} onPress={() => router.push('/biz/venue')} />
+        </View>
+      ) : (
       <Section title={t('bizEd.services')} onAdd={() => go('/biz/service/[id]', 'new')}>
         {(services.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
         {(services.data ?? []).map((s) => (
@@ -75,6 +84,7 @@ export function Manage() {
             onPress={() => go('/biz/service/[id]', s.id)} />
         ))}
       </Section>
+      )}
       <Section title={t('bizEd.staff')} onAdd={() => go('/biz/staff/[id]', 'new')}>
         {(staff.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
         {(staff.data ?? []).map((m) => (
@@ -83,11 +93,15 @@ export function Manage() {
         ))}
       </Section>
       <View style={{ gap: space.sm }}>
-        <Txt variant="heading">{t('bizHours.title')}</Txt>
-        {(staff.data ?? []).filter((m) => m.active).map((m) => (
-          <Row key={m.id} title={t('bizHours.hoursOf', { name: m.name })} inactive={false} onPress={() => router.push({ pathname: '/biz/hours/[staffId]', params: { staffId: m.id } } as Href)} />
-        ))}
-        <Row title={t('bizHours.manageClosures')} inactive={false} onPress={() => router.push('/biz/closures' as Href)} />
+        {venue ? null : (
+          <>
+            <Txt variant="heading">{t('bizHours.title')}</Txt>
+            {(staff.data ?? []).filter((m) => m.active).map((m) => (
+              <Row key={m.id} title={t('bizHours.hoursOf', { name: m.name })} inactive={false} onPress={() => router.push({ pathname: '/biz/hours/[staffId]', params: { staffId: m.id } } as Href)} />
+            ))}
+            <Row title={t('bizHours.manageClosures')} inactive={false} onPress={() => router.push('/biz/closures' as Href)} />
+          </>
+        )}
         <Row title={t('bizHours.manageSettings')} inactive={false} onPress={() => router.push('/biz/settings' as Href)} />
         <Row title={t('bizPhotos.manage')} inactive={false} onPress={() => router.push('/biz/photos' as Href)} />
       </View>

@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
 import type {
-  BizClient, BookingsOptions, ClientPackage,
+  BizClient, BizVenueBooking, BookingsOptions, ClientPackage, VenueConfig,
 } from '@/data/bizTypes';
 import { toAppError, type AppError } from '@/lib/errors';
 
@@ -26,6 +26,8 @@ export const bqk = {
   clients: (id: string, search: string) => ['biz', id, 'clients', search] as const,
   history: (id: string, phone: string) => ['biz', id, 'history', phone] as const,
   petRecords: (id: string, petId: string) => ['biz', id, 'petRecords', petId] as const,
+  venue: (id: string) => ['biz', id, 'venue'] as const,
+  venueBookings: (id: string, from: string, to: string, cancelled: boolean) => ['biz', id, 'venueBookings', from, to, cancelled] as const,
 };
 
 async function run<T>(f: () => Promise<T>): Promise<T> {
@@ -152,4 +154,20 @@ export function useBizPackages(businessId: string, phone?: string) {
 export function useClinicRecords(businessId: string, petId: string) {
   const b = useBackend();
   return useQuery<PetRecord[], AppError>({ queryKey: bqk.petRecords(businessId, petId), queryFn: () => run(() => b.biz.clinicPetRecords(businessId, petId)) });
+}
+
+/** A venue's whole configuration (0041); only asked for a venue. A write through useBizAction reads it again. */
+export function useVenueConfig(businessId: string, enabled = true) {
+  const b = useBackend();
+  return useQuery<VenueConfig, AppError>({ queryKey: bqk.venue(businessId), queryFn: () => run(() => b.biz.venueConfig(businessId)), enabled });
+}
+
+/** The venue's bookings overlapping [from, to); pass null until the screen knows its range. */
+export function useBizVenueBookings(businessId: string, range: { from: string; to: string } | null, includeCancelled = false) {
+  const b = useBackend();
+  return useQuery<BizVenueBooking[], AppError>({
+    queryKey: range ? bqk.venueBookings(businessId, range.from, range.to, includeCancelled) : [...bqk.all(businessId), 'venueBookings'],
+    queryFn: () => run(() => b.biz.venueBookings(businessId, range!.from, range!.to, includeCancelled)),
+    enabled: range !== null,
+  });
 }

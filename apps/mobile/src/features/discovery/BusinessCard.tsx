@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import { isPetClinic, type BusinessSummary, type ReviewSummary } from '@/data/types';
+import { isPetClinic, isVenue, type BusinessSummary, type ReviewSummary } from '@/data/types';
 import { ratingText } from '@/features/reviews/format';
 import { countText } from '@/i18n/count';
 import { localDigits } from '@/lib/digits';
@@ -26,8 +26,8 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: 
   const name = localName(business.nameAr, business.nameEn, lang);
   const price = business.minPrice !== null ? t('card.from', { price: formatSar(business.minPrice, lang) }) : null;
   const sep = lang === 'ar' ? '، ' : ', ';
-  // A pet clinic serves everyone alike: who it serves and its staff's gender say nothing there.
-  const people = !isPetClinic(business);
+  // A pet clinic serves everyone alike, and a venue is booked for an event: who it serves and its staff's gender say nothing there.
+  const people = !isPetClinic(business) && !isVenue(business);
   const label = [
     name,
     category ? localName(category.nameAr, category.nameEn, lang) : null,
