@@ -86,3 +86,12 @@ describe('database replies', () => {
     expect(await codeOf(rpcReply({ data: null, error: { message: 'permission denied for table staff' }, status: 403 }).myBookings(true))).toBe('unknown');
   });
 });
+
+test('deleting the account: one database call, then a local sign-out whose failure does not undo the success', async () => {
+  const signOut = jest.fn(async () => { throw new Error('network'); });
+  const { client } = fakeClient({ getSession: jest.fn(async () => ({ data: { session: { user: { id: 'u1' } } }, error: null })), signOut });
+  (client.rpc as jest.Mock).mockResolvedValue({ data: null, error: null });
+  await expect(make(client).deleteAccount()).resolves.toBeUndefined();
+  expect(client.rpc).toHaveBeenCalledWith('delete_my_account');
+  expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+});

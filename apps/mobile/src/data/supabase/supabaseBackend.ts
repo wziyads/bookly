@@ -217,6 +217,15 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       sessionToken = token;
     }),
 
+    deleteAccount: () => guard(async () => {
+      await userId();
+      ok(await db.rpc('delete_my_account'));
+      // The account is gone (its device tokens with it); only the local session is left to clear.
+      sessionToken = null;
+      // The account is already deleted: a failed local sign-out must not report the deletion as failed.
+      try { await db.auth.signOut({ scope: 'local' }); } catch { /* the stale session is useless now */ }
+    }),
+
     // Works signed out too: a session that expired before sign-out still lets the device remove its token.
     unregisterPushToken: (token) => guard(async () => {
       ok(await db.rpc('unregister_push_token', { p_token: token }));

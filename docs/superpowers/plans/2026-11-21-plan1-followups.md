@@ -207,3 +207,24 @@ From the Plan 5 review (minor, left): the agenda's Arabic count and the gender-c
 100+; the walk-in phone still rejects "+966 05…"; the guest-name filter drops accented Latin letters and joins words
 split by a line break; clean-up keys on `created_at`; check on the first native build that the Arabic photo text
 appears (Expo may need `CFBundleAllowMixedLocalizations`); the suspend notice reads awkwardly for one booking.
+
+## Plan 6 — account deletion (2026-11-22)
+
+Built: Profile → "حذف الحساب" with one confirmation; the database cancels upcoming bookings (the business is told),
+removes the person's name and number from past appointments, deletes businesses' notes about them, unlinks a staff
+entry (photo hidden), and deletes the sign-in account with its profile, device tokens and messages.
+
+Still open:
+
+- An owner of an approved business, or of one with bookings, cannot delete the account; there is no way yet to close a
+  business or hand it over, and the message says "contact the app team" with no address: **the owner should give a
+  support email or WhatsApp number to show there.** (A registration never approved or booked goes with the account.)
+- Photo files of deleted staff links and deleted registrations are listed in `storage_cleanup`; a service-role job
+  (an Edge Function or a script) must remove them from Storage.
+- From the Plan 6 review (minor): booking drafts in memory are not cleared by deletion; `late_cancel` is not set when
+  deletion cancels a booking minutes before it starts; no delete button while the profile is incomplete; a booking
+  made in another session during deletion fails it with an unknown error (retry works).
+- Migration `0030_account_deletion.sql` is live (pushed 2026-11-22, owner's yes; the live `postgres` role may delete
+  sign-in accounts; live tests 19/19, smoke ok).
+- The privacy text must describe deletion and what businesses keep (part of the lawyer review).
+- Deletion is final and immediate; no grace period or export of one's data yet.

@@ -923,6 +923,21 @@ export type Database = {
           },
         ]
       }
+      storage_cleanup: {
+        Row: {
+          path: string
+          queued_at: string
+        }
+        Insert: {
+          path: string
+          queued_at?: string
+        }
+        Update: {
+          path?: string
+          queued_at?: string
+        }
+        Relationships: []
+      }
       time_off: {
         Row: {
           business_id: string
@@ -1215,6 +1230,7 @@ export type Database = {
           visits: number
         }[]
       }
+      cleanup_notifications: { Args: never; Returns: number }
       client_history: {
         Args: { p_business_id: string; p_phone: string }
         Returns: {
@@ -1263,6 +1279,7 @@ export type Database = {
         }
         Returns: string
       }
+      delete_my_account: { Args: never; Returns: undefined }
       dispatch_notifications: { Args: { p_limit?: number }; Returns: number }
       enqueue_daily_agenda: { Args: { p_day: string }; Returns: number }
       is_admin: { Args: never; Returns: boolean }

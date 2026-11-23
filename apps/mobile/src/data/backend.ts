@@ -34,6 +34,8 @@ export interface Backend {
   /** This device's Expo push token for the signed-in user (a token moves to whoever registers it last). */
   registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
   unregisterPushToken(token: string): Promise<void>;
+  /** Deletes the signed-in person's account and signs out; 'owns_business' while they own a business. */
+  deleteAccount(): Promise<void>;
 }
 
 /** What an Expo push token looks like; the database checks the same. */

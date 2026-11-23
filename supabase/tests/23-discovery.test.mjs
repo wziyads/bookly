@@ -12,6 +12,11 @@ const next = async (ids, gender, days) => (await as(db, null,
 const randomIds = (n) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(900000000000 + i)}`);
 
 before(async () => {
+  // The fixture's men's spa therapist works Sundays only, so on a Sunday after the last slot the next one is a week
+  // away; a shift on every other day keeps "a slot within the next days" true whatever day the tests run.
+  for (const wd of [1, 2, 3, 4, 5, 6]) {
+    await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, $2, '10:00', '18:00')`, [F.TM, wd]);
+  }
   await db.query(`update businesses set name_ar = 'صالون الأناقة', name_en = 'Elegance Barber' where id = $1`, [F.BARBER]);
   await db.query(`update businesses set name_en = 'Oasis Spa' where id = $1`, [F.SPA]);
 });
