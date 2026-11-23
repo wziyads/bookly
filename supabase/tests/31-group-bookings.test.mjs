@@ -591,12 +591,12 @@ test('my_bookings and business_bookings carry the group at the end of each row',
     const one = await single(CUST_G, F.MAKEUP, d('13:00'), F.ARTIST);
 
     const mine = await as(db, CUST_G, 'select * from my_bookings()');
-    // 0036 adds busy_from after the group (33-polish); 0037 adds pet_id after it (34-pets)
+    // 0036 adds busy_from after the group (33-polish); 0037 adds pet_id after it (34-pets); 0043 site_visit (40-site-visits)
     assert.deepEqual(mine.fields.map(f => f.name), [
       'id', 'business_id', 'business_name_ar', 'business_name_en', 'business_phone', 'district', 'cancel_free_hours',
       'service_name_ar', 'service_name_en', 'staff_name', 'starts_at', 'ends_at', 'price', 'status', 'for_self',
       'person_name', 'late_cancel', 'notes', 'at_home', 'travel_fee', 'home_address', 'home_lat', 'home_lng',
-      'group_id', 'group_size', 'group_arrangement', 'busy_from', 'pet_id']);
+      'group_id', 'group_size', 'group_arrangement', 'busy_from', 'pet_id', 'site_visit']);
     const g = mine.rows.filter(r => r.group_id === gid);
     assert.equal(g.length, 2);
     for (const r of g) assert.deepEqual([r.group_size, r.group_arrangement], [2, 'sequence']);
@@ -605,12 +605,13 @@ test('my_bookings and business_bookings carry the group at the end of each row',
 
     const cal = await as(db, F.OWNER2, 'select * from business_bookings($1, $2, $3)',
       [F.SALON, ry(d('00:00')), ry('2030-01-07 00:00')]);
-    // 0037 adds the booked pet after the group (34-pets)
+    // 0037 adds the booked pet after the group (34-pets); 0043 site_visit after it (40-site-visits)
     assert.deepEqual(cal.fields.map(f => f.name), [
       'id', 'service_id', 'service_name_ar', 'service_name_en', 'staff_id', 'staff_name', 'room_id', 'starts_at',
       'ends_at', 'busy_until', 'status', 'source', 'person_first_name', 'person_name', 'person_phone', 'person_gender',
       'notes', 'price', 'late_cancel', 'conflict', 'busy_from', 'at_home', 'travel_fee', 'home_address', 'home_lat',
-      'home_lng', 'group_id', 'group_size', 'pet_id', 'pet_species', 'pet_breed', 'pet_size', 'pet_sex', 'pet_birth_date']);
+      'home_lng', 'group_id', 'group_size', 'pet_id', 'pet_species', 'pet_breed', 'pet_size', 'pet_sex', 'pet_birth_date',
+      'site_visit']);
     const gc = cal.rows.filter(r => r.group_id === gid);
     assert.equal(gc.length, 2);
     for (const r of gc) {
