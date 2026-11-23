@@ -17,6 +17,8 @@ export interface BusinessDetail extends BusinessSummary { description: string; a
 export interface Review { id: string; rating: number; body: string; author: string; serviceNameAr: string; serviceNameEn: string; createdAt: string; reply: string | null; repliedAt: string | null }
 export interface OwnerReview extends Review { hidden: boolean }
 export interface ReviewSummary { average: number; reviews: number }
+/** One of the signed-in person's open packages. */
+export interface MyPackage { id: string; businessId: string; businessNameAr: string; businessNameEn: string; serviceNameAr: string; serviceNameEn: string; sessionsTotal: number; sessionsLeft: number; expiresOn: string | null }
 export interface Slot { start: string; end: string; staffIds: string[] }
 export interface SlotQuery { serviceId: string; day: string; gender: Gender; staffId?: string }
 export interface BookingInput { serviceId: string; start: string; staffId?: string; guest?: { name: string; gender: Gender; phone?: string }; notes?: string }

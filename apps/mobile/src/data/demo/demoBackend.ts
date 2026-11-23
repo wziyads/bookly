@@ -269,6 +269,19 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       });
       await save(st);
     },
+    async myPackages() {
+      const { st, session } = await need();
+      const b = st.biz;
+      if (!b) return [];
+      const today = riyadhDay(now());
+      return copy((b.packages ?? []).filter((p) => p.phone === session.phone && !p.closedAt && p.sessionsUsed < p.sessionsTotal && (!p.expiresOn || p.expiresOn >= today))
+        .map((p) => {
+          const biz = b.businesses.find((x) => x.id === p.businessId);
+          const s = b.services.find((x) => x.id === p.serviceId);
+          return { id: p.id, businessId: p.businessId, businessNameAr: biz?.nameAr ?? '', businessNameEn: biz?.nameEn ?? '', serviceNameAr: s?.nameAr ?? '',
+            serviceNameEn: s?.nameEn ?? '', sessionsTotal: p.sessionsTotal, sessionsLeft: p.sessionsTotal - p.sessionsUsed, expiresOn: p.expiresOn };
+        }));
+    },
     async deleteAccount() {
       const { st, session } = await need();
       if (st.biz?.businesses.some((x) => x.ownerId === session.userId)) throw new AppError('owns_business');

@@ -1,6 +1,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
-import type { BizClient, BookingsOptions } from '@/data/bizTypes';
+import type {
+  BizClient, BookingsOptions, ClientPackage,
+} from '@/data/bizTypes';
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useAuth } from './AuthProvider';
@@ -137,4 +139,10 @@ export function useBizReviews(businessId: string) {
     queryFn: ({ pageParam }) => run(() => b.biz.reviews(businessId, pageParam)),
     getNextPageParam: (last, pages) => (last.length < 50 ? undefined : pages.length * 50),
   });
+}
+
+/** Packages of the business, optionally for one client number. */
+export function useBizPackages(businessId: string, phone?: string) {
+  const b = useBackend();
+  return useQuery<ClientPackage[], AppError>({ queryKey: [...bqk.all(businessId), 'packages', phone ?? 'all'], queryFn: () => run(() => b.biz.packages(businessId, phone)) });
 }

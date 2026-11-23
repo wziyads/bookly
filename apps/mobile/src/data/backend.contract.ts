@@ -103,12 +103,15 @@ export function backendContract(name: string, make: () => Promise<Made>): void {
       expect(await code(backend.unregisterPushToken('ExponentPushToken[contract-0001]'))).toBe('resolved');
     });
 
-    test('reviews: public reads work signed out; a booking that is not yours or not completed cannot be reviewed', async () => {
+    // One sign-in for reviews and packages: the live sign-in service limits how many codes a run may request.
+    test('reviews and packages: public reads work signed out; packages and reviewing need sign-in', async () => {
       const { backend, signIn } = await make();
       const [first] = await backend.searchBusinesses({ limit: 1 });
       expect(Array.isArray(await backend.businessReviews(first.id))).toBe(true);
       expect(await backend.reviewSummaries([])).toEqual({});
+      expect(await code(backend.myPackages())).toBe('auth_required');
       await signIn();
+      expect(Array.isArray(await backend.myPackages())).toBe(true);
       expect(Array.isArray(await backend.reviewableBookings())).toBe(true);
       expect(await code(backend.submitReview('00000000-0000-4000-8000-000000000000', 5, ''))).toBe('not_reviewable');
     });

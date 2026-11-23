@@ -1,7 +1,7 @@
 import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Backend } from '@/data/backend';
-import type { BookingInput, BusinessSummary, Gender, MyBooking, Review, ReviewSummary, SearchFilters, SlotQuery } from '@/data/types';
+import type { BookingInput, BusinessSummary, Gender, MyBooking, MyPackage, Review, ReviewSummary, SearchFilters, SlotQuery } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
 
 import { useBackend } from './BackendProvider';
@@ -191,4 +191,10 @@ export function useSubmitReview() {
     mutationFn: (v) => run(() => b.submitReview(v.bookingId, v.rating, v.body)),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: qk.reviewsAll }); },
   });
+}
+
+/** The signed-in person's open packages. */
+export function useMyPackages(enabled: boolean) {
+  const b = useBackend();
+  return useQuery<MyPackage[], AppError>({ queryKey: ['myPackages'], queryFn: () => run(() => b.myPackages()), enabled });
 }

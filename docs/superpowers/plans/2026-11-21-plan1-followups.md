@@ -245,3 +245,20 @@ Still open:
 - From the Plan 7 review (minor): two simultaneous submits give "unknown"; the reviews section shows "no reviews yet"
   while loading; a review request still goes out when a visit is marked completed after 30 days or the business is
   suspended; admin rows lack the date, service and reply; the reply field starts empty when a reply exists.
+
+## Plan 8 — package tracking (2026-11-22)
+
+Built: the owner records a package on a client's page (service, sessions, optional expiry, note) and can end it;
+completing a visit for that number and service uses a session of the oldest open package, and correcting the visit
+gives it back; the customer sees "باقاتي" on Profile; deleting an account removes the person from packages.
+
+Still open:
+
+- Migration `0032_packages.sql` is live (pushed 2026-11-22, owner's yes; live tests 21/21, smoke ok). The live contract run
+  is close to the sign-in service's limit on code requests: new live cases should reuse an existing sign-in.
+- Selling packages in the app (spec: "later"); adding sessions to an existing package; showing the remaining sessions
+  on the business's booking screen; a package covering several services.
+- Not seen on a device (no screen control in this session).
+- From the Plan 8 review (minor): an expired package shows no tag and "منتهية" (ended) reads like "expired"; a used-up
+  package still offers "إنهاء"; the close dialog closes silently on failure; expiry presets are 30/90/180 days rather
+  than calendar months; the customer's packages on Profile refresh only when the screen remounts.

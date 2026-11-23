@@ -56,3 +56,10 @@ export type BizStatus = 'completed' | 'no_show' | 'cancelled_by_business';
 export interface BizClient { phone: string; name: string; visits: number; noShows: number; upcoming: number; lastVisit: string | null; note: string }
 export interface BizPhoto { id: string; path: string }
 export interface StaffInvite { staffId: string; businessId: string; businessNameAr: string; businessNameEn: string; staffName: string }
+
+/** A package sold in the shop; the app tracks the sessions left. */
+export interface ClientPackage {
+  id: string; phone: string | null; personName: string; serviceId: string; serviceNameAr: string; serviceNameEn: string;
+  sessionsTotal: number; sessionsUsed: number; sessionsLeft: number; expiresOn: string | null; note: string; createdAt: string; closed: boolean;
+}
+export interface PackageInput { phone: string; name: string; serviceId: string; sessions: number; expiresOn?: string | null; note?: string }

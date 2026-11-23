@@ -2,7 +2,7 @@ import type { AdminBackend } from './adminBackend';
 import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, MyBooking, Profile, ProfilePatch,
-  Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
+  MyPackage, Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
 } from './types';
 
 /** The only way screens reach data. Every method rejects with AppError only. */
@@ -42,6 +42,8 @@ export interface Backend {
   reviewableBookings(): Promise<string[]>;
   /** 1–5 stars, optional text ≤ 500; 'not_reviewable', 'already_reviewed'. */
   submitReview(bookingId: string, rating: number, body: string): Promise<void>;
+  /** The signed-in person's open packages (bought in the shop, matched by their number). */
+  myPackages(): Promise<MyPackage[]>;
   /** Deletes the signed-in person's account and signs out; 'owns_business' while they own a business. */
   deleteAccount(): Promise<void>;
 }

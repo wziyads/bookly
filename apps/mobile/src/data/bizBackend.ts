@@ -1,8 +1,6 @@
 import type { OwnerReview } from './types';
 import type {
-  BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness,
-  NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput,
-  StaffInvite, TimeOff, WalkInInput, BizPhoto,
+  BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness, NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput, StaffInvite, TimeOff, WalkInInput, BizPhoto, ClientPackage, PackageInput,
 } from './bizTypes';
 
 /** Business mode's data. Every method rejects with AppError only. Times are ISO strings, days YYYY-MM-DD. */
@@ -45,6 +43,11 @@ export interface BusinessBackend {
   reviews(businessId: string, offset?: number): Promise<OwnerReview[]>;
   /** Owner only; replaces an earlier reply. */
   replyToReview(reviewId: string, reply: string): Promise<void>;
+  /** Packages of the business (owner only), optionally for one client number, newest first. */
+  packages(businessId: string, phone?: string): Promise<ClientPackage[]>;
+  /** Owner only: 1–50 sessions, an optional expiry not in the past, a note of at most 200 characters. */
+  savePackage(businessId: string, input: PackageInput): Promise<string>;
+  closePackage(id: string): Promise<void>;
   clientHistory(businessId: string, phone: string): Promise<BizBooking[]>;
   setClientNote(businessId: string, phone: string, note: string): Promise<void>;
 

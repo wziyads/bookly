@@ -6,7 +6,7 @@ import { isWallTime, shiftsOverlap } from '@/lib/shifts';
 
 import type { BusinessBackend } from '../bizBackend';
 import type {
-  BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, ShiftOverride, ShiftRow, TimeOff,
+  BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, ClientPackage, ShiftOverride, ShiftRow, TimeOff,
 } from '../bizTypes';
 import type { BookingStatus, Gender, Session } from '../types';
 import { buildSample } from './bizSample';
@@ -30,10 +30,15 @@ type Stf = BizStaff & { businessId: string; profileId: string | null; declined: 
 type Rm = BizRoom & { businessId: string };
 type Off = TimeOff & { businessId: string };
 
+export interface StoredPackage {
+  id: string; businessId: string; phone: string | null; personName: string; serviceId: string; sessionsTotal: number; sessionsUsed: number;
+  expiresOn: string | null; note: string; createdAt: string; closedAt: string | null; uses: string[];
+}
 export interface BizState {
   businesses: Biz[]; services: Svc[]; staff: Stf[]; rooms: Rm[]; shifts: ShiftRow[]; overrides: ShiftOverride[];
   timeOff: Off[]; bookings: StoredBizBooking[]; notes: { businessId: string; phone: string; note: string }[]; seq: number;
   photos?: { id: string; businessId: string; path: string; sortOrder: number }[];
+  packages?: StoredPackage[];
 }
 export const emptyBiz = (): BizState => ({
   businesses: [], services: [], staff: [], rooms: [], shifts: [], overrides: [], timeOff: [], bookings: [], notes: [], seq: 0, photos: [],
@@ -64,6 +69,29 @@ function optionalPhone(s: string | null | undefined): string | null {
   return normalizeSaPhone(s) ?? fail('invalid_phone');
 }
 const isInt = (n: unknown, min: number, max = Number.MAX_SAFE_INTEGER) => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+
+function toClientPackage(b: BizState, p: StoredPackage): ClientPackage {
+  const s = b.services.find((x) => x.id === p.serviceId);
+  return { id: p.id, phone: p.phone, personName: p.personName, serviceId: p.serviceId, serviceNameAr: s?.nameAr ?? '', serviceNameEn: s?.nameEn ?? '',
+    sessionsTotal: p.sessionsTotal, sessionsUsed: p.sessionsUsed, sessionsLeft: p.sessionsTotal - p.sessionsUsed, expiresOn: p.expiresOn, note: p.note,
+    createdAt: p.createdAt, closed: p.closedAt !== null };
+}
+/** Mirrors the database trigger: completing uses a session of the oldest open package; undoing gives it back. */
+function applyPackageUse(b: BizState, k: StoredBizBooking, before: BookingStatus) {
+  const all = b.packages ?? [];
+  if (k.status === 'completed' && before !== 'completed') {
+    if (!k.personPhone || all.some((p) => p.uses.includes(k.id))) return;
+    const day = riyadhDay(new Date(k.start));
+    const p = all.filter((x) => x.businessId === k.businessId && x.phone === k.personPhone && x.serviceId === k.serviceId && !x.closedAt
+      && x.sessionsUsed < x.sessionsTotal && (!x.expiresOn || x.expiresOn >= day)
+      && day >= riyadhDay(new Date(x.createdAt))) // a visit from before the package was sold never uses it
+      .sort((x, y) => x.createdAt.localeCompare(y.createdAt) || x.id.localeCompare(y.id))[0];
+    if (p) { p.uses.push(k.id); p.sessionsUsed += 1; }
+  } else if (before === 'completed' && k.status !== 'completed') {
+    const p = all.find((x) => x.uses.includes(k.id));
+    if (p) { p.uses = p.uses.filter((u) => u !== k.id); p.sessionsUsed = Math.max(0, p.sessionsUsed - 1); }
+  }
+}
 
 export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
   const open = async () => {
@@ -247,6 +275,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const svc = b.services.find((s) => s.id === serviceId) ?? fail('not_found');
       owned(b, svc.businessId, uid);
       refuseIfBooked(b, (k) => k.serviceId === serviceId);
+      if ((b.packages ?? []).some((p) => p.serviceId === serviceId)) fail('in_use');
       b.services = b.services.filter((s) => s.id !== serviceId);
       b.staff.forEach((m) => { m.serviceIds = m.serviceIds.filter((x) => x !== serviceId); });
       await ctx.save(st);
@@ -495,7 +524,9 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       } else if (status !== 'cancelled_by_business' && now < start) {
         fail('too_early');
       }
+      const before = k.status;
       k.status = status;
+      applyPackageUse(b, k, before);
       await ctx.save(st);
     },
 
@@ -523,6 +554,39 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (!text) fail('invalid');
       if (text.length > 500) fail('too_long');
       Object.assign(r, { reply: text, repliedAt: ctx.now().toISOString() });
+      await ctx.save(st);
+    },
+
+    async packages(id, phone) {
+      const { b, uid } = await open();
+      owned(b, id, uid); // owner only: clients' names and numbers (spec decision 10)
+      const want = phone ? normalizeSaPhone(phone) : null;
+      return copy((b.packages ?? []).filter((p) => p.businessId === id && (!want || p.phone === want))
+        .sort((x, y) => y.createdAt.localeCompare(x.createdAt)).map((p) => toClientPackage(b, p)));
+    },
+
+    async savePackage(id, input) {
+      const { st, b, uid } = await open();
+      owned(b, id, uid);
+      const phone = normalizeSaPhone(input.phone ?? '');
+      if (!phone) fail('invalid_phone');
+      if (!b.services.some((s) => s.id === input.serviceId && s.businessId === id)) fail('invalid');
+      if (!Number.isInteger(input.sessions) || input.sessions < 1 || input.sessions > 50) fail('invalid');
+      if (input.expiresOn && input.expiresOn < riyadhDay(ctx.now())) fail('invalid');
+      const note = (input.note ?? '').trim();
+      if (note.length > 200) fail('too_long');
+      const pkg: StoredPackage = { id: newId(b)('p'), businessId: id, phone, personName: (input.name ?? '').trim().slice(0, 80), serviceId: input.serviceId,
+        sessionsTotal: input.sessions, sessionsUsed: 0, expiresOn: input.expiresOn ?? null, note, createdAt: ctx.now().toISOString(), closedAt: null, uses: [] };
+      (b.packages ??= []).push(pkg);
+      await ctx.save(st);
+      return pkg.id;
+    },
+
+    async closePackage(pkgId) {
+      const { st, b, uid } = await open();
+      const p = (b.packages ?? []).find((x) => x.id === pkgId) ?? fail('not_found');
+      owned(b, p.businessId, uid);
+      p.closedAt ??= ctx.now().toISOString();
       await ctx.save(st);
     },
 
