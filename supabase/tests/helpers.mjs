@@ -23,7 +23,8 @@ export function migrationFiles() {
   return checkMigrationNames(readdirSync(dir).filter(f => !f.startsWith('.')).sort());
 }
 
-export async function makeDb() {
+/** A database with every migration, or only those before a prefix (makeDb({ before: '0042' }): the live schema of the day). */
+export async function makeDb({ before } = {}) {
   const db = new PGlite({ extensions: { btree_gist } });
   await db.exec(`
     create role anon nologin; create role authenticated nologin;
@@ -64,6 +65,7 @@ export async function makeDb() {
     alter default privileges in schema public grant all on sequences to anon, authenticated;
   `);
   for (const f of migrationFiles()) {
+    if (before && f >= before) break;
     await db.exec(readFileSync(dir + f, 'utf8'));
   }
   return db;

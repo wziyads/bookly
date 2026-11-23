@@ -45,17 +45,18 @@ test("a guest SMS carries only the letters of the booker's name, at most 30 of t
   const a = await book(`'2030-01-06T09:00:00+03:00'::timestamptz`, { forSelf: false, phone: '+966500000077' });
   await db.query('select dispatch_notifications()');
   const body = async (id) => (await db.query(`select body from notifications where booking_id = $1 and kind = 'guest_booked'`, [id])).rows[0].body;
-  assert.equal(await body(a), 'حجز لك Win a prize httpevilexample موعدًا: Haircut لدى Barber، الأحد ٦ يناير ٩:٠٠ ص.');
+  // the SMS leaves the service name out, and 2030 carries its year and Hijri date (0042)
+  assert.equal(await body(a), 'حجز لك Win a prize httpevilexample موعدًا لدى Barber، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص.');
 
   await db.query(`update profiles set full_name = '0500000000' where id = $1`, [F.CUST_M]);
   const b = await book(`'2030-01-06T10:00:00+03:00'::timestamptz`, { forSelf: false, phone: '+966500000078' });
   await db.query('select dispatch_notifications()');
-  assert.equal(await body(b), 'حُجز لك موعد: Haircut لدى Barber، الأحد ٦ يناير ١٠:٠٠ ص.');
+  assert.equal(await body(b), 'حُجز لك موعد لدى Barber، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ١٠:٠٠ ص.');
 
   await db.query(`update profiles set full_name = $2 where id = $1`, [F.CUST_M, 'عبدالرحمن بن عبدالعزيز بن عبدالله آل سعود الكبير']);
   const c = await book(`'2030-01-06T11:00:00+03:00'::timestamptz`, { forSelf: false, phone: '+966500000079' });
   await db.query('select dispatch_notifications()');
-  const name = (await body(c)).replace(/^حجز لك /, '').replace(/ موعدًا:.*$/, '');
+  const name = (await body(c)).replace(/^حجز لك /, '').replace(/ موعدًا .*$/, '');
   assert.ok([...name].length <= 30, name);
 });
 
