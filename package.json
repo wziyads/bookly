@@ -12,7 +12,8 @@
   "scripts": {
     "test:db": "node --test \"supabase/tests/*.test.mjs\"",
     "test:core": "npm test -w packages/core",
-    "test": "npm run test:db && npm run test:core && npm run test:mobile",
+    "test:functions": "node --test supabase/functions/_shared/*.test.ts",
+    "test": "npm run test:db && npm run test:core && npm run test:functions && npm run test:mobile",
     "test:mobile": "npm test -w apps/mobile"
   }
 }
