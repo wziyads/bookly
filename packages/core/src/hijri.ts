@@ -48,6 +48,20 @@ export function hijriParts(isoDay: string): HijriParts {
   return rawParts(isoDay);
 }
 
+/**
+ * The Hijri months in English. Intl's English names carry the modifier letters ʻ and ʼ ("Dhuʻl-Qiʻdah", "Rabiʻ I"),
+ * which the app's font draws with gaps around them, and differ between engines; these are plain letters everywhere.
+ */
+export const HIJRI_MONTHS_EN = [
+  'Muharram', 'Safar', 'Rabi al-Awwal', 'Rabi al-Thani', 'Jumada al-Ula', 'Jumada al-Akhirah',
+  'Rajab', 'Shaban', 'Ramadan', 'Shawwal', 'Dhu al-Qadah', 'Dhu al-Hijjah',
+] as const;
+
+/** The English name of Hijri month `month` (1 = Muharram ... 12 = Dhu al-Hijjah). */
+export function hijriMonthEn(month: number): string {
+  return HIJRI_MONTHS_EN[month - 1];
+}
+
 // Engines disagree on separators: the iPhone's puts a comma before the year ("١٢ جمادى الآخرة، ١٤٤٨ هـ"),
 // Node's does not. Drop them so every device shows the same text.
 const tidy = (s: string) => s.replace(/[،,]/g, '').replace(/\s+/g, ' ').trim();
@@ -64,7 +78,13 @@ export function formatDualDate(isoDay: string, locale: 'ar' | 'en', hijriFirst: 
   }
   if (!hijriSupported()) return greg;
   try {
-    const hijri = tidy(factory(`${tag}-u-ca-islamic-umalqura`, opts).format(noonUtc(isoDay)));
+    // Arabic: the engine's own text. English: the numbers with a plain month name (see HIJRI_MONTHS_EN).
+    let hijri: string;
+    if (locale === 'ar') hijri = tidy(factory(`${tag}-u-ca-islamic-umalqura`, opts).format(noonUtc(isoDay)));
+    else {
+      const p = rawParts(isoDay);
+      hijri = `${p.day} ${hijriMonthEn(p.month)} ${p.year} AH`;
+    }
     return hijriFirst ? `${hijri} · ${greg}` : `${greg} · ${hijri}`;
   } catch {
     return greg;
