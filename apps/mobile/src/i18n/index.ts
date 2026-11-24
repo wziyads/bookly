@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reloadAppAsync } from 'expo';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { createInstance, type TOptions } from 'i18next';
 import { useSyncExternalStore } from 'react';
-import { I18nManager } from 'react-native';
+import { I18nManager, Platform, Settings } from 'react-native';
 
 import { separateNumbers } from '@/lib/separator';
 
@@ -46,7 +47,41 @@ function applyDirection(lang: Lang): boolean {
   return I18nManager.isRTL !== rtl;
 }
 
+// iOS draws its own controls (switches, a text field's clear button, system alerts and permission prompts) in the
+// app's language, which it reads at launch from the app's AppleLanguages setting; Settings › Bookly › Language writes
+// the same setting. SYSTEM_KEY remembers what the app last saved there, to tell a choice made in iOS Settings apart.
+const SYSTEM_KEY = 'system-lang';
+
+/** Not in Expo Go, whose settings are its own: writing there would change Expo Go's language. */
+const ownIosSettings = (): boolean =>
+  Platform.OS === 'ios' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+
+/** The app language a locale code stands for ('en-SA' is English), if any. */
+const asLang = (code: unknown): Lang | null =>
+  typeof code !== 'string' ? null : code.startsWith('ar') ? 'ar' : code.startsWith('en') ? 'en' : null;
+
+const iosFirstLanguage = (): Lang | null => {
+  const list: unknown = Settings.get('AppleLanguages');
+  return Array.isArray(list) ? asLang(list[0]) : null;
+};
+
+/** A language picked for the app in iOS Settings since the app last saved one there; null when there is none. */
+async function languageChosenInSettings(): Promise<Lang | null> {
+  if (!ownIosSettings()) return null;
+  const saved = await AsyncStorage.getItem(SYSTEM_KEY);
+  const first = iosFirstLanguage();
+  return saved && first && first !== saved ? first : null;
+}
+
+/** Saves the app's language for iOS when iOS would otherwise use another, so its controls follow from the next launch. */
+async function applySystemLanguage(lang: Lang) {
+  if (!ownIosSettings()) return;
+  if (iosFirstLanguage() !== lang) Settings.set({ AppleLanguages: [lang] });
+  if ((await AsyncStorage.getItem(SYSTEM_KEY)) !== lang) await AsyncStorage.setItem(SYSTEM_KEY, lang);
+}
+
 async function reloadIfDirectionChanged(lang: Lang) {
+  await applySystemLanguage(lang);
   if (!applyDirection(lang)) {
     await AsyncStorage.removeItem(RELOAD_KEY);
     return;
@@ -56,10 +91,15 @@ async function reloadIfDirectionChanged(lang: Lang) {
   await reloadAppAsync();
 }
 
-/** Reads the saved language (Arabic when none), switches to it and makes sure the direction matches. */
+/**
+ * Reads the saved language (Arabic when none), or one picked for the app in iOS Settings since, switches to it and
+ * makes sure the direction matches.
+ */
 export async function initI18n(): Promise<Lang> {
   const saved = await AsyncStorage.getItem(STORAGE_KEY);
-  const lang: Lang = saved === 'en' ? 'en' : 'ar';
+  const chosen = await languageChosenInSettings();
+  if (chosen) await AsyncStorage.setItem(STORAGE_KEY, chosen);
+  const lang: Lang = chosen ?? (saved === 'en' ? 'en' : 'ar');
   await i18n.changeLanguage(lang);
   await reloadIfDirectionChanged(lang);
   return lang;
