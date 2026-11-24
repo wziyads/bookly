@@ -80,6 +80,15 @@ test('the staff step at a clinic says specialist: the screen label, the first op
   expect(screen.queryByText(ar.booking.anyStaff)).toBeNull();
 });
 
+test('the confirm summary at a clinic says specialist for the staff row, and «any specialist» when none was chosen', async () => {
+  await renderFlow();
+  await toConfirmFor(/رعد/);
+  expect(screen.getByText(ar.booking.summary.staffClinic)).toBeTruthy();
+  expect(screen.getByText(ar.booking.anyStaffClinic)).toBeTruthy();
+  expect(screen.queryByText(ar.booking.summary.staff)).toBeNull();
+  expect(screen.queryByText(ar.booking.anyStaff)).toBeNull();
+});
+
 // The clinic's services sit in its men's section: a woman (above) and a man book alike.
 test("the booker's gender plays no part: a man books his cat at the same clinic", async () => {
   const { create } = await renderFlow({ gender: 'male' });

@@ -1,3 +1,4 @@
+import { toLatinDigits } from '@/lib/digits';
 import { AppError, toAppError } from '@/lib/errors';
 
 import {
@@ -64,7 +65,7 @@ export const toSettings = (r: SettingsRow, sections: { id: string; gender: strin
 });
 
 const SETTINGS_KEYS: Record<keyof SettingsPatch, string> = {
-  nameEn: 'name_en', description: 'description', district: 'district', address: 'address', phone: 'phone', lat: 'lat', lng: 'lng',
+  nameAr: 'name_ar', crNumber: 'cr_number', nameEn: 'name_en', description: 'description', district: 'district', address: 'address', phone: 'phone', lat: 'lat', lng: 'lng',
   hideStaffPhotos: 'hide_staff_photos', closesForPrayer: 'closes_for_prayer', prayerMinutes: 'prayer_minutes',
   jumuahMinutes: 'jumuah_minutes', slotIntervalMin: 'slot_interval_min', minNoticeMin: 'min_notice_min',
   maxDaysAhead: 'max_days_ahead', cancelFreeHours: 'cancel_free_hours',
@@ -78,6 +79,8 @@ export function toSettingsRow(p: SettingsPatch): Record<string, unknown> {
     if (!(k in p)) continue;
     const v = p[k as keyof SettingsPatch];
     out[col] = k === 'phone' && (v === '' || v === undefined) ? null
+      : k === 'crNumber' ? toLatinDigits(v as string).replace(/\s/g, '')
+      : k === 'nameAr' ? (v as string).trim()
       : k === 'vetLicence' ? cleanLicence(v as string | null) || null : v;
   }
   return out;

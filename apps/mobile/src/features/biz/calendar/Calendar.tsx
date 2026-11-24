@@ -158,7 +158,7 @@ function ServiceCalendar() {
           </Pressable>
         ) : null}
       </Banner>
-      <StatusBanner status={business.status} note={business.statusNote} />
+      <StatusBanner status={business.status} note={business.statusNote} businessId={business.id} isOwner={isOwner} />
       <Segmented<'day' | 'week'>
         label={t('biz.tabs.calendar')}
         options={[{ value: 'day', label: t('bizCal.day') }, { value: 'week', label: t('bizCal.week') }]}

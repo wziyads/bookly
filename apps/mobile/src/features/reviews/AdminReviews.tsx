@@ -23,6 +23,7 @@ function Row({ r }: { r: AdminReview }) {
   return (
     <Card>
       <Txt variant="heading">{localName(r.businessNameAr, r.businessNameEn, lang)}</Txt>
+      {localName(r.serviceNameAr, r.serviceNameEn, lang) ? <Txt muted testID="review-service">{localName(r.serviceNameAr, r.serviceNameEn, lang)}</Txt> : null}
       {r.hidden ? <Txt variant="small" color={colors.accent}>{t('reviews.hiddenTag')}</Txt> : null}
       <Txt color={colors.gold}>{stars(r.rating)}</Txt>
       <Txt variant="small" muted>{dualDate(riyadhDay(new Date(r.createdAt)), lang, hijriFirst)}</Txt>

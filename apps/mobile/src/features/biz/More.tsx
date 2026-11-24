@@ -63,7 +63,7 @@ export function More() {
   return (
     <Screen scroll>
       <Banner title={t('biz.tabs.more')} />
-      <StatusBanner status={business.status} note={business.statusNote} />
+      <StatusBanner status={business.status} note={business.statusNote} businessId={business.id} isOwner={isOwner} />
       <Card>
         <Txt variant="heading">{localName(business.nameAr, business.nameEn, lang)}</Txt>
         <Txt muted>{isOwner ? t('biz.roleOwner') : t('biz.roleStaff')}</Txt>

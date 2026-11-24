@@ -1,8 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
-import { businessSetup } from '@/test/biz';
-import { expectNoAutocorrect, expectRightAbove } from '@/test/render';
+import { businessSetup, DEMO_USER, ownerWithStatus } from '@/test/biz';
+import { expectNoAutocorrect, expectRightAbove, renderWithProviders } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { Settings } from './Settings';
@@ -43,6 +44,64 @@ test('the Arabic name, CR, category, city and sections cannot be edited here', a
   expect(screen.queryByLabelText(ar.bizSet.nameAr)).toBeNull();
   expect(screen.queryByLabelText(ar.bizSet.cr)).toBeNull();
   expect(screen.getAllByText(ar.bizSet.fixed).length).toBeGreaterThan(0);
+});
+
+test('a suspended business shows the name and CR as fixed text', async () => {
+  const { backend, businessId } = await ownerWithStatus('suspended');
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  await renderWithProviders(<BizGate><Settings /></BizGate>, { backend });
+  await screen.findByLabelText(ar.bizSet.prayerMinutes);
+  expect(screen.getByText('صالون التجربة')).toBeTruthy();
+  expect(screen.getByText('1010123456')).toBeTruthy();
+  expect(screen.queryByLabelText(ar.bizSet.nameAr)).toBeNull();
+  expect(screen.queryByLabelText(ar.bizSet.cr)).toBeNull();
+});
+
+describe('before approval', () => {
+  const openAs = async (status: 'pending' | 'rejected') => {
+    const { backend, businessId } = await ownerWithStatus(status);
+    await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+    const update = jest.spyOn(backend.biz, 'updateSettings');
+    await renderWithProviders(<BizGate><Settings /></BizGate>, { backend });
+    await screen.findByLabelText(ar.bizSet.prayerMinutes);
+    return { backend, businessId, update };
+  };
+
+  test('the Arabic name and CR can be corrected and are saved', async () => {
+    const { backend, businessId, update } = await openAs('rejected');
+    expect(screen.getByLabelText(ar.bizSet.nameAr).props.value).toBe('صالون التجربة');
+    expect(screen.getByLabelText(ar.bizSet.cr).props.value).toBe('1010123456');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.nameAr), 'صالون الصحيح');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.cr), '٢٠٢٠٣٠٣٠٤٠');
+    await press(ar.bizSet.save);
+    expect(await screen.findByText(ar.bizSet.saved)).toBeTruthy();
+    expect(update).toHaveBeenCalledWith(businessId, expect.objectContaining({ nameAr: 'صالون الصحيح', crNumber: '2020303040' }));
+    expect(await backend.biz.getSettings(businessId)).toMatchObject({ nameAr: 'صالون الصحيح', crNumber: '2020303040' });
+  });
+
+  test('a short CR is refused under its field and nothing is saved', async () => {
+    const { update } = await openAs('rejected');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.cr), '٠١٢٣');
+    await press(ar.bizSet.save);
+    expect(await screen.findByText(ar.errors.bad_cr)).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  test('an empty name is refused', async () => {
+    const { update } = await openAs('pending');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.nameAr), '  ');
+    await press(ar.bizSet.save);
+    expect(await screen.findByText(ar.errors.name_required)).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  test('unchanged name and CR are not sent', async () => {
+    const { update } = await openAs('rejected');
+    await press(ar.bizSet.save);
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(update.mock.calls[0][1]).not.toHaveProperty('nameAr');
+    expect(update.mock.calls[0][1]).not.toHaveProperty('crNumber');
+  });
 });
 
 test('a bad latitude is refused', async () => {

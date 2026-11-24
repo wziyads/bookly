@@ -2073,6 +2073,8 @@ export type Database = {
           rating: number
           reply: string
           review_id: string
+          service_name_ar: string
+          service_name_en: string
         }[]
       }
       admin_save_category: {
@@ -2543,6 +2545,7 @@ export type Database = {
         Args: { p_reply: string; p_review_id: string }
         Returns: undefined
       }
+      resubmit_business: { Args: { p_business_id: string }; Returns: undefined }
       review_summaries: {
         Args: { p_business_ids: string[] }
         Returns: {

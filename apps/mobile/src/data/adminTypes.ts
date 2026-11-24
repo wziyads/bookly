@@ -14,7 +14,9 @@ export interface AdminBusiness {
   /** A venue's type (null elsewhere, and until the venue says). */
   venueType: VenueType | null;
 }
-export interface AdminReview { id: string; businessId: string; businessNameAr: string; businessNameEn: string; rating: number; body: string; author: string; createdAt: string; reply: string | null; hidden: boolean }
+export interface AdminReview { id: string; businessId: string; businessNameAr: string; businessNameEn: string; rating: number; body: string; author: string; createdAt: string; reply: string | null; hidden: boolean;
+  /** The reviewed visit's service; '' when unknown. */
+  serviceNameAr: string; serviceNameEn: string }
 export interface AdminPeriod { id: string; kind: PeriodKind; hijriYear: number; startsOn: string; endsOn: string; adjusted: boolean }
 export interface AdminCity { id: string; slug: string; nameAr: string; nameEn: string; lat: number; lng: number }
 export interface CityInput { id?: string; slug: string; nameAr: string; nameEn: string; lat: number; lng: number }

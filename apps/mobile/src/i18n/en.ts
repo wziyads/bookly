@@ -255,7 +255,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     noSlotsTitle: 'No times are available on this day',
     noSlotsHint: 'Try another day or another team member.',
     summary: {
-      business: 'Business', service: 'Service', person: 'Booked for', staff: 'Team member', date: 'Date', time: 'Time', price: 'Price',
+      business: 'Business', service: 'Service', person: 'Booked for', staff: 'Team member', staffClinic: 'Specialist', date: 'Date', time: 'Time', price: 'Price',
       place: 'Place', servicePrice: 'Service price', travelFee: 'Travel fee', total: 'Total', pet: 'Pet',
     },
     meName: 'You ({{name}})',
@@ -335,6 +335,8 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     pending: "Waiting for approval. Customers can't see your business yet. You can set up services, staff and hours now.",
     notListed: 'Your business is not listed. Contact us.',
     rejected: 'Your business was not approved, and customers cannot see it.',
+    resubmitHint: "Fix what's needed, then send it back for review.",
+    resubmit: 'Send for review again',
     suspended: 'Your business is suspended and hidden from customers.',
     reason: 'Reason: {{note}}',
     toCustomer: 'Switch to customer mode',

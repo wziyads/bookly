@@ -101,7 +101,7 @@ export function VenueCalendar() {
   return (
     <Screen scroll>
       <Banner title={t('bizVenue.bookings')} subtitle={localName(business.nameAr, business.nameEn, lang)} />
-      <StatusBanner status={business.status} note={business.statusNote} />
+      <StatusBanner status={business.status} note={business.statusNote} businessId={business.id} isOwner={isOwner} />
       <Txt variant="heading" heading>
         {t('bizVenue.range', { from: dualDate(from, lang, hijriFirst), to: dualDate(addDays(from, SPAN - 1), lang, hijriFirst) })}
       </Txt>

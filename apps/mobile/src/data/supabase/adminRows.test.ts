@@ -1,4 +1,4 @@
-import { toAdminBusiness } from './admin';
+import { toAdminBusiness, toAdminReview } from './admin';
 
 // Plan 17: admin_businesses ends with venue_type (0041); a project without it reads as none.
 const ROW = {
@@ -10,4 +10,12 @@ const ROW = {
 test('the venue type is mapped, and missing before 0041', () => {
   expect(toAdminBusiness({ ...ROW, venue_type: 'istiraha' }).venueType).toBe('istiraha');
   expect(toAdminBusiness(ROW).venueType).toBeNull();
+});
+
+test('an admin review row names its service, and reads as empty before 0049', () => {
+  const row = { review_id: 'r', business_id: 'b', business_name_ar: 'م', business_name_en: '', rating: 4, body: '', author: 'س',
+    created_at: '2026-11-20T10:00:00+00:00', reply: null, hidden: false };
+  expect(toAdminReview({ ...row, service_name_ar: 'قص', service_name_en: 'Cut' })).toMatchObject({ serviceNameAr: 'قص', serviceNameEn: 'Cut' });
+  expect(toAdminReview({ ...row, service_name_ar: null })).toMatchObject({ serviceNameAr: '', serviceNameEn: '' });
+  expect(toAdminReview(row)).toMatchObject({ serviceNameAr: '', serviceNameEn: '' });
 });

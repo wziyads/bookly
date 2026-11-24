@@ -92,7 +92,7 @@ function Flow({ business, service, openOnConfirm, visit }: { business: BusinessD
   const person = forPet ? pet?.name ?? '' : draft.who === 'guest' && !visit ? draft.guest.name.trim() : meLabel;
   const summary: SummaryData | null = current.slot && (!forPet || pet)
     ? {
-      business, service, slot: current.slot, person, staff: staffName ?? t('booking.anyStaff'),
+      business, service, slot: current.slot, person, staff: staffName ?? t(forPet ? 'booking.anyStaffClinic' : 'booking.anyStaff'),
       home: atHome ? { address: current.home.address.trim(), fee: business.homeFee } : null,
       ...(pet ? { forPet: true, price: priceFor(service, pet.size), petSize: pet.size } : null),
       ...(visit ? { visit: true } : null),

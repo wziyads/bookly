@@ -38,7 +38,8 @@ export const toOwnerReview = (r: StoredReview): OwnerReview => ({ ...toReview(r)
 export const toAdminReview = (r: StoredReview): AdminReview => {
   const b = BUSINESSES.find((x) => x.id === r.businessId);
   return { id: r.id, businessId: r.businessId, businessNameAr: b?.nameAr ?? '', businessNameEn: b?.nameEn ?? '', rating: r.rating, body: r.body,
-    author: r.author, createdAt: r.createdAt, reply: r.reply, hidden: r.hidden };
+    author: r.author, createdAt: r.createdAt, reply: r.reply, hidden: r.hidden,
+    serviceNameAr: r.serviceNameAr, serviceNameEn: r.serviceNameEn };
 };
 export const visibleFor = (st: ReviewHost, businessId: string) => reviewsOf(st).filter((r) => r.businessId === businessId && !r.hidden).sort(newest);
 export const sorted = (list: StoredReview[]) => [...list].sort(newest);

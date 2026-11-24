@@ -429,6 +429,8 @@ describe('confirm step', () => {
     expect(screen.getByText('صالون الأناقة للرجال')).toBeTruthy();
     expect(screen.getByText('قص شعر')).toBeTruthy();
     expect(screen.getByText(ar.booking.anyStaff)).toBeTruthy();
+    expect(screen.getByText(ar.booking.summary.staff)).toBeTruthy();
+    expect(screen.queryByText(ar.booking.summary.staffClinic)).toBeNull();
     expect(screen.getByText('٩:٣٠ ص – ١٠:٠٠ ص')).toBeTruthy();
     expect(screen.getByText(/٢٠٢٦/)).toBeTruthy();
     expect(screen.getByText('٣٠ ر.س')).toBeTruthy();
