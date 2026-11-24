@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname } from 'expo-router';
 
 import { BizGate, bizTabs, useBiz, type BizTab } from '@/features/biz/BizGate';
 import { t } from '@/i18n';
@@ -12,6 +12,8 @@ function BizTabs() {
   const { colors } = useTheme();
   const { isOwner } = useBiz();
   const visible = bizTabs(isOwner);
+  // The route on screen, so a tab's icon can pop when its tab becomes current (see TabIcon).
+  const path = usePathname();
   return (
     <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted, tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border } }}>
       {(['calendar', 'clients', 'manage', 'more'] as const).map((name) => (
@@ -21,7 +23,7 @@ function BizTabs() {
           options={{
             title: t(`biz.tabs.${name}`),
             href: visible.includes(name) ? undefined : null,
-            tabBarIcon: ({ color, focused }) => <TabIcon name={ICONS[name]} color={color} focused={focused} />,
+            tabBarIcon: ({ color, focused }) => <TabIcon name={ICONS[name]} color={color} focused={focused} current={path.startsWith(`/${name}`)} />,
           }}
         />
       ))}

@@ -70,8 +70,8 @@ test('site visit settings: the length and who receives visitors are saved; their
   expect(await screen.findByText(ar.bizVisit.saved)).toBeTruthy();
   expect(await backend.biz.siteVisits(businessId)).toEqual({ supported: true, on: true, minutes: 45, staffIds: [men.id, women.id].sort() });
 
-  // the hours of those who receive visitors, in the ordinary hours editor
-  await press(fill(ar.bizVisit.hoursOf, { name: WOMEN }));
+  // the hours of those who receive visitors, in the ordinary hours editor (her row appears once the saved settings reload)
+  await fireEvent.press(await screen.findByRole('button', { name: fill(ar.bizVisit.hoursOf, { name: WOMEN }) }));
   expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/biz/hours/[staffId]', params: { staffId: women.id } });
 
   // nobody chosen: the database's refusal, in words

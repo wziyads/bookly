@@ -1,12 +1,14 @@
 import { useEffect, type ReactNode } from 'react';
-import { Pressable, View, type ColorValue, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type ColorValue, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   FadeInDown,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSequence,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 
 import { Icon, type IconName } from './Icon';
@@ -26,8 +28,10 @@ export function PressableScale({ style, onPressIn, onPressOut, scaleTo = 0.96, .
 }) {
   const reduceMotion = useReducedMotion();
   const pressed = useSharedValue(0);
+  // The animated style comes after `style`, so the dim multiplies the style's own opacity (a disabled button's 0.5).
+  const baseOpacity = StyleSheet.flatten(style)?.opacity ?? 1;
   const look = useAnimatedStyle(() => (reduceMotion
-    ? { opacity: 1 - pressed.value * 0.15 }
+    ? { opacity: baseOpacity * (1 - pressed.value * 0.15) }
     : { transform: [{ scale: 1 - pressed.value * (1 - scaleTo) }] }));
   return (
     <AnimatedPressable
@@ -54,22 +58,25 @@ export function Appear({ index = 0, style, children }: { index?: number; style?:
 }
 
 /**
- * A tab bar icon: the selected tab sits on a soft green pill and springs up a little when chosen. With "Reduce
- * Motion" on, the pill simply appears.
+ * A tab bar icon. The tab bar draws two copies of each icon, `focused` and not, and crossfades between them, so
+ * `focused` never changes for a copy: the focused copy carries the soft green pill, and `current` (this tab is the
+ * route on screen) makes it pop each time its tab becomes current. With "Reduce Motion" on, it does not pop.
  */
-export function TabIcon({ name, color, focused }: { name: IconName; color: ColorValue; focused: boolean }) {
+export function TabIcon({ name, color, focused, current = focused }: { name: IconName; color: ColorValue; focused: boolean; current?: boolean }) {
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
-  const on = useSharedValue(focused ? 1 : 0);
+  const pop = useSharedValue(1);
   useEffect(() => {
-    on.value = reduceMotion ? (focused ? 1 : 0) : withSpring(focused ? 1 : 0, { damping: 14, stiffness: 260, mass: 0.6 });
-  }, [focused, reduceMotion, on]);
-  const pill = useAnimatedStyle(() => ({ opacity: on.value, transform: [{ scaleX: 0.6 + on.value * 0.4 }] }));
-  const icon = useAnimatedStyle(() => ({ transform: [{ scale: 1 + on.value * 0.12 }] }));
+    if (focused && current && !reduceMotion) {
+      pop.value = withSequence(withTiming(0, { duration: 0 }), withSpring(1, { damping: 12, stiffness: 260, mass: 0.6 }));
+    }
+  }, [focused, current, reduceMotion, pop]);
+  const pill = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.6 + pop.value * 0.4 }] }));
+  const icon = useAnimatedStyle(() => ({ transform: [{ scale: 0.85 + pop.value * 0.15 }] }));
   return (
     <View style={{ width: 56, height: 30, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={[{ position: 'absolute', inset: 0, borderRadius: 15, backgroundColor: `${colors.primary}1F` }, pill]} />
-      <Animated.View style={icon}>
+      {focused ? <Animated.View style={[{ position: 'absolute', inset: 0, borderRadius: 15, backgroundColor: `${colors.primary}1F` }, pill]} /> : null}
+      <Animated.View style={focused ? icon : undefined}>
         <Icon name={name} color={color} />
       </Animated.View>
     </View>
