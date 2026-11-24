@@ -8,7 +8,7 @@
 3. A business page says «لا توجد تقييمات بعد» while its reviews are still loading.
 4. The owner's reply box starts empty when a reply exists, so editing means retyping it.
 
-**Architecture:** One migration, `0046_review_fixes.sql`, redefines `submit_review` and `_notif_text` from their latest text (both in `0043_site_visits.sql`, so grep for the latest), changing only what each fix needs. The app changes `ReviewsSection` and `BizReviews`.
+**Architecture:** One migration, `0046_review_window.sql`, redefines `submit_review` and `_notif_text` from their latest text (both in `0043_site_visits.sql`, so grep for the latest), changing only what each fix needs. The app changes `ReviewsSection` and `BizReviews`.
 
 **Tech Stack:** Supabase Postgres (PGlite tests), Expo / React Native, React Query, Jest.
 
@@ -48,9 +48,9 @@
 
 ---
 
-### Task 1: Database — `0046_review_fixes.sql`
+### Task 1: Database — `0046_review_window.sql`
 
-**Files:** Create `supabase/migrations/0046_review_fixes.sql`. Test in `supabase/tests/42-review-fixes.test.mjs` (style of `39-polish.test.mjs`).
+**Files:** Create `supabase/migrations/0046_review_window.sql`. Test in `supabase/tests/42-review-fixes.test.mjs` (style of `39-polish.test.mjs`).
 
 - [ ] Tests:
   - `a second insert for the same booking says already_reviewed`. Simulate the race by inserting the review row directly after `submit_review`'s own checks would pass: insert a `reviews` row for the booking, then call `submit_review` again → `already_reviewed`. Also cover the real duplicate path: put a review row in place and call `submit_review`, expecting `already_reviewed`; that is the existing check, so the new catch must not change it. Use whatever setup makes the `unique_violation` path itself run: call the function with the existence check bypassed, or insert concurrently in one transaction with a deferred trigger. Record which approach you used.
