@@ -44,7 +44,7 @@ export interface StoredBizBooking {
   /** When the booking was cancelled (state saved before pet records has none: counted as before the visit). */
   cancelledAt?: string;
 }
-type Biz = BizSettings & { ownerId: string; statusNote?: string };
+type Biz = BizSettings & { ownerId: string; statusNote?: string; statusChangedAt?: string };
 /** `siteVisit`: a venue's site visit (0043), set only through setSiteVisits and never listed with the services. */
 type Svc = BizService & { businessId: string; siteVisit?: boolean };
 type Stf = BizStaff & { businessId: string; profileId: string | null; declined: boolean };
@@ -418,8 +418,9 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const { st, b, uid } = await open();
       const biz = owned(b, id, uid);
       if (biz.status !== 'rejected') fail('invalid');
+      // The reason stays for the admin (0050); the stamp says it was sent back.
       biz.status = 'pending';
-      biz.statusNote = '';
+      biz.statusChangedAt = ctx.now().toISOString();
       await ctx.save(st);
     },
 

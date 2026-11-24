@@ -41,12 +41,14 @@ export interface AdminBusinessRow {
   vet_licence?: string | null;
   /** 0041; absent before it. */
   venue_type?: string | null;
+  status_changed_at?: string | null;
 }
 export const toAdminBusiness = (r: AdminBusinessRow): AdminBusiness => ({
   id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, categorySlug: r.category_slug, cityId: r.city_id, district: r.district,
   serves: r.serves as Serves, status: r.status as BusinessStatus, statusNote: r.status_note, crNumber: r.cr_number, phone: r.phone,
   ownerName: r.owner_name, ownerPhone: r.owner_phone, services: r.services, staff: r.staff, photos: r.photos, upcoming: r.upcoming,
   createdAt: iso(r.created_at), vetLicence: r.vet_licence ?? null, venueType: (r.venue_type ?? null) as VenueType | null,
+  statusChangedAt: r.status_changed_at ? iso(r.status_changed_at) : null,
 });
 export interface PeriodRow { id: string; kind: string; hijri_year: number; starts_on: string; ends_on: string; adjusted: boolean }
 export const toAdminPeriod = (r: PeriodRow): AdminPeriod => ({

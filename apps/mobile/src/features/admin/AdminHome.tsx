@@ -28,6 +28,7 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
   const name = localName(b.nameAr, b.nameEn, lang);
   const where = joinList([category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang)]
     .filter((x): x is string => Boolean(x)), lang);
+  const resubmitted = b.status === 'pending' && b.statusChangedAt !== null;
   const registered = t('admin.registered', { date: dualDate(riyadhDay(new Date(b.createdAt)), lang, hijriFirst) });
   const licence = b.vetLicence ? t('admin.licenceLine', { licence: b.vetLicence }) : null;
   const venueType = b.venueType ? t('admin.venueTypeLine', { type: t(`venue.type.${b.venueType}`) }) : null;
@@ -43,7 +44,8 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
       <Txt variant="small">{b.ownerName}</Txt>
       {licence ? <Txt variant="small" muted>{licence}</Txt> : null}
       <Txt variant="small" muted>{registered}</Txt>
-      {b.statusNote ? <Txt variant="small" color={colors.accent}>{b.statusNote}</Txt> : null}
+      {resubmitted ? <Txt variant="small" color={colors.accent}>{t('admin.resubmitted')}</Txt> : null}
+      {b.statusNote ? <Txt variant="small" color={colors.accent}>{resubmitted ? t('admin.earlierNote', { note: b.statusNote }) : b.statusNote}</Txt> : null}
     </Pressable>
   );
 }

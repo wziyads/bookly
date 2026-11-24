@@ -5,6 +5,7 @@ import { createDemoBackend } from '@/data/demo/demoBackend';
 import { PENDING_SAMPLE } from '@/data/demo/admin';
 import { ar } from '@/i18n/ar';
 import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
+import { adminWithBusiness, NOTE } from '@/test/resubmitted';
 
 import { AdminGate } from './AdminGate';
 import { AdminHome } from './AdminHome';
@@ -51,4 +52,33 @@ test('a venue shows its venue type in the list (Plan 17)', async () => {
   expect(screen.getByText(ar.admin.venueTypeLine.replace('{{type}}', ar.venue.type.hall))).toBeTruthy();
   // Other businesses have none.
   expect(screen.getAllByText(new RegExp(ar.admin.venueTypeLine.replace('{{type}}', '')))).toHaveLength(1);
+});
+
+describe('Plan 26: resubmissions in the list', () => {
+  const home = async (state: Parameters<typeof adminWithBusiness>[0], tab = ar.admin.tabs.pending) => {
+    const { backend } = await adminWithBusiness(state);
+    await renderWithProviders(<AdminHome />, { backend, signedIn: true });
+    await fireEvent.press(await screen.findByRole('radio', { name: tab }));
+    await screen.findByText('صالون التجربة');
+  };
+
+  test('a resubmitted business shows the tag and its earlier reason', async () => {
+    await home('resubmitted');
+    expect(screen.getByText(ar.admin.resubmitted)).toBeTruthy();
+    expect(screen.getByText(ar.admin.earlierNote.replace('{{note}}', NOTE))).toBeTruthy();
+  });
+
+  test('a first sign-up shows neither', async () => {
+    await renderWithProviders(<AdminHome />, { signedIn: true });
+    expect(await screen.findByText(PENDING_SAMPLE.nameAr)).toBeTruthy();
+    expect(screen.queryByText(ar.admin.resubmitted)).toBeNull();
+    expect(screen.queryByText(/السبب السابق/)).toBeNull();
+  });
+
+  test('a rejected business shows its reason as before', async () => {
+    await home('rejected', ar.admin.tabs.rejected);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(screen.queryByText(ar.admin.resubmitted)).toBeNull();
+    expect(screen.queryByText(/السبب السابق/)).toBeNull();
+  });
 });

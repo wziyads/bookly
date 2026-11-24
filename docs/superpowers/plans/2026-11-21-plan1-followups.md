@@ -555,6 +555,17 @@ and the business then shows as waiting for review; the booking confirm summary s
 admin review rows show the service name. A live admin list read before 0049 maps the missing service name to empty.
 
 Minors left: no push is
-sent on resubmission (the admin sees the business in the waiting list again); the admin sees neither that a pending business was resubmitted nor its previous reason (keep the last reason, or show 'resubmitted' from status_changed_at); a pending owner can change the name or CR while the admin is reviewing (approval does not pin the version reviewed); no Arabic-name check on the live write path (Settings checks; a later hardening migration).
+sent on resubmission (the admin sees the business in the waiting list again); ~~the admin sees neither that a pending business was resubmitted nor its previous reason~~ Done in Plan 26; a pending owner can change the name or CR while the admin is reviewing (approval does not pin the version reviewed); ~~no Arabic-name check on the live write path~~ Done in Plan 26 (`0050`).
 
 Live (2026-11-25, owner's yes): `0049_resubmit.sql` pushed before PR #33 merged; types regenerated (adds `resubmit_business` and the service names in `admin_reviews`).
+
+## Plan 26 — the admin sees a resubmission and its earlier reason (2026-11-25)
+
+Built (`0050`): `resubmit_business` keeps the rejection note (it still sets pending and `status_changed_at`); the business guard lets
+the resubmit through only while the note is unchanged, and checks the Arabic name for every writer: not empty, at most 80
+characters, stored trimmed (`name_required`, `too_long`). Approval already clears the note, so an approved business never carries a stale reason.
+App: the admin list row and the detail screen show «أُعيد إرساله للمراجعة» on a pending business with a `status_changed_at`, and its
+note reads «السبب السابق» (rejected and suspended keep «سبب القرار»); `AdminBusiness` maps `statusChangedAt` (null before the
+column is read). The demo resubmit keeps the note and stamps the time; its name rules already matched the server. The owner's pending banner still hides the note.
+
+Not live yet: push 0050 (owner's yes).

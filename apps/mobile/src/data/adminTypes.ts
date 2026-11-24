@@ -9,6 +9,8 @@ export interface AdminBusiness {
   id: string; nameAr: string; nameEn: string; categorySlug: string; cityId: string; district: string; serves: Serves;
   status: BusinessStatus; statusNote: string; crNumber: string; phone: string | null; ownerName: string; ownerPhone: string | null;
   services: number; staff: number; photos: number; upcoming: number; createdAt: string;
+  /** When the status last changed; set on a resubmission, so a pending business with it is a resubmitted one (null at first sign-up). */
+  statusChangedAt: string | null;
   /** A pet clinic's veterinary licence, shown next to the CR (null elsewhere). */
   vetLicence: string | null;
   /** A venue's type (null elsewhere, and until the venue says). */
