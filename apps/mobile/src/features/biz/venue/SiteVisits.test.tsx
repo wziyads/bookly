@@ -110,3 +110,17 @@ test("a visit's booking page is the ordinary one, free", async () => {
   expect(await screen.findByText(ar.visit.free)).toBeTruthy();
   expect(screen.getByText(ar.visit.title)).toBeTruthy();
 });
+
+test('the visit-hours hint mentions prayer only while the venue closes for prayer (Plan 23)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  await backend.biz.updateSettings(businessId, { closesForPrayer: true });
+  const first = await render(<SiteVisitSettings />);
+  expect(await screen.findByText(ar.bizVisit.hoursHint)).toBeTruthy();
+  expect(screen.queryByText(ar.bizVisit.hoursHintNoPrayer)).toBeNull();
+  first.unmount();
+
+  await backend.biz.updateSettings(businessId, { closesForPrayer: false });
+  await render(<SiteVisitSettings />);
+  expect(await screen.findByText(ar.bizVisit.hoursHintNoPrayer)).toBeTruthy();
+  expect(screen.queryByText(ar.bizVisit.hoursHint)).toBeNull();
+});

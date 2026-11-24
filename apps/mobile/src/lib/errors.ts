@@ -6,7 +6,7 @@ export const APP_ERROR_CODES = ['auth_required','booking_limit','forbidden','gen
   'home_unavailable','no_location','address_required','out_of_area','group_unavailable',
   'invalid_licence','pet_required','not_your_pet','too_many_pets','no_visit','too_many_records',
   'over_capacity','section_busy','terms_required','terms_changed','price_changed','closed','addon_unavailable','body_required','overlap',
-  'too_many','not_supported','visit_limit','staff_required'] as const;
+  'too_many','not_supported','visit_limit','staff_required','venue_busy'] as const;
 export type AppErrorCode = typeof APP_ERROR_CODES[number];
 
 export class AppError extends Error {
@@ -28,6 +28,6 @@ export function toAppError(e: unknown): AppError {
   return new AppError('unknown');
 }
 
-const SLOT_GONE: readonly AppErrorCode[] = ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer'];
+const SLOT_GONE: readonly AppErrorCode[] = ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer', 'venue_busy'];
 /** The chosen time can no longer be booked; the screen should send the customer back to pick another. */
 export const isSlotGone = (code: AppErrorCode): boolean => SLOT_GONE.includes(code);

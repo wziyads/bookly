@@ -7,6 +7,7 @@ import {
   isPetClinic, type BookingStatus, type BusinessDetail, type Gender, type GroupArrangement, type HomeLocation, type PublicStaff, type Service,
   type Slot, type SlotQuery,
 } from '../types';
+import { venueUnavailable, type HeldVenueBooking, type VenueModel } from '../venue';
 import { BUSINESSES, DEMO_HOME } from './seed';
 
 export interface StoredBooking {
@@ -58,17 +59,25 @@ const VISIT_OPEN = 16 * 60;
 const VISIT_CLOSE = 22 * 60;
 const PRAYER_MIN = 30;
 
-/** Why a site visit cannot start then: outside its hours (not_on_shift) or into a prayer time (prayer); null when it can. */
-export function visitProblem(business: BusinessDetail, service: Service, startMs: number): 'not_on_shift' | 'prayer' | null {
+/** The venue's own calendar a site visit is checked against (0047): its events and its model (closures). */
+export interface VenueCalendar { held: HeldVenueBooking[]; model: VenueModel | null }
+
+/**
+ * Why a site visit cannot start then: outside its hours (not_on_shift), into a prayer time (prayer) or while the venue is
+ * booked or closed (venue_busy); null when it can.
+ */
+export function visitProblem(business: BusinessDetail, service: Service, startMs: number, calendar?: VenueCalendar): 'not_on_shift' | 'prayer' | 'venue_busy' | null {
   const day = riyadhDay(new Date(startMs));
   const minutes = (startMs - riyadhAt(day, 0).getTime()) / MIN;
   if (!VISIT_DAYS.includes(new Date(`${day}T12:00:00Z`).getUTCDay()) || minutes < VISIT_OPEN || minutes + service.durationMin > VISIT_CLOSE) {
     return 'not_on_shift';
   }
-  if (!business.closesForPrayer || business.lat === null || business.lng === null) return null;
-  const p = prayerTimesFor({ lat: business.lat, lng: business.lng }, day);
   const endMs = startMs + service.durationMin * MIN;
-  return [p.fajr, p.dhuhr, p.asr, p.maghrib, p.isha].some((t) => startMs < t.getTime() + PRAYER_MIN * MIN && endMs > t.getTime()) ? 'prayer' : null;
+  if (business.closesForPrayer && business.lat !== null && business.lng !== null) {
+    const p = prayerTimesFor({ lat: business.lat, lng: business.lng }, day);
+    if ([p.fajr, p.dhuhr, p.asr, p.maghrib, p.isha].some((t) => startMs < t.getTime() + PRAYER_MIN * MIN && endMs > t.getTime())) return 'prayer';
+  }
+  return calendar?.model && venueUnavailable(calendar.model, calendar.held, startMs, endMs) ? 'venue_busy' : null;
 }
 
 export const staffWho = (business: BusinessDetail, service: Service): PublicStaff[] =>
@@ -114,7 +123,7 @@ export function eligibleStaff(business: BusinessDetail, service: Service, gender
 export const offeredTo = (business: BusinessDetail, service: Service, gender: Gender | null): boolean =>
   isPetClinic(business) || isSiteVisit(business, service) || service.gender === gender;
 
-export function slotsFor(q: SlotQuery, bookings: StoredBooking[], now: Date): Slot[] {
+export function slotsFor(q: SlotQuery, bookings: StoredBooking[], now: Date, calendar?: VenueCalendar): Slot[] {
   const found = findService(q.serviceId);
   if (!found || !offeredTo(found.business, found.service, q.gender)) return [];
   const { business, service } = found;
@@ -125,7 +134,7 @@ export function slotsFor(q: SlotQuery, bookings: StoredBooking[], now: Date): Sl
   const slots: Slot[] = [];
   for (let m = OPEN; m + service.durationMin <= CLOSE; m += GRID) {
     const startMs = riyadhAt(q.day, m).getTime();
-    if (startProblem(service, startMs, now, travel) || (visit && visitProblem(business, service, startMs))) continue;
+    if (startProblem(service, startMs, now, travel) || (visit && visitProblem(business, service, startMs, calendar))) continue;
     const endMs = startMs + service.durationMin * MIN;
     const staffIds = staff.filter((s) => isFree(s.id, startMs - travel * MIN, endMs + travel * MIN, bookings)).map((s) => s.id);
     if (staffIds.length) slots.push({ start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString(), staffIds });

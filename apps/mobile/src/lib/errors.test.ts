@@ -38,7 +38,7 @@ test('no message names the product', () => {
   for (const c of APP_ERROR_CODES) expect(`${ar.errors[c]}${en.errors[c]}`).not.toMatch(/bookly/i);
 });
 test('isSlotGone', () => {
-  for (const c of ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer'] as const)
+  for (const c of ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer', 'venue_busy'] as const)
     expect(isSlotGone(c)).toBe(true);
   expect(isSlotGone('network')).toBe(false);
   expect(isSlotGone('booking_limit')).toBe(false);
@@ -63,4 +63,9 @@ test('the venue codes are known (Plan 17)', () => {
     expect(toAppError(new Error(`APP:${c}`)).code).toBe(c);
     expect((APP_ERROR_CODES as readonly string[]).includes(c)).toBe(true);
   }
+});
+test('venue_busy is known and says the venue is booked or closed (Plan 23)', () => {
+  expect(toAppError(new Error('APP:venue_busy')).code).toBe('venue_busy');
+  expect(ar.errors.venue_busy).toBe('المكان محجوز أو مغلق في هذا الوقت. اختر وقتًا آخر.');
+  expect(en.errors.venue_busy).toBe('The venue is booked or closed at this time. Choose another time.');
 });
