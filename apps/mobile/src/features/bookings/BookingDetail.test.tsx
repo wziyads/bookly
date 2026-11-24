@@ -30,7 +30,7 @@ test('shows everything about the booking', async () => {
   expect(screen.getByText('سارة')).toBeTruthy();
   expect(screen.getByText('خالد')).toBeTruthy();
   expect(screen.getByText('بدون مكياج')).toBeTruthy();
-  expect(screen.getByText('١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦')).toBeTruthy();
+  expect(screen.getByText('١٢ جمادى الآخرة ١٤٤٨ هـ، ٢٢ نوفمبر ٢٠٢٦')).toBeTruthy();
   expect(screen.getByText('١:٠٠ م – ٢:٠٠ م')).toBeTruthy();
   expect(screen.getByText('٥٠ ر.س')).toBeTruthy();
   expect(screen.getByText(ar.bookings.vat)).toBeTruthy();

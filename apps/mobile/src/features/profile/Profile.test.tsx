@@ -152,9 +152,9 @@ describe('date order', () => {
     stubBookings(backend, [makeBooking()]);
     await renderWithProviders(<><Profile /><MyBookings /></>, { backend, signedIn: true });
     const update = jest.spyOn(backend, 'updateProfile');
-    expect(await screen.findByText('١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦')).toBeTruthy();
+    expect(await screen.findByText('١٢ جمادى الآخرة ١٤٤٨ هـ، ٢٢ نوفمبر ٢٠٢٦')).toBeTruthy();
     await radio(ar.profile.gregorianFirst);
-    expect(await screen.findByText('٢٢ نوفمبر ٢٠٢٦ · ١٢ جمادى الآخرة ١٤٤٨ هـ')).toBeTruthy();
+    expect(await screen.findByText('٢٢ نوفمبر ٢٠٢٦، ١٢ جمادى الآخرة ١٤٤٨ هـ')).toBeTruthy();
     expect(update).toHaveBeenCalledWith({ hijriFirst: false });
   });
 });

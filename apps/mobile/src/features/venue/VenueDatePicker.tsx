@@ -23,7 +23,7 @@ const daysIn = (first: string) => {
 };
 const weekdayOf = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
 
-/** "نوفمبر ٢٠٢٦ · جمادى الآخرة – رجب ١٤٤٨": the month in both calendars (Gregorian alone where the engine has no Hijri). */
+/** "نوفمبر ٢٠٢٦، جمادى الآخرة – رجب ١٤٤٨": the month in both calendars (Gregorian alone where the engine has no Hijri). */
 function monthTitle(first: string, lang: Lang): string {
   const tag = lang === 'ar' ? 'ar-SA' : 'en-GB';
   const noon = (d: string) => new Date(`${d}T12:00:00Z`);

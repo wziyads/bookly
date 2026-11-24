@@ -30,18 +30,18 @@ describe('formatDualDate', () => {
 // One day in each Hijri month: Intl's English names carry the modifier letters ʻ ʼ ("Dhuʻl-Qiʻdah", "Rabiʻ I"), which
 // the app's font draws with gaps around them.
 const MONTH_DAYS = [
-  ['2026-06-16', '1 Muharram 1448 AH', '١ محرم ١٤٤٨ هـ · ١٦ يونيو ٢٠٢٦'],
-  ['2026-07-15', '1 Safar 1448 AH', '١ صفر ١٤٤٨ هـ · ١٥ يوليو ٢٠٢٦'],
-  ['2026-08-14', '1 Rabi al-Awwal 1448 AH', '١ ربيع الأول ١٤٤٨ هـ · ١٤ أغسطس ٢٠٢٦'],
-  ['2026-09-26', '15 Rabi al-Thani 1448 AH', '١٥ ربيع الآخر ١٤٤٨ هـ · ٢٦ سبتمبر ٢٠٢٦'],
-  ['2026-10-12', '1 Jumada al-Ula 1448 AH', '١ جمادى الأولى ١٤٤٨ هـ · ١٢ أكتوبر ٢٠٢٦'],
-  ['2026-11-25', '15 Jumada al-Akhirah 1448 AH', '١٥ جمادى الآخرة ١٤٤٨ هـ · ٢٥ نوفمبر ٢٠٢٦'],
-  ['2026-01-04', '15 Rajab 1447 AH', '١٥ رجب ١٤٤٧ هـ · ٤ يناير ٢٠٢٦'],
-  ['2026-01-20', '1 Shaban 1447 AH', '١ شعبان ١٤٤٧ هـ · ٢٠ يناير ٢٠٢٦'],
-  ['2026-03-04', '15 Ramadan 1447 AH', '١٥ رمضان ١٤٤٧ هـ · ٤ مارس ٢٠٢٦'],
-  ['2026-03-20', '1 Shawwal 1447 AH', '١ شوال ١٤٤٧ هـ · ٢٠ مارس ٢٠٢٦'],
-  ['2026-05-02', '15 Dhu al-Qadah 1447 AH', '١٥ ذو القعدة ١٤٤٧ هـ · ٢ مايو ٢٠٢٦'],
-  ['2026-05-18', '1 Dhu al-Hijjah 1447 AH', '١ ذو الحجة ١٤٤٧ هـ · ١٨ مايو ٢٠٢٦'],
+  ['2026-06-16', '1 Muharram 1448 AH', '١ محرم ١٤٤٨ هـ، ١٦ يونيو ٢٠٢٦'],
+  ['2026-07-15', '1 Safar 1448 AH', '١ صفر ١٤٤٨ هـ، ١٥ يوليو ٢٠٢٦'],
+  ['2026-08-14', '1 Rabi al-Awwal 1448 AH', '١ ربيع الأول ١٤٤٨ هـ، ١٤ أغسطس ٢٠٢٦'],
+  ['2026-09-26', '15 Rabi al-Thani 1448 AH', '١٥ ربيع الآخر ١٤٤٨ هـ، ٢٦ سبتمبر ٢٠٢٦'],
+  ['2026-10-12', '1 Jumada al-Ula 1448 AH', '١ جمادى الأولى ١٤٤٨ هـ، ١٢ أكتوبر ٢٠٢٦'],
+  ['2026-11-25', '15 Jumada al-Akhirah 1448 AH', '١٥ جمادى الآخرة ١٤٤٨ هـ، ٢٥ نوفمبر ٢٠٢٦'],
+  ['2026-01-04', '15 Rajab 1447 AH', '١٥ رجب ١٤٤٧ هـ، ٤ يناير ٢٠٢٦'],
+  ['2026-01-20', '1 Shaban 1447 AH', '١ شعبان ١٤٤٧ هـ، ٢٠ يناير ٢٠٢٦'],
+  ['2026-03-04', '15 Ramadan 1447 AH', '١٥ رمضان ١٤٤٧ هـ، ٤ مارس ٢٠٢٦'],
+  ['2026-03-20', '1 Shawwal 1447 AH', '١ شوال ١٤٤٧ هـ، ٢٠ مارس ٢٠٢٦'],
+  ['2026-05-02', '15 Dhu al-Qadah 1447 AH', '١٥ ذو القعدة ١٤٤٧ هـ، ٢ مايو ٢٠٢٦'],
+  ['2026-05-18', '1 Dhu al-Hijjah 1447 AH', '١ ذو الحجة ١٤٤٧ هـ، ١٨ مايو ٢٠٢٦'],
 ] as const;
 
 describe('Hijri month names', () => {
@@ -72,7 +72,7 @@ describe('an engine that adds commas (the iPhone one)', () => {
   it('shows the same text as every other engine', () => {
     const plainAr = formatDualDate('2026-11-22', 'ar', true);
     const plainEn = formatDualDate('2026-11-22', 'en', false);
-    expect(plainAr).toBe('١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦');
+    expect(plainAr).toBe('١٢ جمادى الآخرة ١٤٤٨ هـ، ٢٢ نوفمبر ٢٠٢٦');
     expect(plainEn).toBe('22 November 2026 · 12 Jumada al-Akhirah 1448 AH');
     _setFormatterFactoryForTests((locale, options) => {
       const real = new Intl.DateTimeFormat(locale, options);

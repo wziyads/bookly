@@ -86,7 +86,7 @@ export function BookingRow({ booking: b }: { booking: MyBooking }) {
   );
 }
 
-/** A group as one card: «مجموعة · ٣ أشخاص», from its first start to its last end; it opens the group. */
+/** A group as one card: «مجموعة، ٣ أشخاص», from its first start to its last end; it opens the group. */
 export function GroupRow({ rows }: { rows: MyBooking[] }) {
   const { colors } = useTheme();
   const lang = currentLang();

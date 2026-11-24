@@ -6,10 +6,11 @@ import { renderAsStaff, renderInBusiness } from '@/test/biz';
 
 import { BizGate } from './BizGate';
 import { More } from './More';
+import { separateNumbers } from '@/lib/separator';
 
 test('the owner sees this month\'s completed bookings and income', async () => {
   await renderInBusiness(<BizGate><More /></BizGate>);
-  const line = ar.bizClients.monthIncome.replace('{{count}}', '١').replace('{{total}}', formatSar(30, 'ar'));
+  const line = separateNumbers(ar.bizClients.monthIncome.replace('{{count}}', '١').replace('{{total}}', formatSar(30, 'ar')), 'ar');
   expect(await screen.findByText(line)).toBeTruthy();
 });
 

@@ -8,11 +8,12 @@ import { mockRouter } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { Calendar } from './Calendar';
+import { separateNumbers } from '@/lib/separator';
 
 const RANGE = ['2026-11-21T21:00:00.000Z', '2026-11-22T21:00:00.000Z'] as const;
 const cards = () => screen.getAllByTestId(/^booking-/).map((c) => c.props.testID.slice('booking-'.length));
 const completedLine = (count: string, total: number) =>
-  ar.bizCal.completedToday.replace('{{count}}', count).replace('{{total}}', formatSar(total, 'ar'));
+  separateNumbers(ar.bizCal.completedToday.replace('{{count}}', count).replace('{{total}}', formatSar(total, 'ar')), 'ar');
 
 test('the day view lists the day\'s bookings in time order with the completed total', async () => {
   const { backend, businessId } = await renderInBusiness(<BizGate><Calendar /></BizGate>);

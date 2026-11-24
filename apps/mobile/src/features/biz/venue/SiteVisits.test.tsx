@@ -11,6 +11,7 @@ import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
 
 import { SiteVisitSettings } from './SiteVisitSettings';
 import { VenueSettings } from './VenueSettings';
+import { separateNumbers } from '@/lib/separator';
 
 // Plan 19: the venue's owner switches site visits on in the venue settings (length, who receives visitors, their hours
 // through the hours editor); visits show in the venue's Calendar tab next to its bookings and open the ordinary booking
@@ -38,7 +39,7 @@ test('venue settings show site visits, on for 30 minutes with the supervisor, an
   const { render } = await venueSetup();
   await render(<VenueSettings />);
   expect(await screen.findByText(ar.bizVisit.title)).toBeTruthy();
-  const row = fill(ar.bizVisit.rowOn, { minutes: minutes('٣٠') });
+  const row = separateNumbers(fill(ar.bizVisit.rowOn, { minutes: minutes('٣٠') }), 'ar');
   expect(await screen.findByText(row)).toBeTruthy();
   expect(screen.getByText(MEN)).toBeTruthy();
   await press(new RegExp(row));

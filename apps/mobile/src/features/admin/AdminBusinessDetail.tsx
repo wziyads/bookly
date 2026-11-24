@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import type { AdminStatus } from '@/data/adminTypes';
 import { ADMIN_LIMITS } from '@/data/adminTypes';
 import { currentLang, t } from '@/i18n';
+import { joinList } from '@/lib/separator';
 import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
 import { dualDate, riyadhDay } from '@/lib/dates';
@@ -95,10 +96,10 @@ export function AdminBusinessDetail() {
         {b.venueType ? <Fact label={t('admin.venueType')} value={t(`venue.type.${b.venueType}`)} /> : null}
         <Fact label={t('admin.servesLabel')} value={t(`serves.${b.serves}`)} />
         <Txt muted>
-          {[category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang), b.district || null]
-            .filter(Boolean).join(` ${t('card.separator')} `)}
+          {joinList([category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang), b.district || null]
+            .filter((x): x is string => Boolean(x)), lang)}
         </Txt>
-        <Txt>{[countText('admin.servicesN', b.services), countText('admin.staffN', b.staff), countText('admin.photosN', b.photos)].join(' · ')}</Txt>
+        <Txt>{joinList([countText('admin.servicesN', b.services), countText('admin.staffN', b.staff), countText('admin.photosN', b.photos)], lang)}</Txt>
         <Txt>{t('admin.upcoming', { count: n(b.upcoming) })}</Txt>
         <Txt variant="small" muted>{t('admin.registered', { date: dualDate(riyadhDay(new Date(b.createdAt)), lang, hijriFirst) })}</Txt>
         {b.statusNote ? <Fact label={t('admin.noteLabel')} value={b.statusNote} /> : null}

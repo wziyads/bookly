@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { editorSections } from '@/data/bizTypes';
 import { VENUE } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { joinList } from '@/lib/separator';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useBizRooms, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
@@ -80,7 +81,7 @@ export function Manage() {
         {(services.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
         {(services.data ?? []).map((s) => (
           <Row key={s.id} title={localName(s.nameAr, s.nameEn, lang)} inactive={!s.active}
-            detail={[s.sizePrices ? t('card.from', { price: formatSar(s.price, lang) }) : formatSar(s.price, lang), sectionOf(s.sectionId)].filter(Boolean).join(' · ')}
+            detail={joinList([s.sizePrices ? t('card.from', { price: formatSar(s.price, lang) }) : formatSar(s.price, lang), sectionOf(s.sectionId)].filter((x): x is string => Boolean(x)), lang)}
             onPress={() => go('/biz/service/[id]', s.id)} />
         ))}
       </Section>
@@ -88,7 +89,7 @@ export function Manage() {
       <Section title={t('bizEd.staff')} onAdd={() => go('/biz/staff/[id]', 'new')}>
         {(staff.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
         {(staff.data ?? []).map((m) => (
-          <Row key={m.id} title={m.name} inactive={!m.active} detail={[m.title, sectionOf(m.sectionId)].filter(Boolean).join(' · ')}
+          <Row key={m.id} title={m.name} inactive={!m.active} detail={joinList([m.title, sectionOf(m.sectionId)].filter((x): x is string => Boolean(x)), lang)}
             onPress={() => go('/biz/staff/[id]', m.id)} />
         ))}
       </Section>

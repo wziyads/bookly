@@ -143,7 +143,7 @@ Hermes may format dates differently from Node, which the unit tests use. Tempora
 screen that shows `dualDate('2026-11-22', 'ar', true)` and `dualDate('2026-11-22', 'en', false)` (import
 `dualDate` from `@/lib/dates`). It must show exactly:
 
-- `١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦`
+- `١٢ جمادى الآخرة ١٤٤٨ هـ، ٢٢ نوفمبر ٢٠٢٦`
 - `22 November 2026 · 12 Jumada II 1448 AH`
 
 If either platform differs (wrong calendar, Gregorian shown twice, or a crash in `formatToParts`), stop. The fix
@@ -190,7 +190,7 @@ marked completed (checked in the database), and the photo storage rules (upload,
 a hidden staff photo refused, no upload under another business). The native photo picker itself was not driven.
 
 
-- Dual dates on the phone's engine: `١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦` and `22 November 2026 · 12 Jumada II 1448 AH`.
+- Dual dates on the phone's engine: `١٢ جمادى الآخرة ١٤٤٨ هـ، ٢٢ نوفمبر ٢٠٢٦` and `22 November 2026 · 12 Jumada II 1448 AH`.
 - Demo mode in Arabic and English, and live mode with a test number: search, book, view, cancel.
 
 Expo Go notes:

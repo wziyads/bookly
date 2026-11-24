@@ -85,7 +85,9 @@ export function formatDualDate(isoDay: string, locale: 'ar' | 'en', hijriFirst: 
       const p = rawParts(isoDay);
       hijri = `${p.day} ${hijriMonthEn(p.month)} ${p.year} AH`;
     }
-    return hijriFirst ? `${hijri} · ${greg}` : `${greg} · ${hijri}`;
+    // Arabic joins with «،»: both dates end and start with numbers, and the Arabic zero «٠» is a dot like «·».
+    const sep = locale === 'ar' ? '، ' : ' · ';
+    return hijriFirst ? `${hijri}${sep}${greg}` : `${greg}${sep}${hijri}`;
   } catch {
     return greg;
   }

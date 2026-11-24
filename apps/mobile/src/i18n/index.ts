@@ -4,6 +4,8 @@ import { createInstance, type TOptions } from 'i18next';
 import { useSyncExternalStore } from 'react';
 import { I18nManager } from 'react-native';
 
+import { separateNumbers } from '@/lib/separator';
+
 import { ar } from './ar';
 import { en } from './en';
 
@@ -23,7 +25,9 @@ i18n.init({
   initAsync: false,
 });
 
-export const t = (key: string, options?: Record<string, unknown>): string => i18n.t(key, (options ?? {}) as TOptions);
+/** A translated string; in Arabic a «·» that touches a number becomes «،» (see separateNumbers). */
+export const t = (key: string, options?: Record<string, unknown>): string =>
+  separateNumbers(i18n.t(key, (options ?? {}) as TOptions), currentLang());
 
 export const currentLang = (): Lang => (i18n.language === 'en' ? 'en' : 'ar');
 

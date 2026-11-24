@@ -8,6 +8,7 @@ import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW
 
 import { BookingDetail } from './BookingDetail';
 import { MyBookings } from './MyBookings';
+import { separateNumbers } from '@/lib/separator';
 
 const newBackend = () => createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
 const group = (o: Partial<MyBooking> = {}) => makeBooking({ groupId: 'g1', groupSize: 3, groupArrangement: 'sequence', businessNameAr: 'لمسة عروس', ...o });
@@ -18,7 +19,7 @@ const rows = () => [
   group({ id: 'g-3', serviceNameAr: 'مكياج سهرة', personName: 'هيا', forSelf: false, staffName: 'لمى العنزي', start: riyadhAt(17), end: riyadhAt(18), price: 400 }),
   makeBooking({ id: 'single', start: riyadhAt(18), end: riyadhAt(19) }),
 ];
-const GROUP_OF_3 = ar.bookings.groupOf.replace('{{people}}', '٣ أشخاص');
+const GROUP_OF_3 = separateNumbers(ar.bookings.groupOf.replace('{{people}}', '٣ أشخاص'), 'ar');
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 
 test('My Bookings shows a group as one card, and it opens the group', async () => {

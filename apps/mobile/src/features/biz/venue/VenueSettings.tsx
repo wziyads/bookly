@@ -99,7 +99,7 @@ function Capacity({ section }: { section: VenueSection }) {
   );
 }
 
-/** «مفعّلة · ٣٠ دقيقة» or «غير مفعّلة». */
+/** «مفعّلة، ٣٠ دقيقة» or «غير مفعّلة». */
 export function siteVisitsLine(on: boolean, minutes: number): string {
   return on ? t('bizVisit.rowOn', { minutes: t('bizVisit.minutes', { n: localDigits(String(minutes), currentLang()) }) }) : t('bizVisit.rowOff');
 }

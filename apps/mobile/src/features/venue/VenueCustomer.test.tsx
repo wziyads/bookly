@@ -10,6 +10,7 @@ import { AppError } from '@/lib/errors';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { VenueBookingDetail } from './VenueBookingDetail';
+import { separateNumbers } from '@/lib/separator';
 
 // Plan 17: the venue's page, its bookings in My bookings, and the booking's own page (where notifications open it).
 const { ids } = SEED;
@@ -55,7 +56,7 @@ test('venue bookings are in My bookings as a card with the venue, session, date 
   await renderWithProviders(<MyBookings />, { backend });
   const card = await screen.findByTestId(`venue-booking-${id}`);
   expect(within(card).getByText('قاعة الريان للاحتفالات')).toBeTruthy();
-  expect(within(card).getByText(fill(ar.venue.cardSession, { session: 'سهرة', time: fill(ar.venue.sessionTime, { start: '٧:٠٠ م', end: '١:٠٠ ص' }) }))).toBeTruthy();
+  expect(within(card).getByText(separateNumbers(fill(ar.venue.cardSession, { session: 'سهرة', time: fill(ar.venue.sessionTime, { start: '٧:٠٠ م', end: '١:٠٠ ص' }) }), 'ar'))).toBeTruthy();
   expect(within(card).getByText(ar.bookings.status.confirmed)).toBeTruthy();
   await fireEvent.press(card);
   expect(mockRouter.push).toHaveBeenCalledWith(`/venue-booking/${id}`);
