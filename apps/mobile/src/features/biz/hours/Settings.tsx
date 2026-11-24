@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { cleanLicence, VET_LICENCE, type BizSettings, type SettingsPatch } from '@/data/bizTypes';
-import { PET_CLINIC } from '@/data/types';
+import { HOME_VISIT_CATEGORIES, PET_CLINIC } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { localDigits, toLatinDigits } from '@/lib/digits';
@@ -23,8 +23,6 @@ import { useBiz } from '../BizGate';
 import { parsePrice, parseWhole } from '../editors/numbers';
 
 const INTERVALS = [5, 10, 15, 20, 30, 60];
-/** Only these may offer home visits (spec 8.4); the database refuses the rest. */
-const HOME_CATEGORIES = ['barber', 'event_service'];
 /** Only event services may take group bookings (spec 8.4). */
 const GROUP_CATEGORY = 'event_service';
 /** The error a typed setting shows under its field, where it is not named like the field. */
@@ -71,7 +69,7 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
     maxDays: String(initial.maxDaysAhead), cancelHours: String(initial.cancelFreeHours),
     homeRadius: String(initial.homeRadiusKm), homeFee: String(initial.homeFee), homeTravel: String(initial.homeTravelMin),
   });
-  const homeAllowed = HOME_CATEGORIES.includes(initial.categorySlug);
+  const homeAllowed = HOME_VISIT_CATEGORIES.includes(initial.categorySlug);
   const [homeVisits, setHomeVisits] = useState(initial.homeVisits);
   const groupAllowed = initial.categorySlug === GROUP_CATEGORY;
   const [groupBookings, setGroupBookings] = useState(initial.groupBookings);

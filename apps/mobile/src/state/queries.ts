@@ -16,6 +16,7 @@ export const qk = {
   searchAll: ['search'] as const,
   search: (f: SearchFilters) => ['search', f] as const,
   searchPages: (f: SearchFilters) => ['search', 'pages', f] as const,
+  districts: (cityId: string | null) => ['districts', cityId] as const,
   business: (id: string) => ['business', id] as const,
   /** Prefix of every slots query; invalidate this after a booking change. */
   slots: ['slots'] as const,
@@ -61,6 +62,16 @@ export function useCities() {
 export function useCategories() {
   const b = useBackend();
   return useQuery<Awaited<ReturnType<typeof b.listCategories>>, AppError>({ queryKey: qk.categories, queryFn: () => run(() => b.listCategories()) });
+}
+
+/** A city's districts for the filter sheet; nothing is asked until a city is chosen. */
+export function useDistricts(cityId: string | null) {
+  const b = useBackend();
+  return useQuery<string[], AppError>({
+    queryKey: qk.districts(cityId),
+    queryFn: () => run(() => b.searchDistricts(cityId as string)),
+    enabled: cityId !== null,
+  });
 }
 
 /** Pass null while the filters are not ready to search (for example a day without a gender). */

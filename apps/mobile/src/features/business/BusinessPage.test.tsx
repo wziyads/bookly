@@ -355,3 +355,34 @@ test('a pet clinic lists every service and its team without a section choice; si
   expect(screen.getByText('١٢٠ ر.س')).toBeTruthy();
   expect(screen.getByText('د. فهد السبيعي')).toBeTruthy();
 });
+
+test('home-visit services carry the tag, and only those', async () => {
+  setMockParams({ id: ids.barber });
+  await renderWithProviders(<BusinessPage />);
+  const name = await screen.findByText('قص شعر وحلاقة لحية');
+  expect(screen.getAllByText(ar.business.homeVisitTag)).toHaveLength(1);
+  // The tag sits in the card of that service: climb from the name to the card that holds both it and the tag.
+  let card = name.parent;
+  while (card && within(card).queryAllByText(ar.business.homeVisitTag).length === 0) card = card.parent;
+  expect(card).toBeTruthy();
+  expect(within(card!).getAllByText('قص شعر وحلاقة لحية')).toHaveLength(1);
+  expect(within(card!).getAllByText(ar.business.homeVisitTag)).toHaveLength(1);
+  // Not shared with another service's card: that card holds one book button only.
+  expect(within(card!).getAllByRole('button')).toHaveLength(1);
+});
+
+test('home visits on and the service marked, but no location: no tag, as the booking flow offers none', async () => {
+  setMockParams({ id: ids.barber });
+  const backend = backendWith(ids.barber, (b) => ({ ...b, homeVisits: true, lat: null, lng: null }));
+  await renderWithProviders(<BusinessPage />, { backend });
+  await screen.findByText('قص شعر وحلاقة لحية');
+  expect(screen.queryByText(ar.business.homeVisitTag)).toBeNull();
+});
+
+test('a business without home visits shows no tag', async () => {
+  setMockParams({ id: ids.spa });
+  await renderWithProviders(<BusinessPage />);
+  await screen.findByText('سبا الواحة');
+  await screen.findByRole('radio', { name: ar.gender.women });
+  expect(screen.queryByText(ar.business.homeVisitTag)).toBeNull();
+});

@@ -23,6 +23,8 @@ export interface Backend {
   listCities(): Promise<City[]>;
   listCategories(): Promise<Category[]>;
   searchBusinesses(f: SearchFilters): Promise<BusinessSummary[]>;
+  /** The districts of a city's listed businesses, one label per spelling-insensitive key, in server order (at most 100). */
+  searchDistricts(cityId: string): Promise<string[]>;
   getBusiness(id: string): Promise<BusinessDetail>; // missing or not approved -> 'not_found'
   slotsOnDate(q: SlotQuery): Promise<Slot[]>;
   createBooking(input: BookingInput): Promise<string>; // booking id

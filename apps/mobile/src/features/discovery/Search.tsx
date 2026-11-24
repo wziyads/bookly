@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { SearchFilters } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { countText } from '@/i18n/count';
 import { riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { useBrowse } from '@/state/browse';
@@ -36,6 +37,12 @@ export function Search() {
     const id = setTimeout(() => setName(typed.trim()), PRICE_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [typed]);
+  // A district belongs to a city: choosing another city (or none) drops it. The first render keeps what it started with.
+  const firstCity = useRef(true);
+  useEffect(() => {
+    if (firstCity.current) { firstCity.current = false; return; }
+    setFilters((f) => (f.district === null ? f : { ...f, district: null }));
+  }, [cityId]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const categories = useCategories();
 
@@ -61,6 +68,9 @@ export function Search() {
     femaleStaff: filters.femaleStaff ? true : undefined,
     maxPrice: maxPriceNumber(price),
     day: filters.day ?? undefined,
+    district: filters.district ?? undefined,
+    homeVisit: filters.homeVisit || undefined,
+    minRating: filters.minRating ?? undefined,
   } : null;
   const search = useSearchPages(query);
   const rows = search.data?.pages.flat() ?? [];
@@ -94,7 +104,7 @@ export function Search() {
     }
     return (
       <>
-        <Txt variant="small" muted>{t(search.hasNextPage ? 'search.resultsMore' : rows.length === 1 ? 'search.resultsOne' : 'search.results', { count: localDigits(String(rows.length), currentLang()) })}</Txt>
+        <Txt variant="small" muted>{search.hasNextPage ? t('search.resultsMore', { count: localDigits(String(rows.length), currentLang()) }) : countText('search.results', rows.length)}</Txt>
         {/* One list per page: each page fetches its own earliest times and covers once, and loading more leaves them be. */}
         <View style={{ gap: space.md }}>
           {(search.data?.pages ?? []).map((page, i) => <BusinessList key={i} businesses={page} />)}

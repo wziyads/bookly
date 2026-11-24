@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { AppError, toAppError } from '@/lib/errors';
 import { matchesName } from '@/lib/arabicSearch';
+import { districtKey } from '@/lib/district';
 import { addDays, riyadhDay } from '@/lib/dates';
 import { distanceKm, isLatLng } from '@/lib/geo';
 import { firstName } from '@/lib/names';
@@ -248,15 +249,50 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
             && slotsFor({ serviceId: sv.id, day, gender }, st.bookings, now()).length > 0);
         }).map((b) => b.id));
       }
-      const hidden = hiddenSeedIds(await load());
+      if (f.minRating !== undefined && !(f.minRating >= 1 && f.minRating <= 5)) throw new AppError('invalid');
+      const state = await load();
+      const hidden = hiddenSeedIds(state);
+      const ratings = f.minRating === undefined ? {} : summaries(state, BUSINESSES.map((b) => b.id));
+      const wantKey = districtKey(f.district ?? '');
+      /** Home-visit services of a listed business (it has home visits on and a location), offered to the gender when one is given. */
+      const homeServices = (b: BusinessDetail) => (b.homeVisits && isLatLng(b.lat, b.lng)
+        ? b.services.filter((sv) => sv.homeVisit && (!f.gender || offeredTo(b, sv, f.gender))) : []);
+      const priceOf = (b: BusinessDetail): number | null => (f.homeVisit
+        ? homeServices(b).reduce<number | null>((m, sv) => (m === null || sv.price < m ? sv.price : m), null) : b.minPrice);
+      if (f.homeVisit && open) {
+        const day = f.day!;
+        const gender = f.gender;
+        for (const id of [...open]) {
+          const b = BUSINESSES.find((x) => x.id === id)!;
+          if (!homeServices(b).some((sv) => slotsFor({ serviceId: sv.id, day, gender: gender!, atHome: true }, state.bookings, now()).length > 0)) open.delete(id);
+        }
+      }
       const rows = BUSINESSES.filter((b) => !hidden.has(b.id) && (!open || open.has(b.id)) && matchesName(f.query ?? '', b.nameAr, b.nameEn)
+        && (wantKey === '' || districtKey(b.district) === wantKey)
+        && (!f.homeVisit || homeServices(b).length > 0)
+        && (f.minRating === undefined || (ratings[b.id]?.average ?? 0) >= f.minRating)
         && (!f.category || b.categorySlug === f.category)
         && (!f.cityId || b.cityId === f.cityId)
         && (!f.gender || b.serves === 'both' || b.serves === (f.gender === 'male' ? 'men' : 'women'))
         && (!f.femaleStaff || b.hasFemaleStaff)
-        && (f.maxPrice === undefined || (b.minPrice !== null && b.minPrice <= f.maxPrice)));
+        && (f.maxPrice === undefined || (priceOf(b) !== null && priceOf(b)! <= f.maxPrice)));
       const offset = f.offset ?? 0;
-      return copy(rows.slice(offset, offset + (f.limit ?? 20)).map(summary));
+      return copy(rows.slice(offset, offset + (f.limit ?? 20)).map((b) => ({ ...summary(b), minPrice: priceOf(b) })));
+    },
+    async searchDistricts(cityId) {
+      const hidden = hiddenSeedIds(await load());
+      // One label per key: the most common trimmed spelling («حى » folded into «حي »), ties to the alphabetically first.
+      const counts = new Map<string, Map<string, number>>();
+      for (const b of BUSINESSES.filter((x) => x.cityId === cityId && !hidden.has(x.id))) {
+        const key = districtKey(b.district);
+        if (key === '') continue;
+        const label = b.district.trim().replace(/\s+/g, ' ').replace(/^حى\s/, 'حي ');
+        const spellings = counts.get(key) ?? new Map<string, number>();
+        spellings.set(label, (spellings.get(label) ?? 0) + 1);
+        counts.set(key, spellings);
+      }
+      const labels = [...counts.values()].map((sp) => [...sp].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0]);
+      return labels.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).slice(0, 100);
     },
     async getBusiness(id) {
       const b = BUSINESSES.find((x) => x.id === id);

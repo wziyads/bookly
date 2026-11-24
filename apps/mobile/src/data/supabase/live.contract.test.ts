@@ -46,7 +46,7 @@ if (process.env.LIVE_CONTRACT === '1') {
       },
     };
   // 0034, 0037, 0039 and 0041 are live; the group case reads, and books only signed out (auth_required). 0043 (site
-  // visits) is not live yet: its case stays off until it is.
+  // visits) is not live yet: its case stays off until it is. The same goes for `filters` (0045).
   }, { groups: true, pets: true, records: true, venues: true, visits: true });
 
   afterAll(async () => {
