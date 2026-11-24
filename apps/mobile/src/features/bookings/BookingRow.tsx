@@ -4,13 +4,13 @@ import { Pressable, View } from 'react-native';
 
 import type { MyBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
-import { dualDate, formatTime, riyadhDay, riyadhWeekday } from '@/lib/dates';
-import { localDigits } from '@/lib/digits';
+import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
 import { localName } from '@/lib/names';
 import { countText } from '@/i18n/count';
 import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
 import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
+import { DayTile } from '@/theme/DayTile';
 import { Txt } from '@/theme/ui';
 
 import { groupStatus } from './groups';
@@ -35,7 +35,6 @@ export function usePassed(b: MyBooking): boolean {
 /** The card around one item of the list: the day tile, then the lines. */
 function RowCard({ b, passed, onPress, children }: { b: MyBooking; passed: boolean; onPress: () => void; children: ReactNode }) {
   const { colors } = useTheme();
-  const lang = currentLang();
   return (
     <Pressable
       accessibilityRole="button"
@@ -50,10 +49,7 @@ function RowCard({ b, passed, onPress, children }: { b: MyBooking; passed: boole
         opacity: pressed ? 0.85 : 1,
         ...raised(colors),
       })}>
-      <View style={{ width: 64, borderRadius: radius.md, backgroundColor: passed ? colors.border : colors.tileBarber, alignItems: 'center', justifyContent: 'center', paddingVertical: space.sm }}>
-        <Txt variant="small" color={colors.primary}>{t(`business.weekday.${riyadhWeekday(new Date(b.start))}`)}</Txt>
-        <Txt variant="title" color={colors.primary}>{localDigits(String(Number(riyadhDay(new Date(b.start)).slice(8))), lang)}</Txt>
-      </View>
+      <DayTile day={riyadhDay(new Date(b.start))} categorySlug={b.categorySlug} passed={passed} />
       <View style={{ flex: 1, gap: 2 }}>{children}</View>
     </Pressable>
   );

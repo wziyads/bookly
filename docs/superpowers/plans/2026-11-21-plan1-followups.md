@@ -490,3 +490,14 @@ the demo checks the rating range after `gender_required`; a shared decimal helpe
 `features/pets/petText.ts` could move to `lib`; `ratingText` uses `toFixed(1)`); a city change sends one search with the
 old district (hidden by placeholderData); district chips sort by label, so a label without «حي» sorts first; demo
 `priceOf` computed twice.
+
+## Plan 21 — category colors on bookings and venue screens (2026-11-25)
+
+Built (app only, no migration): each card in حجوزاتي draws its date tile in its business's category colors (`theme/DayTile.tsx`,
+`categoryPalette`); venue bookings always in violet; the venue date picker's weekends in the venue tint. `MyBooking.categorySlug` comes from
+the business in the demo and from one extra `businesses (id, category_slug)` read on live (RLS shows only what the customer could already
+read; a suspended business or a failed read keeps the brand tile and never fails the list). Checked on the simulator in light and dark.
+
+Minors from the review: My bookings now makes one more sequential request (cache the business → category map for the session if it ever
+matters); the demo category test sits in `homeVisits.test.ts`; no near-midnight weekday test (checked by hand); venue labels keep the gold
+accent next to the violet tile.

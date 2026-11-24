@@ -3,12 +3,12 @@ import { Pressable, View } from 'react-native';
 
 import type { VenueBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
-import { dualDate, riyadhWeekday } from '@/lib/dates';
-import { localDigits } from '@/lib/digits';
+import { dualDate } from '@/lib/dates';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
 import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
+import { DayTile } from '@/theme/DayTile';
 import { Txt } from '@/theme/ui';
 
 import { StatusBadge } from '@/features/bookings/StatusBadge';
@@ -37,10 +37,7 @@ export function VenueBookingRow({ booking: b }: { booking: VenueBooking }) {
         minHeight: minTouch, flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface,
         opacity: pressed ? 0.85 : 1, ...raised(colors),
       })}>
-      <View style={{ width: 64, borderRadius: radius.md, backgroundColor: passed ? colors.border : colors.tileEvent, alignItems: 'center', justifyContent: 'center', paddingVertical: space.sm }}>
-        <Txt variant="small" color={colors.primary}>{t(`business.weekday.${riyadhWeekday(new Date(`${b.day}T12:00:00Z`))}`)}</Txt>
-        <Txt variant="title" color={colors.primary}>{localDigits(String(Number(b.day.slice(8))), lang)}</Txt>
-      </View>
+      <DayTile day={b.day} categorySlug="venue" passed={passed} />
       <View style={{ flex: 1, gap: 2 }}>
         <Txt variant="small" color={colors.accent}>{bookingOfText(b.venueType)}</Txt>
         <Txt variant="heading">{name}</Txt>
