@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { BizGate } from '@/features/biz/BizGate';
 import { ar } from '@/i18n/ar';
@@ -57,16 +57,45 @@ test('a review without a reply starts empty and offers "post"', async () => {
   expect(screen.getByRole('button', { name: ar.reviews.replySend })).toBeTruthy();
 });
 
-test('after saving an edited reply the field keeps the saved text', async () => {
+const reviewRow = (id: string, reply: string | null) => ({ id, rating: 5, body: `رأي ${id}`, author: 'سارة', serviceNameAr: '', serviceNameEn: '', createdAt: '2026-11-20T10:00:00.000Z',
+  reply, repliedAt: reply ? '2026-11-21T10:00:00.000Z' : null, hidden: false });
+
+/** A backend whose review list reflects replies saved through replyToReview, like the real one after the refetch. */
+async function savingOwner(initial: string | null) {
   const { backend, businessId } = await demoOwner();
-  jest.spyOn(backend.biz, 'reviews').mockResolvedValue([{ id: 'c', rating: 5, body: 'ممتاز', author: 'سارة', serviceNameAr: '', serviceNameEn: '', createdAt: '2026-11-20T10:00:00.000Z',
-    reply: 'شكرًا', repliedAt: '2026-11-21T10:00:00.000Z', hidden: false }]);
-  const save = jest.spyOn(backend.biz, 'replyToReview').mockResolvedValue(undefined as never);
+  let reply = initial;
+  jest.spyOn(backend.biz, 'reviews').mockImplementation(async () => [reviewRow('c', reply)]);
+  const save = jest.spyOn(backend.biz, 'replyToReview').mockImplementation(async (_id, r) => { reply = r; });
   await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
-  await renderWithProviders(<BizGate><BizReviews /></BizGate>, { backend });
+  const { queryClient } = await renderWithProviders(<BizGate><BizReviews /></BizGate>, { backend });
+  return { save, queryClient, setReply: (r: string | null) => { reply = r; } };
+}
+
+test('after saving an edited reply the field keeps the saved text, after the refetch too', async () => {
+  const { save } = await savingOwner('شكرًا');
   const field = await screen.findByLabelText(ar.reviews.replyPlaceholder);
   await fireEvent.changeText(field, 'شكرًا جزيلًا');
   await fireEvent.press(screen.getByRole('button', { name: ar.reviews.replyUpdate }));
   await waitFor(() => expect(save).toHaveBeenCalledWith('c', 'شكرًا جزيلًا'));
+  await waitFor(() => expect(screen.getAllByText('شكرًا جزيلًا').length).toBe(1));
   expect(screen.getByLabelText(ar.reviews.replyPlaceholder).props.value).toBe('شكرًا جزيلًا');
+});
+
+test('a first post: the field keeps the reply and the button turns to "update"', async () => {
+  const { save } = await savingOwner(null);
+  const field = await screen.findByLabelText(ar.reviews.replyPlaceholder);
+  await fireEvent.changeText(field, 'أهلًا بك');
+  await fireEvent.press(screen.getByRole('button', { name: ar.reviews.replySend }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith('c', 'أهلًا بك'));
+  expect(await screen.findByRole('button', { name: ar.reviews.replyUpdate })).toBeTruthy();
+  expect(screen.getByLabelText(ar.reviews.replyPlaceholder).props.value).toBe('أهلًا بك');
+  expect(screen.getByRole('button', { name: ar.reviews.replyUpdate }).props.accessibilityState?.disabled).toBeFalsy();
+});
+
+test('a reply that changes while the field is untouched shows in the field', async () => {
+  const { setReply, queryClient } = await savingOwner('الأول');
+  expect((await screen.findByLabelText(ar.reviews.replyPlaceholder)).props.value).toBe('الأول');
+  setReply('من جهاز آخر');
+  await act(async () => { await queryClient.invalidateQueries(); });
+  await waitFor(() => expect(screen.getByLabelText(ar.reviews.replyPlaceholder).props.value).toBe('من جهاز آخر'));
 });

@@ -18,20 +18,27 @@ function Reply({ review, businessId }: { review: OwnerReview; businessId: string
   const { colors } = useTheme();
   const backend = useBackend();
   const [text, setText] = useState(review.reply ?? '');
+  const [dirty, setDirty] = useState(false);
+  // A reply that arrives later (a refetch, another device) replaces the field unless the owner is mid-edit.
+  const [seen, setSeen] = useState(review.reply);
+  if (seen !== review.reply) {
+    setSeen(review.reply);
+    if (!dirty) setText(review.reply ?? '');
+  }
   const [error, setError] = useState<string | null>(null);
   const post = useBizAction(businessId, (v: { id: string; reply: string }) => backend.biz.replyToReview(v.id, v.reply));
   const send = async () => {
     setError(null);
     try {
       await post.mutateAsync({ id: review.id, reply: text.trim() });
-      if (!review.reply) setText('');
+      setDirty(false);
     } catch (e) {
       setError(errorText(e));
     }
   };
   return (
     <View style={{ gap: space.xs }}>
-      <Field label={t('reviews.replyPlaceholder')} value={text} onChangeText={setText} maxLength={500} multiline />
+      <Field label={t('reviews.replyPlaceholder')} value={text} onChangeText={(v) => { setDirty(true); setText(v); }} maxLength={500} multiline />
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
       <Button label={t(review.reply ? 'reviews.replyUpdate' : 'reviews.replySend')} variant="secondary" disabled={!text.trim()} loading={post.isPending} onPress={() => void send()} />
     </View>
