@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reloadAppAsync } from 'expo';
 import { createInstance, type TOptions } from 'i18next';
 import { useSyncExternalStore } from 'react';
-import { I18nManager } from 'react-native';
+import { I18nManager, Platform, Settings } from 'react-native';
 
 import { separateNumbers } from '@/lib/separator';
 
@@ -46,7 +46,20 @@ function applyDirection(lang: Lang): boolean {
   return I18nManager.isRTL !== rtl;
 }
 
+/**
+ * iOS draws its own controls (switches, a text field's clear button, system alerts and permission prompts) in the
+ * app's language, which it reads at launch from the app's AppleLanguages setting. Saving the app's choice there makes
+ * them follow the app from the next launch, also on a phone set to another language.
+ */
+function applySystemLanguage(lang: Lang) {
+  if (Platform.OS !== 'ios') return;
+  const current: unknown = Settings.get('AppleLanguages');
+  if (Array.isArray(current) && current.length === 1 && current[0] === lang) return;
+  Settings.set({ AppleLanguages: [lang] });
+}
+
 async function reloadIfDirectionChanged(lang: Lang) {
+  applySystemLanguage(lang);
   if (!applyDirection(lang)) {
     await AsyncStorage.removeItem(RELOAD_KEY);
     return;

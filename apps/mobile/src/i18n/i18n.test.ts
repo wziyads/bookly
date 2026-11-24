@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reloadAppAsync } from 'expo';
-import { I18nManager } from 'react-native';
+import { I18nManager, Platform, Settings } from 'react-native';
 
 import { ar } from './ar';
 import { en } from './en';
@@ -52,4 +52,41 @@ test('a matching direction clears the flag so a later switch can reload', async 
 test('switching from Arabic to English reloads once', async () => {
   await setLanguage('en');
   expect(reloadAppAsync).toHaveBeenCalledTimes(1);
+});
+
+describe("iOS's own controls follow the app's language", () => {
+  // What iOS reads at launch as the app's language (switches, a text field's clear button, system alerts).
+  let appleLanguages: unknown;
+  beforeEach(() => {
+    appleLanguages = undefined;
+    jest.spyOn(Settings, 'get').mockImplementation((key: string) => (key === 'AppleLanguages' ? appleLanguages : undefined));
+    jest.spyOn(Settings, 'set').mockImplementation((values: object) => {
+      appleLanguages = (values as { AppleLanguages?: unknown }).AppleLanguages;
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('starting in Arabic and switching to English save the language for iOS', async () => {
+    await initI18n();
+    expect(Settings.set).toHaveBeenLastCalledWith({ AppleLanguages: ['ar'] });
+    await setLanguage('en');
+    expect(Settings.set).toHaveBeenLastCalledWith({ AppleLanguages: ['en'] });
+  });
+
+  test('a language iOS already has is not written again', async () => {
+    appleLanguages = ['ar'];
+    await initI18n();
+    expect(Settings.set).not.toHaveBeenCalled();
+  });
+
+  test('Android is left alone', async () => {
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
+    try {
+      await initI18n();
+      expect(Settings.set).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+    }
+  });
 });
