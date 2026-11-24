@@ -1,10 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { reloadAppAsync } from 'expo';
 import { I18nManager, Platform, Settings } from 'react-native';
 
 import { ar } from './ar';
 import { en } from './en';
 import { initI18n, setLanguage } from './index';
+
 
 const keys = (o: object, p = ''): string[] =>
   Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v, `${p}${k}.`) : [`${p}${k}`]));
@@ -75,6 +77,27 @@ describe("iOS's own controls follow the app's language", () => {
 
   test('a language iOS already has is not written again', async () => {
     appleLanguages = ['ar'];
+    await initI18n();
+    expect(Settings.set).not.toHaveBeenCalled();
+  });
+
+  test('a language chosen for the app in iOS Settings is adopted, not overwritten', async () => {
+    await AsyncStorage.setItem('system-lang', 'ar'); // what the app last saved for iOS
+    appleLanguages = ['en-SA']; // the user picked English in Settings › Bookly › Language
+    expect(await initI18n()).toBe('en');
+    expect(Settings.set).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('lang')).toBe('en');
+    expect(await AsyncStorage.getItem('system-lang')).toBe('en');
+  });
+
+  test("before the app has saved anything, the phone's own languages are not taken as a choice", async () => {
+    appleLanguages = ['en-SA', 'ar-SA']; // the phone's list, read through the global settings
+    expect(await initI18n()).toBe('ar');
+    expect(Settings.set).toHaveBeenLastCalledWith({ AppleLanguages: ['ar'] });
+  });
+
+  test("inside Expo Go nothing is written (it would change Expo Go's own language)", async () => {
+    jest.replaceProperty(Constants, 'executionEnvironment', 'storeClient' as typeof Constants.executionEnvironment);
     await initI18n();
     expect(Settings.set).not.toHaveBeenCalled();
   });

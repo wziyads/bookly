@@ -19,7 +19,10 @@ const icons: Record<BookingStatus, IconName> = {
 export function Badge({ icon, label, color }: { icon: IconName; label: string; color: string }) {
   return (
     <View style={{ alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: space.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: color }}>
-      <Text style={{ writingDirection: I18nManager.isRTL ? 'rtl' : 'ltr' }}>
+      {/* Read as the label, not the icon font's character. The mark sets the line's direction on Android, which takes it
+          from the first strong character (the icon's counts as left to right); writingDirection does it on iOS. */}
+      <Text accessibilityLabel={label} style={{ writingDirection: I18nManager.isRTL ? 'rtl' : 'ltr' }}>
+        {I18nManager.isRTL ? '\u200F' : '\u200E'}
         <Icon name={icon} size={14} color={color} />
         {'\u2009'}
         <Txt variant="small" color={color}>{label}</Txt>
