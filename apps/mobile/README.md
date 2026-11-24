@@ -127,7 +127,10 @@ The EAS environments (development, preview, production) hold the live Supabase U
 `eas update` bundles them, so never use it for the demo. The script ignores `.env` files, removes the Supabase
 variables, clears the Metro cache and exports to `apps/mobile/dist/demo`. Before uploading, it checks the bundles
 for a Supabase project address, a publishable or JWT key, and the exact values in your shell and `.env` files. If
-any is found, it publishes nothing. It adds the two update settings to `app.json` only while it runs. After
+any is found, it publishes nothing. It adds the two update settings to `app.json` while it runs. `eas update`
+installs `expo-updates` when it is missing, so afterwards the script puts back `app.json`, `package.json` and the
+root `package-lock.json`, and warns if `git status` still differs. It refuses to run if an `app.config.*` file
+exists, because EAS evaluates the app config with the live values and uploads it with the update. After
 publishing, open the update in the EAS dashboard and use **Preview** for the `https://expo.dev/preview/...` link.
 
 ## Checks still to do (not yet run)
