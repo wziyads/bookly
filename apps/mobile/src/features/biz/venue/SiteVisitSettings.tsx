@@ -37,10 +37,10 @@ export function SiteVisitSettings() {
     return <Screen>{backButton}<ErrorState code={failed.code} onRetry={() => { void visits.refetch(); void staff.refetch(); void settings.refetch(); }} /></Screen>;
   }
   if (!visits.data?.supported) return <Screen>{backButton}<EmptyState title={t('bizVisit.unsupported')} /></Screen>;
-  return <Form key={business.id} saved={visits.data} staff={staff.data ?? []} bothSections={(settings.data?.sections.length ?? 1) > 1} back={backButton} />;
+  return <Form key={business.id} saved={visits.data} staff={staff.data ?? []} bothSections={(settings.data?.sections.length ?? 1) > 1} closesForPrayer={settings.data?.closesForPrayer ?? true} back={backButton} />;
 }
 
-function Form({ saved, staff, bothSections, back }: { saved: Saved; staff: BizStaff[]; bothSections: boolean; back: ReactNode }) {
+function Form({ saved, staff, bothSections, closesForPrayer, back }: { saved: Saved; staff: BizStaff[]; bothSections: boolean; closesForPrayer: boolean; back: ReactNode }) {
   const router = useRouter();
   const { colors } = useTheme();
   const lang = currentLang();
@@ -99,7 +99,7 @@ function Form({ saved, staff, bothSections, back }: { saved: Saved; staff: BizSt
       <Button label={t('bizVisit.save')} loading={save.isPending} onPress={() => void submit()} />
 
       {saved.on && hosts.length ? (
-        <Block title={t('bizVisit.hours')} hint={t('bizVisit.hoursHint')}>
+        <Block title={t('bizVisit.hours')} hint={t(closesForPrayer ? 'bizVisit.hoursHint' : 'bizVisit.hoursHintNoPrayer')}>
           {hosts.map((m) => (
             <SettingsRow key={m.id} title={t('bizVisit.hoursOf', { name: m.name })}
               onPress={() => router.push({ pathname: '/biz/hours/[staffId]', params: { staffId: m.id } } as Href)} />

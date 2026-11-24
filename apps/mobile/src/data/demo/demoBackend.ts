@@ -17,7 +17,7 @@ import {
 import { applyVenueStatus, checkVenueBooking, currentTerms, isVenueDay, venueAvailability, withFromPrice, type VenueModel } from '../venue';
 import {
   endOf, eligibleStaff, findService, groupServices, groupSlotsFor, groupStarts, homeTravel, isSiteVisit, leastBusy, offeredTo, overlaps, personKey,
-  planGroup, slotsFor, startProblem, visitProblem, type StoredBooking,
+  planGroup, slotsFor, startProblem, visitProblem, type StoredBooking, type VenueCalendar,
 } from './rules';
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
@@ -156,6 +156,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     (id === SEED.ids.venue && !hiddenSeedIds(st).has(id) ? demoVenueModel(now()) : null);
   /** Every booking holding a section of the demo venue: someone else's, and the customer's. */
   const heldAtVenue = (st: State) => [...othersVenueBookings(now()), ...(st.venueBookings ?? [])];
+  /** The demo venue's events and closures, for its site visits (0047). */
+  const venueCalendar = (st: State): VenueCalendar => ({ held: heldAtVenue(st), model: venueOf(st, SEED.ids.venue) });
   const toVenueBooking = (b: StoredBizVenueBooking): VenueBooking => {
     const business = BUSINESSES.find((x) => x.id === b.businessId)!;
     const model = demoVenueModel(now());
@@ -246,7 +248,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
             return m !== null && venueAvailability(m, day, heldAtVenue(st), today).some((r) => r.free);
           }
           return gender !== undefined && b.services.some((sv) => offeredTo(b, sv, gender)
-            && slotsFor({ serviceId: sv.id, day, gender }, st.bookings, now()).length > 0);
+            && slotsFor({ serviceId: sv.id, day, gender }, st.bookings, now(), venueCalendar(st)).length > 0);
         }).map((b) => b.id));
       }
       if (f.minRating !== undefined && !(f.minRating >= 1 && f.minRating <= 5)) throw new AppError('invalid');
@@ -299,7 +301,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       if (!b || hiddenSeedIds(await load()).has(id)) throw new AppError('not_found');
       return copy(b);
     },
-    async slotsOnDate(q) { validDay(q.day); return slotsFor(q, (await load()).bookings, now()); },
+    async slotsOnDate(q) { validDay(q.day); const st = await load(); return slotsFor(q, st.bookings, now(), venueCalendar(st)); },
     async createBooking(input: BookingInput) {
       const { st, session: { userId } } = await need();
       const profile = profileOf(st);
@@ -343,7 +345,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
 
       const startMs = Date.parse(input.start);
       if (Number.isNaN(startMs)) throw new AppError('invalid');
-      const problem = startProblem(service, startMs, now(), travel) ?? (visit ? visitProblem(business, service, startMs) : null);
+      const problem = startProblem(service, startMs, now(), travel) ?? (visit ? visitProblem(business, service, startMs, venueCalendar(st)) : null);
       if (problem) throw new AppError(problem);
       const endMs = startMs + service.durationMin * 60_000;
 

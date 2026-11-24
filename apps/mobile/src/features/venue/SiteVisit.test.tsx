@@ -2,6 +2,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { SEED } from '@/data/demo/seed';
+import { demoVenueModel } from '@/data/demo/venueSeed';
+import { venueUnavailable } from '@/data/venue';
 import type { ProfilePatch } from '@/data/types';
 import { BookingFlow } from '@/features/booking/BookingFlow';
 import { BookingDetail } from '@/features/bookings/BookingDetail';
@@ -99,4 +101,32 @@ test('the visit is in My bookings as «زيارة معاينة · {{venue}}»; i
   expect(screen.queryByText(/إلغاء متأخر/)).toBeNull();
   await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.cancelConfirm }));
   await waitFor(async () => expect((await backend.myBookings(false))[0]).toMatchObject({ id, status: 'cancelled_by_customer', lateCancel: false }));
+});
+
+test('demo: no visit is offered while the venue holds an event or is closed (0047)', async () => {
+  const backend = newBackend();
+  await backend.verifyCode('+966500000001', '123456');
+  await backend.updateProfile(WOMAN);
+  const times = async (day: string) =>
+    (await backend.slotsOnDate({ serviceId: ids.venueVisit, day, gender: 'female' })).map((s) => new Date(Date.parse(s.start) + 3 * 3_600_000).toISOString().slice(11, 16));
+  // Thursday 2026-11-26 has someone's confirmed 19:00-01:00 event (the women's section).
+  const thu = await times('2026-11-26');
+  expect(thu).not.toContain('19:30');
+  expect(thu).not.toContain('20:00');
+  expect(thu.length).toBeGreaterThan(0);
+  expect(await times('2026-11-23')).toContain('18:00');
+});
+
+test('demo: a closure of the whole venue, or of each of its sections, blocks a visit; one section does not', () => {
+  const m = demoVenueModel(new Date(TEST_NOW));
+  const day = '2026-12-06';
+  const at = (h: number) => Date.parse(`${day}T${String(h).padStart(2, '0')}:00:00+03:00`);
+  const closed = (sectionId: string | null) => ({ id: `c-${sectionId}`, startsOn: day, endsOn: day, sessionId: null, sectionId, closed: true, price: null, label: '' });
+  const model = (...o: ReturnType<typeof closed>[]) => ({ ...m, overrides: o });
+  expect(venueUnavailable(model(), [], at(17), at(18))).toBe(false);
+  expect(venueUnavailable(model(closed(null)), [], at(17), at(18))).toBe(true);
+  expect(venueUnavailable(model(closed(ids.venueMen)), [], at(17), at(18))).toBe(false);
+  expect(venueUnavailable(model(closed(ids.venueMen), closed(ids.venueWomen)), [], at(17), at(18))).toBe(true);
+  const completed = { businessId: ids.venue, userId: null, sectionIds: [ids.venueMen], start: new Date(at(19)).toISOString(), end: new Date(at(19) + 7 * 3_600_000).toISOString(), status: 'completed' as const };
+  expect(venueUnavailable(model(), [completed], at(20), at(21))).toBe(true);
 });

@@ -105,6 +105,33 @@ export function sectionFree(bookings: HeldVenueBooking[], sectionId: string, sta
   return !bookings.some((b) => HOLDING.includes(b.status) && b.sectionIds.includes(sectionId) && overlaps(b, s, e));
 }
 
+/**
+ * As _venue_unavailable (0047): a site visit over [start, end) is refused while the venue is held for an event (pending
+ * payment, confirmed or completed, any section) or closed: every section with a capacity covered by a closure (one with no
+ * section, or one per section) whose day or session hours overlap the visit.
+ */
+export function venueUnavailable(m: VenueModel, held: HeldVenueBooking[], startMs: number, endMs: number): boolean {
+  if (held.some((b) => b.businessId === m.businessId && HOLDING.includes(b.status) && overlaps(b, startMs, endMs))) return true;
+  const sections = m.sections.filter((s) => s.capacity !== null).map((s) => s.id);
+  if (sections.length === 0) return false;
+  const covered = new Set<string>();
+  const first = addDays(new Date(startMs).toISOString().slice(0, 10), -2);
+  const last = addDays(new Date(endMs - 1).toISOString().slice(0, 10), 1);
+  for (let d = first; d <= last; d = addDays(d, 1)) {
+    for (const o of m.overrides) {
+      if (!o.closed || d < o.startsOn || d > o.endsOn) continue;
+      const session = o.sessionId === null ? null : m.sessions.find((x) => x.id === o.sessionId);
+      if (session === undefined) continue;
+      const w = session === null ? venueTimes(d, '00:00', '00:00') : venueTimes(d, session.start, session.end);
+      if (startMs < Date.parse(w.end) && endMs > Date.parse(w.start)) {
+        if (o.sectionId === null) return true;
+        covered.add(o.sectionId);
+      }
+    }
+  }
+  return sections.every((id) => covered.has(id));
+}
+
 const genderOrder = (g: string) => (g === 'male' ? 0 : 1);
 const offeredSections = (m: VenueModel, session: StoredVenueSession) => m.sections
   .filter((sc) => sc.capacity !== null && session.prices.some((p) => p.sectionId === sc.id))
