@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { cleanLicence, VET_LICENCE, type BizSettings, type SettingsPatch } from '@/data/bizTypes';
+import { cleanLicence, identityLocked as isIdentityLocked, VET_LICENCE, type BizSettings, type SettingsPatch } from '@/data/bizTypes';
 import { HOME_VISIT_CATEGORIES, PET_CLINIC } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
@@ -74,11 +74,11 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   const [homeVisits, setHomeVisits] = useState(initial.homeVisits);
   const groupAllowed = initial.categorySlug === GROUP_CATEGORY;
   const [groupBookings, setGroupBookings] = useState(initial.groupBookings);
-  // A pet clinic's licence: the owner may correct it until approval; after that it is shown, fixed.
+  // A pet clinic's licence, the Arabic name and CR: the owner corrects them while pending or rejected (a rejection's usual
+  // reason); once approved, and while suspended, they are shown, fixed.
   const petClinic = initial.categorySlug === PET_CLINIC;
-  const licenceLocked = initial.status === 'approved';
-  // The Arabic name and CR are the same: the owner corrects them (a rejection's usual reason) until approval.
-  const identityLocked = licenceLocked;
+  const identityLocked = isIdentityLocked(initial.status);
+  const licenceLocked = identityLocked;
   const [licence, setLicence] = useState(initial.vetLicence ?? '');
   const [closesForPrayer, setClosesForPrayer] = useState(initial.closesForPrayer);
   const [interval, setInterval] = useState(initial.slotIntervalMin);

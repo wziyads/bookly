@@ -46,6 +46,17 @@ test('the Arabic name, CR, category, city and sections cannot be edited here', a
   expect(screen.getAllByText(ar.bizSet.fixed).length).toBeGreaterThan(0);
 });
 
+test('a suspended business shows the name and CR as fixed text', async () => {
+  const { backend, businessId } = await ownerWithStatus('suspended');
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  await renderWithProviders(<BizGate><Settings /></BizGate>, { backend });
+  await screen.findByLabelText(ar.bizSet.prayerMinutes);
+  expect(screen.getByText('صالون التجربة')).toBeTruthy();
+  expect(screen.getByText('1010123456')).toBeTruthy();
+  expect(screen.queryByLabelText(ar.bizSet.nameAr)).toBeNull();
+  expect(screen.queryByLabelText(ar.bizSet.cr)).toBeNull();
+});
+
 describe('before approval', () => {
   const openAs = async (status: 'pending' | 'rejected') => {
     const { backend, businessId } = await ownerWithStatus(status);

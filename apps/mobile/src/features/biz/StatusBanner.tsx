@@ -16,17 +16,23 @@ export function StatusBanner({ status, note = '', businessId, isOwner = false }:
   status: BusinessStatus; note?: string; businessId?: string; isOwner?: boolean;
 }) {
   const { colors } = useTheme();
-  const [sent, setSent] = useState(false);
+  // The business a resubmission was just sent for; the banner reads pending at once, until the refreshed list agrees.
+  const [sentFor, setSentFor] = useState<string | null>(null);
+  // Cleared in render (not an effect) as soon as the status is no longer rejected, so a later rejection shows afresh.
+  const [lastStatus, setLastStatus] = useState(status);
+  if (lastStatus !== status) {
+    setLastStatus(status);
+    if (status !== 'rejected') setSentFor(null);
+  }
   if (status === 'approved') return null;
-  // Once sent, the banner reads pending at once; the refreshed business list then agrees.
-  const shown = sent && status === 'rejected' ? 'pending' : status;
+  const shown = sentFor !== null && sentFor === businessId && status === 'rejected' ? 'pending' : status;
   const headline = shown === 'pending' ? t('biz.pending') : shown === 'rejected' ? t('biz.rejected') : t('biz.suspended');
   const canResubmit = shown === 'rejected' && isOwner && businessId !== undefined;
   return (
     <Card style={{ borderColor: colors.accent }}>
       <Txt color={colors.accent}>{headline}</Txt>
       {shown !== 'pending' && note.trim() ? <Txt>{t('biz.reason', { note: note.trim() })}</Txt> : null}
-      {canResubmit ? <Resubmit businessId={businessId} onSent={() => setSent(true)} /> : null}
+      {canResubmit ? <Resubmit businessId={businessId} onSent={() => setSentFor(businessId)} /> : null}
     </Card>
   );
 }

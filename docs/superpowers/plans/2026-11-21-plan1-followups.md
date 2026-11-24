@@ -539,7 +539,7 @@ Built (`0048`): `create_walk_in` takes an optional `p_size`; on a size-priced se
 staff step reads «اختر المختص» at pet clinics; admin review rows show the date and the business's reply. The business
 backend is untyped by design, so the live call sends `p_size` (only when a size is chosen) without a types refresh.
 
-Minors left: admin review rows still lack the service name (needs a server change to `admin_reviews`); walk-ins still
+Minors left: ~~admin review rows still lack the service name~~ Done in Plan 25; walk-ins still
 carry no pet.
 
 Live (2026-11-25, owner's yes): `0048_walk_in_size.sql` pushed right after 0047; types regenerated; `pg_proc` has exactly one `create_walk_in`, with six arguments. Builds from this branch onward send `p_size` for size-priced walk-ins.
@@ -548,13 +548,13 @@ Live (2026-11-25, owner's yes): `0048_walk_in_size.sql` pushed right after 0047;
 
 Built (`0049`): `resubmit_business(p_business_id)` moves a rejected business back to pending for its owner (anyone else is
 `forbidden`, a business that is not rejected is `invalid`) and clears the reason; `admin_reviews` also returns
-`service_name_ar` and `service_name_en`. App: until approval the owner edits the Arabic name and CR number in Settings (the CR
-is checked as at sign-up, Arabic-Indic digits accepted; after approval both show as fixed again); a rejected business's owner
+`service_name_ar` and `service_name_en`. App: while the business is pending or rejected the owner edits the Arabic name and CR (fixed once approved, and while suspended; the licence likewise) in Settings (the CR
+is checked as at sign-up, Arabic-Indic digits accepted); a rejected business's owner
 sees «عدّل البيانات المطلوبة ثم أعد الإرسال للمراجعة.» and «إعادة الإرسال للمراجعة» in the status banner (staff see no button),
 and the business then shows as waiting for review; the booking confirm summary says «المختص» / «أي مختص متاح» at pet clinics;
 admin review rows show the service name. A live admin list read before 0049 maps the missing service name to empty.
 
-Minors left: the resubmit button shows on the More tab only (the other tabs' banners show the status without it); no push is
-sent on resubmission (the admin sees the business in the waiting list again).
+Minors left: no push is
+sent on resubmission (the admin sees the business in the waiting list again); the admin sees neither that a pending business was resubmitted nor its previous reason (keep the last reason, or show 'resubmitted' from status_changed_at); a pending owner can change the name or CR while the admin is reviewing (approval does not pin the version reviewed); no Arabic-name check on the live write path (Settings checks; a later hardening migration).
 
 Not live yet: push 0049 (owner's yes).

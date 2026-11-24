@@ -62,6 +62,14 @@ test('while rejected the owner still edits the name and the CR number', async ()
   assert.deepEqual(r, { name_ar: 'اسم جديد', cr_number: '2020202020' });
 });
 
+test('the name and CR lock once approved and stay locked while suspended', async () => {
+  for (const s of ['approved', 'suspended']) {
+    await setStatus(s, s === 'suspended' ? 'x' : '');
+    await expectCode(as(db, F.OWNER2, `update businesses set name_ar = 'اسم آخر' where id = $1`, [BIZ]), 'forbidden');
+    await expectCode(as(db, F.OWNER2, `update businesses set cr_number = '3030303030' where id = $1`, [BIZ]), 'forbidden');
+  }
+});
+
 test('admin_reviews names the service; there is one admin_reviews', async () => {
   const start = `now() - interval '2 days'`;
   const b = (await db.query(

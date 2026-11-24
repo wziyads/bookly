@@ -4,7 +4,8 @@
 -- status_changed_at (auth_required, forbidden, invalid unless rejected). It is the only way a non-admin changes a status:
 -- it sets the transaction-local app.resubmit to the business's id, which _guard_business accepts for exactly
 -- rejected -> pending (note empty, owner and serves unchanged), and clears it again. A plain update stays forbidden.
--- _guard_business is its latest text (0037) with only that branch added.
+-- _guard_business is copied from 0037 with the resubmit branch added and the identity lock (name_ar, cr_number, category,
+-- city, vet licence) widened from approved to approved or suspended (Plan 25 ruling).
 -- _notify_business_status (0027) already queues only for approved, rejected and suspended, so a change to pending sends
 -- nothing and never casts to a business_pending kind: left as it is.
 -- admin_reviews is its latest text (0031) with service_name_ar and service_name_en at the end (the return type changes:
@@ -53,7 +54,7 @@ begin
      or new.status_note is distinct from old.status_note
      or new.status_changed_at is distinct from old.status_changed_at then
     raise exception 'APP:forbidden';
-  elsif old.status = 'approved'
+  elsif old.status in ('approved', 'suspended')
      and (new.name_ar is distinct from old.name_ar
           or new.cr_number is distinct from old.cr_number
           or new.category_slug is distinct from old.category_slug

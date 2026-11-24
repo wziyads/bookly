@@ -3,7 +3,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
 import { ownerWithStatus } from '@/test/biz';
-import { renderWithProviders } from '@/test/render';
+import { renderWithProviders, TEST_NOW } from '@/test/render';
+import { AppProviders } from '@/state/AppProviders';
 
 import { StatusBanner } from './StatusBanner';
 
@@ -62,5 +63,21 @@ describe('resubmitting a rejected business', () => {
     const { backend, businessId } = await ownerWithStatus('pending');
     await renderWithProviders(<StatusBanner status="pending" businessId={businessId} isOwner />, { backend });
     expect(screen.queryByRole('button', { name: ar.biz.resubmit })).toBeNull();
+  });
+
+  test('after a resubmission, a later rejection shows the headline, the reason and the button again', async () => {
+    const { backend, businessId } = await ownerWithStatus('rejected');
+    const banner = (status: 'pending' | 'rejected') => <StatusBanner status={status} note="x" businessId={businessId} isOwner />;
+    const view = await renderWithProviders(banner('rejected'), { backend });
+    const ui = (status: 'pending' | 'rejected') => (
+      <AppProviders backend={backend} queryClient={view.queryClient} now={() => new Date(TEST_NOW)}>{banner(status)}</AppProviders>
+    );
+    await fireEvent.press(screen.getByRole('button', { name: ar.biz.resubmit }));
+    expect(await screen.findByText(ar.biz.pending)).toBeTruthy();
+    await view.rerender(ui('pending'));
+    await view.rerender(ui('rejected'));
+    expect(await screen.findByText(ar.biz.rejected)).toBeTruthy();
+    expect(screen.getByText(ar.biz.reason.replace('{{note}}', 'x'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: ar.biz.resubmit })).toBeTruthy();
   });
 });

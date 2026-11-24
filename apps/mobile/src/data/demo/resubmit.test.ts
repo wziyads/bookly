@@ -13,7 +13,7 @@ const BARBER: NewBusiness = {
 };
 const code = async (p: Promise<unknown>) => { try { await p; return 'resolved'; } catch (e) { return (e as { code?: string }).code ?? 'raw'; } };
 
-async function owner(status: 'approved' | 'pending' | 'rejected') {
+async function owner(status: 'approved' | 'pending' | 'rejected' | 'suspended') {
   const storage = memoryStorage();
   const make = () => createDemoBackend({ now: () => new Date(TEST_NOW), storage });
   const first = make();
@@ -34,7 +34,7 @@ test('resubmit turns a rejected business into pending and clears the reason', as
   expect((await backend.biz.myBusinesses())[0]).toMatchObject({ status: 'pending', statusNote: '' });
 });
 
-test.each(['approved', 'pending'] as const)('resubmit on a %s business raises invalid', async (status) => {
+test.each(['approved', 'pending', 'suspended'] as const)('resubmit on a %s business raises invalid', async (status) => {
   const { backend, id } = await owner(status);
   expect(await code(backend.biz.resubmit(id))).toBe('invalid');
 });
@@ -59,6 +59,12 @@ describe('name and CR before approval', () => {
 
   test('once approved they are forbidden to change', async () => {
     const { backend, id } = await owner('approved');
+    expect(await code(backend.biz.updateSettings(id, { nameAr: 'آخر' }))).toBe('forbidden');
+    expect(await code(backend.biz.updateSettings(id, { crNumber: '2020303040' }))).toBe('forbidden');
+  });
+
+  test('while suspended they stay locked too', async () => {
+    const { backend, id } = await owner('suspended');
     expect(await code(backend.biz.updateSettings(id, { nameAr: 'آخر' }))).toBe('forbidden');
     expect(await code(backend.biz.updateSettings(id, { crNumber: '2020303040' }))).toBe('forbidden');
   });

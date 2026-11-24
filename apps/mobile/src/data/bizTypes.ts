@@ -37,7 +37,7 @@ export interface BizSettings {
   homeVisits: boolean; homeRadiusKm: number; homeFee: number; homeTravelMin: number;
   /** Group bookings (event services only). */
   groupBookings: boolean;
-  /** A pet clinic's veterinary licence (null elsewhere); the owner may change it until the business is approved. */
+  /** A pet clinic's veterinary licence (null elsewhere); the owner may change it only while the business is pending or rejected. */
   vetLicence: string | null;
   sections: { id: string; gender: Gender }[];
 }
@@ -54,7 +54,10 @@ export function editorSections(s: Sections): BizSettings['sections'] {
 /** Where a new staff member, service or room goes unless the owner picks another section. */
 export const defaultSectionId = (s: Sections): string => editorSections(s)[0]?.id ?? '';
 
-/** What an owner may change from the app; the rest needs an admin once approved (the Arabic name, CR and licence too). */
+/** The identity details (Arabic name, CR, licence) are the owner's to change only while pending or rejected; fixed once approved and while suspended. */
+export const identityLocked = (s: BusinessStatus): boolean => s === 'approved' || s === 'suspended';
+
+/** What an owner may change from the app; the rest needs an admin once approved or suspended (the Arabic name, CR and licence too). */
 export type SettingsPatch = Partial<Omit<BizSettings, 'id' | 'categorySlug' | 'cityId' | 'serves' | 'status' | 'sections'>>;
 
 export interface BizService {

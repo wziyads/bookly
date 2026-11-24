@@ -1,10 +1,12 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
 import { formatSar } from '@/lib/money';
-import { businessSetup, renderAsStaff, renderInBusiness } from '@/test/biz';
-import { mockRouter } from '@/test/render';
+import { businessSetup, demoOwner, ownerWithStatus, DEMO_USER, renderAsStaff, renderInBusiness } from '@/test/biz';
+import { createDemoBackend } from '@/data/demo/demoBackend';
+import { mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { Calendar } from './Calendar';
@@ -142,4 +144,25 @@ test('when the business list cannot say what the business is, the settings decid
 test('the business list carries each business category', async () => {
   const { backend, businessId } = await businessSetup();
   expect((await backend.biz.myBusinesses()).find((b) => b.id === businessId)).toMatchObject({ categorySlug: 'barber' });
+});
+
+test('a rejected owner on the calendar can resubmit; staff cannot', async () => {
+  const { backend, businessId } = await ownerWithStatus('rejected');
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  await renderWithProviders(<BizGate><Calendar /></BizGate>, { backend });
+  expect(await screen.findByRole('button', { name: ar.biz.resubmit })).toBeTruthy();
+});
+
+test('a rejected business shows staff no resubmit button on the calendar', async () => {
+  const { businessId, storage } = await demoOwner();
+  const raw = JSON.parse((await storage.getItem('demo-state'))!);
+  const biz = raw.biz.businesses.find((b: { id: string }) => b.id === businessId);
+  biz.status = 'rejected'; biz.statusNote = 'x'; biz.ownerId = '00000000-0000-4000-8000-0000000000aa';
+  raw.biz.staff.filter((s: { businessId: string }) => s.businessId === businessId)[1].profileId = DEMO_USER;
+  await storage.setItem('demo-state', JSON.stringify(raw));
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage });
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  await renderWithProviders(<BizGate><Calendar /></BizGate>, { backend });
+  expect(await screen.findByText(ar.biz.rejected)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: ar.biz.resubmit })).toBeNull();
 });
