@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  I18nManager,
   Platform,
   Pressable,
   ScrollView,
@@ -142,7 +143,9 @@ export function Field({
             borderWidth: focused ? 1.5 : 1,
             backgroundColor: colors.surface,
             color: colors.text,
-            textAlign: 'auto',
+            // An explicit side: on iOS a text input's text carries no layout direction, so React Native turns 'auto'
+            // into left even in Arabic, which put typed text and the caret on the left.
+            textAlign: I18nManager.isRTL ? 'right' : 'left',
           },
           style,
         ]}

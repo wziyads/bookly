@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { I18nManager, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
@@ -53,4 +54,27 @@ test('sign-in with nothing to go back to: back goes Home', async () => {
   await renderWithProviders(<SignIn />);
   await fireEvent.press(await screen.findByRole('button', { name: ar.auth.back }));
   expect(mockRouter.replace).toHaveBeenCalledWith('/');
+});
+
+test('in Arabic the phone label keeps the right-to-left direction while +966 stays on the left', async () => {
+  const wasRTL = I18nManager.isRTL;
+  Object.defineProperty(I18nManager, 'isRTL', { configurable: true, get: () => true });
+  try {
+    await renderWithProviders(<SignIn />);
+    // The nearest ancestor that sets a direction decides how the label and its error line up.
+    type Node = { props: { style?: StyleProp<ViewStyle> }; parent: Node | null };
+    const directionOf = (node: Node | null): string | undefined => {
+      for (let n = node; n; n = n.parent) {
+        const d = StyleSheet.flatten(n.props.style)?.direction;
+        if (d) return d;
+      }
+      return undefined;
+    };
+    expect(directionOf(screen.getByText(ar.auth.phone) as unknown as Node)).toBe('rtl');
+    expect(directionOf(screen.getByText('+966') as unknown as Node)).toBe('ltr');
+    // The number itself starts next to +966.
+    expect(StyleSheet.flatten(screen.getByLabelText(ar.auth.phone).props.style).textAlign).toBe('left');
+  } finally {
+    Object.defineProperty(I18nManager, 'isRTL', { configurable: true, get: () => wasRTL });
+  }
 });

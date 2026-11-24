@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { I18nManager, View } from 'react-native';
 
 import { errorText } from '@/i18n/errorText';
 import { currentLang, t } from '@/i18n';
@@ -46,9 +46,11 @@ export function SignIn() {
       <Button label={t('auth.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <Banner title={t('auth.title')} />
       <Txt muted>{t('auth.subtitle')}</Txt>
+      {/* The row runs left to right so +966 sits before the number; the field gets the app's direction back so its
+          label and error line up with the rest of the screen. */}
       <View style={{ direction: 'ltr', flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
         <Txt variant="heading" style={{ paddingBottom: space.md }}>{PREFIX}</Txt>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, direction: I18nManager.isRTL ? 'rtl' : 'ltr' }}>
           <Field
             label={t('auth.phone')}
             value={phone}
@@ -57,7 +59,7 @@ export function SignIn() {
             keyboardType="number-pad"
             textContentType="telephoneNumber"
             autoComplete="tel"
-            style={{ writingDirection: 'ltr' }}
+            style={{ writingDirection: 'ltr', textAlign: 'left' }}
           />
         </View>
       </View>
