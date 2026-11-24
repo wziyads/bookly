@@ -1,14 +1,16 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { isPetClinic, isVenue, type BusinessSummary, type ReviewSummary } from '@/data/types';
 import { ratingText } from '@/features/reviews/format';
 import { countText } from '@/i18n/count';
+import { categoryPalette } from '@/lib/categoryLook';
 import { localDigits } from '@/lib/digits';
 import { currentLang, t } from '@/i18n';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useCategories } from '@/state/queries';
 import { Cover } from '@/theme/Cover';
+import { PressableScale } from '@/theme/motion';
 import { radius, raised, space, useTheme } from '@/theme/tokens';
 import { Txt } from '@/theme/ui';
 
@@ -20,8 +22,9 @@ const COVER = 118;
 export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: {
   business: BusinessSummary; onPress: () => void; coverUrl?: string | null; nextSlot?: string | null; rating?: ReviewSummary | null;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const lang = currentLang();
+  const palette = categoryPalette(business.categorySlug, isDark);
   const category = useCategories().data?.find((c) => c.slug === business.categorySlug);
   const name = localName(business.nameAr, business.nameEn, lang);
   const price = business.minPrice !== null ? t('card.from', { price: formatSar(business.minPrice, lang) }) : null;
@@ -39,23 +42,18 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: 
     rating ? t('reviews.summaryA11y', { avg: ratingText(rating.average), count: countText('reviews.count', rating.reviews) }) : null,
   ].filter(Boolean).join(sep);
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => ({
-        borderRadius: radius.lg,
-        backgroundColor: colors.surface,
-        overflow: 'hidden',
-        opacity: pressed ? 0.9 : 1,
-        ...raised(colors),
-      })}>
+      scaleTo={0.98}
+      style={{ borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden', ...raised(colors) }}>
       <Cover url={coverUrl} categorySlug={business.categorySlug} height={COVER} badge={nextSlot} />
       <View style={{ padding: space.md, gap: space.xs }}>
         <Txt variant="heading">{name}</Txt>
         {rating ? <Txt variant="small" color={colors.gold}>{`★ ${ratingText(rating.average)} (${localDigits(String(rating.reviews), lang)})`}</Txt> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {category ? <Txt variant="small" muted>{localName(category.nameAr, category.nameEn, lang)}</Txt> : null}
+          {category ? <Txt variant="small" color={palette.fg} style={{ fontFamily: 'IBMPlexSansArabic_600SemiBold' }}>{localName(category.nameAr, category.nameEn, lang)}</Txt> : null}
           {category && business.district ? <Txt variant="small" muted>{t('card.separator')}</Txt> : null}
           {business.district ? <Txt variant="small" muted>{business.district}</Txt> : null}
         </View>
@@ -76,6 +74,6 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: 
           </View>
         ) : null}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }

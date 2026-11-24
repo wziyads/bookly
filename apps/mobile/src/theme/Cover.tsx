@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
 import { Image, View } from 'react-native';
 
-import { categoryIcon } from '@/lib/categoryLook';
+import { categoryIcon, categoryPalette } from '@/lib/categoryLook';
 
 import { Icon } from './Icon';
 import { Pattern } from './Pattern';
@@ -10,26 +10,27 @@ import { radius, space, useTheme } from './tokens';
 import { Txt } from './ui';
 
 /**
- * A business's cover: its photo, or (no photo, or not readable) the green gradient with the gold pattern and the
- * category icon. `badge` is a small pill in the top corner (the earliest free time); `children` overlay the cover.
+ * A business's cover: its photo, or (no photo, or not readable) its category's gradient with a light pattern and the
+ * category icon in white. `badge` is a small pill in the top corner (the earliest free time); `children` overlay the cover.
  */
 export function Cover({ url, categorySlug, height, badge, children }: { url?: string | null; categorySlug: string; height: number; badge?: string | null; children?: ReactNode }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const icon = categoryIcon(categorySlug);
+  const palette = categoryPalette(categorySlug, isDark);
   // A photo that signs but will not load (expired link, offline, broken file) falls back to the pattern; a new url tries again.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showPhoto = Boolean(url) && url !== failedUrl;
   return (
-    <View style={{ height, overflow: 'hidden', backgroundColor: colors.heroEnd }}>
+    <View style={{ height, overflow: 'hidden', backgroundColor: palette.to }}>
       {showPhoto ? (
         <Image testID="cover-image" accessibilityIgnoresInvertColors source={{ uri: url as string }} style={{ width: '100%', height: '100%' }} resizeMode="cover"
           onError={() => setFailedUrl(url ?? null)} />
       ) : (
-        <LinearGradient testID="cover-pattern" colors={[colors.heroStart, colors.heroEnd]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }}
+        <LinearGradient testID="cover-pattern" colors={[palette.from, palette.to]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Pattern color={colors.gold} opacity={0.28} />
+          <Pattern color="#FFFFFF" opacity={0.16} />
           <View testID={`cover-icon-${icon}`}>
-            <Icon name={icon} size={Math.min(44, height / 3)} color={colors.gold} />
+            <Icon name={icon} size={Math.min(44, height / 3)} color="#FFFFFF" />
           </View>
         </LinearGradient>
       )}

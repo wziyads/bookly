@@ -19,10 +19,11 @@ const light = {
   gold: '#D4AF6A',
   onGold: '#0B3B33',
   /** Soft backgrounds for the category icon tiles. */
-  tileBarber: '#E6F0EC',
-  tileSpa: '#F6EEDF',
-  tileEvent: '#F5E6E8',
-  tilePet: '#E8ECF5',
+  tileBarber: '#E3F4EF',
+  tileSpa: '#FBEEDC',
+  tileEvent: '#FBE4EC',
+  tilePet: '#E3ECFB',
+  tileVenue: '#ECE6FB',
   /** Shadow color for raised cards. */
   shadow: '#3B2F1E',
 };
@@ -43,15 +44,44 @@ const dark: typeof light = {
   onHero: '#F3EFE7',
   gold: '#E0BD7A',
   onGold: '#14130F',
-  tileBarber: '#1E3A33',
-  tileSpa: '#3A3122',
-  tileEvent: '#3A2629',
-  tilePet: '#252C3A',
+  tileBarber: '#16302B',
+  tileSpa: '#33281A',
+  tileEvent: '#35202A',
+  tilePet: '#1C2638',
+  tileVenue: '#262038',
   shadow: '#000000',
 };
 
 export const colors = { light, dark };
 export type Colors = typeof light;
+
+/** Each category's own color: `fg` for its icons and accents, `bg` its soft tint (the tile* colors), `from`/`to` its
+ * gradient. White icons stay at 3:1 or more on both ends of every gradient; `fg` on `bg` is 4.5:1 or more. */
+export type CategoryColors = { fg: string; bg: string; from: string; to: string };
+export type CategoryKey = 'barber' | 'spa' | 'event' | 'pet' | 'venue';
+const gradients: Record<CategoryKey, Pick<CategoryColors, 'from' | 'to'>> = {
+  barber: { from: '#0B7A68', to: '#14A088' },
+  spa: { from: '#B8621A', to: '#CC7A22' },
+  event: { from: '#B0245E', to: '#DB4F82' },
+  pet: { from: '#2457BC', to: '#4380E6' },
+  venue: { from: '#5836B0', to: '#8364E0' },
+};
+export const categoryColors: Record<'light' | 'dark', Record<CategoryKey, CategoryColors>> = {
+  light: {
+    barber: { fg: '#0B7A68', bg: light.tileBarber, ...gradients.barber },
+    spa: { fg: '#A35614', bg: light.tileSpa, ...gradients.spa },
+    event: { fg: '#A3205A', bg: light.tileEvent, ...gradients.event },
+    pet: { fg: '#2457BC', bg: light.tilePet, ...gradients.pet },
+    venue: { fg: '#5836B0', bg: light.tileVenue, ...gradients.venue },
+  },
+  dark: {
+    barber: { fg: '#5FD4BC', bg: dark.tileBarber, ...gradients.barber },
+    spa: { fg: '#F0B060', bg: dark.tileSpa, ...gradients.spa },
+    event: { fg: '#F07FA6', bg: dark.tileEvent, ...gradients.event },
+    pet: { fg: '#7FA8F5', bg: dark.tilePet, ...gradients.pet },
+    venue: { fg: '#A891F2', bg: dark.tileVenue, ...gradients.venue },
+  },
+};
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 8, md: 14, lg: 20, xl: 24 } as const;

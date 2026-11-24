@@ -1,6 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { I18nManager, View } from 'react-native';
 
 import { errorText } from '@/i18n/errorText';
 import { currentLang, t } from '@/i18n';
@@ -9,7 +8,6 @@ import { localDigits, toLatinDigits } from '@/lib/digits';
 import { normalizeSaPhone } from '@/lib/phone';
 import { useBackend } from '@/state/BackendProvider';
 import { Banner } from '@/theme/Banner';
-import { space } from '@/theme/tokens';
 import { Button, Field, Screen, Txt } from '@/theme/ui';
 
 const PREFIX = '+966';
@@ -46,23 +44,17 @@ export function SignIn() {
       <Button label={t('auth.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <Banner title={t('auth.title')} />
       <Txt muted>{t('auth.subtitle')}</Txt>
-      {/* The row runs left to right so +966 sits before the number; the field gets the app's direction back so its
-          label and error line up with the rest of the screen. */}
-      <View style={{ direction: 'ltr', flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
-        <Txt variant="heading" style={{ paddingBottom: space.md }}>{PREFIX}</Txt>
-        <View style={{ flex: 1, direction: I18nManager.isRTL ? 'rtl' : 'ltr' }}>
-          <Field
-            label={t('auth.phone')}
-            value={phone}
-            onChangeText={(v) => setPhone(toLatinDigits(v))}
-            error={error}
-            keyboardType="number-pad"
-            textContentType="telephoneNumber"
-            autoComplete="tel"
-            style={{ writingDirection: 'ltr', textAlign: 'left' }}
-          />
-        </View>
-      </View>
+      <Field
+        label={t('auth.phone')}
+        prefix={PREFIX}
+        value={phone}
+        onChangeText={(v) => setPhone(toLatinDigits(v))}
+        error={error}
+        keyboardType="number-pad"
+        textContentType="telephoneNumber"
+        autoComplete="tel"
+        style={{ writingDirection: 'ltr', textAlign: 'left' }}
+      />
       {backend.mode === 'demo' ? <Txt muted>{t('auth.demoMode', { code: localDigits(DEMO_CODE, currentLang()) })}</Txt> : null}
       <Button label={t('auth.sendCode')} onPress={() => void send()} loading={busy} />
     </Screen>

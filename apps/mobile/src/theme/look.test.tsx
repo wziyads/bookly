@@ -1,13 +1,13 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { processColor, StyleSheet } from 'react-native';
 
-import { categoryIcon } from '@/lib/categoryLook';
+import { categoryIcon, categoryKey, categoryPalette, categoryTint } from '@/lib/categoryLook';
 import { renderWithProviders } from '@/test/render';
 
 import { Cover } from './Cover';
 import { HeroHeader } from './HeroHeader';
 import { SearchBar } from './SearchBar';
-import { colors } from './tokens';
+import { categoryColors, colors, type CategoryKey } from './tokens';
 import { Chip, Field, Segmented, Txt } from './ui';
 
 jest.mock('expo-status-bar', () => ({
@@ -29,6 +29,43 @@ test('categories have their own icon, with a fallback', () => {
   expect(categoryIcon('spa')).toBe('leaf');
   expect(categoryIcon('event_service')).toBe('sparkles');
   expect(categoryIcon('something-new')).toBe('sparkles');
+});
+
+// WCAG contrast ratio between two #RRGGBB colors.
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test('each category has its own color family; halls no longer share the events color', () => {
+  expect(['barber', 'spa', 'pet_clinic', 'venue', 'event_service'].map(categoryKey)).toEqual(['barber', 'spa', 'pet', 'venue', 'event']);
+  expect(categoryKey('something-new')).toBe('event');
+  expect(categoryTint('venue', colors.light)).toBe(colors.light.tileVenue);
+  expect(categoryTint('venue', colors.light)).not.toBe(categoryTint('event_service', colors.light));
+  expect(categoryPalette('pet_clinic', true)).toBe(categoryColors.dark.pet);
+});
+
+test('category colors stay readable: white icons on both gradient ends, the accent on its tint, in both schemes', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const key of Object.keys(categoryColors[scheme]) as CategoryKey[]) {
+      const c = categoryColors[scheme][key];
+      expect(contrast('#FFFFFF', c.from)).toBeGreaterThanOrEqual(3);
+      expect(contrast('#FFFFFF', c.to)).toBeGreaterThanOrEqual(3);
+      expect(contrast(c.fg, c.bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+test('a cover without a photo uses its category gradient', async () => {
+  await renderWithProviders(<Cover categorySlug="pet_clinic" height={100} />);
+  const { from, to } = categoryColors.light.pet;
+  // The gradient hands its colors to native code already converted.
+  expect(screen.getByTestId('cover-pattern').props.colors).toEqual([processColor(from), processColor(to)]);
 });
 
 test('a cover without a photo shows the pattern and the category icon, not an image', async () => {
