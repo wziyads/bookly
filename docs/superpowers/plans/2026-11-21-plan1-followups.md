@@ -474,7 +474,6 @@ promises prayer blocking even when the venue turned it off; venue closed days an
 slots; visitors count as clients in the Clients tab; an ordinary service can still be inserted at a venue (no customer
 effect).
 
-
 ## Plan 20 — search filters (2026-11-25)
 
 Built (`0045_search_filters.sql`): `search_businesses` takes a district (spellings such as «حي الصفراء», «الصفراء» and
@@ -484,7 +483,7 @@ rating; `search_districts(city)` lists a city's districts. The app's filter shee
 chosen), rating chips and a home-visit switch, the business page tags home-visit services (only where the booking flow
 offers a home visit), and the result count uses the Arabic count forms.
 
-**Not live yet: push 0045 before any live build or `eas update` from main — until then the rating chips and the home-visit switch fail with «هذه الميزة غير متاحة بعد» (the district row hides itself). After the push: regenerate `database.types.ts`, move the live calls to the typed client, turn on `filters` in the live contract runner.**
+Live (2026-11-25, owner's yes): `0045_search_filters.sql` pushed after PR #27 merged; types regenerated; the live calls use the typed client; the live `filters` case is on and passed; live tests 32 passed, 1 skipped; smoke ok.
 
 Minors from the review: the demo's day + home-visit check is stricter than the SQL when rooms block in-shop slots only;
 the demo checks the rating range after `gender_required`; a shared decimal helper (`localDecimal` in

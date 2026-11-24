@@ -1869,6 +1869,7 @@ export type Database = {
         Args: { p_lat1: number; p_lat2: number; p_lng1: number; p_lng2: number }
         Returns: number
       }
+      _district_key: { Args: { p: string }; Returns: string }
       _first_name: { Args: { p: string }; Returns: string }
       _free_room: {
         Args: { p_busy_until: string; p_section_id: string; p_start: string }
@@ -2638,9 +2639,12 @@ export type Database = {
           p_category?: string
           p_city_id?: string
           p_day?: string
+          p_district?: string
           p_female_staff?: boolean
+          p_home_visit?: boolean
           p_limit?: number
           p_max_price?: number
+          p_min_rating?: number
           p_offset?: number
           p_person_gender?: Database["public"]["Enums"]["gender"]
           p_query?: string
@@ -2656,6 +2660,12 @@ export type Database = {
           name_ar: string
           name_en: string
           serves: Database["public"]["Enums"]["serves"]
+        }[]
+      }
+      search_districts: {
+        Args: { p_city_id: string }
+        Returns: {
+          district: string
         }[]
       }
       set_booking_status: {
