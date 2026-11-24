@@ -525,7 +525,7 @@ unchanged. App: `venue_busy` reads «المكان محجوز أو مغلق في 
 step like the other slot-gone codes; the visit-hours hint drops its prayer clause (`hoursHintNoPrayer`) when the venue does
 not close for prayer; the demo venue applies the same rule to its visits.
 
-Not live yet: push 0047 (owner's yes).
+Live (2026-11-25, owner's yes): `0047_visit_conflicts.sql` pushed after PR #31 merged, together with 0048 in order; types regenerated (adds `_venue_unavailable`). A read-only check found no upcoming site visit overlapping an event or closure.
 
 Minors left: overlaps made the other way round are not flagged: an event booked or a closure saved after a visit was booked
 leaves the visit in place (the owner sees both in the Calendar tab and can cancel the visit, which notifies the visitor).
@@ -542,4 +542,4 @@ backend is untyped by design, so the live call sends `p_size` (only when a size 
 Minors left: admin review rows still lack the service name (needs a server change to `admin_reviews`); walk-ins still
 carry no pet.
 
-Not live yet: push 0048 (owner's yes) — after 0047 or together with it, and before any build or update of this app reaches the live backend (this build requires a size for size-priced walk-ins and sends `p_size`, which a server without 0048 refuses). The live tests do not cover walk-ins: after the push, check `pg_proc` has exactly one `create_walk_in`, with six arguments. After the push nothing in the app changes.
+Live (2026-11-25, owner's yes): `0048_walk_in_size.sql` pushed right after 0047; types regenerated; `pg_proc` has exactly one `create_walk_in`, with six arguments. Builds from this branch onward send `p_size` for size-priced walk-ins.
