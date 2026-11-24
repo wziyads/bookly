@@ -12,8 +12,11 @@ function fakeClient(over: Record<string, unknown> = {}) {
     getSession: jest.fn(async () => ({ data: { session: null }, error: null })),
     ...over,
   };
-  const client = { auth, rpc: jest.fn() } as unknown as Client;
-  return { client, emit: (e: string, s: { user: { id: string; phone?: string } } | null) => listener?.(e, s), auth };
+  const inFn = jest.fn(async () => ({ data: [] as unknown, error: null as unknown }));
+  const select = jest.fn(() => ({ in: inFn }));
+  const from = jest.fn(() => ({ select }));
+  const client = { auth, rpc: jest.fn(), from } as unknown as Client;
+  return { client, emit: (e: string, s: { user: { id: string; phone?: string } } | null) => listener?.(e, s), auth, from, select, inFn };
 }
 const sess = (id: string) => ({ user: { id, phone: '966500000101' } });
 const make = (c: Client) => createSupabaseBackend('http://x', 'k', c);
@@ -256,5 +259,46 @@ describe('search filters', () => {
     rpcOf(f).mockResolvedValue({ data: [{ district: 'حي الصفراء' }], error: null });
     expect(await make(f.client).searchDistricts('city-1')).toEqual(['حي الصفراء']);
     expect(rpcOf(f)).toHaveBeenCalledWith('search_districts', { p_city_id: 'city-1' });
+  });
+});
+
+describe('myBookings categories', () => {
+  const row = (id: string, business_id: string) => ({
+    id, business_id, business_name_ar: 'ص', business_name_en: 'S', business_phone: null, district: 'د',
+    cancel_free_hours: 2, service_name_ar: 'قص', service_name_en: 'Cut', staff_name: 'خالد',
+    starts_at: '2026-11-22T09:00:00+00:00', ends_at: '2026-11-22T09:30:00+00:00', price: '45.00',
+    status: 'confirmed', for_self: true, person_name: 'سارة', late_cancel: false, notes: '',
+    at_home: false, travel_fee: '0.00', home_address: null, home_lat: null, home_lng: null,
+  });
+  const rpcOf = (f: ReturnType<typeof fakeClient>) => f.client.rpc as unknown as jest.Mock;
+  test('each booking carries its business category; a business missing from the read gets null', async () => {
+    const f = fakeClient();
+    rpcOf(f).mockResolvedValue({ data: [row('k1', 'A'), row('k2', 'B'), row('k3', 'A')], error: null });
+    f.inFn.mockResolvedValue({ data: [{ id: 'A', category_slug: 'barber' }], error: null });
+    const list = await make(f.client).myBookings(true);
+    expect(list.map((b) => b.categorySlug)).toEqual(['barber', null, 'barber']);
+    expect(f.from).toHaveBeenCalledWith('businesses');
+    expect(f.select).toHaveBeenCalledWith('id, category_slug');
+    expect(f.inFn).toHaveBeenCalledWith('id', ['A', 'B']);
+  });
+  test('a failed category read never fails the list', async () => {
+    const f = fakeClient();
+    rpcOf(f).mockResolvedValue({ data: [row('k1', 'A'), row('k2', 'B')], error: null });
+    f.inFn.mockResolvedValue({ data: null, error: { message: 'boom' } });
+    const list = await make(f.client).myBookings(true);
+    expect(list.map((b) => b.id)).toEqual(['k1', 'k2']);
+    expect(list.map((b) => b.categorySlug)).toEqual([null, null]);
+  });
+  test('a category read that throws never fails the list', async () => {
+    const f = fakeClient();
+    rpcOf(f).mockResolvedValue({ data: [row('k1', 'A')], error: null });
+    f.inFn.mockRejectedValue(new Error('offline'));
+    expect((await make(f.client).myBookings(true)).map((b) => b.categorySlug)).toEqual([null]);
+  });
+  test('an empty list makes no category read', async () => {
+    const f = fakeClient();
+    rpcOf(f).mockResolvedValue({ data: [], error: null });
+    expect(await make(f.client).myBookings(true)).toEqual([]);
+    expect(f.from).not.toHaveBeenCalled();
   });
 });

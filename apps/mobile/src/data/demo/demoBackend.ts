@@ -186,7 +186,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       atHome: b.atHome ?? false, travelFee: b.travelFee ?? 0, homeAddress: b.home?.address ?? null,
       groupId: b.groupId ?? null, groupSize: b.groupId ? all.filter((x) => x.groupId === b.groupId).length : null,
       groupArrangement: b.groupArrangement ?? null, busyFrom: b.busyFrom ?? b.start, petId: b.petId ?? null,
-      siteVisit: isSiteVisit(business, service),
+      siteVisit: isSiteVisit(business, service), categorySlug: business.categorySlug,
     };
   };
 

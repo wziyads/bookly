@@ -126,6 +126,7 @@ export function toMyBooking(r: MyBookingRow): MyBooking {
     atHome: r.at_home === true, travelFee: num(r.travel_fee ?? 0), homeAddress: r.home_address ?? null,
     groupId: r.group_id ?? null, groupSize: r.group_size ?? null, groupArrangement: arrangement(r.group_arrangement),
     busyFrom: iso(r.busy_from ?? r.starts_at), petId: r.pet_id ?? null, siteVisit: r.site_visit === true,
+    categorySlug: null, // the my_bookings rows do not carry it; the backend fills it from one read of businesses
   };
 }
 

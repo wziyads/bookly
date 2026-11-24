@@ -35,6 +35,7 @@ export const makeBooking = (o: Partial<MyBooking> = {}): MyBooking => ({
   groupArrangement: null,
   busyFrom: o.start ?? riyadhAt(13),
   petId: null,
+  categorySlug: null,
   ...o,
 });
 
