@@ -557,4 +557,4 @@ admin review rows show the service name. A live admin list read before 0049 maps
 Minors left: no push is
 sent on resubmission (the admin sees the business in the waiting list again); the admin sees neither that a pending business was resubmitted nor its previous reason (keep the last reason, or show 'resubmitted' from status_changed_at); a pending owner can change the name or CR while the admin is reviewing (approval does not pin the version reviewed); no Arabic-name check on the live write path (Settings checks; a later hardening migration).
 
-Not live yet: push 0049 (owner's yes).
+Live (2026-11-25, owner's yes): `0049_resubmit.sql` pushed before PR #33 merged; types regenerated (adds `resubmit_business` and the service names in `admin_reviews`).
