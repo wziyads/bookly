@@ -3,10 +3,12 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { PET_SIZES, type PetSize } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { localDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
+import { formatSar } from '@/lib/money';
 import { localName, NAME_MAX } from '@/lib/names';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizStaff } from '@/state/bizQueries';
@@ -15,6 +17,7 @@ import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Chip, EmptyState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
+import { sizeText } from '../../pets/petText';
 import { useBiz } from '../BizGate';
 
 const OFFSETS = [0, 15, 30, 60];
@@ -32,6 +35,7 @@ export function WalkIn() {
   const staff = useBizStaff(business.id);
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [staffId, setStaffId] = useState<string | null>(null);
+  const [size, setSize] = useState<PetSize | null>(null);
   const [offset, setOffset] = useState(0);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -54,6 +58,7 @@ export function WalkIn() {
 
   // Defaults once everything is loaded: the last choice if still valid, else the first that works.
   const chosenService = serviceId ?? (last && activeServices.find((s) => s.id === last.serviceId)?.id) ?? activeServices[0]?.id ?? null;
+  const sizePrices = activeServices.find((s) => s.id === chosenService)?.sizePrices ?? null; // a size-priced service is charged by size
   const people = doable(chosenService);
   const chosenStaff = (staffId && people.some((m) => m.id === staffId) ? staffId : null)
     ?? (last && people.find((m) => m.id === last.staffId)?.id) ?? people[0]?.id ?? null;
@@ -62,12 +67,12 @@ export function WalkIn() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/calendar'));
 
   const submit = async () => {
-    if (saving.current || !chosenService || !chosenStaff) return;
+    if (saving.current || !chosenService || !chosenStaff || (sizePrices && !size)) return;
     saving.current = true;
     setError(null);
     try {
       const start = new Date(clock().getTime() + offset * 60_000).toISOString();
-      await add.mutateAsync({ serviceId: chosenService, staffId: chosenStaff, start, name: name.trim(), phone: phone.trim() });
+      await add.mutateAsync({ serviceId: chosenService, staffId: chosenStaff, start, name: name.trim(), phone: phone.trim(), ...(sizePrices && size ? { size } : {}) });
       try { await AsyncStorage.setItem(lastKey(business.id), JSON.stringify({ serviceId: chosenService, staffId: chosenStaff })); } catch { /* only a convenience */ }
       back();
     } catch (e) {
@@ -85,9 +90,19 @@ export function WalkIn() {
           <Txt variant="small" muted>{t('bizCal.walkInService')}</Txt>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {activeServices.map((s) => (
-              <Chip key={s.id} label={localName(s.nameAr, s.nameEn, lang)} selected={s.id === chosenService} onPress={() => setServiceId(s.id)} />
+              <Chip key={s.id} label={localName(s.nameAr, s.nameEn, lang)} selected={s.id === chosenService} onPress={() => { setServiceId(s.id); setSize(null); }} />
             ))}
           </View>
+          {sizePrices ? (
+            <>
+              <Txt variant="small" muted>{t('bizCal.walkInSize')}</Txt>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                {PET_SIZES.map((z) => (
+                  <Chip key={z} label={`${sizeText(z)} · ${formatSar(sizePrices[z], lang)}`} selected={size === z} onPress={() => setSize(z)} />
+                ))}
+              </View>
+            </>
+          ) : null}
           {isOwner ? (
             <>
               <Txt variant="small" muted>{t('bizCal.walkInStaff')}</Txt>
@@ -105,7 +120,7 @@ export function WalkIn() {
           <Field label={t('bizCal.walkInName')} value={name} onChangeText={setName} noAutocorrect maxLength={NAME_MAX} />
           <Field label={t('bizCal.walkInPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} />
           {error ? <Txt color={colors.danger}>{error}</Txt> : null}
-          <Button label={t('bizCal.addWalkIn')} loading={add.isPending} disabled={!chosenStaff} onPress={() => void submit()} />
+          <Button label={t('bizCal.addWalkIn')} loading={add.isPending} disabled={!chosenStaff || (sizePrices !== null && !size)} onPress={() => void submit()} />
         </>
       )}
     </Screen>

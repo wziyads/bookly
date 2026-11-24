@@ -685,6 +685,12 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (!sv.staffIds.includes(staff.id)) fail('staff_cannot');
       const s = input.start ? Date.parse(input.start) : ctx.now().getTime();
       if (Number.isNaN(s)) fail('invalid');
+      let price = sv.price;
+      if (input.size !== undefined) {
+        const prices = sv.sizePrices ?? fail('invalid');
+        if (!PET_SIZES.includes(input.size)) fail('invalid');
+        price = prices[input.size];
+      }
       const end = s + sv.durationMin * MIN;
       const busy = end + sv.bufferMin * MIN;
       if (b.bookings.some((k) => k.staffId === staff.id && ACTIVE.includes(k.status) && Date.parse(k.busyFrom ?? k.start) < busy && Date.parse(k.busyUntil) > s)) {
@@ -701,7 +707,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       b.bookings.push({
         id, businessId: sv.businessId, serviceId: sv.id, staffId: staff.id, roomId, start: new Date(s).toISOString(),
         end: new Date(end).toISOString(), busyUntil: new Date(busy).toISOString(), status: 'confirmed', source: 'walk_in',
-        personName: name, personPhone: phone, personGender: gender, notes: '', price: sv.price, lateCancel: false,
+        personName: name, personPhone: phone, personGender: gender, notes: '', price, lateCancel: false,
       });
       await ctx.save(st);
       return id;

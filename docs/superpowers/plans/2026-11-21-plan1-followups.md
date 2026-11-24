@@ -244,7 +244,7 @@ Still open:
 - Not seen on a device: the reviews section and the rating form (no screen control in this session).
 - From the Plan 7 review (minor): ~~two simultaneous submits give "unknown"~~ Done in Plan 22; ~~the reviews section
   shows "no reviews yet" while loading~~ Done in Plan 22; ~~a review request still goes out when a visit is marked
-  completed after 30 days or the business is suspended~~ Done in Plan 22; admin rows lack the date, service and reply;
+  completed after 30 days or the business is suspended~~ Done in Plan 22; admin rows lack the ~~date~~, service and ~~reply~~ (date and reply done in Plan 24; the service needs a server change, still open);
   ~~the reply field starts empty when a reply exists~~ Done in Plan 22.
 
 ## Plan 8 — package tracking (2026-11-22)
@@ -344,9 +344,9 @@ Live (2026-11-22, owner's yes): `0037_pets.sql` pushed with `0038_hardening.sql`
 and delete a test pet).
 
 Still open: deleted photos are only queued (`storage_cleanup`) until the clean-up job (Plan 16) is live; vaccination
-records and reminders (Plan 14); minors from the review — a walk-in on a size-priced service records the lowest price; a
+records and reminders (Plan 14); minors from the review — ~~a walk-in on a size-priced service records the lowest price~~ Done in Plan 24; a
 clinic changed to another category keeps size prices; the clinic reads pet details through cancelled bookings; the
-owner's chosen size sets the price; «اختر الموظف» at a clinic; the signed-out pet editor shows a bare error; photo path
+owner's chosen size sets the price; ~~«اختر الموظف» at a clinic~~ Done in Plan 24; the signed-out pet editor shows a bare error; photo path
 always `.jpg`. Approve the first real clinic only with this app build or later.
 
 ## Plan 15 — database hardening (2026-11-22)
@@ -515,3 +515,16 @@ Not live yet: push `0046` (owner's yes).
 Minors left: an unchanged "Update reply" re-saves and bumps `replied_at` (not shown anywhere); a suspended-then-reinstated
 business never gets the skipped request back (the customer can still review from the booking screen); `submit_review`
 still accepts reviews for a suspended business (pre-existing).
+
+## Plan 24 — clinic and admin polish (2026-11-25)
+
+Built (`0048`): `create_walk_in` takes an optional `p_size`; on a size-priced service the walk-in records that size's price
+(an unknown size, or a size on a service without size prices, is `invalid`). App: the walk-in form asks for a size
+(chips with each size's price) on a size-priced service and keeps Save disabled until one is chosen; the booking flow's
+staff step reads «اختر المختص» at pet clinics; admin review rows show the date and the business's reply. The live call
+passes `p_size` through the untyped client until the generated types are refreshed.
+
+Minors left: admin review rows still lack the service name (needs a server change to `admin_reviews`); walk-ins still
+carry no pet.
+
+Not live yet: push 0048 (owner's yes).

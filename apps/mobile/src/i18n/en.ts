@@ -212,7 +212,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     weekday: { 0: 'Sunday', 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday' },
   },
   booking: {
-    steps: { who: 'Who is this booking for?', pet: 'Which pet is it for?', staff: 'Choose a team member', where: 'Where would you like the service?', time: 'Choose a day and time', confirm: 'Review and confirm' },
+    steps: { who: 'Who is this booking for?', pet: 'Which pet is it for?', staff: 'Choose a team member', staffClinic: 'Choose a specialist', where: 'Where would you like the service?', time: 'Choose a day and time', confirm: 'Review and confirm' },
     whereShop: 'At the business',
     whereHome: 'At my home',
     whereHomeFee: 'Travel fee {{fee}}, added to the service price.',
@@ -424,6 +424,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     walkInTitle: 'Add a walk-in',
     walkInService: 'Service',
     walkInStaff: 'Team member',
+    walkInSize: 'Pet size',
     walkInStart: 'Starts',
     now: 'Now',
     inMinutes: 'In {{n}} min',

@@ -36,8 +36,8 @@ function Unavailable() {
   );
 }
 
-function Header({ step, steps, onBack }: { step: Step; steps: Step[]; onBack: () => void }) {
-  return <StepHeader title={t(`booking.steps.${step}`)} n={steps.indexOf(step) + 1} total={steps.length} onBack={onBack} />;
+function Header({ step, steps, forPet, onBack }: { step: Step; steps: Step[]; forPet: boolean; onBack: () => void }) {
+  return <StepHeader title={t(`booking.steps.${step === 'staff' && forPet ? 'staffClinic' : step}`)} n={steps.indexOf(step) + 1} total={steps.length} onBack={onBack} />;
 }
 
 function Flow({ business, service, openOnConfirm, visit }: { business: BusinessDetail; service: Service; openOnConfirm: boolean; visit: boolean }) {
@@ -140,7 +140,7 @@ function Flow({ business, service, openOnConfirm, visit }: { business: BusinessD
 
   return (
     <Screen scroll>
-      <Header step={view} steps={steps} onBack={back} />
+      <Header step={view} steps={steps} forPet={forPet} onBack={back} />
       {view === 'pet' ? (
         <PetStep
           business={business}

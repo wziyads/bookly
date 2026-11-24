@@ -199,3 +199,12 @@ describe('demo photos', () => {
     expect((await backend.getBusiness(SEED.ids.barber)).photos).toEqual([]);
   });
 });
+
+test('a walk-in on a size-priced service records the size price', async () => {
+  const { backend, businessId } = await owner(memoryStorage(), { ...BARBER, categorySlug: 'pet_clinic', serves: 'both', vetLicence: 'VET-1' });
+  const service = (await backend.biz.listServices(businessId)).find((s) => s.sizePrices)!;
+  const staff = (await backend.biz.listStaff(businessId)).find((m) => m.serviceIds.includes(service.id))!;
+  const id = await backend.biz.addWalkIn({ serviceId: service.id, staffId: staff.id, start: '2026-11-23T10:00:00Z', size: 'large' });
+  const rows = await backend.biz.bookings(businessId, '2026-11-22T21:00:00.000Z', '2026-11-24T21:00:00.000Z');
+  expect(rows.find((b) => b.id === id)!.price).toBe(180);
+});
