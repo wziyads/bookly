@@ -89,9 +89,10 @@ From the repo root:
 
 | Command | What it runs |
 |---|---|
-| `npm test` | database, core and mobile suites |
+| `npm test` | database, core, functions, scripts and mobile suites |
 | `npm run test:db` | database tests (PGlite, no account needed) |
 | `npm run test:core` | date and phone library tests |
+| `npm run test:scripts` | tests for the Node scripts in `apps/mobile/scripts` |
 | `npm run test:mobile` | app tests (demo backend, time zone fixed to New York) |
 
 In `apps/mobile`:
@@ -112,6 +113,22 @@ Also from the repo root, the live scripts:
 
 The two live scripts need `.env.local`. They write only the test user's own profile and bookings on the demo
 business, and they cancel what they book. They are not part of `npm test`.
+
+### Publishing the demo link
+
+The shareable demo link (Expo Go, sample data only) is an EAS update on the `demo` branch. Publish it only with:
+
+```bash
+npm run publish:demo -w apps/mobile -- "What changed"
+npm run publish:demo -w apps/mobile -- --check-only   # export and check, publish nothing
+```
+
+The EAS environments (development, preview, production) hold the live Supabase URL and key, and a plain
+`eas update` bundles them, so never use it for the demo. The script ignores `.env` files, removes the Supabase
+variables, clears the Metro cache and exports to `apps/mobile/dist/demo`. Before uploading, it checks the bundles
+for a Supabase project address, a publishable or JWT key, and the exact values in your shell and `.env` files. If
+any is found, it publishes nothing. It adds the two update settings to `app.json` only while it runs. After
+publishing, open the update in the EAS dashboard and use **Preview** for the `https://expo.dev/preview/...` link.
 
 ## Checks still to do (not yet run)
 
