@@ -15,6 +15,7 @@ import { renderWithProviders, setMockParams } from '@/test/render';
 import { BizGate } from '../BizGate';
 import { BizBookingDetail } from './BizBookingDetail';
 import { Calendar } from './Calendar';
+import { separateNumbers } from '@/lib/separator';
 
 const RANGE = ['2026-11-21T21:00:00.000Z', '2026-11-22T21:00:00.000Z'] as const;
 const ADDRESS = 'حي الريان، شارع ١٢، بيت ٤';
@@ -116,6 +117,6 @@ test('the day\'s income counts the travel fee of a completed home visit', async 
   await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
   await renderWithProviders(<BizGate><Calendar /></BizGate>, { backend });
   const total = done.reduce((sum, b) => sum + b.price, 0) + 25;
-  expect(await screen.findByText(ar.bizCal.completedToday
-    .replace('{{count}}', localDigits(String(done.length), 'ar')).replace('{{total}}', formatSar(total, 'ar')))).toBeTruthy();
+  expect(await screen.findByText(separateNumbers(ar.bizCal.completedToday
+    .replace('{{count}}', localDigits(String(done.length), 'ar')).replace('{{total}}', formatSar(total, 'ar')), 'ar'))).toBeTruthy();
 });

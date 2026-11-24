@@ -49,8 +49,8 @@ test('at a pet clinic the first step asks which pet; the booking is for it, at t
   const { backend, create } = await renderFlow();
   expect(await screen.findByText(ar.booking.steps.pet)).toBeTruthy();
   expect(screen.queryByRole('radio', { name: ar.booking.me })).toBeNull();
-  expect(await screen.findByText('قطة · صغير · ٨٠ ر.س')).toBeTruthy();
-  expect(screen.getByText('كلب · كبير · ١٨٠ ر.س')).toBeTruthy();
+  expect(await screen.findByText('قطة · صغير، ٨٠ ر.س')).toBeTruthy();
+  expect(screen.getByText('كلب · كبير، ١٨٠ ر.س')).toBeTruthy();
   await cont();
   expect(screen.getByText(ar.booking.pickPet)).toBeTruthy();
   expect(screen.getByText(ar.booking.steps.pet)).toBeTruthy();

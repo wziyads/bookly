@@ -322,7 +322,7 @@ test('without photos the page opens on the green pattern cover with the category
 test('reviews: the average, the count, the latest reviews and the business reply', async () => {
   setMockParams({ id: ids.barber });
   await renderWithProviders(<BusinessPage />);
-  expect(await screen.findByText(`★ ٤٫٥ · ${ar.reviews.count.two}`)).toBeTruthy();
+  expect(await screen.findByText(`★ ٤٫٥، ${ar.reviews.count.two}`)).toBeTruthy();
   expect(screen.getByText('قصة ممتازة وتعامل راقٍ، والمكان نظيف.')).toBeTruthy();
   expect(screen.getByText('شكرًا لزيارتك يا خالد، ننتظرك دائمًا.')).toBeTruthy();
   expect(screen.getAllByText(ar.reviews.reply).length).toBeGreaterThan(0);

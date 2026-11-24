@@ -42,7 +42,7 @@ test('formatTime', () => {
 test('dualDate', () => {
   expect(dualDate('2026-11-22', 'en', false)).toBe('22 November 2026 · 12 Jumada al-Akhirah 1448 AH');
   expect(dualDate('2026-05-02', 'en', true)).toBe('15 Dhu al-Qadah 1447 AH · 2 May 2026');
-  expect(dualDate('2026-11-22', 'ar', true)).toBe('١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦');
+  expect(dualDate('2026-11-22', 'ar', true)).toBe('١٢ جمادى الآخرة ١٤٤٨ هـ، ٢٢ نوفمبر ٢٠٢٦');
 });
 test('relativeDayKey', () => {
   expect(relativeDayKey('2026-11-22', now)).toBe('today');

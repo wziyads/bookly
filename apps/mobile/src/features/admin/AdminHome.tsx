@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import type { AdminBusiness } from '@/data/adminTypes';
 import type { BusinessStatus } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
+import { joinList } from '@/lib/separator';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
@@ -25,8 +26,8 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
   const category = useCategories().data?.find((c) => c.slug === b.categorySlug);
   const city = useCities().data?.find((c) => c.id === b.cityId);
   const name = localName(b.nameAr, b.nameEn, lang);
-  const where = [category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang)]
-    .filter(Boolean).join(` ${t('card.separator')} `);
+  const where = joinList([category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang)]
+    .filter((x): x is string => Boolean(x)), lang);
   const registered = t('admin.registered', { date: dualDate(riyadhDay(new Date(b.createdAt)), lang, hijriFirst) });
   const licence = b.vetLicence ? t('admin.licenceLine', { licence: b.vetLicence }) : null;
   const venueType = b.venueType ? t('admin.venueTypeLine', { type: t(`venue.type.${b.venueType}`) }) : null;

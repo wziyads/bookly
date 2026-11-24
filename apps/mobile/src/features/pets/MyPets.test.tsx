@@ -14,8 +14,8 @@ test("Profile lists «حيواناتي» with an Arabic count; a pet opens its e
   const section = await screen.findByLabelText(ar.pets.mine);
   expect(within(section).getByText('حيوانان')).toBeTruthy();
   expect(within(section).getByText('لولو')).toBeTruthy();
-  expect(within(section).getByText('قطة · صغير · ٣ سنوات و٨ أشهر')).toBeTruthy();
-  expect(within(section).getByText('كلب · كبير · ٥ سنوات و٥ أشهر')).toBeTruthy();
+  expect(within(section).getByText('قطة · صغير، ٣ سنوات و٨ أشهر')).toBeTruthy();
+  expect(within(section).getByText('كلب · كبير، ٥ سنوات و٥ أشهر')).toBeTruthy();
   const [lulu] = await backend.listPets();
   await fireEvent.press(within(section).getByRole('button', { name: /لولو/ }));
   expect(mockRouter.push).toHaveBeenLastCalledWith(`/pet/${lulu.id}`);

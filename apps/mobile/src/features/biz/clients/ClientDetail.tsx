@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { Counter } from '@/features/booking/parts';
 import { currentLang, t } from '@/i18n';
+import { joinList } from '@/lib/separator';
 import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
@@ -96,7 +97,7 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
           <View testID={`history-${b.id}`} style={{ gap: space.xs }}>
             <Txt>{localName(b.serviceNameAr, b.serviceNameEn, lang)}</Txt>
             {b.petId ? <Txt variant="small">{joinParts([b.personName ?? b.personFirstName, b.pet ? speciesText(b.pet.species) : null])}</Txt> : null}
-            <Txt variant="small" muted>{`${dualDate(riyadhDay(new Date(b.start)), lang, hijriFirst)} · ${formatTime(b.start, lang)}`}</Txt>
+            <Txt variant="small" muted>{joinList([dualDate(riyadhDay(new Date(b.start)), lang, hijriFirst), formatTime(b.start, lang)], lang)}</Txt>
             <Txt variant="small" muted>{b.staffName}</Txt>
             <BizStatusBadge status={b.status} />
           </View>

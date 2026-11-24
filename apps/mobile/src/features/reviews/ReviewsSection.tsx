@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import type { Review } from '@/data/types';
 import { countText } from '@/i18n/count';
 import { currentLang, t } from '@/i18n';
+import { joinList } from '@/lib/separator';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
@@ -21,7 +22,7 @@ export function ReviewItem({ r }: { r: Review }) {
     <View style={{ gap: space.xs, paddingVertical: space.sm, borderBottomWidth: 1, borderColor: colors.border }}>
       <Txt color={colors.gold} accessibilityLabel={t('reviews.starOf', { n: String(r.rating) })}>{stars(r.rating)}</Txt>
       <Txt variant="small" muted>
-        {[r.author, service, dualDate(riyadhDay(new Date(r.createdAt)), lang, hijriFirst)].filter(Boolean).join(` ${t('card.separator')} `)}
+        {joinList([r.author, service, dualDate(riyadhDay(new Date(r.createdAt)), lang, hijriFirst)].filter((x): x is string => Boolean(x)), lang)}
       </Txt>
       {r.body ? <Txt>{r.body}</Txt> : null}
       {r.reply ? (
@@ -44,7 +45,7 @@ export function ReviewsSection({ businessId }: { businessId: string }) {
     <View style={{ gap: space.sm }}>
       {summary ? (
         <Txt variant="heading" accessibilityLabel={t('reviews.summaryA11y', { avg: ratingText(summary.average), count: countText('reviews.count', summary.reviews) })}>
-          {`★ ${ratingText(summary.average)} · ${countText('reviews.count', summary.reviews)}`}
+          {joinList([`★ ${ratingText(summary.average)}`, countText('reviews.count', summary.reviews)], currentLang())}
         </Txt>
       ) : null}
       {rows.map((r) => <ReviewItem key={r.id} r={r} />)}

@@ -22,7 +22,7 @@ test('the month title names the Hijri months in plain English letters', async ()
   expect(title.props.children).not.toMatch(/[ʻʼ'‘’]/);
 });
 
-test('the Arabic month title is unchanged', async () => {
+test('the Arabic month title uses «،» after the year, where «·» would look like a zero', async () => {
   await openJanuary('ar');
-  expect(screen.getByRole('header').props.children).toBe('يناير ٢٠٢٧ · رجب – شعبان ١٤٤٨ هـ');
+  expect(screen.getByRole('header').props.children).toBe('يناير ٢٠٢٧، رجب – شعبان ١٤٤٨ هـ');
 });

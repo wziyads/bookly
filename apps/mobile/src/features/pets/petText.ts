@@ -2,6 +2,7 @@ import { petAge } from '@/data/pets';
 import type { Pet, PetSex, PetSize, PetSpecies } from '@/data/types';
 import { countText } from '@/i18n/count';
 import { currentLang, t } from '@/i18n';
+import { joinList } from '@/lib/separator';
 import { toArabicDigits } from '@/lib/digits';
 
 export const speciesText = (s: PetSpecies): string => t(`pets.speciesOf.${s}`);
@@ -19,9 +20,9 @@ export function ageText(birthDate: string | null, today: string): string | null 
   return t('pets.yearsAndMonths', { years: countText('pets.years', years), months: countText('pets.months', months) });
 }
 
-/** The parts of a short description joined by the list separator: "قطة · صغير · ٣ سنوات". */
+/** The parts of a short description joined by the list separator: "قطة · صغير، ٣ سنوات" (see joinList). */
 export const joinParts = (parts: (string | null | undefined | false)[]): string =>
-  parts.filter((x): x is string => Boolean(x)).join(` ${t('card.separator')} `);
+  joinList(parts.filter((x): x is string => Boolean(x)), currentLang());
 
 /** A pet in one line: kind, size and (with `today`) its age. */
 export const petLine = (p: Pick<Pet, 'species' | 'size' | 'birthDate'>, today?: string): string =>

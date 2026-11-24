@@ -17,6 +17,7 @@ import { VenueOverrideEditor } from './VenueOverrideEditor';
 import { VenueSessionEditor } from './VenueSessionEditor';
 import { VenueSettings } from './VenueSettings';
 import { VenueTermsEditor } from './VenueTermsEditor';
+import { separateNumbers } from '@/lib/separator';
 
 // Plan 17: a venue's owner sets it up and runs its bookings; staff see the bookings with the first name only. The demo
 // venue registered at 9 am on Sunday 22 November 2026 has the full day (8 am–11 pm) and the evening (7 pm–1 am), an
@@ -204,7 +205,7 @@ test("a venue's calendar lists its bookings by date range, and a booking opens i
   const tomorrow = rows.find((b) => b.day === '2026-11-23')!;
   const card = await screen.findByTestId(`venue-booking-${tomorrow.id}`);
   expect(within(card).getByText('سلمان العنزي')).toBeTruthy();
-  expect(within(card).getByText(fill(ar.bizVenue.cardLine, { session: 'سهرة', time: fill(ar.venue.sessionTime, { start: '٧:٠٠ م', end: '١:٠٠ ص' }) }))).toBeTruthy();
+  expect(within(card).getByText(separateNumbers(fill(ar.bizVenue.cardLine, { session: 'سهرة', time: fill(ar.venue.sessionTime, { start: '٧:٠٠ م', end: '١:٠٠ ص' }) }), 'ar'))).toBeTruthy();
   // The cancelled one only on request.
   expect(screen.queryByText('العنود العنزي')).toBeNull();
   await fireEvent(screen.getByRole('switch', { name: ar.bizVenue.showCancelled }), 'valueChange', true);

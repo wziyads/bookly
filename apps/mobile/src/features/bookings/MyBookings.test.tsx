@@ -55,7 +55,7 @@ test('a row shows business, service, guest, both calendars, the time range and t
   expect(await screen.findByText('صالون الأناقة')).toBeTruthy();
   expect(screen.getByText('قص شعر')).toBeTruthy();
   expect(screen.getByText('لـ سارة')).toBeTruthy();
-  expect(screen.getByText('١٢ جمادى الآخرة ١٤٤٨ هـ · ٢٢ نوفمبر ٢٠٢٦')).toBeTruthy();
+  expect(screen.getByText('١٢ جمادى الآخرة ١٤٤٨ هـ، ٢٢ نوفمبر ٢٠٢٦')).toBeTruthy();
   expect(screen.getByText('١:٠٠ م – ٢:٠٠ م')).toBeTruthy();
   expect(screen.getByText(ar.bookings.status.confirmed)).toBeTruthy();
 });

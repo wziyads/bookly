@@ -2,6 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
 import { currentLang, t } from '@/i18n';
+import { joinList } from '@/lib/separator';
 import { dualDate } from '@/lib/dates';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
@@ -32,7 +33,7 @@ export function MyPackages() {
       <Txt variant="heading">{t('packages.mine')}</Txt>
       {packages.data.map((p) => (
         <Card key={p.id}>
-          <Txt>{`${localName(p.businessNameAr, p.businessNameEn, lang)} ${t('card.separator')} ${localName(p.serviceNameAr, p.serviceNameEn, lang)}`}</Txt>
+          <Txt>{joinList([localName(p.businessNameAr, p.businessNameEn, lang), localName(p.serviceNameAr, p.serviceNameEn, lang)], lang)}</Txt>
           <Txt>{sessionsLeftText(p.sessionsLeft, p.sessionsTotal)}</Txt>
           {p.expiresOn ? <Txt variant="small" muted>{t('packages.expires', { date: dualDate(p.expiresOn, lang, profile?.hijriFirst ?? true) })}</Txt> : null}
         </Card>

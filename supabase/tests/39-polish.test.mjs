@@ -151,7 +151,7 @@ test('the ordinary booking SMS texts: the business, the day and the time; the pu
     assert.equal((await text(await b(self, 'reminder_2h'), ry('2030-01-06 07:00'))).body, 'تذكير: موعدك اليوم ٩:٠٠ ص لدى Barber.');
     assert.equal((await text(await b(gone, 'cancelled_by_business'), eve)).body, 'أُلغي حجزك لدى Barber غدًا ١٢:٠٠ م. نعتذر عن ذلك.');
     // a group says it is a group (Bookly's words, not the business's)
-    assert.equal((await text(await b(g1, 'booking_confirmed'), eve)).body, 'تم تأكيد حجزك: مجموعة · ٢ لدى Barber، غدًا ١١:٠٠ ص.');
+    assert.equal((await text(await b(g1, 'booking_confirmed'), eve)).body, 'تم تأكيد حجزك: مجموعة، ٢ لدى Barber، غدًا ١١:٠٠ ص.');
     // the push, as before
     assert.equal((await text(await b(self, 'booking_confirmed', 'push'), eve)).body, 'تم تأكيد حجزك: Haircut لدى Barber، غدًا ٩:٠٠ ص.');
     assert.equal((await text(await b(self, 'reminder_2h', 'push'), ry('2030-01-06 07:00'))).body,

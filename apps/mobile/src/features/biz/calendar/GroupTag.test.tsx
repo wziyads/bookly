@@ -9,9 +9,10 @@ import { renderWithProviders, setMockParams } from '@/test/render';
 import { BizGate } from '../BizGate';
 import { BizBookingDetail } from './BizBookingDetail';
 import { Calendar } from './Calendar';
+import { separateNumbers } from '@/lib/separator';
 
 const RANGE = ['2026-11-21T21:00:00.000Z', '2026-11-22T21:00:00.000Z'] as const;
-const TAG = ar.bizCal.group.replace('{{n}}', '٣');
+const TAG = separateNumbers(ar.bizCal.group.replace('{{n}}', '٣'), 'ar');
 
 /** The demo owner's sample business, with one upcoming app booking reported as a person of a group of three. */
 async function setup(group: { groupId: string | null; groupSize: number | null } = { groupId: 'g1', groupSize: 3 }) {
