@@ -26,3 +26,9 @@ test('joinList joins with «·» and applies the same rule at each join', () => 
   expect(joinList(['Cat', 'Small', '3 years'], 'en')).toBe('Cat · Small · 3 years');
   expect(joinList([], 'ar')).toBe('');
 });
+
+test('each join is decided on its own, with several in a row', () => {
+  expect(separateNumbers('١ · ٢ · ٣', 'ar')).toBe('١، ٢، ٣');
+  expect(separateNumbers('حلاق · ٣ موظفين · بريدة', 'ar')).toBe('حلاق، ٣ موظفين · بريدة');
+  expect(separateNumbers('بدون فاصل', 'ar')).toBe('بدون فاصل');
+});

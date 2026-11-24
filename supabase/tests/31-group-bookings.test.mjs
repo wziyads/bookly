@@ -665,11 +665,11 @@ test('notifications: a group of three is one confirmation and one set of reminde
     // the text says it is a group, at the group's start
     const [conf] = await noteOf(gid, 'booking_confirmed');
     const t = await text(conf.id, ry('2030-01-05 12:00'));
-    assert.match(t.body, /مجموعة · ٣/);
+    assert.match(t.body, /مجموعة، ٣/);
     assert.match(t.body, /٧:٣٠ م/);
     const [rem] = await noteOf(gid, 'reminder_2h', 'sms');
     const r = await text(rem.id, ry(d('17:30')));
-    assert.match(r.body, /مجموعة · ٣/);
+    assert.match(r.body, /مجموعة، ٣/);
     await db.query(`update profiles set locale = 'en' where id = $1`, [CUST_G]);
     assert.match((await text(conf.id, ry('2030-01-05 12:00'))).body, /group of 3 at Salon/);
 
@@ -690,7 +690,7 @@ test('notifications: cancelling a group is one message for the booker', async ()
     assert.deepEqual(await toBooker(gid), { 'cancelled_by_business/push': 1, 'cancelled_by_business/sms': 1 });
     const [c] = await noteOf(gid, 'cancelled_by_business');
     const t = await text(c.id, ry('2030-01-05 12:00'));
-    assert.match(t.body, /مجموعة · ٣/);
+    assert.match(t.body, /مجموعة، ٣/);
     assert.match(t.body, /٧:٣٠ م/);
     // whichever person's row carries the message, it gives the group's first start
     await db.query('update notifications set booking_id = $2 where id = $1', [c.id, (await rowsOf(gid))[2].id]);
@@ -707,7 +707,7 @@ test('notifications: cancelling a group is one message for the booker', async ()
       'reminder_2h/push': 1, 'reminder_2h/sms': 1, 'cancelled_by_business/push': 1, 'cancelled_by_business/sms': 1 });
     const [lc] = await noteOf(late, 'cancelled_by_business');
     const lt = await text(lc.id, ry('2030-01-05 12:00'));
-    assert.match(lt.body, /مجموعة · ٢/);
+    assert.match(lt.body, /مجموعة، ٢/);
     assert.match(lt.body, /١:٣٠ م/);
 
     // the customer's own cancel tells the business about each person, as before
