@@ -17,8 +17,10 @@ language sql stable set search_path = public as $$
       left join venue_sessions s on s.id = o.session_id and s.business_id = o.business_id
       cross join lateral generate_series(
         greatest(o.starts_on, ((p_start at time zone 'Asia/Riyadh')::date) - 1)::timestamp,
-        least(o.ends_on, (p_start at time zone 'Asia/Riyadh')::date)::timestamp, interval '1 day') g(d)
+        least(o.ends_on, ((p_end - interval '1 microsecond') at time zone 'Asia/Riyadh')::date)::timestamp, interval '1 day') g(d)
      where o.business_id = p_business_id and o.closed and o.section_id is null
+       and o.ends_on >= ((p_start at time zone 'Asia/Riyadh')::date) - 1
+       and o.starts_on <= ((p_end - interval '1 microsecond') at time zone 'Asia/Riyadh')::date
        and (o.session_id is null or s.id is not null)
        and p_start < case when o.session_id is null then (g.d::date + 1)::timestamp at time zone 'Asia/Riyadh'
                           else (g.d::date + s.end_time + case when s.end_time <= s.start_time then interval '1 day' else interval '0' end)

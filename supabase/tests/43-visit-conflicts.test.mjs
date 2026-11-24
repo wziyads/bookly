@@ -36,7 +36,7 @@ for (const s of [EVENING, NOON]) {
 const sup = (await one(
   `insert into staff (business_id, section_id, name, gender) values ($1, $2, 'سعد', 'male') returning id`, [V, MEN])).id;
 // Sunday and Monday 16:00-22:00, plus Monday 00:00-03:00 (the small hours after Sunday's evening).
-for (const [wd, a, b] of [[0, '16:00', '22:00'], [1, '16:00', '22:00'], [1, '00:00', '03:00']]) {
+for (const [wd, a, b] of [[0, '16:00', '22:00'], [1, '16:00', '22:00'], [1, '00:00', '03:00'], [2, '22:00', '02:00']]) {
   await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, $2, $3, $4)`, [sup, wd, a, b]);
 }
 await call(V_OWNER, 'select set_site_visits($1, true, 30, $2::uuid[])', [V, [sup]]);
@@ -45,10 +45,16 @@ const slots = async (svc, day) =>
   (await db.query(`select to_char(slot_start at time zone 'Asia/Riyadh', 'HH24:MI') t from slots_on_date($1, $2::date, null)`,
     [svc, day])).rows.map(r => r.t);
 const SUN = '2030-01-06', MON = '2030-01-07';
-const event = (start, end, status = 'confirmed', section = null) => db.query(
-  `insert into venue_bookings (business_id, session_id, event_date, starts_at, ends_at, status, person_name, guests, total, session_name_ar)
-   values ($1, $2, $3::date, $4::timestamptz, $5::timestamptz, $6, 'x', 10, 0, 'سهرة')`,
-  [V, EVENING, SUN, `${start}+03:00`, `${end}+03:00`, status]);
+const event = async (start, end, status = 'confirmed', section = null) => {
+  const id = (await one(
+    `insert into venue_bookings (business_id, session_id, event_date, starts_at, ends_at, status, person_name, guests, total, session_name_ar)
+     values ($1, $2, $3::date, $4::timestamptz, $5::timestamptz, $6, 'x', 10, 0, 'سهرة') returning id`,
+    [V, EVENING, SUN, `${start}+03:00`, `${end}+03:00`, status])).id;
+  if (section) await db.query(
+    `insert into venue_booking_sections (booking_id, section_id, business_id, status, starts_at, ends_at, price)
+     values ($1, $2, $3, $4, $5::timestamptz, $6::timestamptz, 0)`, [id, section, V, status, `${start}+03:00`, `${end}+03:00`]);
+  return id;
+};
 const closure = (on, session = null, section = null, to = on) => db.query(
   `insert into venue_price_overrides (business_id, starts_on, ends_on, session_id, section_id, closed)
    values ($1, $2, $3, $4, $5, true)`, [V, on, to, session, section]);
@@ -93,7 +99,7 @@ test('an event 19:00-02:00 blocks a visit at 01:00 the next day', async () => {
 
 test('an event in the women\'s section blocks the visit (any section)', async () => {
   await reset();
-  await event(`${SUN}T19:00:00`, `${SUN}T23:00:00`);
+  await event(`${SUN}T19:00:00`, `${SUN}T23:00:00`, 'confirmed', WOMEN); // held in the women's section only
   assert.deepEqual(await slots(VISIT, SUN), before);
 });
 
@@ -149,4 +155,19 @@ test('an ordinary service is not asked', async () => {
   // and the visit check itself names the code
   const v = await db.query(`select _slot_check($1, $2, $3::timestamptz, null, false) c`, [VISIT, sup, `${SUN}T16:00:00+03:00`]);
   assert.equal(v.rows[0].c, 'venue_busy');
+});
+
+test('a visit that starts on an open day and runs into a closed one is refused', async () => {
+  await reset();
+  await db.query('update businesses set closes_for_prayer = false where id = $1', [V]); // no prayer times seeded that week
+  const check = start => db.query(`select _slot_check($1, $2, $3::timestamptz, null, false) c`, [VISIT, sup, start]).then(r => r.rows[0].c);
+  const LATE = '2030-01-08T23:45:00+03:00'; // Tuesday 23:45-00:15, the shift runs to 02:00
+  assert.equal(await check(LATE), null);
+  await closure('2030-01-09'); // Wednesday, the whole venue
+  assert.equal(await check(LATE), 'venue_busy');
+  assert.equal(await check('2030-01-08T23:00:00+03:00'), null, 'ends at midnight, before the closure');
+  // a session closure on the next day: the evening session starts 19:00, so only the 2 a.m. spill matters, not 00:15
+  await reset();
+  await closure('2030-01-09', NOON);
+  assert.equal(await check(LATE), null);
 });
