@@ -47,6 +47,18 @@ export async function renderAsStaff(ui: ReactElement, opts: Omit<RenderOptions, 
   return { ...r, businessId, staffId: staff.id as string, staffName: staff.name as string };
 }
 
+/** The demo owner's sample business put back to `status` (stored state edited, then a fresh backend over it). */
+export async function ownerWithStatus(status: 'pending' | 'rejected' | 'suspended', input: Partial<NewBusiness> = {}) {
+  const { businessId, storage } = await demoOwner(input);
+  const raw = JSON.parse((await storage.getItem('demo-state'))!);
+  const row = raw.biz.businesses.find((b: { id: string }) => b.id === businessId);
+  row.status = status;
+  row.statusNote = status === 'rejected' ? 'السجل التجاري لا يطابق الاسم' : '';
+  await storage.setItem('demo-state', JSON.stringify(raw));
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage });
+  return { backend, businessId, storage };
+}
+
 /** The sample business, ready to render later: read ids from the backend first, then render. */
 export async function businessSetup(input: Partial<NewBusiness> = {}) {
   const { backend, businessId } = await demoOwner(input);

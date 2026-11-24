@@ -54,8 +54,8 @@ export function editorSections(s: Sections): BizSettings['sections'] {
 /** Where a new staff member, service or room goes unless the owner picks another section. */
 export const defaultSectionId = (s: Sections): string => editorSections(s)[0]?.id ?? '';
 
-/** What an owner may change from the app; the rest needs an admin once approved (the licence too). */
-export type SettingsPatch = Partial<Omit<BizSettings, 'id' | 'nameAr' | 'categorySlug' | 'cityId' | 'serves' | 'crNumber' | 'status' | 'sections'>>;
+/** What an owner may change from the app; the rest needs an admin once approved (the Arabic name, CR and licence too). */
+export type SettingsPatch = Partial<Omit<BizSettings, 'id' | 'categorySlug' | 'cityId' | 'serves' | 'status' | 'sections'>>;
 
 export interface BizService {
   id: string; sectionId: string; nameAr: string; nameEn: string; durationMin: number; bufferMin: number; price: number;

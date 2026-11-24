@@ -5,7 +5,7 @@ import { riyadhDay } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 
 import type { AdminBackend } from '../adminBackend';
-import type { AdminBusiness, AdminCity, AdminPeriod, PeriodKind } from '../adminTypes';
+import type { AdminBusiness, AdminCity, AdminPeriod, AdminReview, PeriodKind } from '../adminTypes';
 import type { BusinessStatus } from '../bizTypes';
 import type { Serves, VenueType } from '../types';
 import { pgError } from './bizMappers';
@@ -20,6 +20,18 @@ function ok<T>(r: Reply): T {
   return r.data as T;
 }
 const iso = (s: string) => new Date(s).toISOString();
+
+export interface AdminReviewRow {
+  review_id: string; business_id: string; business_name_ar: string; business_name_en: string; rating: number; body: string;
+  author: string; created_at: string; reply: string | null; hidden: boolean;
+  /** 0049; absent before it. */
+  service_name_ar?: string | null; service_name_en?: string | null;
+}
+export const toAdminReview = (r: AdminReviewRow): AdminReview => ({
+  id: r.review_id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en,
+  rating: r.rating, body: r.body, author: r.author, createdAt: iso(r.created_at), reply: r.reply, hidden: r.hidden,
+  serviceNameAr: r.service_name_ar ?? '', serviceNameEn: r.service_name_en ?? '',
+});
 
 export interface AdminBusinessRow {
   business_id: string; name_ar: string; name_en: string; category_slug: string; city_id: string; district: string; serves: string;
@@ -93,10 +105,8 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
       await rpc('admin_save_category', { p_slug: slug, p_name_ar: nameAr, p_name_en: nameEn });
     },
     async listReviews(hidden, offset = 0) {
-      const rows = await rpc<{ review_id: string; business_id: string; business_name_ar: string; business_name_en: string; rating: number; body: string;
-        author: string; created_at: string; reply: string | null; hidden: boolean }[]>('admin_reviews', { ...(hidden === undefined ? {} : { p_hidden: hidden }), p_limit: 50, p_offset: offset });
-      return rows.map((r) => ({ id: r.review_id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en,
-        rating: r.rating, body: r.body, author: r.author, createdAt: iso(r.created_at), reply: r.reply, hidden: r.hidden }));
+      const rows = await rpc<AdminReviewRow[]>('admin_reviews', { ...(hidden === undefined ? {} : { p_hidden: hidden }), p_limit: 50, p_offset: offset });
+      return rows.map(toAdminReview);
     },
     async setReviewHidden(id, hidden) {
       await rpc('admin_set_review_hidden', { p_review_id: id, p_hidden: hidden });

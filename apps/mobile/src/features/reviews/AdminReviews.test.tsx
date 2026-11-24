@@ -22,7 +22,7 @@ test('an admin hides an abusive review and can show it again', async () => {
 test('older reviews are reached with "show more"', async () => {
   const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
   const row = (n: number) => ({ id: `r${n}`, businessId: 'b', businessNameAr: 'منشأة', businessNameEn: '', rating: 4, body: `تقييم ${n}`, author: 'سارة',
-    createdAt: '2026-11-20T10:00:00.000Z', reply: null, hidden: false });
+    createdAt: '2026-11-20T10:00:00.000Z', reply: null, hidden: false, serviceNameAr: '', serviceNameEn: '' });
   jest.spyOn(backend.admin, 'listReviews').mockImplementation(async (_hidden, offset = 0) =>
     (offset === 0 ? Array.from({ length: 50 }, (_, i) => row(i)) : [row(99)]));
   await renderWithProviders(<AdminReviews />, { backend, signedIn: true });
@@ -33,7 +33,7 @@ test('older reviews are reached with "show more"', async () => {
 
 describe('review rows', () => {
   const row = (over: object) => ({ id: 'r1', businessId: 'b', businessNameAr: 'منشأة', businessNameEn: '', rating: 4, body: 'رائع', author: 'سارة',
-    createdAt: '2026-11-20T10:00:00.000Z', reply: null, hidden: false, ...over });
+    createdAt: '2026-11-20T10:00:00.000Z', reply: null, hidden: false, serviceNameAr: '', serviceNameEn: '', ...over });
   const show = async (r: object) => {
     const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
     jest.spyOn(backend.admin, 'listReviews').mockResolvedValue([row(r)]);
@@ -47,6 +47,16 @@ describe('review rows', () => {
     expect(screen.getByText('شكرًا')).toBeTruthy();
   });
 
+  test('the service name shows under the business name, in the language of the app', async () => {
+    await show({ serviceNameAr: 'قص شعر', serviceNameEn: 'Haircut' });
+    expect(screen.getByText('قص شعر')).toBeTruthy();
+  });
+
+  test('an empty service name shows nothing', async () => {
+    await show({ serviceNameAr: '', serviceNameEn: '' });
+    expect(screen.queryByTestId('review-service')).toBeNull();
+  });
+
   test('no reply shows neither', async () => {
     await show({});
     expect(screen.queryByText(ar.reviews.reply)).toBeNull();
@@ -56,4 +66,11 @@ describe('review rows', () => {
     await show({});
     expect(screen.getByText(dualDate('2026-11-20', 'ar', true))).toBeTruthy();
   });
+});
+
+test('the demo admin list names each review\'s service', async () => {
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+  await renderWithProviders(<AdminReviews />, { backend, signedIn: true });
+  expect(await screen.findByText('قصة ممتازة وتعامل راقٍ، والمكان نظيف.')).toBeTruthy();
+  expect(screen.getByText('قص شعر')).toBeTruthy();
 });

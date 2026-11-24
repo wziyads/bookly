@@ -1,4 +1,5 @@
 import type { Client } from './client';
+import { toSettingsRow } from './bizMappers';
 import { createSupabaseBackend } from './supabaseBackend';
 
 const codeOf = async (p: Promise<unknown>) => { try { await p; return 'resolved'; } catch (e) { return (e as { code?: string }).code ?? 'raw'; } };
@@ -138,4 +139,15 @@ test('a missing function arrives as not_supported; other unknown failures stay u
   expect(await codeOf(b.biz.clinicPetRecords('b', 'p'))).toBe('not_supported');
   expect(await codeOf(b.biz.clinicPetRecords('b', 'p'))).toBe('not_supported');
   expect(await codeOf(b.biz.clinicPetRecords('b', 'p'))).toBe('unknown');
+});
+
+test('resubmit calls resubmit_business with the business id', async () => {
+  const rpc = jest.fn().mockResolvedValue({ data: null, error: null });
+  const b = createSupabaseBackend('http://x', 'k', client({ user: { id: 'u' } }, rpc));
+  await b.biz.resubmit('biz-1');
+  expect(rpc).toHaveBeenCalledWith('resubmit_business', { p_business_id: 'biz-1' });
+});
+
+test('the Arabic name and CR are written as name_ar and cr_number', async () => {
+  expect(toSettingsRow({ nameAr: 'اسم', crNumber: '2020303040' })).toEqual({ name_ar: 'اسم', cr_number: '2020303040' });
 });

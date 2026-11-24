@@ -135,7 +135,7 @@ export function useSubmitBooking({ business, service, draft, atHome, forPet = fa
             ...summary,
             slot: { start: found.start, end: found.end, staffIds: [] },
             person: found.forSelf ? meLabel : found.personName,
-            staff: found.staffName || t('booking.anyStaff'),
+            staff: found.staffName || t(forPet ? 'booking.anyStaffClinic' : 'booking.anyStaff'),
             home: found.atHome ? { address: found.homeAddress ?? '', fee: found.travelFee } : null,
             price: found.price,
             // The size is only known for the pet now chosen.

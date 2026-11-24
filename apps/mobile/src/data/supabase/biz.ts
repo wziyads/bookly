@@ -260,6 +260,10 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
       return api.getSettings(id);
     },
 
+    async resubmit(id) {
+      await rpc('resubmit_business', { p_business_id: id });
+    },
+
     async listServices(id) {
       await userId();
       const rows = (await withSizePrices(id, ok<ServiceRow[]>(await db.from('services').select(SERVICE_COLS).eq('business_id', id).order('name_ar'))))

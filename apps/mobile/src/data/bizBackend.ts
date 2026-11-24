@@ -11,6 +11,8 @@ export interface BusinessBackend {
   registerBusiness(input: NewBusiness): Promise<string>;
   getSettings(businessId: string): Promise<BizSettings>;
   updateSettings(businessId: string, patch: SettingsPatch): Promise<BizSettings>;
+  /** The owner sends a rejected business back for review (it becomes pending); anything else is `invalid`. */
+  resubmit(businessId: string): Promise<void>;
 
   /** The business's services; a venue's site visits (0043) are never among them. */
   listServices(businessId: string): Promise<BizService[]>;

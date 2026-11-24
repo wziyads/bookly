@@ -154,7 +154,7 @@ Still open:
 - Check the reject/suspend reason box with the on-screen keyboard on a device (it now moves up with the keyboard).
 - From the final review (minor): repeated period saves can drift past three days; the generator's "do nothing" also
   blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; linked staff see the
-  reason; a rejected owner gets no next step; Arabic plurals for a count of one ("١ حجوزات"); the live admin test
+  reason; ~~a rejected owner gets no next step~~ Done in Plan 25; Arabic plurals for a count of one ("١ حجوزات"); the live admin test
   suspends a real listed business for a moment (use a dedicated test business before the pilot).
 - The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b (notifications).
 - Not seen on the simulator (no screen control): the Profile entry, the reject dialog, and the owner's banner after
@@ -244,7 +244,7 @@ Still open:
 - Not seen on a device: the reviews section and the rating form (no screen control in this session).
 - From the Plan 7 review (minor): ~~two simultaneous submits give "unknown"~~ Done in Plan 22; ~~the reviews section
   shows "no reviews yet" while loading~~ Done in Plan 22; ~~a review request still goes out when a visit is marked
-  completed after 30 days or the business is suspended~~ Done in Plan 22; admin rows lack the ~~date~~, service and ~~reply~~ (date and reply done in Plan 24; the service needs a server change, still open);
+  completed after 30 days or the business is suspended~~ Done in Plan 22; admin rows lack the ~~date~~, ~~service~~ and ~~reply~~ (date and reply done in Plan 24; the service in Plan 25);
   ~~the reply field starts empty when a reply exists~~ Done in Plan 22.
 
 ## Plan 8 — package tracking (2026-11-22)
@@ -543,3 +543,18 @@ Minors left: admin review rows still lack the service name (needs a server chang
 carry no pet.
 
 Live (2026-11-25, owner's yes): `0048_walk_in_size.sql` pushed right after 0047; types regenerated; `pg_proc` has exactly one `create_walk_in`, with six arguments. Builds from this branch onward send `p_size` for size-priced walk-ins.
+
+## Plan 25 — a rejected business can resubmit (2026-11-25)
+
+Built (`0049`): `resubmit_business(p_business_id)` moves a rejected business back to pending for its owner (anyone else is
+`forbidden`, a business that is not rejected is `invalid`) and clears the reason; `admin_reviews` also returns
+`service_name_ar` and `service_name_en`. App: until approval the owner edits the Arabic name and CR number in Settings (the CR
+is checked as at sign-up, Arabic-Indic digits accepted; after approval both show as fixed again); a rejected business's owner
+sees «عدّل البيانات المطلوبة ثم أعد الإرسال للمراجعة.» and «إعادة الإرسال للمراجعة» in the status banner (staff see no button),
+and the business then shows as waiting for review; the booking confirm summary says «المختص» / «أي مختص متاح» at pet clinics;
+admin review rows show the service name. A live admin list read before 0049 maps the missing service name to empty.
+
+Minors left: the resubmit button shows on the More tab only (the other tabs' banners show the status without it); no push is
+sent on resubmission (the admin sees the business in the waiting list again).
+
+Not live yet: push 0049 (owner's yes).

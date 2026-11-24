@@ -53,7 +53,7 @@ export function Summary({ data }: { data: SummaryData }) {
       <Row label={t('booking.summary.service')} value={data.visit ? t('visit.title') : localName(service.nameAr, service.nameEn, lang)} strong />
       <Row label={t('booking.summary.business')} value={localName(business.nameAr, business.nameEn, lang)} />
       <Row label={t(data.forPet ? 'booking.summary.pet' : 'booking.summary.person')} value={data.person} />
-      {data.visit ? null : <Row label={t('booking.summary.staff')} value={data.staff} />}
+      {data.visit ? null : <Row label={t(data.forPet ? 'booking.summary.staffClinic' : 'booking.summary.staff')} value={data.staff} />}
       {home ? (
         <View style={{ gap: space.xs }}>
           <Txt variant="small" muted>{t('booking.summary.place')}</Txt>

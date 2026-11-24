@@ -63,6 +63,7 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   const categories = useCategories();
   const cities = useCities();
   const [f, setF] = useState({
+    nameAr: initial.nameAr, cr: initial.crNumber,
     nameEn: initial.nameEn, description: initial.description, district: initial.district, address: initial.address,
     phone: localPhone(initial.phone), lat: initial.lat === null ? '' : String(initial.lat), lng: initial.lng === null ? '' : String(initial.lng),
     prayerMinutes: String(initial.prayerMinutes), jumuahMinutes: String(initial.jumuahMinutes), minNotice: String(initial.minNoticeMin),
@@ -76,6 +77,8 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   // A pet clinic's licence: the owner may correct it until approval; after that it is shown, fixed.
   const petClinic = initial.categorySlug === PET_CLINIC;
   const licenceLocked = initial.status === 'approved';
+  // The Arabic name and CR are the same: the owner corrects them (a rejection's usual reason) until approval.
+  const identityLocked = licenceLocked;
   const [licence, setLicence] = useState(initial.vetLicence ?? '');
   const [closesForPrayer, setClosesForPrayer] = useState(initial.closesForPrayer);
   const [interval, setInterval] = useState(initial.slotIntervalMin);
@@ -106,6 +109,12 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
     if (lng === undefined) e.lng = t('bizSet.lngRange');
     if (f.phone.trim() && !normalizeSaPhone(f.phone)) e.phone = t('errors.invalid_phone');
     if (f.nameEn.trim().length > NAME_MAX) e.nameEn = t('errors.too_long');
+    const nameChanged = !identityLocked && f.nameAr.trim() !== initial.nameAr;
+    if (nameChanged && !f.nameAr.trim()) e.nameAr = t('errors.name_required');
+    else if (nameChanged && f.nameAr.trim().length > NAME_MAX) e.nameAr = t('errors.too_long');
+    const crClean = toLatinDigits(f.cr).replace(/\s/g, '');
+    const crChanged = !identityLocked && crClean !== initial.crNumber;
+    if (crChanged && !/^\d{10}$/.test(crClean)) e.cr = t('errors.bad_cr');
     const licenceChanged = petClinic && !licenceLocked && cleanLicence(licence) !== (initial.vetLicence ?? '');
     if (licenceChanged && !VET_LICENCE.test(cleanLicence(licence))) e.licence = t('errors.invalid_licence');
     // Home visits: only for the categories that may offer them; the numbers only matter while they are on.
@@ -136,12 +145,16 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
         ...home,
         // Sent only once changed, so saving other settings never depends on group bookings being available.
         ...(groupAllowed && groupBookings !== initial.groupBookings ? { groupBookings } : null),
+        ...(nameChanged ? { nameAr: f.nameAr.trim() } : null),
+        ...(crChanged ? { crNumber: crClean } : null),
         ...(licenceChanged ? { vetLicence: cleanLicence(licence) } : null),
       });
       setSaved(true);
     } catch (err) {
       const code = toAppError(err).code;
-      setErrors(code === 'invalid_phone' ? { phone: errorText(err) } : code === 'invalid_licence' ? { licence: errorText(err) } : { form: errorText(err) });
+      setErrors(code === 'invalid_phone' ? { phone: errorText(err) } : code === 'invalid_licence' ? { licence: errorText(err) }
+        : code === 'bad_cr' ? { cr: errorText(err) } : code === 'name_required' ? { nameAr: errorText(err) }
+          : { form: errorText(err) });
     } finally {
       saving.current = false;
     }
@@ -156,14 +169,20 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={t('bizSet.title')} />
       <Card>
-        <Fixed label={t('bizSet.nameAr')} value={initial.nameAr} />
-        <Fixed label={t('bizSet.cr')} value={initial.crNumber} />
+        {identityLocked ? <Fixed label={t('bizSet.nameAr')} value={initial.nameAr} /> : null}
+        {identityLocked ? <Fixed label={t('bizSet.cr')} value={initial.crNumber} /> : null}
         {petClinic && licenceLocked ? <Fixed label={t('bizSet.licence')} value={initial.vetLicence ?? ''} /> : null}
         <Fixed label={t('bizSet.category')} value={category ? localName(category.nameAr, category.nameEn, lang) : ''} />
         <Fixed label={t('bizSet.city')} value={city ? localName(city.nameAr, city.nameEn, lang) : ''} />
         <Fixed label={t('bizSet.serves')} value={servesLabel} />
         <Txt variant="small" muted>{t('bizSet.fixed')}</Txt>
       </Card>
+      {!identityLocked ? (
+        <>
+          <Field label={t('bizSet.nameAr')} value={f.nameAr} onChangeText={set('nameAr')} noAutocorrect maxLength={NAME_MAX + 20} error={errors.nameAr} />
+          <Field label={t('bizSet.cr')} value={f.cr} onChangeText={set('cr')} noAutocorrect keyboardType="number-pad" style={{ writingDirection: 'ltr' }} error={errors.cr} />
+        </>
+      ) : null}
       {petClinic && !licenceLocked ? (
         <View style={{ gap: space.xs }}>
           <Field label={t('bizSet.licence')} value={licence} onChangeText={(v) => { setSaved(false); clear('licence'); setLicence(v); }} autoCapitalize="characters"

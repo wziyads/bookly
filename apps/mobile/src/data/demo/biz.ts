@@ -393,6 +393,13 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (typeof next.groupBookings !== 'boolean' || (next.groupBookings && next.categorySlug !== GROUP_CATEGORY)) fail('invalid');
       next.homeFee = Math.round(next.homeFee * 100) / 100;
       if ('phone' in patch) next.phone = optionalPhone(patch.phone);
+      // The Arabic name and CR: checked as at sign-up, then locked once the business is approved (the database's order).
+      if ('nameAr' in patch) next.nameAr = cleanName(patch.nameAr as string);
+      if ('crNumber' in patch) {
+        next.crNumber = toLatinDigits(patch.crNumber ?? '').replace(/\s/g, '');
+        if (!/^\d{10}$/.test(next.crNumber)) fail('bad_cr');
+      }
+      if (biz.status === 'approved' && (next.nameAr !== biz.nameAr || next.crNumber !== biz.crNumber)) fail('forbidden');
       // The licence: checked as at sign-up, then locked once the business is approved (the database's order).
       if ('vetLicence' in patch) {
         const licence = cleanLicence(patch.vetLicence) || null;
@@ -404,6 +411,15 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       Object.assign(biz, next);
       await ctx.save(st);
       return publicSettings(biz);
+    },
+
+    async resubmit(id) {
+      const { st, b, uid } = await open();
+      const biz = owned(b, id, uid);
+      if (biz.status !== 'rejected') fail('invalid');
+      biz.status = 'pending';
+      biz.statusNote = '';
+      await ctx.save(st);
     },
 
     async listServices(id) {
