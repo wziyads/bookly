@@ -39,8 +39,8 @@ export function readEnv(): { url: string; key: string } {
   const env = Object.fromEntries(raw.split('\n').map((l) => l.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/)).filter((m): m is RegExpMatchArray => !!m)
     .map((m) => [m[1], m[2].replace(/^["']|["']$/g, '')]));
   const url = env.EXPO_PUBLIC_SUPABASE_URL;
-  const key = env.EXPO_PUBLIC_SUPABASE_KEY;
-  if (!url || !key) throw new Error('.env.local lacks EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_KEY');
+  const key = env.EXPO_PUBLIC_SUPABASE_KEY || env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new Error('.env.local lacks EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_KEY (or _PUBLISHABLE_KEY)');
   return { url, key };
 }
 
