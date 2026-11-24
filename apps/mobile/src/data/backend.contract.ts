@@ -1,5 +1,7 @@
 import { addDays, riyadhDay } from '@/lib/dates';
 
+import { districtKey } from '@/lib/district';
+
 import type { Backend } from './backend';
 
 type Made = { backend: Backend; signIn(): Promise<void>; maleService: string; day: string };
@@ -23,14 +25,17 @@ async function code(p: Promise<unknown>): Promise<string> {
  * live project once 0041 is there.
  * `visits`: the backend has site visits (0043). Its case only reads, and books signed out (auth_required), so it is safe on
  * the live project once 0043 is there.
+ * `filters`: the backend has the district, home-visit and rating filters (0045). Its case only reads, so it is safe on the
+ * live project once 0045 is there.
  */
 export function backendContract(name: string, make: () => Promise<Made>,
-  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean } = {}): void {
+  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; filters?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
   const venueTest = opts.venues ? test : test.skip;
   const visitTest = opts.visits ? test : test.skip;
+  const filterTest = opts.filters ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -293,6 +298,25 @@ export function backendContract(name: string, make: () => Promise<Made>,
       expect(Array.isArray(await backend.myPackages())).toBe(true);
       expect(Array.isArray(await backend.reviewableBookings())).toBe(true);
       expect(await code(backend.submitReview('00000000-0000-4000-8000-000000000000', 5, ''))).toBe('not_reviewable');
+    });
+
+    filterTest('district, home-visit and rating filters keep only what they promise', async () => {
+      const { backend } = await make();
+      const [first] = await backend.searchBusinesses({ limit: 1 });
+      const districts = await backend.searchDistricts(first.cityId);
+      expect(districts.every((d) => typeof d === 'string')).toBe(true);
+      if (districts.length > 0) {
+        const found = await backend.searchBusinesses({ cityId: first.cityId, district: districts[0] });
+        for (const b of found) expect(districtKey(b.district)).toBe(districtKey(districts[0]));
+      }
+      for (const b of await backend.searchBusinesses({ homeVisit: true, limit: 5 })) {
+        const detail = await backend.getBusiness(b.id);
+        expect(detail.homeVisits).toBe(true);
+        expect(detail.services.some((s) => s.homeVisit)).toBe(true);
+      }
+      const rated = await backend.searchBusinesses({ minRating: 4, limit: 5 });
+      const sums = await backend.reviewSummaries(rated.map((b) => b.id));
+      for (const b of rated) expect(sums[b.id]?.average).toBeGreaterThanOrEqual(4);
     });
   });
 }

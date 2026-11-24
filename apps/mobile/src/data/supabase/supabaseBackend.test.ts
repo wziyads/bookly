@@ -228,3 +228,27 @@ describe('group bookings', () => {
     expect((await off.b.getBusiness('b')).groupBookings).toBe(false);
   });
 });
+
+describe('search filters', () => {
+  const rpcOf = (f: ReturnType<typeof fakeClient>) => f.client.rpc as unknown as jest.Mock;
+  test('an unset search sends the old parameters only', async () => {
+    const f = fakeClient();
+    rpcOf(f).mockResolvedValue({ data: [], error: null });
+    await make(f.client).searchBusinesses({ query: 'x' });
+    const [name, args] = rpcOf(f).mock.calls[0];
+    expect(name).toBe('search_businesses');
+    for (const k of ['p_district', 'p_home_visit', 'p_min_rating']) expect(args).not.toHaveProperty(k);
+  });
+  test('set filters are sent', async () => {
+    const f = fakeClient();
+    rpcOf(f).mockResolvedValue({ data: [], error: null });
+    await make(f.client).searchBusinesses({ district: 'الصفراء', homeVisit: true, minRating: 4 });
+    expect(rpcOf(f).mock.calls[0][1]).toMatchObject({ p_district: 'الصفراء', p_home_visit: true, p_min_rating: 4 });
+  });
+  test('searchDistricts maps rows to labels', async () => {
+    const f = fakeClient();
+    rpcOf(f).mockResolvedValue({ data: [{ district: 'حي الصفراء' }], error: null });
+    expect(await make(f.client).searchDistricts('city-1')).toEqual(['حي الصفراء']);
+    expect(rpcOf(f)).toHaveBeenCalledWith('search_districts', { p_city_id: 'city-1' });
+  });
+});

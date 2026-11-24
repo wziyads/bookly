@@ -180,12 +180,25 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
     searchBusinesses: (f) => guard(async () => {
       if (f.day !== undefined && !isDay(f.day)) throw new AppError('invalid');
-      const rows = ok(await db.rpc('search_businesses', {
+      const args = {
         p_category: f.category, p_city_id: f.cityId, p_person_gender: f.gender, p_female_staff: f.femaleStaff,
         p_max_price: f.maxPrice, p_day: f.day, p_limit: f.limit, p_offset: f.offset, p_query: f.query?.trim() || undefined,
-      }));
-      return (rows as SearchRow[]).map(toBusinessSummary);
+      };
+      if (f.district === undefined && !f.homeVisit && f.minRating === undefined) {
+        return (ok(await db.rpc('search_businesses', args)) as SearchRow[]).map(toBusinessSummary);
+      }
+      // The filters of 0045 are not in the generated types yet: send only those that are set, through the untyped client.
+      const filtered = {
+        ...args,
+        ...(f.district !== undefined ? { p_district: f.district } : {}),
+        ...(f.homeVisit ? { p_home_visit: true } : {}),
+        ...(f.minRating !== undefined ? { p_min_rating: f.minRating } : {}),
+      };
+      return okPg<SearchRow[]>(await raw.rpc('search_businesses', filtered)).map(toBusinessSummary);
     }),
+
+    searchDistricts: (cityId) => guard(async () =>
+      okPg<{ district: string }[]>(await raw.rpc('search_districts', { p_city_id: cityId })).map((r) => r.district)),
 
     getBusiness: (id) => guard(async () => {
       const [business, sections, services, staff, staffServices, photos] = await Promise.all([

@@ -11,7 +11,7 @@ import {
   type ShiftOverride, type ShiftRow, type TimeOff,
 } from '../bizTypes';
 import { RECORD_LIMITS, recordProblem, SIZE_PRICE_MAX } from '../pets';
-import { PET_CLINIC, PET_SIZES, VENUE, type BookingStatus, type Gender, type Session, type SizePrices } from '../types';
+import { HOME_VISIT_CATEGORIES, PET_CLINIC, PET_SIZES, VENUE, type BookingStatus, type Gender, type Session, type SizePrices } from '../types';
 import type { VenueModel } from '../venue';
 import { buildSample } from './bizSample';
 import { createDemoVenueBiz } from './venueBiz';
@@ -24,7 +24,6 @@ const DAY_MS = 86_400_000;
 const MAX_RANGE = 31 * DAY_MS;
 const CORRECTION_MS = 7 * DAY_MS;
 const SLOT_INTERVALS = [5, 10, 15, 20, 30, 60];
-const HOME_CATEGORIES = ['barber', 'event_service'];
 /** The database defaults, also for businesses saved before home visits. */
 const HOME_DEFAULTS = { homeVisits: false, homeRadiusKm: 10, homeFee: 0, homeTravelMin: 30 };
 /** Off by default, also for businesses saved before group bookings; event services only (spec 8.4). */
@@ -390,7 +389,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (!isInt(next.prayerMinutes, 10, 60) || !isInt(next.jumuahMinutes, 30, 120) || !SLOT_INTERVALS.includes(next.slotIntervalMin)
         || !isInt(next.minNoticeMin, 0) || !isInt(next.maxDaysAhead, 1) || !isInt(next.cancelFreeHours, 0)) fail('invalid');
       if (!isInt(next.homeRadiusKm, 1, 50) || !inRange(next.homeFee, 0, 500) || !isInt(next.homeTravelMin, 0, 120)) fail('invalid');
-      if (next.homeVisits && !HOME_CATEGORIES.includes(next.categorySlug)) fail('invalid'); // barbers and event services only
+      if (next.homeVisits && !HOME_VISIT_CATEGORIES.includes(next.categorySlug)) fail('invalid'); // barbers and event services only
       if (typeof next.groupBookings !== 'boolean' || (next.groupBookings && next.categorySlug !== GROUP_CATEGORY)) fail('invalid');
       next.homeFee = Math.round(next.homeFee * 100) / 100;
       if ('phone' in patch) next.phone = optionalPhone(patch.phone);
