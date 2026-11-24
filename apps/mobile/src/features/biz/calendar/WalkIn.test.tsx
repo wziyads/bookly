@@ -71,6 +71,18 @@ describe('a walk-in at a clinic is priced by size', () => {
     await waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ size: 'large' })));
   });
 
+  test('pressing the chosen service again keeps the size', async () => {
+    const { backend } = await renderInBusiness(<BizGate><WalkIn /></BizGate>, { input: CLINIC });
+    const add = jest.spyOn(backend.biz, 'addWalkIn');
+    await fireEvent.press(await screen.findByRole('button', { name: 'تجميل واستحمام' }));
+    await fireEvent.press(sizeChip('large'));
+    await fireEvent.press(screen.getByRole('button', { name: 'تجميل واستحمام' }));
+    expect(sizeChip('large').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByRole('button', { name: ar.bizCal.addWalkIn }).props.accessibilityState.disabled).toBeFalsy();
+    await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.addWalkIn }));
+    await waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ size: 'large' })));
+  });
+
   test('a service without size prices shows no chips and sends no size', async () => {
     const { backend } = await renderInBusiness(<BizGate><WalkIn /></BizGate>, { input: CLINIC });
     const add = jest.spyOn(backend.biz, 'addWalkIn');

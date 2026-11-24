@@ -69,6 +69,17 @@ test('at a pet clinic the first step asks which pet; the booking is for it, at t
   expect((await backend.myBookings(true))[0]).toMatchObject({ personName: 'رعد', petId: raad.id, price: 180 });
 });
 
+test('the staff step at a clinic says specialist: the screen label, the first option and its hint', async () => {
+  await renderFlow();
+  await fireEvent.press(await screen.findByRole('radio', { name: /رعد/ }));
+  await cont();
+  await screen.findByText(ar.booking.steps.staffClinic);
+  expect(screen.getByLabelText(ar.booking.steps.staffClinic, { exact: true })).toBeTruthy();
+  expect(screen.getByText(ar.booking.anyStaffClinic)).toBeTruthy();
+  expect(screen.getByText(ar.booking.anyStaffClinicHint)).toBeTruthy();
+  expect(screen.queryByText(ar.booking.anyStaff)).toBeNull();
+});
+
 // The clinic's services sit in its men's section: a woman (above) and a man book alike.
 test("the booker's gender plays no part: a man books his cat at the same clinic", async () => {
   const { create } = await renderFlow({ gender: 'male' });

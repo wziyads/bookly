@@ -244,6 +244,8 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     pickGender: 'اختر جنس الشخص المحجوز له.',
     anyStaff: 'أي موظف متاح',
     anyStaffHint: 'نختار لك موظفًا متاحًا في الوقت الذي تحدده.',
+    anyStaffClinic: 'أي مختص متاح',
+    anyStaffClinicHint: 'نختار لك مختصًا متاحًا في الوقت الذي تحدده.',
     days: 'الأيام',
     today: 'اليوم',
     tomorrow: 'غدًا',

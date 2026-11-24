@@ -244,6 +244,8 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     pickGender: 'Choose the gender of the person being booked.',
     anyStaff: 'Any available team member',
     anyStaffHint: 'We pick a team member who is free at the time you choose.',
+    anyStaffClinic: 'Any available specialist',
+    anyStaffClinicHint: 'We pick a specialist who is free at the time you choose.',
     days: 'Days',
     today: 'Today',
     tomorrow: 'Tomorrow',

@@ -17,7 +17,7 @@ import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Chip, EmptyState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
-import { sizeText } from '../../pets/petText';
+import { sizeText } from '@/features/pets/petText';
 import { useBiz } from '../BizGate';
 
 const OFFSETS = [0, 15, 30, 60];
@@ -90,7 +90,7 @@ export function WalkIn() {
           <Txt variant="small" muted>{t('bizCal.walkInService')}</Txt>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {activeServices.map((s) => (
-              <Chip key={s.id} label={localName(s.nameAr, s.nameEn, lang)} selected={s.id === chosenService} onPress={() => { setServiceId(s.id); setSize(null); }} />
+              <Chip key={s.id} label={localName(s.nameAr, s.nameEn, lang)} selected={s.id === chosenService} onPress={() => { if (s.id !== chosenService) setSize(null); setServiceId(s.id); }} />
             ))}
           </View>
           {sizePrices ? (

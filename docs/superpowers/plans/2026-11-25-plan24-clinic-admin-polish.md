@@ -7,7 +7,7 @@
 2. *Plan 13:* «اختر الموظف» at a clinic. The booking step title reads "choose the staff member" at a pet clinic as well.
 3. *Plan 7:* "admin rows lack the date, service and reply". `AdminReview` already carries `createdAt` and `reply`, but `AdminReviews.tsx` shows neither.
 
-**Architecture:** One migration, `0048_walk_in_size.sql`, replaces `create_walk_in` with a trailing `p_size text default null` parameter. A call without a size behaves exactly as before, so older app builds keep working. The app adds a size choice to the walk-in form for size-priced services, a clinic wording for the staff step, and the date and reply on admin review rows. Until 0048 is live and the types are regenerated, the live backend sends `p_size` through the untyped client, and only when a size is chosen (as Plan 20 did).
+**Architecture:** One migration, `0048_walk_in_size.sql`, replaces `create_walk_in` with a trailing `p_size text default null` parameter. A call without a size behaves exactly as before, so older app builds keep working. The app adds a size choice to the walk-in form for size-priced services, a clinic wording for the staff step, and the date and reply on admin review rows. The business backend is untyped by design, so the live call sends `p_size` only when a size is chosen (the key is left out when unset, so a server without 0048 still accepts walk-ins on services without size prices).
 
 **Tech Stack:** Supabase Postgres (PGlite tests), Expo / React Native, React Query, Jest.
 
@@ -100,4 +100,4 @@
   - Cross out the Plan 13 minors "a walk-in on a size-priced service records the lowest price" and "«اختر الموظف» at a clinic".
   - In the Plan 7 minor "admin rows lack the date, service and reply", mark the date and reply as done and leave the service open.
   - Add a "Plan 24" section ending with "Not live yet: push 0048 (owner's yes)."
-- [ ] **Live, only with the owner's yes:** push 0048, regenerate the types, move the live call to the typed client, and run the live tests.
+- [ ] **Live, only with the owner's yes:** push 0048 (after 0047 or together with it, before any build reaches the live backend), check `pg_proc` has exactly one six-argument `create_walk_in`, and run the live tests. Nothing in the app changes.

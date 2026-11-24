@@ -344,7 +344,7 @@ Live (2026-11-22, owner's yes): `0037_pets.sql` pushed with `0038_hardening.sql`
 and delete a test pet).
 
 Still open: deleted photos are only queued (`storage_cleanup`) until the clean-up job (Plan 16) is live; vaccination
-records and reminders (Plan 14); minors from the review — ~~a walk-in on a size-priced service records the lowest price~~ Done in Plan 24; a
+records and reminders (Plan 14); minors from the review — ~~a walk-in on a size-priced service records the lowest price~~ Done in Plan 24 (new builds; older builds still record the lowest price); a
 clinic changed to another category keeps size prices; the clinic reads pet details through cancelled bookings; the
 owner's chosen size sets the price; ~~«اختر الموظف» at a clinic~~ Done in Plan 24; the signed-out pet editor shows a bare error; photo path
 always `.jpg`. Approve the first real clinic only with this app build or later.
@@ -521,10 +521,10 @@ still accepts reviews for a suspended business (pre-existing).
 Built (`0048`): `create_walk_in` takes an optional `p_size`; on a size-priced service the walk-in records that size's price
 (an unknown size, or a size on a service without size prices, is `invalid`). App: the walk-in form asks for a size
 (chips with each size's price) on a size-priced service and keeps Save disabled until one is chosen; the booking flow's
-staff step reads «اختر المختص» at pet clinics; admin review rows show the date and the business's reply. The live call
-passes `p_size` through the untyped client until the generated types are refreshed.
+staff step reads «اختر المختص» at pet clinics; admin review rows show the date and the business's reply. The business
+backend is untyped by design, so the live call sends `p_size` (only when a size is chosen) without a types refresh.
 
 Minors left: admin review rows still lack the service name (needs a server change to `admin_reviews`); walk-ins still
 carry no pet.
 
-Not live yet: push 0048 (owner's yes).
+Not live yet: push 0048 (owner's yes) — after 0047 or together with it, and before any build or update of this app reaches the live backend (this build requires a size for size-priced walk-ins and sends `p_size`, which a server without 0048 refuses). The live tests do not cover walk-ins: after the push, check `pg_proc` has exactly one `create_walk_in`, with six arguments. After the push nothing in the app changes.

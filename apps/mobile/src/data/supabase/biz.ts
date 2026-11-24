@@ -416,7 +416,7 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
       const id = await rpc<unknown>('create_walk_in', {
         p_service_id: input.serviceId, p_staff_id: input.staffId, ...(input.start ? { p_start: input.start } : {}),
         p_person_name: input.name ?? '', p_person_phone: (input.phone ?? '').trim() || null,
-        // p_size is not in the generated types until 0048 is live; this client is untyped, and the key is left out when unset
+        // the business backend is untyped; the key is left out when unset, so a server without 0048 still accepts walk-ins on services without size prices
         ...(input.size ? { p_size: input.size } : {}),
       });
       if (typeof id !== 'string') throw new AppError('unknown');
