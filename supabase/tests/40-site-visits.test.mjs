@@ -502,7 +502,7 @@ test('privileges: set_site_visits for clients (anon to hear auth_required); the 
   const can = async (role, sig) => (await one(`select has_function_privilege($1, $2::regprocedure, 'execute') as ok`, [role, sig])).ok;
   for (const sig of ['set_site_visits(uuid,boolean,int,uuid[])', 'my_bookings(boolean,int,int)',
     'business_bookings(uuid,timestamptz,timestamptz,uuid,boolean)', 'create_booking(uuid,timestamptz,uuid,text,text,gender,text,boolean,double precision,double precision,text,uuid)',
-    'create_walk_in(uuid,uuid,timestamptz,text,text)', 'save_package(uuid,text,text,uuid,int,date,text)',
+    'create_walk_in(uuid,uuid,timestamptz,text,text,text)', 'save_package(uuid,text,text,uuid,int,date,text)',
     'next_free_slots(uuid[],gender,int)', 'submit_review(uuid,int,text)', 'my_reviewable_bookings()']) {
     assert.deepEqual([await can('anon', sig), await can('authenticated', sig), await can('public', sig)], [true, true, false], sig);
   }
