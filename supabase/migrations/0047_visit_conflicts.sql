@@ -1,24 +1,22 @@
 -- Plan 23: a site visit is a slot at the venue, so it is refused (venue_busy) while the venue is booked for an event
--- (pending_payment or confirmed, any section: visitors would tour the hall mid-event) or closed (the whole venue, or one
--- session's hours; a closure of one section leaves the venue open). Ordinary services are not asked.
+-- (pending_payment, confirmed or completed, any section: visitors would tour the hall mid-event) or closed (the whole
+-- venue, or one session's hours; so is a venue whose every section with a capacity is closed; a closure of some sections
+-- leaves the venue open). Ordinary services are not asked.
 -- Indexes: venue_bookings_business_idx (business_id, starts_at), bounded to events starting within 24 hours before the
 -- visit (an event lasts at most 24 hours); venue_price_overrides_no_overlap, whose gist index leads with business_id, and
 -- venue_sessions' primary key. Nothing scans a whole table.
 create function _venue_unavailable(p_business_id uuid, p_start timestamptz, p_end timestamptz)
 returns boolean
 language sql stable set search_path = public as $$
-  select exists (
-    select 1 from venue_bookings k
-     where k.business_id = p_business_id and k.status in ('pending_payment', 'confirmed')
-       and k.starts_at > p_start - interval '24 hours' and k.starts_at < p_end and k.ends_at > p_start)
-  or exists (
-    select 1
+  with cl as (
+    -- the closures whose day or session hours overlap the visit (a section's, or the whole venue's when section_id is null)
+    select o.section_id
       from venue_price_overrides o
       left join venue_sessions s on s.id = o.session_id and s.business_id = o.business_id
       cross join lateral generate_series(
         greatest(o.starts_on, ((p_start at time zone 'Asia/Riyadh')::date) - 1)::timestamp,
         least(o.ends_on, ((p_end - interval '1 microsecond') at time zone 'Asia/Riyadh')::date)::timestamp, interval '1 day') g(d)
-     where o.business_id = p_business_id and o.closed and o.section_id is null
+     where o.business_id = p_business_id and o.closed
        and o.ends_on >= ((p_start at time zone 'Asia/Riyadh')::date) - 1
        and o.starts_on <= ((p_end - interval '1 microsecond') at time zone 'Asia/Riyadh')::date
        and (o.session_id is null or s.id is not null)
@@ -26,7 +24,16 @@ language sql stable set search_path = public as $$
                           else (g.d::date + s.end_time + case when s.end_time <= s.start_time then interval '1 day' else interval '0' end)
                                at time zone 'Asia/Riyadh' end
        and p_end > case when o.session_id is null then g.d::date::timestamp at time zone 'Asia/Riyadh'
-                        else (g.d::date + s.start_time) at time zone 'Asia/Riyadh' end);
+                        else (g.d::date + s.start_time) at time zone 'Asia/Riyadh' end)
+  select exists (
+    select 1 from venue_bookings k
+     where k.business_id = p_business_id and k.status in ('pending_payment', 'confirmed', 'completed')
+       and k.starts_at > p_start - interval '24 hours' and k.starts_at < p_end and k.ends_at > p_start)
+  or exists (select 1 from cl where cl.section_id is null)
+  or (exists (select 1 from sections sc where sc.business_id = p_business_id and sc.capacity is not null)
+      and not exists (select 1 from sections sc
+                       where sc.business_id = p_business_id and sc.capacity is not null
+                         and not exists (select 1 from cl where cl.section_id = sc.id)));
 $$;
 
 -- 0043's _slot_check with one change: the site-visit venue check.

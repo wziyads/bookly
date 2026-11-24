@@ -518,12 +518,15 @@ still accepts reviews for a suspended business (pre-existing).
 
 ## Plan 23 — site visits respect the venue's calendar (2026-11-25)
 
-Built (`0047`): a site-visit slot is refused with `venue_busy` when the venue is booked for an event (a pending-payment or
-confirmed booking, any section) or closed (a whole-venue closure, by day or by a session's time); a closure of one section
-alone does not block visits; ordinary services are unchanged. App: `venue_busy` reads «المكان محجوز أو مغلق في هذا الوقت.
-اختر وقتًا آخر.»; the visit-hours hint drops its prayer clause (`hoursHintNoPrayer`) when the venue does not close for prayer.
+Built (`0047`): a site-visit slot is refused with `venue_busy` when the venue is booked for an event (a pending-payment,
+confirmed or completed booking, any section) or closed (a whole-venue closure, by day or by a session's time, or every
+section with a capacity closed at that time); a closure of some sections alone does not block visits; ordinary services are
+unchanged. App: `venue_busy` reads «المكان محجوز أو مغلق في هذا الوقت. اختر وقتًا آخر.» and sends the customer back to the time
+step like the other slot-gone codes; the visit-hours hint drops its prayer clause (`hoursHintNoPrayer`) when the venue does
+not close for prayer; the demo venue applies the same rule to its visits.
 
 Not live yet: push 0047 (owner's yes).
 
-Minors left: the ordinary-service assertion in test 43 is weak; the midnight test leaves the venue's prayer flag off, as the
-last test; test number 43 vs migration 0047 is naming only.
+Minors left: overlaps made the other way round are not flagged: an event booked or a closure saved after a visit was booked
+leaves the visit in place (the owner sees both in the Calendar tab and can cancel the visit, which notifies the visitor).
+Candidate plan: warn or notify the owner when a venue booking or closure overlaps an upcoming visit.

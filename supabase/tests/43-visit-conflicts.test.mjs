@@ -4,7 +4,7 @@ import { makeDb, as, expectCode } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 23 (0047): a site visit is a slot at the venue, so _slot_check refuses it (venue_busy) while the venue is booked
-// for an event (pending_payment or confirmed, any section) or closed (the whole venue, or one session's hours); a closure of
+// for an event (pending_payment, confirmed or completed, any section) or closed (the whole venue, or one session's hours; every section closed counts); a closure of
 // one section leaves the venue open. Ordinary services are never asked.
 const db = await makeDb();
 const F = await seedFixture(db);
@@ -128,10 +128,48 @@ test('a session closure blocks only that session\'s hours', async () => {
   assert.ok((await slots(VISIT, MON)).includes('16:00'));
 });
 
+test('a completed event still blocks the visit (the venue\'s own rules count completed as holding the time)', async () => {
+  await reset();
+  await event(`${SUN}T19:00:00`, `${MON}T02:00:00`, 'completed');
+  const s = await slots(VISIT, SUN);
+  assert.ok(!s.includes('20:00') && !s.includes('19:30') && s.includes('18:00'), s.join());
+});
+
+test('a venue whose every section is closed is closed', async () => {
+  await reset();
+  await closure(SUN, null, MEN);
+  await closure(SUN, null, WOMEN);
+  assert.deepEqual(await slots(VISIT, SUN), []);
+  assert.ok((await slots(VISIT, MON)).includes('16:00'));
+  await reset();
+  await closure(SUN, null, MEN);
+  assert.ok((await slots(VISIT, SUN)).includes('19:30'), 'one of two sections');
+  // a venue with a single section that has a capacity: closing it closes the venue
+  const SOLO_OWNER = uid(96);
+  await db.query('insert into auth.users (id) values ($1)', [SOLO_OWNER]);
+  const solo = (await one(
+    `insert into businesses (owner_id, category_slug, name_ar, name_en, city_id, cr_number, serves, status, venue_type,
+       max_days_ahead, slot_interval_min, min_notice_min, closes_for_prayer, prayer_minutes, cancel_free_hours)
+     values ($1, 'venue', 'قاعة النخيل', 'Palm Hall', $2, '1010000096', 'men', 'approved', 'hall', 36500, 30, 0, false, 30, 48)
+     returning id`, [SOLO_OWNER, F.BURAYDAH])).id;
+  const soloSec = (await one('select id from sections where business_id = $1 and gender = $2', [solo, 'male'])).id;
+  await call(SOLO_OWNER, 'select save_venue_section($1, 200)', [soloSec]);
+  const soloStaff = (await one(
+    `insert into staff (business_id, section_id, name, gender) values ($1, $2, 'ناصر', 'male') returning id`, [solo, soloSec])).id;
+  await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, 0, '16:00', '22:00')`, [soloStaff]);
+  await call(SOLO_OWNER, 'select set_site_visits($1, true, 30, $2::uuid[])', [solo, [soloStaff]]);
+  const soloVisit = (await one(`select id from services where business_id = $1 and kind = 'site_visit'`, [solo])).id;
+  assert.ok((await slots(soloVisit, SUN)).includes('16:00'));
+  await db.query(
+    `insert into venue_price_overrides (business_id, starts_on, ends_on, section_id, closed) values ($1, $2, $2, $3, true)`,
+    [solo, SUN, soloSec]);
+  assert.deepEqual(await slots(soloVisit, SUN), []);
+});
+
 test('a closure of one section only blocks nothing', async () => {
   await reset();
   await closure(SUN, null, MEN);
-  await closure(SUN, EVENING, WOMEN);
+  await closure(SUN, NOON, WOMEN); // the women's noon hours: at 19:30 the women's section is open, so the venue is
   assert.ok((await slots(VISIT, SUN)).includes('19:30'));
 });
 
@@ -150,16 +188,22 @@ test('create_booking for a busy visit raises venue_busy; a free one books', asyn
 test('an ordinary service is not asked', async () => {
   await reset();
   await closure(SUN);
-  const r = await db.query(`select _slot_check($1, $2, $3::timestamptz, 'male', false) c`, [F.HAIRCUT, F.S1, `${SUN}T10:00:00+03:00`]);
-  assert.notEqual(r.rows[0].c, 'venue_busy');
-  // and the visit check itself names the code
-  const v = await db.query(`select _slot_check($1, $2, $3::timestamptz, null, false) c`, [VISIT, sup, `${SUN}T16:00:00+03:00`]);
+  // an ordinary service in the venue's men's section, done by the visit supervisor
+  const ord = (await one(
+    `insert into services (business_id, section_id, name_ar, name_en, duration_min, price, kind)
+     values ($1, $2, 'تنظيم', 'Tidy', 30, 10, 'service') returning id`, [V, MEN])).id;
+  await db.query('insert into staff_services (staff_id, service_id) values ($1, $2)', [sup, ord]);
+  const at = `${SUN}T17:00:00+03:00`; // inside the closure and inside the supervisor's shift
+  const o = await db.query(`select _slot_check($1, $2, $3::timestamptz, 'male', false) c`, [ord, sup, at]);
+  assert.equal(o.rows[0].c, null);
+  const v = await db.query(`select _slot_check($1, $2, $3::timestamptz, null, false) c`, [VISIT, sup, at]);
   assert.equal(v.rows[0].c, 'venue_busy');
 });
 
 test('a visit that starts on an open day and runs into a closed one is refused', async () => {
   await reset();
   await db.query('update businesses set closes_for_prayer = false where id = $1', [V]); // no prayer times seeded that week
+  try {
   const check = start => db.query(`select _slot_check($1, $2, $3::timestamptz, null, false) c`, [VISIT, sup, start]).then(r => r.rows[0].c);
   const LATE = '2030-01-08T23:45:00+03:00'; // Tuesday 23:45-00:15, the shift runs to 02:00
   assert.equal(await check(LATE), null);
@@ -170,4 +214,7 @@ test('a visit that starts on an open day and runs into a closed one is refused',
   await reset();
   await closure('2030-01-09', NOON);
   assert.equal(await check(LATE), null);
+  } finally {
+    await db.query('update businesses set closes_for_prayer = true where id = $1', [V]);
+  }
 });

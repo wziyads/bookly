@@ -28,6 +28,6 @@ export function toAppError(e: unknown): AppError {
   return new AppError('unknown');
 }
 
-const SLOT_GONE: readonly AppErrorCode[] = ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer'];
+const SLOT_GONE: readonly AppErrorCode[] = ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer', 'venue_busy'];
 /** The chosen time can no longer be booked; the screen should send the customer back to pick another. */
 export const isSlotGone = (code: AppErrorCode): boolean => SLOT_GONE.includes(code);

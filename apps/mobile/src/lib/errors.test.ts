@@ -38,7 +38,7 @@ test('no message names the product', () => {
   for (const c of APP_ERROR_CODES) expect(`${ar.errors[c]}${en.errors[c]}`).not.toMatch(/bookly/i);
 });
 test('isSlotGone', () => {
-  for (const c of ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer'] as const)
+  for (const c of ['staff_busy', 'no_room', 'not_on_shift', 'time_off', 'too_soon', 'unavailable', 'prayer', 'venue_busy'] as const)
     expect(isSlotGone(c)).toBe(true);
   expect(isSlotGone('network')).toBe(false);
   expect(isSlotGone('booking_limit')).toBe(false);
