@@ -64,3 +64,8 @@ test('the venue codes are known (Plan 17)', () => {
     expect((APP_ERROR_CODES as readonly string[]).includes(c)).toBe(true);
   }
 });
+test('venue_busy is known and says the venue is booked or closed (Plan 23)', () => {
+  expect(toAppError(new Error('APP:venue_busy')).code).toBe('venue_busy');
+  expect(ar.errors.venue_busy).toBe('المكان محجوز أو مغلق في هذا الوقت. اختر وقتًا آخر.');
+  expect(en.errors.venue_busy).toBe('The venue is booked or closed at this time. Choose another time.');
+});

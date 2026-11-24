@@ -470,9 +470,9 @@ its last receiver is deactivated or removed.
 
 Owner decisions (as built): visits bookable 14 days ahead like any slot (sessions 365); admin counts include visits.
 
-Minors from the review: staff see colleagues' visits in the venue calendar but open only their own; the visit-hours hint
-promises prayer blocking even when the venue turned it off; venue closed days and session bookings do not block visit
-slots; visitors count as clients in the Clients tab; an ordinary service can still be inserted at a venue (no customer
+Minors from the review: staff see colleagues' visits in the venue calendar but open only their own; ~~the visit-hours hint
+promises prayer blocking even when the venue turned it off~~ (Done in Plan 23); ~~venue closed days and session bookings do not block visit
+slots~~ (Done in Plan 23); visitors count as clients in the Clients tab; an ordinary service can still be inserted at a venue (no customer
 effect).
 
 ## Plan 20 — search filters (2026-11-25)
@@ -510,8 +510,20 @@ time after the 30-day window or for a business that is not approved, which also 
 "no reviews yet" while loading; the owner's reply field starts with the reply, the button reads «تحديث الرد», the field
 keeps the saved text, follows a reply changed elsewhere unless the owner is mid-edit, and is locked while saving.
 
-Not live yet: push `0046` (owner's yes).
+Live (2026-11-25, owner's yes): `0046_review_window.sql` pushed after PR #30 merged; no type changes; live tests 32 passed, 1 skipped; smoke ok.
 
 Minors left: an unchanged "Update reply" re-saves and bumps `replied_at` (not shown anywhere); a suspended-then-reinstated
 business never gets the skipped request back (the customer can still review from the booking screen); `submit_review`
 still accepts reviews for a suspended business (pre-existing).
+
+## Plan 23 — site visits respect the venue's calendar (2026-11-25)
+
+Built (`0047`): a site-visit slot is refused with `venue_busy` when the venue is booked for an event (a pending-payment or
+confirmed booking, any section) or closed (a whole-venue closure, by day or by a session's time); a closure of one section
+alone does not block visits; ordinary services are unchanged. App: `venue_busy` reads «المكان محجوز أو مغلق في هذا الوقت.
+اختر وقتًا آخر.»; the visit-hours hint drops its prayer clause (`hoursHintNoPrayer`) when the venue does not close for prayer.
+
+Not live yet: push 0047 (owner's yes).
+
+Minors left: the ordinary-service assertion in test 43 is weak; the midnight test leaves the venue's prayer flag off, as the
+last test; test number 43 vs migration 0047 is naming only.
