@@ -112,18 +112,17 @@ export function Field({
   onChangeText,
   error,
   noAutocorrect = false,
+  prefix,
   style,
   onFocus,
   onBlur,
   ...rest
-}: TextInputProps & { label: string; value: string; onChangeText: (text: string) => void; error?: string; noAutocorrect?: boolean }) {
+}: TextInputProps & {
+  label: string; value: string; onChangeText: (text: string) => void; error?: string; noAutocorrect?: boolean; prefix?: string;
+}) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
-  return (
-    <View style={{ gap: space.xs }}>
-      <Txt variant="small" muted>
-        {label}
-      </Txt>
+  const input = (
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
@@ -148,9 +147,24 @@ export function Field({
             // giving inputs a layout direction, iOS would swap 'right' to the left: check a field on a simulator after one.
             textAlign: I18nManager.isRTL ? 'right' : 'left',
           },
+          prefix ? { flex: 1 } : null,
           style,
         ]}
       />
+  );
+  return (
+    <View style={{ gap: space.xs }}>
+      <Txt variant="small" muted>
+        {label}
+      </Txt>
+      {prefix ? (
+        // The prefix stays before the value, left to right in either language («+966 5…»), beside the box itself so
+        // it lines up with it while an error shows underneath.
+        <View style={{ direction: 'ltr', flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Txt variant="heading">{prefix}</Txt>
+          {input}
+        </View>
+      ) : input}
       {error ? (
         <Txt variant="small" color={colors.danger}>
           {error}

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { I18nManager, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
@@ -56,22 +56,26 @@ test('sign-in with nothing to go back to: back goes Home', async () => {
   expect(mockRouter.replace).toHaveBeenCalledWith('/');
 });
 
-test('in Arabic the phone label keeps the right-to-left direction while +966 stays on the left', async () => {
+test('in Arabic the label and the error keep the right-to-left direction; +966 sits beside the input box', async () => {
   const wasRTL = I18nManager.isRTL;
   Object.defineProperty(I18nManager, 'isRTL', { configurable: true, get: () => true });
   try {
     await renderWithProviders(<SignIn />);
-    // The nearest ancestor that sets a direction decides how the label and its error line up.
+    await fireEvent.changeText(screen.getByLabelText(ar.auth.phone), '12345');
+    await fireEvent.press(screen.getByText(ar.auth.sendCode));
+    await screen.findByText(ar.errors.invalid_phone);
+    // The nearest ancestor that sets direction: 'ltr' (the row that keeps +966 before the number), if any.
     type Node = { props: { style?: StyleProp<ViewStyle> }; parent: Node | null };
-    const directionOf = (node: Node | null): string | undefined => {
-      for (let n = node; n; n = n.parent) {
-        const d = StyleSheet.flatten(n.props.style)?.direction;
-        if (d) return d;
-      }
-      return undefined;
+    const ltrRow = (node: Node | null): Node | null => {
+      for (let n = node; n; n = n.parent) if (StyleSheet.flatten(n.props.style)?.direction === 'ltr') return n;
+      return null;
     };
-    expect(directionOf(screen.getByText(ar.auth.phone) as unknown as Node)).toBe('rtl');
-    expect(directionOf(screen.getByText('+966') as unknown as Node)).toBe('ltr');
+    expect(ltrRow(screen.getByText(ar.auth.phone) as unknown as Node)).toBeNull();
+    expect(ltrRow(screen.getByText(ar.errors.invalid_phone) as unknown as Node)).toBeNull();
+    // +966 and the input box share that row, so +966 lines up with the box even while the error shows under it.
+    const row = ltrRow(screen.getByText('+966') as unknown as Node);
+    expect(row).not.toBeNull();
+    expect(within(row as never).getByLabelText(ar.auth.phone)).toBeTruthy();
     // The number itself starts next to +966.
     expect(StyleSheet.flatten(screen.getByLabelText(ar.auth.phone).props.style).textAlign).toBe('left');
   } finally {
