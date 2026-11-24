@@ -90,7 +90,9 @@ export interface GroupBookingInput { businessId: string; start: string; arrangem
 export interface MyBooking { id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string; cancelFreeHours: number; serviceNameAr: string; serviceNameEn: string; staffName: string; start: string; end: string; price: number; status: BookingStatus; forSelf: boolean; personName: string; lateCancel: boolean; notes: string; atHome: boolean; travelFee: number; homeAddress: string | null;
   groupId: string | null; groupSize: number | null; groupArrangement: GroupArrangement | null; busyFrom: string; petId: string | null;
   /** A venue's site visit (0043): free and the booker's own; false (or left out) wherever the server does not say. */
-  siteVisit?: boolean }
+  siteVisit?: boolean;
+  /** The business's category (null when it cannot be read); colors the booking's tile. */
+  categorySlug: string | null }
 
 /** The category booked as a session on a date (0041): wedding halls, istirahas and chalets. */
 export const VENUE = 'venue';

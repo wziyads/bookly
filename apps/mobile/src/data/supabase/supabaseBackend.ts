@@ -292,7 +292,15 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
     myBookings: (upcoming) => guard(async () => {
       const rows = ok(await db.rpc('my_bookings', { p_upcoming: upcoming }));
-      return (rows as MyBookingRow[]).map(toMyBooking);
+      const list = (rows as MyBookingRow[]).map(toMyBooking);
+      if (list.length === 0) return list;
+      // The color is cosmetic: a failed read (or a business the customer can no longer read) gives null, never an error.
+      let category = new Map<string, string>();
+      try {
+        const { data, error } = await db.from('businesses').select('id, category_slug').in('id', [...new Set(list.map((b) => b.businessId))]);
+        if (!error && data) category = new Map(data.map((r) => [r.id, r.category_slug]));
+      } catch { /* no colors */ }
+      return list.map((b) => ({ ...b, categorySlug: category.get(b.businessId) ?? null }));
     }),
 
     nextFreeSlots: (ids, gender) => guard(async () => {

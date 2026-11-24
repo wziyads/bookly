@@ -54,6 +54,12 @@ describe('demo home visits for customers', () => {
     expect(await b.slotsOnDate({ serviceId: I.spaMen, day: TOMORROW, gender: 'male', atHome: true })).toEqual([]);
   });
 
+  test('a booking carries its business category', async () => {
+    const b = await customer();
+    const id = await b.createBooking({ serviceId: I.barberHaircut, start: at(TOMORROW, '18:00') });
+    expect((await b.myBookings(true)).find((x) => x.id === id)?.categorySlug).toBe('barber');
+  });
+
   test('a home visit is stored with the travel fee and the address, at the service price', async () => {
     const b = await customer();
     const start = at(TOMORROW, '12:00');

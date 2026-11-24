@@ -7,7 +7,7 @@ const row = (patch: Partial<MyBooking> = {}): MyBooking => ({
   cancelFreeHours: 2, serviceNameAr: 'قص شعر', serviceNameEn: 'Haircut', staffName: '', start: '2026-11-22T06:30:00.000Z',
   end: '2026-11-22T07:00:00.000Z', price: 30, status: 'confirmed', forSelf: true, personName: 'أحمد', lateCancel: false, notes: '',
   atHome: false, travelFee: 0, homeAddress: null, groupId: null, groupSize: null, groupArrangement: null,
-  busyFrom: '2026-11-22T06:30:00.000Z', petId: null,
+  busyFrom: '2026-11-22T06:30:00.000Z', petId: null, categorySlug: null,
   ...patch,
 });
 const target = { businessId: 'biz', serviceNameAr: 'قص شعر', start: '2026-11-22T06:30:00.000Z', forSelf: true, personName: '' };

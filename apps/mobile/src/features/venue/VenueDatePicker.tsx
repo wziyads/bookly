@@ -113,7 +113,7 @@ export function VenueDatePicker({ maxDaysAhead, day, onDay }: { maxDaysAhead: nu
               <Pressable key={d} testID={`day-${d}`} accessibilityRole="button" accessibilityLabel={enabled ? date : t('venue.dayA11y', { date })}
                 accessibilityState={{ selected, disabled: !enabled }} disabled={!enabled} onPress={() => onDay(d)}
                 style={{ flex: 1, minHeight: minTouch, paddingVertical: 2, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md,
-                  backgroundColor: selected ? colors.primary : weekend && enabled ? colors.tileEvent : 'transparent', opacity: enabled ? 1 : 0.4 }}>
+                  backgroundColor: selected ? colors.primary : weekend && enabled ? colors.tileVenue : 'transparent', opacity: enabled ? 1 : 0.4 }}>
                 <Txt color={fg} style={selected ? { fontFamily: 'IBMPlexSansArabic_600SemiBold' } : undefined}>{localDigits(String(Number(d.slice(8))), lang)}</Txt>
                 {h !== null ? <Txt variant="small" color={selected ? colors.onPrimary : colors.muted}>{localDigits(String(h), lang)}</Txt> : null}
               </Pressable>

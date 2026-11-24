@@ -1,11 +1,14 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
+import { categoryPalette } from '@/lib/categoryLook';
 import { AppError } from '@/lib/errors';
 import { qk } from '@/state/queries';
 import { makeBooking, riyadhAt, stubBookings } from '@/test/bookings';
 import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
+import { colors } from '@/theme/tokens';
 
 import { MyBookings } from './MyBookings';
 
@@ -38,6 +41,15 @@ test('signed out, my bookings is never requested', async () => {
   await renderWithProviders(<MyBookings />, { backend });
   expect(await screen.findByText(ar.bookings.signInPrompt)).toBeTruthy();
   expect(myBookings).not.toHaveBeenCalled();
+});
+
+test('each card\'s date tile takes its booking\'s category color (Plan 21)', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [makeBooking({ id: 'bk-1', categorySlug: 'spa' }), makeBooking({ id: 'bk-2', start: riyadhAt(16), end: riyadhAt(17), categorySlug: null })]);
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  await screen.findAllByText('صالون الأناقة');
+  const backgrounds = screen.getAllByTestId('day-tile').map((v) => StyleSheet.flatten(v.props.style).backgroundColor);
+  expect(backgrounds).toEqual([categoryPalette('spa', false).bg, colors.light.tileBarber]);
 });
 
 test('a home visit row says it is at your home', async () => {
