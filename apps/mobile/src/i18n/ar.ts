@@ -762,6 +762,7 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     reply: 'رد المنشأة',
     replyPlaceholder: 'اكتب ردًّا يظهر للجميع',
     replySend: 'نشر الرد',
+    replyUpdate: 'تحديث الرد',
     hiddenTag: 'مخفي',
     hide: 'إخفاء',
     show: 'إظهار',

@@ -17,14 +17,14 @@ import { ReviewItem } from './ReviewsSection';
 function Reply({ review, businessId }: { review: OwnerReview; businessId: string }) {
   const { colors } = useTheme();
   const backend = useBackend();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(review.reply ?? '');
   const [error, setError] = useState<string | null>(null);
   const post = useBizAction(businessId, (v: { id: string; reply: string }) => backend.biz.replyToReview(v.id, v.reply));
   const send = async () => {
     setError(null);
     try {
       await post.mutateAsync({ id: review.id, reply: text.trim() });
-      setText('');
+      if (!review.reply) setText('');
     } catch (e) {
       setError(errorText(e));
     }
@@ -33,7 +33,7 @@ function Reply({ review, businessId }: { review: OwnerReview; businessId: string
     <View style={{ gap: space.xs }}>
       <Field label={t('reviews.replyPlaceholder')} value={text} onChangeText={setText} maxLength={500} multiline />
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
-      <Button label={t('reviews.replySend')} variant="secondary" disabled={!text.trim()} loading={post.isPending} onPress={() => void send()} />
+      <Button label={t(review.reply ? 'reviews.replyUpdate' : 'reviews.replySend')} variant="secondary" disabled={!text.trim()} loading={post.isPending} onPress={() => void send()} />
     </View>
   );
 }
