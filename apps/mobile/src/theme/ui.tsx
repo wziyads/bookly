@@ -144,7 +144,8 @@ export function Field({
             backgroundColor: colors.surface,
             color: colors.text,
             // An explicit side: on iOS a text input's text carries no layout direction, so React Native turns 'auto'
-            // into left even in Arabic, which put typed text and the caret on the left.
+            // into left even in Arabic, which put typed text and the caret on the left. If a React Native upgrade starts
+            // giving inputs a layout direction, iOS would swap 'right' to the left: check a field on a simulator after one.
             textAlign: I18nManager.isRTL ? 'right' : 'left',
           },
           style,
