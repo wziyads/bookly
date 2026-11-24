@@ -45,9 +45,9 @@ if (process.env.LIVE_CONTRACT === '1') {
         await backend.updateProfile({ fullName: '', gender: null });
       },
     };
-  // 0034, 0037, 0039 and 0041 are live; the group case reads, and books only signed out (auth_required). 0043 (site
-  // visits) is not live yet: its case stays off until it is. The same goes for `filters` (0045).
-  }, { groups: true, pets: true, records: true, venues: true, visits: true });
+  // 0034, 0037, 0039, 0041, 0043 and 0045 are live; the group case reads, and books only signed out (auth_required);
+  // the filters case only reads.
+  }, { groups: true, pets: true, records: true, venues: true, visits: true, filters: true });
 
   afterAll(async () => {
     for (const b of used) {
