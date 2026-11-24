@@ -82,3 +82,21 @@ describe('Plan 26: resubmissions in the list', () => {
     expect(screen.queryByText(/السبب السابق/)).toBeNull();
   });
 });
+
+test('a resubmitted business with no earlier reason (before 0050) shows the tag and no reason line', async () => {
+  const { backend, id } = await adminWithBusiness('resubmitted');
+  const real = backend.admin.listBusinesses.bind(backend.admin);
+  jest.spyOn(backend.admin, 'listBusinesses').mockImplementation(async (s) =>
+    (await real(s)).map((b) => (b.id === id ? { ...b, statusNote: '' } : b)));
+  await renderWithProviders(<AdminHome />, { backend, signedIn: true });
+  await screen.findByText('صالون التجربة');
+  expect(screen.getByText(ar.admin.resubmitted)).toBeTruthy();
+  expect(screen.queryByText(/السبب السابق/)).toBeNull();
+});
+
+test('the card reads the tag and the earlier reason to a screen reader', async () => {
+  const { backend } = await adminWithBusiness('resubmitted');
+  await renderWithProviders(<AdminHome />, { backend, signedIn: true });
+  const card = await screen.findByRole('button', { name: new RegExp('صالون التجربة') });
+  expect(card.props.accessibilityLabel).toContain(`${ar.admin.resubmitted}، ${ar.admin.earlierNote.replace('{{note}}', NOTE)}`);
+});

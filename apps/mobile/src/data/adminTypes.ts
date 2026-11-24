@@ -16,6 +16,8 @@ export interface AdminBusiness {
   /** A venue's type (null elsewhere, and until the venue says). */
   venueType: VenueType | null;
 }
+/** A pending business with a status stamp was sent back for review after a rejection (a first sign-up has none). */
+export const isResubmitted = (b: Pick<AdminBusiness, 'status' | 'statusChangedAt'>): boolean => b.status === 'pending' && b.statusChangedAt !== null;
 export interface AdminReview { id: string; businessId: string; businessNameAr: string; businessNameEn: string; rating: number; body: string; author: string; createdAt: string; reply: string | null; hidden: boolean;
   /** The reviewed visit's service; '' when unknown. */
   serviceNameAr: string; serviceNameEn: string }

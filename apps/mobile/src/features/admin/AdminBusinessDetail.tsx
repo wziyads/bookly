@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { AdminStatus } from '@/data/adminTypes';
-import { ADMIN_LIMITS } from '@/data/adminTypes';
+import { ADMIN_LIMITS, isResubmitted } from '@/data/adminTypes';
 import { currentLang, t } from '@/i18n';
 import { joinList } from '@/lib/separator';
 import { countText } from '@/i18n/count';
@@ -54,7 +54,7 @@ export function AdminBusinessDetail() {
 
   const category = categories?.find((c) => c.slug === b.categorySlug);
   const city = cities?.find((c) => c.id === b.cityId);
-  const resubmitted = b.status === 'pending' && b.statusChangedAt !== null;
+  const resubmitted = isResubmitted(b);
   const n = (v: number) => localDigits(String(v), lang);
   // Booking-worded codes read wrong here; say what happened to the business.
   const message = (e: unknown) => {

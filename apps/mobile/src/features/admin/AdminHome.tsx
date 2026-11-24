@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import type { AdminBusiness } from '@/data/adminTypes';
+import { isResubmitted, type AdminBusiness } from '@/data/adminTypes';
 import type { BusinessStatus } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
 import { joinList } from '@/lib/separator';
@@ -28,14 +28,14 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
   const name = localName(b.nameAr, b.nameEn, lang);
   const where = joinList([category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang)]
     .filter((x): x is string => Boolean(x)), lang);
-  const resubmitted = b.status === 'pending' && b.statusChangedAt !== null;
+  const resubmitted = isResubmitted(b);
   const registered = t('admin.registered', { date: dualDate(riyadhDay(new Date(b.createdAt)), lang, hijriFirst) });
   const licence = b.vetLicence ? t('admin.licenceLine', { licence: b.vetLicence }) : null;
   const venueType = b.venueType ? t('admin.venueTypeLine', { type: t(`venue.type.${b.venueType}`) }) : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, where, venueType, b.ownerName, licence, registered].filter(Boolean).join('، ')}
+      accessibilityLabel={[name, where, venueType, b.ownerName, licence, registered, resubmitted ? t('admin.resubmitted') : null, b.statusNote ? (resubmitted ? t('admin.earlierNote', { note: b.statusNote }) : b.statusNote) : null].filter(Boolean).join('، ')}
       onPress={() => router.push(`/admin/business/${b.id}`)}
       style={({ pressed }) => ({ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
       <Txt variant="heading">{name}</Txt>
