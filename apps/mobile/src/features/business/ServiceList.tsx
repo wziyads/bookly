@@ -9,7 +9,7 @@ import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, Txt } from '@/theme/ui';
 
 /** One section's services: name, minutes, VAT-inclusive price (from the lowest, with each pet size's) and a Book button. */
-export function ServiceList({ services, onBook }: { services: Service[]; onBook: (serviceId: string) => void }) {
+export function ServiceList({ services, homeVisits, onBook }: { services: Service[]; homeVisits: boolean; onBook: (serviceId: string) => void }) {
   const { colors } = useTheme();
   const lang = currentLang();
   if (services.length === 0) return <Txt muted>{t('business.noServices')}</Txt>;
@@ -35,6 +35,7 @@ export function ServiceList({ services, onBook }: { services: Service[]; onBook:
               </Txt>
             ) : null}
             {s.sameGenderStaff ? <Txt variant="small" color={colors.accent}>{t('business.sameGender')}</Txt> : null}
+            {homeVisits && s.homeVisit ? <Txt variant="small" color={colors.accent}>{t('business.homeVisitTag')}</Txt> : null}
             <Button label={t('business.bookService', { name })} onPress={() => onBook(s.id)} />
           </Card>
         );

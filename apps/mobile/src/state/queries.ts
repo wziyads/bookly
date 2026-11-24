@@ -63,6 +63,17 @@ export function useCategories() {
   return useQuery<Awaited<ReturnType<typeof b.listCategories>>, AppError>({ queryKey: qk.categories, queryFn: () => run(() => b.listCategories()) });
 }
 
+/** A city's districts for the filter sheet; nothing is asked until a city is chosen. */
+export function useDistricts(cityId: string | null) {
+  const b = useBackend();
+  return useQuery<string[], AppError>({
+    queryKey: ['districts', cityId],
+    queryFn: () => run(() => b.searchDistricts(cityId as string)),
+    enabled: cityId !== null,
+    retry: false,
+  });
+}
+
 /** Pass null while the filters are not ready to search (for example a day without a gender). */
 export function useSearch(filters: SearchFilters | null) {
   const b = useBackend();

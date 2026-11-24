@@ -10,11 +10,12 @@ import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
 import { useBrowse } from '@/state/browse';
 import { useClock } from '@/state/clock';
+import { useDistricts } from '@/state/queries';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Button, Chip, ErrorState, Field, Loading, Txt } from '@/theme/ui';
 
 import { CityPicker } from './CityPicker';
-import { cleanDigits, dayNeedsGender, dayOffered, searchDayChips, VENUE_SEARCH_DAYS, type FilterState } from './filterState';
+import { cleanDigits, dayNeedsGender, dayOffered, homeVisitOffered, RATING_CHOICES, searchDayChips, VENUE_SEARCH_DAYS, type FilterState } from './filterState';
 import { GenderPicker } from './GenderPicker';
 import { useReferenceData } from './useReferenceData';
 
@@ -39,7 +40,9 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
   const lang = currentLang();
   const now = useClock()();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
-  const { gender } = useBrowse();
+  const { cityId, gender } = useBrowse();
+  // A failed call (for example a database without the function yet) leaves no data, so the group is hidden.
+  const districts = useDistricts(cityId).data ?? [];
   const ref = useReferenceData();
   const categories = ref.categories;
 
@@ -49,7 +52,12 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
   };
   // A day the new category does not offer (a venue date a year ahead, today for a venue) is dropped with the change.
   const setCategory = (category: string | null) =>
-    onChange({ category, ...(value.day !== null && !dayOffered(value.day, category, now) ? { day: null } : null) });
+    onChange({
+      category,
+      ...(value.day !== null && !dayOffered(value.day, category, now) ? { day: null } : null),
+      ...(value.homeVisit && !homeVisitOffered(category) ? { homeVisit: false } : null),
+    });
+  const ratingLabel = (r: number) => t('search.ratingAtLeast', { rating: localDigits(String(r), lang).replace('.', lang === 'ar' ? '٫' : '.') });
   const venue = value.category === VENUE;
 
   return (
@@ -79,6 +87,17 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
               <CityPicker cities={ref.cities} />
             </Group>
 
+            {cityId !== null && districts.length > 0 ? (
+              <Group label={t('search.district')}>
+                <ScrollView horizontal accessibilityLabel={t('search.district')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                  <Chip label={t('search.allDistricts')} selected={value.district === null} onPress={() => onChange({ district: null })} />
+                  {districts.map((d) => (
+                    <Chip key={d} label={d} selected={value.district === d} onPress={() => onChange({ district: d })} />
+                  ))}
+                </ScrollView>
+              </Group>
+            ) : null}
+
             <Group label={t('search.forWhom')}>
               <GenderPicker />
               {value.day && !gender && dayNeedsGender(value.category) ? <Txt variant="small" color={colors.danger}>{t('search.genderRequired')}</Txt> : null}
@@ -93,6 +112,27 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
                 trackColor={{ true: colors.primary, false: colors.border }}
               />
             </View>
+
+            {homeVisitOffered(value.category) ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTouch }}>
+                <Txt style={{ flex: 1 }}>{t('search.homeVisit')}</Txt>
+                <Switch
+                  accessibilityLabel={t('search.homeVisit')}
+                  value={value.homeVisit}
+                  onValueChange={(v) => onChange({ homeVisit: v })}
+                  trackColor={{ true: colors.primary, false: colors.border }}
+                />
+              </View>
+            ) : null}
+
+            <Group label={t('search.rating')}>
+              <ScrollView horizontal accessibilityLabel={t('search.rating')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                <Chip label={t('search.anyRating')} selected={value.minRating === null} onPress={() => onChange({ minRating: null })} />
+                {RATING_CHOICES.map((r) => (
+                  <Chip key={r} label={ratingLabel(r)} selected={value.minRating === r} onPress={() => onChange({ minRating: r })} />
+                ))}
+              </ScrollView>
+            </Group>
 
             <Field
               label={t('search.maxPrice')}

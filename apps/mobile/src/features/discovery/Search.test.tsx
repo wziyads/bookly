@@ -228,3 +228,84 @@ test('venues: the day chosen for another category stays when it is a venue day t
   await waitFor(() => expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'venue', day: '2026-11-23' })));
   expect(sheet.getByTestId('day-2026-11-23').props.accessibilityState.selected).toBe(true);
 });
+
+const lastCall = (spy: jest.SpyInstance) => spy.mock.calls[spy.mock.calls.length - 1][0];
+const pickCity = async (name: string) => fireEvent.press(within(screen.getByLabelText(ar.city.label)).getByText(name));
+
+const pickDistrict = async (name: string) => fireEvent.press(within(await screen.findByLabelText(ar.search.district)).getByText(name));
+
+test('the rating chip searches with a minimum', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  await fireEvent.press(screen.getByText('٤٫٥ فأكثر'));
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ minRating: 4.5 })));
+  expect(screen.getByText('٤ فأكثر')).toBeTruthy();
+});
+
+test('home visits only searches with homeVisit', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  await fireEvent(screen.getByLabelText(ar.search.homeVisit), 'valueChange', true);
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ homeVisit: true })));
+});
+
+test('a category without home visits turns the switch off', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  await fireEvent(screen.getByLabelText(ar.search.homeVisit), 'valueChange', true);
+  await waitFor(() => expect(lastCall(spy).homeVisit).toBe(true));
+  await fireEvent.press(within(screen.getByLabelText(ar.search.category)).getByText('سبا'));
+  await waitFor(() => expect(lastCall(spy)).toEqual(expect.objectContaining({ category: 'spa' })));
+  expect(screen.queryByLabelText(ar.search.homeVisit)).toBeNull();
+  expect(lastCall(spy).homeVisit).toBeUndefined();
+});
+
+test('district chips appear once a city is chosen', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  expect(screen.queryByText(ar.search.allDistricts)).toBeNull();
+  await pickCity('بريدة');
+  await pickDistrict('حي الصفراء');
+  expect(screen.getByText(ar.search.allDistricts)).toBeTruthy();
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ district: 'حي الصفراء' })));
+});
+
+test('changing the city clears the district', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  await pickCity('بريدة');
+  await pickDistrict('حي الصفراء');
+  await waitFor(() => expect(lastCall(spy).district).toBe('حي الصفراء'));
+  await pickCity('عنيزة');
+  await waitFor(() => expect(lastCall(spy)).toEqual(expect.objectContaining({ cityId: expect.not.stringMatching(/^$/) })));
+  await waitFor(() => expect(lastCall(spy).district).toBeUndefined());
+});
+
+test('clear resets the new filters', async () => {
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  await pickCity('بريدة');
+  await pickDistrict('حي الصفراء');
+  await fireEvent.press(screen.getByText('٤ فأكثر'));
+  await fireEvent(screen.getByLabelText(ar.search.homeVisit), 'valueChange', true);
+  await waitFor(() => expect(lastCall(spy)).toEqual(expect.objectContaining({ district: 'حي الصفراء', minRating: 4, homeVisit: true })));
+  await fireEvent.press(screen.getByText(ar.search.clear));
+  await waitFor(() => {
+    const f = lastCall(spy);
+    expect(f.district).toBeUndefined();
+    expect(f.minRating).toBeUndefined();
+    expect(f.homeVisit).toBeUndefined();
+  });
+});

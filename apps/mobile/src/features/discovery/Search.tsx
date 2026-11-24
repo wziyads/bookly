@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import type { SearchFilters } from '@/data/types';
@@ -36,6 +36,12 @@ export function Search() {
     const id = setTimeout(() => setName(typed.trim()), PRICE_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [typed]);
+  // A district belongs to a city: choosing another city (or none) drops it. The first render keeps what it started with.
+  const firstCity = useRef(true);
+  useEffect(() => {
+    if (firstCity.current) { firstCity.current = false; return; }
+    setFilters((f) => (f.district === null ? f : { ...f, district: null }));
+  }, [cityId]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const categories = useCategories();
 
@@ -61,6 +67,9 @@ export function Search() {
     femaleStaff: filters.femaleStaff ? true : undefined,
     maxPrice: maxPriceNumber(price),
     day: filters.day ?? undefined,
+    district: filters.district ?? undefined,
+    homeVisit: filters.homeVisit || undefined,
+    minRating: filters.minRating ?? undefined,
   } : null;
   const search = useSearchPages(query);
   const rows = search.data?.pages.flat() ?? [];

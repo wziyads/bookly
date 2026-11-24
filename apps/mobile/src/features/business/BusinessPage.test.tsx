@@ -355,3 +355,18 @@ test('a pet clinic lists every service and its team without a section choice; si
   expect(screen.getByText('١٢٠ ر.س')).toBeTruthy();
   expect(screen.getByText('د. فهد السبيعي')).toBeTruthy();
 });
+
+test('home-visit services carry the tag, and only those', async () => {
+  setMockParams({ id: ids.barber });
+  await renderWithProviders(<BusinessPage />);
+  await screen.findByText('قص شعر وحلاقة لحية');
+  expect(screen.getAllByText(ar.business.homeVisitTag)).toHaveLength(1);
+});
+
+test('a business without home visits shows no tag', async () => {
+  setMockParams({ id: ids.spa });
+  await renderWithProviders(<BusinessPage />);
+  await screen.findByText('سبا الواحة');
+  await screen.findByRole('radio', { name: ar.gender.women });
+  expect(screen.queryByText(ar.business.homeVisitTag)).toBeNull();
+});

@@ -119,7 +119,7 @@ function Details({ business }: { business: BusinessDetail }) {
             onChange={(g) => g !== '' && setGender(g)}
           />
         ) : null}
-        {shown ? <ServiceList services={services} onBook={book} /> : <Txt muted>{t('business.pickSection')}</Txt>}
+        {shown ? <ServiceList services={services} homeVisits={business.homeVisits} onBook={book} /> : <Txt muted>{t('business.pickSection')}</Txt>}
         {business.groupBookings ? (
           <View style={{ gap: space.xs }}>
             <Button label={t('business.bookGroup')} variant="secondary" onPress={bookGroup} />

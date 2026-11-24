@@ -1,4 +1,4 @@
-import { VENUE } from '@/data/types';
+import { HOME_VISIT_CATEGORIES, VENUE } from '@/data/types';
 import { addDays, dayChips, riyadhDay } from '@/lib/dates';
 import { toLatinDigits } from '@/lib/digits';
 
@@ -9,9 +9,19 @@ export interface FilterState {
   /** Digits as the customer sees them; may be Arabic-Indic. */
   maxPrice: string;
   day: string | null;
+  district: string | null;
+  homeVisit: boolean;
+  minRating: number | null;
 }
 
-export const emptyFilters = (category: string | null): FilterState => ({ category, femaleStaff: false, maxPrice: '', day: null });
+export const emptyFilters = (category: string | null): FilterState => ({ category, femaleStaff: false, maxPrice: '', day: null, district: null, homeVisit: false, minRating: null });
+
+/** Home visits can be filtered for all categories and for those that may turn them on. */
+export const homeVisitOffered = (category: string | null): boolean =>
+  category === null || (HOME_VISIT_CATEGORIES as readonly string[]).includes(category);
+
+/** The minimum ratings the filter offers, besides any rating. */
+export const RATING_CHOICES = [4, 4.5] as const;
 
 /** Keeps only digits (Arabic-Indic or Latin), written as Latin digits. */
 export const MAX_PRICE_DIGITS = 6;
