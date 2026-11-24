@@ -361,6 +361,8 @@ describe('staff step', () => {
     await whoAsMe();
     await screen.findByText(ar.booking.steps.staff);
     expect(screen.getByRole('radio', { name: new RegExp(ar.booking.anyStaff) }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByLabelText(ar.booking.steps.staff, { exact: true })).toBeTruthy();
+    expect(screen.queryByText(ar.booking.anyStaffClinic)).toBeNull();
     expect(screen.getByRole('radio', { name: /خالد العتيبي/ })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: /محمد الحربي/ })).toBeNull();
   });

@@ -244,7 +244,7 @@ Still open:
 - Not seen on a device: the reviews section and the rating form (no screen control in this session).
 - From the Plan 7 review (minor): ~~two simultaneous submits give "unknown"~~ Done in Plan 22; ~~the reviews section
   shows "no reviews yet" while loading~~ Done in Plan 22; ~~a review request still goes out when a visit is marked
-  completed after 30 days or the business is suspended~~ Done in Plan 22; admin rows lack the date, service and reply;
+  completed after 30 days or the business is suspended~~ Done in Plan 22; admin rows lack the ~~date~~, service and ~~reply~~ (date and reply done in Plan 24; the service needs a server change, still open);
   ~~the reply field starts empty when a reply exists~~ Done in Plan 22.
 
 ## Plan 8 — package tracking (2026-11-22)
@@ -344,9 +344,9 @@ Live (2026-11-22, owner's yes): `0037_pets.sql` pushed with `0038_hardening.sql`
 and delete a test pet).
 
 Still open: deleted photos are only queued (`storage_cleanup`) until the clean-up job (Plan 16) is live; vaccination
-records and reminders (Plan 14); minors from the review — a walk-in on a size-priced service records the lowest price; a
+records and reminders (Plan 14); minors from the review — ~~a walk-in on a size-priced service records the lowest price~~ Done in Plan 24 (new builds; older builds still record the lowest price); a
 clinic changed to another category keeps size prices; the clinic reads pet details through cancelled bookings; the
-owner's chosen size sets the price; «اختر الموظف» at a clinic; the signed-out pet editor shows a bare error; photo path
+owner's chosen size sets the price; ~~«اختر الموظف» at a clinic~~ Done in Plan 24; the signed-out pet editor shows a bare error; photo path
 always `.jpg`. Approve the first real clinic only with this app build or later.
 
 ## Plan 15 — database hardening (2026-11-22)
@@ -525,8 +525,21 @@ unchanged. App: `venue_busy` reads «المكان محجوز أو مغلق في 
 step like the other slot-gone codes; the visit-hours hint drops its prayer clause (`hoursHintNoPrayer`) when the venue does
 not close for prayer; the demo venue applies the same rule to its visits.
 
-Not live yet: push 0047 (owner's yes).
+Live (2026-11-25, owner's yes): `0047_visit_conflicts.sql` pushed after PR #31 merged, together with 0048 in order; types regenerated (adds `_venue_unavailable`). A read-only check found no upcoming site visit overlapping an event or closure.
 
 Minors left: overlaps made the other way round are not flagged: an event booked or a closure saved after a visit was booked
 leaves the visit in place (the owner sees both in the Calendar tab and can cancel the visit, which notifies the visitor).
 Candidate plan: warn or notify the owner when a venue booking or closure overlaps an upcoming visit.
+
+## Plan 24 — clinic and admin polish (2026-11-25)
+
+Built (`0048`): `create_walk_in` takes an optional `p_size`; on a size-priced service the walk-in records that size's price
+(an unknown size, or a size on a service without size prices, is `invalid`). App: the walk-in form asks for a size
+(chips with each size's price) on a size-priced service and keeps Save disabled until one is chosen; the booking flow's
+staff step reads «اختر المختص» at pet clinics; admin review rows show the date and the business's reply. The business
+backend is untyped by design, so the live call sends `p_size` (only when a size is chosen) without a types refresh.
+
+Minors left: admin review rows still lack the service name (needs a server change to `admin_reviews`); walk-ins still
+carry no pet.
+
+Live (2026-11-25, owner's yes): `0048_walk_in_size.sql` pushed right after 0047; types regenerated; `pg_proc` has exactly one `create_walk_in`, with six arguments. Builds from this branch onward send `p_size` for size-priced walk-ins.

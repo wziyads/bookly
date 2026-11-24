@@ -34,7 +34,7 @@ const cont = () => press(ar.booking.continue);
 async function toConfirmFor(petName: RegExp) {
   await fireEvent.press(await screen.findByRole('radio', { name: petName }));
   await cont();
-  await screen.findByText(ar.booking.steps.staff);
+  await screen.findByText(ar.booking.steps.staffClinic);
   await cont();
   await screen.findByText(ar.booking.steps.time);
   await press(ar.booking.today);
@@ -67,6 +67,17 @@ test('at a pet clinic the first step asks which pet; the booking is for it, at t
   const [, raad] = await backend.listPets();
   expect(create).toHaveBeenCalledWith({ serviceId: GROOMING, start: FIRST_START, petId: raad.id });
   expect((await backend.myBookings(true))[0]).toMatchObject({ personName: 'رعد', petId: raad.id, price: 180 });
+});
+
+test('the staff step at a clinic says specialist: the screen label, the first option and its hint', async () => {
+  await renderFlow();
+  await fireEvent.press(await screen.findByRole('radio', { name: /رعد/ }));
+  await cont();
+  await screen.findByText(ar.booking.steps.staffClinic);
+  expect(screen.getByLabelText(ar.booking.steps.staffClinic, { exact: true })).toBeTruthy();
+  expect(screen.getByText(ar.booking.anyStaffClinic)).toBeTruthy();
+  expect(screen.getByText(ar.booking.anyStaffClinicHint)).toBeTruthy();
+  expect(screen.queryByText(ar.booking.anyStaff)).toBeNull();
 });
 
 // The clinic's services sit in its men's section: a woman (above) and a man book alike.
@@ -126,4 +137,12 @@ test("someone else's pet is refused on confirm with its own message", async () =
   create.mockRejectedValueOnce(new AppError('not_your_pet'));
   await press(ar.booking.confirm);
   expect(await screen.findByText(ar.errors.not_your_pet)).toBeTruthy();
+});
+
+test('the staff step at a clinic reads «اختر المختص» (the barber flow keeps «اختر الموظف» in BookingFlow.test)', async () => {
+  await renderFlow();
+  await fireEvent.press(await screen.findAllByRole('radio').then((r) => r[0]));
+  await cont();
+  expect(await screen.findByText('اختر المختص')).toBeTruthy();
+  expect(screen.queryByText('اختر الموظف')).toBeNull();
 });

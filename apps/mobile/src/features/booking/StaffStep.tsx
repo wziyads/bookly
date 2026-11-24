@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
-import type { BusinessDetail, Gender, Service } from '@/data/types';
+import { isPetClinic, type BusinessDetail, type Gender, type Service } from '@/data/types';
 import { t } from '@/i18n';
 import { Icon } from '@/theme/Icon';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
@@ -48,10 +48,11 @@ export function StaffStep({ business, service, personGender, staffId, onChange, 
 }) {
   const staff = business.staff.filter((p) => p.serviceIds.includes(service.id)
     && (!service.sameGenderStaff || !personGender || p.gender === personGender));
+  const clinic = isPetClinic(business);
   return (
     <View style={{ gap: space.lg }}>
-      <View style={{ gap: space.md }} accessibilityRole="radiogroup" accessibilityLabel={t('booking.steps.staff')}>
-        <Option title={t('booking.anyStaff')} hint={t('booking.anyStaffHint')} selected={staffId === 'any'} onPress={() => onChange('any')} />
+      <View style={{ gap: space.md }} accessibilityRole="radiogroup" accessibilityLabel={t(clinic ? 'booking.steps.staffClinic' : 'booking.steps.staff')}>
+        <Option title={t(clinic ? 'booking.anyStaffClinic' : 'booking.anyStaff')} hint={t(clinic ? 'booking.anyStaffClinicHint' : 'booking.anyStaffHint')} selected={staffId === 'any'} onPress={() => onChange('any')} />
         {staff.map((p) => (
           <Option key={p.id} title={p.name} hint={p.title} selected={staffId === p.id} onPress={() => onChange(p.id)} />
         ))}

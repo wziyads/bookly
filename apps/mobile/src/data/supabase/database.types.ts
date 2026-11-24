@@ -2030,6 +2030,10 @@ export type Database = {
         Args: { p_date: string; p_end: string; p_start: string }
         Returns: Record<string, unknown>
       }
+      _venue_unavailable: {
+        Args: { p_business_id: string; p_end: string; p_start: string }
+        Returns: boolean
+      }
       admin_businesses: {
         Args: { p_status?: Database["public"]["Enums"]["business_status"] }
         Returns: {
@@ -2348,6 +2352,7 @@ export type Database = {
           p_person_name?: string
           p_person_phone?: string
           p_service_id: string
+          p_size?: string
           p_staff_id: string
           p_start?: string
         }

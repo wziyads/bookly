@@ -51,3 +51,47 @@ test("the walk-in's name is not autocorrected", async () => {
   await screen.findByRole('button', { name: ar.bizCal.addWalkIn });
   expectNoAutocorrect(screen.getByLabelText(ar.bizCal.walkInName));
 });
+
+describe('a walk-in at a clinic is priced by size', () => {
+  const CLINIC = { nameAr: 'عيادة التجربة', nameEn: 'Trial Clinic', categorySlug: 'pet_clinic', serves: 'both' as const, vetLicence: 'VET-2024/118' };
+  const sizeChip = (size: 'small' | 'medium' | 'large') => screen.getByRole('button', { name: new RegExp(ar.pets.sizeOf[size]) });
+
+  test('Save waits for a size, the chips show the prices, and the chosen size is sent', async () => {
+    const { backend } = await renderInBusiness(<BizGate><WalkIn /></BizGate>, { input: CLINIC });
+    const add = jest.spyOn(backend.biz, 'addWalkIn');
+    await fireEvent.press(await screen.findByRole('button', { name: 'تجميل واستحمام' }));
+    expect(screen.getByRole('button', { name: `${ar.pets.sizeOf.small} · ٨٠ ر.س` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `${ar.pets.sizeOf.medium} · ١٢٠ ر.س` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `${ar.pets.sizeOf.large} · ١٨٠ ر.س` })).toBeTruthy();
+    const save = screen.getByRole('button', { name: ar.bizCal.addWalkIn });
+    expect(save.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(sizeChip('large'));
+    expect(screen.getByRole('button', { name: ar.bizCal.addWalkIn }).props.accessibilityState.disabled).toBeFalsy();
+    await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.addWalkIn }));
+    await waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ size: 'large' })));
+  });
+
+  test('pressing the chosen service again keeps the size', async () => {
+    const { backend } = await renderInBusiness(<BizGate><WalkIn /></BizGate>, { input: CLINIC });
+    const add = jest.spyOn(backend.biz, 'addWalkIn');
+    await fireEvent.press(await screen.findByRole('button', { name: 'تجميل واستحمام' }));
+    await fireEvent.press(sizeChip('large'));
+    await fireEvent.press(screen.getByRole('button', { name: 'تجميل واستحمام' }));
+    expect(sizeChip('large').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByRole('button', { name: ar.bizCal.addWalkIn }).props.accessibilityState.disabled).toBeFalsy();
+    await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.addWalkIn }));
+    await waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ size: 'large' })));
+  });
+
+  test('a service without size prices shows no chips and sends no size', async () => {
+    const { backend } = await renderInBusiness(<BizGate><WalkIn /></BizGate>, { input: CLINIC });
+    const add = jest.spyOn(backend.biz, 'addWalkIn');
+    await fireEvent.press(await screen.findByRole('button', { name: 'تجميل واستحمام' }));
+    await fireEvent.press(sizeChip('small'));
+    await fireEvent.press(screen.getByRole('button', { name: 'كشف عام' }));
+    expect(screen.queryByRole('button', { name: new RegExp(ar.pets.sizeOf.small) })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.addWalkIn }));
+    await waitFor(() => expect(add).toHaveBeenCalled());
+    expect(add.mock.calls[0][0]).not.toHaveProperty('size');
+  });
+});

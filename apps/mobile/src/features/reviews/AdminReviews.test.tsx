@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
+import { dualDate } from '@/lib/dates';
 import { memoryStorage, renderWithProviders, TEST_NOW } from '@/test/render';
 
 import { AdminReviews } from './AdminReviews';
@@ -28,4 +29,31 @@ test('older reviews are reached with "show more"', async () => {
   await screen.findByText('تقييم 0');
   await fireEvent.press(screen.getByRole('button', { name: ar.reviews.more }));
   expect(await screen.findByText('تقييم 99')).toBeTruthy();
+});
+
+describe('review rows', () => {
+  const row = (over: object) => ({ id: 'r1', businessId: 'b', businessNameAr: 'منشأة', businessNameEn: '', rating: 4, body: 'رائع', author: 'سارة',
+    createdAt: '2026-11-20T10:00:00.000Z', reply: null, hidden: false, ...over });
+  const show = async (r: object) => {
+    const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+    jest.spyOn(backend.admin, 'listReviews').mockResolvedValue([row(r)]);
+    await renderWithProviders(<AdminReviews />, { backend, signedIn: true });
+    await screen.findByText('رائع');
+  };
+
+  test('the business reply shows under its label', async () => {
+    await show({ reply: 'شكرًا' });
+    expect(screen.getByText(ar.reviews.reply)).toBeTruthy();
+    expect(screen.getByText('شكرًا')).toBeTruthy();
+  });
+
+  test('no reply shows neither', async () => {
+    await show({});
+    expect(screen.queryByText(ar.reviews.reply)).toBeNull();
+  });
+
+  test('the review date shows', async () => {
+    await show({});
+    expect(screen.getByText(dualDate('2026-11-20', 'ar', true))).toBeTruthy();
+  });
 });

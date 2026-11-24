@@ -110,7 +110,8 @@ export interface BizBooking {
   siteVisit?: boolean;
 }
 export interface BookingsOptions { staffId?: string; includeCancelled?: boolean }
-export interface WalkInInput { serviceId: string; staffId: string; start?: string; name?: string; phone?: string }
+/** `size` is for a size-priced service (a pet clinic's): the walk-in is charged that size's price. */
+export interface WalkInInput { serviceId: string; staffId: string; start?: string; name?: string; phone?: string; size?: PetSize }
 export type BizStatus = 'completed' | 'no_show' | 'cancelled_by_business';
 
 export interface BizClient { phone: string; name: string; visits: number; noShows: number; upcoming: number; lastVisit: string | null; note: string }
