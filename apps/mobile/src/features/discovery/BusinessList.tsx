@@ -7,6 +7,7 @@ import { nextSlotLabel } from '@/lib/nextSlot';
 import { useBrowse } from '@/state/browse';
 import { useClock } from '@/state/clock';
 import { useNextFreeSlots, usePhotoUrls, useReviewSummaries } from '@/state/queries';
+import { Appear } from '@/theme/motion';
 import { space } from '@/theme/tokens';
 
 import { BusinessCard } from './BusinessCard';
@@ -21,17 +22,18 @@ export function BusinessList({ businesses }: { businesses: BusinessSummary[] }) 
   const covers = usePhotoUrls(businesses.flatMap((b) => (b.coverPath ? [b.coverPath] : [])));
   return (
     <View style={{ gap: space.md }}>
-      {businesses.map((b) => {
+      {businesses.map((b, i) => {
         const at = free.data?.[b.id];
         return (
-          <BusinessCard
-            key={b.id}
-            business={b}
-            coverUrl={b.coverPath ? covers.data?.[b.coverPath] : null}
-            nextSlot={at ? nextSlotLabel(at, now, lang) : null}
-            rating={ratings.data?.[b.id] ?? null}
-            onPress={() => router.push(`/business/${b.id}`)}
-          />
+          <Appear key={b.id} index={i}>
+            <BusinessCard
+              business={b}
+              coverUrl={b.coverPath ? covers.data?.[b.coverPath] : null}
+              nextSlot={at ? nextSlotLabel(at, now, lang) : null}
+              rating={ratings.data?.[b.id] ?? null}
+              onPress={() => router.push(`/business/${b.id}`)}
+            />
+          </Appear>
         );
       })}
     </View>

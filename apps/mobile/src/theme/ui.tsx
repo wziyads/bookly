@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
+import { PressableScale } from './motion';
 import type { AppErrorCode } from '@/lib/errors';
 
 import { minTouch, radius, raised, space, type, useTheme, type TypeName } from './tokens';
@@ -74,13 +75,13 @@ export function Button({
     danger: { bg: colors.danger, fg: colors.bg, border: colors.danger },
   }[variant];
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         minHeight: minTouch,
         paddingHorizontal: space.xl,
         borderRadius: radius.lg,
@@ -92,13 +93,13 @@ export function Button({
         justifyContent: 'center',
         flexDirection: 'row',
         gap: space.sm,
-        opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
-      })}>
+        opacity: inactive ? 0.5 : 1,
+      }}>
       {loading ? <ActivityIndicator color={look.fg} /> : null}
       <Txt variant="heading" color={look.fg}>
         {label}
       </Txt>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -194,10 +195,11 @@ export function Chip({ label, selected, onPress, tone = 'default' }: { label: st
   const bg = hero ? (selected ? colors.gold : 'rgba(255,255,255,0.14)') : selected ? colors.primary : colors.surface;
   const fg = hero ? (selected ? colors.onGold : colors.onHero) : selected ? colors.onPrimary : colors.text;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
+      scaleTo={0.94}
       style={{
         minHeight: minTouch,
         paddingHorizontal: space.lg,
@@ -210,7 +212,7 @@ export function Chip({ label, selected, onPress, tone = 'default' }: { label: st
         ...(selected && !hero ? raised(colors) : null),
       }}>
       <Txt color={fg} style={selected ? { fontFamily: 'IBMPlexSansArabic_600SemiBold' } : undefined}>{label}</Txt>
-    </Pressable>
+    </PressableScale>
   );
 }
 

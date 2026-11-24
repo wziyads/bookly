@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import type { Category } from '@/data/types';
 import { currentLang, t } from '@/i18n';
-import { categoryIcon, categoryTint } from '@/lib/categoryLook';
+import { categoryIcon, categoryPalette } from '@/lib/categoryLook';
 import { riyadhDay } from '@/lib/dates';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
@@ -13,6 +13,7 @@ import { useClock } from '@/state/clock';
 import { useSearch } from '@/state/queries';
 import { HeroHeader } from '@/theme/HeroHeader';
 import { IconTile } from '@/theme/IconTile';
+import { Appear } from '@/theme/motion';
 import { SearchBar } from '@/theme/SearchBar';
 import { minTouch, space, useTheme } from '@/theme/tokens';
 import { ErrorState, Loading, Screen, Txt } from '@/theme/ui';
@@ -41,19 +42,25 @@ function Section({ title, action, children }: { title: string; action?: { label:
   );
 }
 
+/**
+ * Three to a row with full names; a shorter last row stretches its tiles to fill it (five categories: three, then
+ * two halves). Each tile comes in a moment after the one before.
+ */
 function CategoryTiles({ categories }: { categories: Category[] }) {
-  const { colors } = useTheme();
+  const { isDark } = useTheme();
   const lang = currentLang();
   return (
-    <View style={{ flexDirection: 'row', gap: space.sm }}>
-      {categories.map((c) => (
-        <IconTile
-          key={c.slug}
-          label={localName(c.nameAr, c.nameEn, lang)}
-          icon={categoryIcon(c.slug)}
-          tint={categoryTint(c.slug, colors)}
-          onPress={() => router.push(`/search?category=${c.slug}`)}
-        />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      {categories.map((c, i) => (
+        <Appear key={c.slug} index={i} style={{ flexBasis: '30%', flexGrow: 1 }}>
+          <IconTile
+            label={localName(c.nameAr, c.nameEn, lang)}
+            icon={categoryIcon(c.slug)}
+            palette={categoryPalette(c.slug, isDark)}
+            onPress={() => router.push(`/search?category=${c.slug}`)}
+            style={{ flex: 1 }}
+          />
+        </Appear>
       ))}
     </View>
   );
