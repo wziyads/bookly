@@ -37,9 +37,11 @@ export function ReviewItem({ r }: { r: Review }) {
 
 /** The business page's reviews: average and count, the latest reviews with the business's replies, more on demand. */
 export function ReviewsSection({ businessId }: { businessId: string }) {
-  const summary = useReviewSummaries([businessId]).data?.[businessId];
+  const summaries = useReviewSummaries([businessId]);
+  const summary = summaries.data?.[businessId];
   const reviews = useBusinessReviews(businessId);
   const rows = reviews.data?.pages.flat() ?? [];
+  if (summaries.isPending || reviews.isPending) return null;
   if (!summary && rows.length === 0) return <Txt muted>{t('reviews.none')}</Txt>;
   return (
     <View style={{ gap: space.sm }}>

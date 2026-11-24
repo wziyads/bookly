@@ -328,6 +328,35 @@ test('reviews: the average, the count, the latest reviews and the business reply
   expect(screen.getAllByText(ar.reviews.reply).length).toBeGreaterThan(0);
 });
 
+test('reviews: no "no reviews yet" while the reviews are pending', async () => {
+  setMockParams({ id: ids.spa });
+  const backend = createDemoBackend();
+  jest.spyOn(backend, 'businessReviews').mockReturnValue(new Promise(() => {}));
+  jest.spyOn(backend, 'reviewSummaries').mockResolvedValue({});
+  await renderWithProviders(<BusinessPage />, { backend });
+  await screen.findByTestId('cover-pattern');
+  expect(screen.queryByText(ar.reviews.none)).toBeNull();
+});
+
+test('reviews: no "no reviews yet" while the summary is pending', async () => {
+  setMockParams({ id: ids.spa });
+  const backend = createDemoBackend();
+  jest.spyOn(backend, 'businessReviews').mockResolvedValue([]);
+  jest.spyOn(backend, 'reviewSummaries').mockReturnValue(new Promise(() => {}));
+  await renderWithProviders(<BusinessPage />, { backend });
+  await screen.findByTestId('cover-pattern');
+  expect(screen.queryByText(ar.reviews.none)).toBeNull();
+});
+
+test('reviews: "no reviews yet" once both have loaded with nothing', async () => {
+  setMockParams({ id: ids.spa });
+  const backend = createDemoBackend();
+  jest.spyOn(backend, 'businessReviews').mockResolvedValue([]);
+  jest.spyOn(backend, 'reviewSummaries').mockResolvedValue({});
+  await renderWithProviders(<BusinessPage />, { backend });
+  expect(await screen.findByText(ar.reviews.none)).toBeTruthy();
+});
+
 test('a business that takes groups offers booking for a group; one that does not, does not', async () => {
   setMockParams({ id: ids.events });
   const first = await renderWithProviders(<BusinessPage />);

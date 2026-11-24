@@ -762,6 +762,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     reply: "Business's reply",
     replyPlaceholder: 'Write a reply everyone can see',
     replySend: 'Post reply',
+    replyUpdate: 'Update reply',
     hiddenTag: 'Hidden',
     hide: 'Hide',
     show: 'Show',
