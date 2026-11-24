@@ -38,7 +38,7 @@ function Reply({ review, businessId }: { review: OwnerReview; businessId: string
   };
   return (
     <View style={{ gap: space.xs }}>
-      <Field label={t('reviews.replyPlaceholder')} value={text} onChangeText={(v) => { setDirty(true); setText(v); }} maxLength={500} multiline />
+      <Field label={t('reviews.replyPlaceholder')} value={text} onChangeText={(v) => { setDirty(true); setText(v); }} maxLength={500} multiline editable={!post.isPending} />
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
       <Button label={t(review.reply ? 'reviews.replyUpdate' : 'reviews.replySend')} variant="secondary" disabled={!text.trim()} loading={post.isPending} onPress={() => void send()} />
     </View>

@@ -99,3 +99,24 @@ test('a reply that changes while the field is untouched shows in the field', asy
   await act(async () => { await queryClient.invalidateQueries(); });
   await waitFor(() => expect(screen.getByLabelText(ar.reviews.replyPlaceholder).props.value).toBe('من جهاز آخر'));
 });
+
+test('the field is locked while a save is in flight', async () => {
+  const { save } = await savingOwner('شكرًا');
+  let release: () => void = () => {};
+  save.mockImplementation(() => new Promise<void>((resolve) => { release = resolve; }));
+  const field = await screen.findByLabelText(ar.reviews.replyPlaceholder);
+  await fireEvent.changeText(field, 'نص جديد');
+  await fireEvent.press(screen.getByRole('button', { name: ar.reviews.replyUpdate }));
+  await waitFor(() => expect(screen.getByLabelText(ar.reviews.replyPlaceholder).props.editable).toBe(false));
+  await act(async () => { release(); });
+  await waitFor(() => expect(screen.getByLabelText(ar.reviews.replyPlaceholder).props.editable).not.toBe(false));
+});
+
+test('an edit in progress survives a reply changed elsewhere', async () => {
+  const { setReply, queryClient } = await savingOwner('الأول');
+  const field = await screen.findByLabelText(ar.reviews.replyPlaceholder);
+  await fireEvent.changeText(field, 'مسودتي');
+  setReply('من جهاز آخر');
+  await act(async () => { await queryClient.invalidateQueries(); });
+  expect(screen.getByLabelText(ar.reviews.replyPlaceholder).props.value).toBe('مسودتي');
+});

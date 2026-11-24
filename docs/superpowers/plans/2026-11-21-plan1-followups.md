@@ -242,9 +242,10 @@ Still open:
 - ~~The rating filter in search (spec §8.6) — needs another change to `search_businesses`.~~ Done in Plan 20.
 - Editing or deleting one's own review; a business reporting a review to the admins.
 - Not seen on a device: the reviews section and the rating form (no screen control in this session).
-- From the Plan 7 review (minor): two simultaneous submits give "unknown"; the reviews section shows "no reviews yet"
-  while loading; a review request still goes out when a visit is marked completed after 30 days or the business is
-  suspended; admin rows lack the date, service and reply; the reply field starts empty when a reply exists.
+- From the Plan 7 review (minor): ~~two simultaneous submits give "unknown"~~ Done in Plan 22; ~~the reviews section
+  shows "no reviews yet" while loading~~ Done in Plan 22; ~~a review request still goes out when a visit is marked
+  completed after 30 days or the business is suspended~~ Done in Plan 22; admin rows lack the date, service and reply;
+  ~~the reply field starts empty when a reply exists~~ Done in Plan 22.
 
 ## Plan 8 — package tracking (2026-11-22)
 
@@ -490,3 +491,16 @@ the demo checks the rating range after `gender_required`; a shared decimal helpe
 `features/pets/petText.ts` could move to `lib`; `ratingText` uses `toFixed(1)`); a city change sends one search with the
 old district (hidden by placeholderData); district chips sort by label, so a label without «حي» sorts first; demo
 `priceOf` computed twice.
+
+## Plan 22 — review fixes (2026-11-25)
+
+Built (`0046_review_window.sql`): a duplicate review submit says `already_reviewed`; review requests are skipped at send
+time after the 30-day window or for a business that is not approved, which also retires requests queued earlier. App: no
+"no reviews yet" while loading; the owner's reply field starts with the reply, the button reads «تحديث الرد», the field
+keeps the saved text, follows a reply changed elsewhere unless the owner is mid-edit, and is locked while saving.
+
+Not live yet: push `0046` (owner's yes).
+
+Minors left: an unchanged "Update reply" re-saves and bumps `replied_at` (not shown anywhere); a suspended-then-reinstated
+business never gets the skipped request back (the customer can still review from the booking screen); `submit_review`
+still accepts reviews for a suspended business (pre-existing).
