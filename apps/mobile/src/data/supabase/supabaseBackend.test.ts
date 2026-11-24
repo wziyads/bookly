@@ -239,6 +239,12 @@ describe('search filters', () => {
     expect(name).toBe('search_businesses');
     for (const k of ['p_district', 'p_home_visit', 'p_min_rating']) expect(args).not.toHaveProperty(k);
   });
+  test('a blank district is unset: the old parameters only', async () => {
+    const f = fakeClient();
+    rpcOf(f).mockResolvedValue({ data: [], error: null });
+    await make(f.client).searchBusinesses({ district: '  ' });
+    expect(rpcOf(f).mock.calls[0][1]).not.toHaveProperty('p_district');
+  });
   test('set filters are sent', async () => {
     const f = fakeClient();
     rpcOf(f).mockResolvedValue({ data: [], error: null });

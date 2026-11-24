@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import type { SearchFilters } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { countText } from '@/i18n/count';
 import { riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { useBrowse } from '@/state/browse';
@@ -103,7 +104,7 @@ export function Search() {
     }
     return (
       <>
-        <Txt variant="small" muted>{t(search.hasNextPage ? 'search.resultsMore' : rows.length === 1 ? 'search.resultsOne' : 'search.results', { count: localDigits(String(rows.length), currentLang()) })}</Txt>
+        <Txt variant="small" muted>{search.hasNextPage ? t('search.resultsMore', { count: localDigits(String(rows.length), currentLang()) }) : countText('search.results', rows.length)}</Txt>
         {/* One list per page: each page fetches its own earliest times and covers once, and loading more leaves them be. */}
         <View style={{ gap: space.md }}>
           {(search.data?.pages ?? []).map((page, i) => <BusinessList key={i} businesses={page} />)}

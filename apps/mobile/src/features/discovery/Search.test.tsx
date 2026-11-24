@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
+import { ids } from '@/data/demo/seed';
 import type { BusinessSummary } from '@/data/types';
 import { AppError } from '@/lib/errors';
 import { ar } from '@/i18n/ar';
@@ -43,6 +44,14 @@ test('load more appends the next page', async () => {
   expect(await screen.findByText('منشأة 39')).toBeTruthy();
   expect(screen.getByText('منشأة 0')).toBeTruthy();
   expect(spy).toHaveBeenCalledWith(expect.objectContaining({ offset: 20 }));
+});
+
+test.each([[1, 'نتيجة واحدة'], [2, 'نتيجتان'], [3, '٣ نتائج'], [11, '١١ نتيجة']])('an exact count of %i reads «%s»', async (n, text) => {
+  const backend = createDemoBackend();
+  const row = (i: number): BusinessSummary => ({ id: `b${i}`, nameAr: `منشأة ${i}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
+  backend.searchBusinesses = jest.fn(async () => Array.from({ length: n }, (_, i) => row(i)));
+  await renderWithProviders(<Search />, { backend });
+  expect(await screen.findByText(text)).toBeTruthy();
 });
 
 test('a failed load more keeps the list and retries the same page', async () => {
@@ -229,6 +238,8 @@ test('venues: the day chosen for another category stays when it is a venue day t
   expect(sheet.getByTestId('day-2026-11-23').props.accessibilityState.selected).toBe(true);
 });
 
+/** The demo seed's Unaizah (seed.ts: id('c', 2)). */
+const UNAIZAH = ids.unaizah;
 const lastCall = (spy: jest.SpyInstance) => spy.mock.calls[spy.mock.calls.length - 1][0];
 const pickCity = async (name: string) => fireEvent.press(within(screen.getByLabelText(ar.city.label)).getByText(name));
 
@@ -287,9 +298,26 @@ test('changing the city clears the district', async () => {
   await pickDistrict('حي الصفراء');
   await waitFor(() => expect(lastCall(spy).district).toBe('حي الصفراء'));
   await pickCity('عنيزة');
-  await waitFor(() => expect(lastCall(spy)).toEqual(expect.objectContaining({ cityId: expect.not.stringMatching(/^$/) })));
+  await waitFor(() => expect(lastCall(spy)).toEqual(expect.objectContaining({ cityId: UNAIZAH })));
   await waitFor(() => expect(lastCall(spy).district).toBeUndefined());
 });
+
+test.each([['fails', () => Promise.reject(new AppError('not_supported'))], ['has none', () => Promise.resolve([] as string[])]])(
+  'no district row when the city\'s district list %s',
+  async (_name, answer) => {
+    const backend = createDemoBackend();
+    jest.spyOn(backend, 'searchDistricts').mockImplementation(answer);
+    const spy = jest.spyOn(backend, 'searchBusinesses');
+    await renderWithProviders(<Search />, { backend });
+    await openFilters();
+    await pickCity('بريدة');
+    await waitFor(() => expect(backend.searchDistricts).toHaveBeenCalled());
+    await waitFor(() => expect(lastCall(spy).cityId).toBeDefined());
+    expect(screen.queryByText(ar.search.allDistricts)).toBeNull();
+    expect(screen.queryByLabelText(ar.search.district)).toBeNull();
+    for (const [f] of spy.mock.calls) expect(f.district).toBeUndefined();
+  },
+);
 
 test('clear resets the new filters', async () => {
   const backend = createDemoBackend();

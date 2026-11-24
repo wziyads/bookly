@@ -9,7 +9,7 @@ export type ProfilePatch = Partial<Pick<Profile, 'fullName' | 'gender' | 'locale
 export interface City { id: string; slug: string; nameAr: string; nameEn: string }
 export interface Category { slug: string; nameAr: string; nameEn: string }
 export interface SearchFilters { query?: string; category?: string; cityId?: string; gender?: Gender; femaleStaff?: boolean; maxPrice?: number; day?: string; district?: string; homeVisit?: boolean; minRating?: number; limit?: number; offset?: number }
-/** The categories that may turn home visits on (0045's _guard_home_visits). */
+/** The categories that may turn home visits on (0033's _guard_home_visits). */
 export const HOME_VISIT_CATEGORIES: readonly string[] = ['barber', 'event_service'];
 export interface BusinessSummary { id: string; nameAr: string; nameEn: string; categorySlug: string; cityId: string; district: string; serves: Serves; minPrice: number | null; hasFemaleStaff: boolean; coverPath: string | null }
 /** The category whose services are booked for a pet (0037); the booker's gender plays no part there. */

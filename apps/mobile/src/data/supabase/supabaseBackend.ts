@@ -180,17 +180,18 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
     searchBusinesses: (f) => guard(async () => {
       if (f.day !== undefined && !isDay(f.day)) throw new AppError('invalid');
+      const district = f.district?.trim() || undefined;
       const args = {
         p_category: f.category, p_city_id: f.cityId, p_person_gender: f.gender, p_female_staff: f.femaleStaff,
         p_max_price: f.maxPrice, p_day: f.day, p_limit: f.limit, p_offset: f.offset, p_query: f.query?.trim() || undefined,
       };
-      if (f.district === undefined && !f.homeVisit && f.minRating === undefined) {
+      if (district === undefined && !f.homeVisit && f.minRating === undefined) {
         return (ok(await db.rpc('search_businesses', args)) as SearchRow[]).map(toBusinessSummary);
       }
       // The filters of 0045 are not in the generated types yet: send only those that are set, through the untyped client.
       const filtered = {
         ...args,
-        ...(f.district !== undefined ? { p_district: f.district } : {}),
+        ...(district !== undefined ? { p_district: district } : {}),
         ...(f.homeVisit ? { p_home_visit: true } : {}),
         ...(f.minRating !== undefined ? { p_min_rating: f.minRating } : {}),
       };

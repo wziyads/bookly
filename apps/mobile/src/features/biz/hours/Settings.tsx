@@ -23,7 +23,6 @@ import { useBiz } from '../BizGate';
 import { parsePrice, parseWhole } from '../editors/numbers';
 
 const INTERVALS = [5, 10, 15, 20, 30, 60];
-/** Only these may offer home visits (spec 8.4); the database refuses the rest. */
 /** Only event services may take group bookings (spec 8.4). */
 const GROUP_CATEGORY = 'event_service';
 /** The error a typed setting shows under its field, where it is not named like the field. */

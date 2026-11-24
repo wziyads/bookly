@@ -16,6 +16,7 @@ export const qk = {
   searchAll: ['search'] as const,
   search: (f: SearchFilters) => ['search', f] as const,
   searchPages: (f: SearchFilters) => ['search', 'pages', f] as const,
+  districts: (cityId: string | null) => ['districts', cityId] as const,
   business: (id: string) => ['business', id] as const,
   /** Prefix of every slots query; invalidate this after a booking change. */
   slots: ['slots'] as const,
@@ -67,10 +68,9 @@ export function useCategories() {
 export function useDistricts(cityId: string | null) {
   const b = useBackend();
   return useQuery<string[], AppError>({
-    queryKey: ['districts', cityId],
+    queryKey: qk.districts(cityId),
     queryFn: () => run(() => b.searchDistricts(cityId as string)),
     enabled: cityId !== null,
-    retry: false,
   });
 }
 

@@ -117,6 +117,24 @@ test('home visit by day uses at-home slots', async () => {
   await homeOff();
 });
 
+// In-shop slots exist that day but at-home ones do not: a 120 minute drive each way (_slot_check, 0033) needs a 270 minute
+// window, and only the 09:00-12:30 shift (210 minutes) is left once the evening is off. The home filter must ask for at-home
+// slots; a search that asked for in-shop slots would keep this barber.
+test('home visit by day drops a barber with in-shop slots only', async () => {
+  await homeOn();
+  await db.query('update businesses set home_travel_min = 120 where id = $1', [F.BARBER]);
+  const off = (await one(
+    `insert into time_off (business_id, starts_at, ends_at) values ($1, '2030-01-06 12:30+03', '2030-01-07 03:00+03') returning id`,
+    [F.BARBER])).id;
+  const day = { p_day: '2030-01-06', p_person_gender: 'male' };
+  assert.ok(ids(await search(day)).includes(F.BARBER), 'in-shop slots exist');
+  assert.ok(!ids(await search({ ...day, p_home_visit: true })).includes(F.BARBER), 'no at-home slot');
+  await db.query('delete from time_off where id = $1', [off]);
+  await db.query('update businesses set home_travel_min = 30 where id = $1', [F.BARBER]);
+  assert.ok(ids(await search({ ...day, p_home_visit: true })).includes(F.BARBER));
+  await homeOff();
+});
+
 let seq = 0;
 const review = async (rating, hidden = false) => {
   const start = `now() - interval '${++seq + 2} days'`;

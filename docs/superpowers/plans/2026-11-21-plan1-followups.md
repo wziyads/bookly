@@ -64,7 +64,7 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - Changing `serves` as an admin does not create the missing section.
 - PDPL account deletion needs an anonymising function (deleting a user currently fails on foreign keys).
 - Add the two-connection race test for the booking lock and the exclusion-error mapping (real Postgres).
-- Add a district filter to search.
+- ~~Add a district filter to search.~~ Done in Plan 20.
 - Replace the draft privacy text (`legal.privacyDraft`) with lawyer-checked text.
 - Before the pilot: delete the `[DEMO]` rows (ids starting `de300000`) and the test sign-in numbers
   (`+966500000101`, `+966500000102`, code `123456`) from the live project, and replace the placeholder SMS
@@ -239,7 +239,7 @@ request push two hours after a visit is marked completed; deleting an account de
 Still open:
 
 - Migration `0031_reviews.sql` is live (pushed 2026-11-22, owner's yes; live tests 20/20, smoke ok).
-- The rating filter in search (spec §8.6) — needs another change to `search_businesses`.
+- ~~The rating filter in search (spec §8.6) — needs another change to `search_businesses`.~~ Done in Plan 20.
 - Editing or deleting one's own review; a business reporting a review to the admins.
 - Not seen on a device: the reviews section and the rating form (no screen control in this session).
 - From the Plan 7 review (minor): two simultaneous submits give "unknown"; the reviews section shows "no reviews yet"
@@ -274,7 +274,7 @@ Still open:
 
 - Migration `0033_home_visits.sql` is live (pushed 2026-11-22, owner's yes; live tests 23/23, smoke ok). Any app build
   from this branch onwards needs it (it reads the new columns).
-- The search filter for home visits; marking home-visit services on the business page.
+- ~~The search filter for home visits; marking home-visit services on the business page.~~ Done in Plan 20.
 - Distance is a straight line, not driving distance; no per-staff home-visit availability.
 - The day's income ignores travel fees.
 - Not seen on a device (no screen control in this session), including the location permission prompt.
@@ -474,3 +474,20 @@ promises prayer blocking even when the venue turned it off; venue closed days an
 slots; visitors count as clients in the Clients tab; an ordinary service can still be inserted at a venue (no customer
 effect).
 
+
+## Plan 20 — search filters (2026-11-25)
+
+Built (`0045_search_filters.sql`): `search_businesses` takes a district (spellings such as «حي الصفراء», «الصفراء» and
+«حى الصفراء» share one key), home visits only (businesses with home visits on, a location and an active home-visit
+service for the chosen gender; the price and the day then count home-visit services and at-home slots) and a minimum
+rating; `search_districts(city)` lists a city's districts. The app's filter sheet gains a district row (once a city is
+chosen), rating chips and a home-visit switch, the business page tags home-visit services (only where the booking flow
+offers a home visit), and the result count uses the Arabic count forms.
+
+**Not live yet: push 0045 before any live build or `eas update` from main — until then the rating chips and the home-visit switch fail with «هذه الميزة غير متاحة بعد» (the district row hides itself). After the push: regenerate `database.types.ts`, move the live calls to the typed client, turn on `filters` in the live contract runner.**
+
+Minors from the review: the demo's day + home-visit check is stricter than the SQL when rooms block in-shop slots only;
+the demo checks the rating range after `gender_required`; a shared decimal helper (`localDecimal` in
+`features/pets/petText.ts` could move to `lib`; `ratingText` uses `toFixed(1)`); a city change sends one search with the
+old district (hidden by placeholderData); district chips sort by label, so a label without «حي» sorts first; demo
+`priceOf` computed twice.
