@@ -194,6 +194,32 @@ describe('live venues for the business', () => {
     expect(await codeOf(out.b.biz.venueBookings(BIZ, 'a', 'b'))).toBe('auth_required');
     expect(out.rpc).not.toHaveBeenCalled();
   });
+
+  // Plan 33 (0055): a client's hall bookings, for the venue's owner, in business_venue_bookings' columns and mapped as they are.
+  test("a client's hall bookings come from client_venue_history; a server before 0055 has none to give", async () => {
+    const row = { id: 'k2', session_id: EVE, session_name_ar: 'سهرة', session_name_en: 'Evening', event_date: '2026-11-26',
+      starts_at: '2026-11-26T16:00:00+00:00', ends_at: '2026-11-26T22:00:00+00:00', status: 'completed', person_first_name: 'سلمان',
+      person_name: 'سلمان العنزي', person_phone: '+966500000302', guests: 450, price_lines: LINES, total: '8500.00', notes: 'زفاف',
+      terms_version: 2, terms_accepted_at: '2026-11-20T06:00:00+00:00', late_cancel: false, cancelled_at: null, created_at: '2026-11-20T06:00:00+00:00' };
+    const f = fake({ rpc: () => ({ data: [row], error: null }) });
+    const rows = await f.b.biz.clientVenueHistory(BIZ, '+966500000302');
+    expect(f.rpc).toHaveBeenLastCalledWith('client_venue_history', { p_business_id: BIZ, p_phone: '+966500000302' });
+    expect(rows).toEqual([toBizVenueBooking(row)]);
+    expect(rows[0]).toMatchObject({ id: 'k2', day: '2026-11-26', start: '2026-11-26T16:00:00.000Z', status: 'completed', personName: 'سلمان العنزي',
+      personPhone: '+966500000302', notes: 'زفاف', guests: 450, total: 8500, termsVersion: 2 });
+    // 0055 not pushed yet: PostgREST cannot find the function, or Postgres has none; the screen shows no hall bookings.
+    for (const error of [{ code: 'PGRST202', message: 'Could not find the function public.client_venue_history' },
+      { code: '42883', message: 'function client_venue_history(uuid, text) does not exist' }]) {
+      expect(await fake({ rpc: () => ({ data: null, error }) }).b.biz.clientVenueHistory(BIZ, '+966500000302')).toEqual([]);
+    }
+    const refused = fake({ rpc: () => ({ data: null, error: { message: 'APP:forbidden', code: 'P0001' } }) });
+    expect(await codeOf(refused.b.biz.clientVenueHistory(BIZ, '+966500000302'))).toBe('forbidden');
+    const broken = fake({ rpc: () => ({ data: null, error: { message: 'internal', code: 'XX000' } }) });
+    expect(await codeOf(broken.b.biz.clientVenueHistory(BIZ, '+966500000302'))).toBe('unknown');
+    const out = fake({ signedIn: false });
+    expect(await codeOf(out.b.biz.clientVenueHistory(BIZ, '+966500000302'))).toBe('auth_required');
+    expect(out.rpc).not.toHaveBeenCalled();
+  });
 });
 
 // Plan 18: a booking's accepted terms are read by their id (public while the venue is visible; nothing otherwise).

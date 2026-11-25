@@ -633,6 +633,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     saveNote: 'Save note',
     noteSaved: 'Note saved.',
     history: 'Visits and bookings',
+    venueBookings: 'Venue bookings',
     monthIncome: 'This month so far: {{count}} completed · {{total}}',
     pets: 'Pets',
     visitor: 'Visitor',

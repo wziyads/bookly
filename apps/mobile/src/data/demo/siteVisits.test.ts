@@ -167,7 +167,11 @@ describe('demo site visits for the venue', () => {
   test('a client who only came for site visits is a visitor; any other booking at the venue makes them not one', async () => {
     const { backend, businessId, storage } = await owner();
     const visitors = async (b = backend, id = businessId) => (await b.biz.clients(id)).map((c) => [c.phone, c.visitor]);
-    expect((await visitors()).sort()).toEqual([['+966500000311', true], ['+966500000312', true]]);
+    // Plan 33: the hall's customers are clients too, and the visitor who held an event in the hall last night is no visitor.
+    expect((await visitors()).sort()).toEqual([['+966500000302', false], ['+966500000303', false], ['+966500000304', false],
+      ['+966500000311', true], ['+966500000312', false]]);
+    // the counts are as before: a visitor is counted like any client
+    expect((await backend.biz.clients(businessId)).find((c) => c.phone === '+966500000311')).toMatchObject({ visits: 1, upcoming: 0 });
     // A venue lists no ordinary service in demo business mode: one is stored directly, with a cancelled booking there under
     // the first visitor's number (a cancelled booking still counts, as in the database).
     const raw = JSON.parse((await storage.getItem('demo-state'))!);
@@ -178,9 +182,7 @@ describe('demo site visits for the venue', () => {
     raw.biz.bookings.push({ ...theirs, id: 'k-ordinary', serviceId: 'svc-ordinary', status: 'cancelled_by_customer', price: 50 });
     await storage.setItem('demo-state', JSON.stringify(raw));
     const again = createDemoBackend({ now: () => new Date(NOW), storage });
-    expect((await visitors(again)).sort()).toEqual([['+966500000311', false], ['+966500000312', true]]);
-    // the counts are as before: a visitor is counted like any client
-    expect((await again.biz.clients(businessId)).find((c) => c.phone === '+966500000312')).toMatchObject({ visits: 0, upcoming: 1 });
+    expect((await visitors(again)).find(([phone]) => phone === '+966500000311')).toEqual(['+966500000311', false]);
     // a client of an ordinary business is never a visitor
     const barber = await owner({ ...VENUE, categorySlug: 'barber', serves: 'men', nameAr: 'صالون' });
     const theirClients = await visitors(barber.backend, barber.businessId);

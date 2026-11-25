@@ -633,6 +633,7 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     saveNote: 'حفظ الملاحظة',
     noteSaved: 'تم حفظ الملاحظة.',
     history: 'الزيارات والحجوزات',
+    venueBookings: 'حجوزات المكان',
     monthIncome: 'هذا الشهر حتى الآن: {{count}} مكتملة · {{total}}',
     pets: 'الحيوانات',
     visitor: 'زائر',

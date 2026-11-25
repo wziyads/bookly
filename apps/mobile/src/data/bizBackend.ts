@@ -54,6 +54,12 @@ export interface BusinessBackend {
   savePackage(businessId: string, input: PackageInput): Promise<string>;
   closePackage(id: string): Promise<void>;
   clientHistory(businessId: string, phone: string): Promise<BizBooking[]>;
+  /**
+   * A venue client's hall bookings (0055), owner only, every status, latest first, as the owner sees them; none on a server
+   * before 0055.
+   */
+  clientVenueHistory(businessId: string, phone: string): Promise<BizVenueBooking[]>;
+  /** A number with a booking or a hall booking at the business (0055); 'not_found' otherwise. */
   setClientNote(businessId: string, phone: string, note: string): Promise<void>;
 
   myInvites(): Promise<StaffInvite[]>;

@@ -28,7 +28,8 @@ const SPAN = 30;
 /** The start of a Riyadh day as ISO (Riyadh has no daylight saving time). */
 export const dayStart = (day: string): string => new Date(`${day}T00:00:00+03:00`).toISOString();
 
-function Card({ b, owner, onPress }: { b: BizVenueBooking; owner: boolean; onPress: () => void }) {
+/** A venue booking's card: the day, session and time, who booked (the full name for the owner), guests and sections, status, total. */
+export function VenueBookingCard({ b, owner, onPress }: { b: BizVenueBooking; owner: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
@@ -145,7 +146,7 @@ export function VenueCalendar() {
       {(attention ? false : list.isPending) || visits.isPending ? <Loading />
         : failed ? <ErrorState code={toAppError(failed).code} onRetry={() => { if (!attention) void list.refetch(); void visits.refetch(); }} />
           : items.length === 0 ? <EmptyState title={t(attention ? 'bizCal.attentionEmpty' : 'bizVenue.noBookings')} />
-            : items.map((i) => (i.kind === 'venue' ? <Card key={`venue-${i.b.id}`} b={i.b} owner={isOwner} onPress={() => open(i.b)} />
+            : items.map((i) => (i.kind === 'venue' ? <VenueBookingCard key={`venue-${i.b.id}`} b={i.b} owner={isOwner} onPress={() => open(i.b)} />
               : <VisitCard key={`visit-${i.b.id}`} b={i.b} onPress={() => openVisit(i.b)} />))}
     </Screen>
   );

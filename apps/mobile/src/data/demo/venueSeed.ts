@@ -115,8 +115,8 @@ export function venueSample(businessId: string, sections: { id: string; gender: 
     };
   };
   const bookings = [
-    // Yesterday evening (over at 1 am today), held and done.
-    make(evening.id, addDays(today, -1), [first.id], 'completed', 180, 'فهد السبيعي', '+966500000301'),
+    // Yesterday evening (over at 1 am today), held and done, by the site visitor who comes again tomorrow (siteVisitSample).
+    make(evening.id, addDays(today, -1), [first.id], 'completed', 180, 'خالد الشمري', '+966500000312'),
     // Tomorrow evening, both sections, with the sound system.
     make(evening.id, addDays(today, 1), model.sections.map((s) => s.id), 'confirmed', 450, 'سلمان العنزي', '+966500000302', 'زفاف، الدخول من البوابة الشمالية',
       [model.addons[0].id]),

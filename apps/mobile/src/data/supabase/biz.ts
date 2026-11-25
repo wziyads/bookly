@@ -466,6 +466,16 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
       return (await rpc<BizBookingRow[]>('client_history', { p_business_id: id, p_phone: phone })).map(toBizBooking);
     },
 
+    // 0055: in business_venue_bookings' columns, so mapped as they are; a server without the function has none to give.
+    async clientVenueHistory(id, phone) {
+      try {
+        return (await rpc<BizVenueBookingRow[]>('client_venue_history', { p_business_id: id, p_phone: phone })).map(toBizVenueBooking);
+      } catch (e) {
+        if (pgError(e).code === 'not_supported') return [];
+        throw e;
+      }
+    },
+
     async setClientNote(id, phone, note) {
       await rpc('set_client_note', { p_business_id: id, p_phone: phone, p_note: note });
     },
