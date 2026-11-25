@@ -512,9 +512,9 @@ keeps the saved text, follows a reply changed elsewhere unless the owner is mid-
 
 Live (2026-11-25, owner's yes): `0046_review_window.sql` pushed after PR #30 merged; no type changes; live tests 32 passed, 1 skipped; smoke ok.
 
-Minors left: an unchanged "Update reply" re-saves and bumps `replied_at` (not shown anywhere); a suspended-then-reinstated
-business never gets the skipped request back (the customer can still review from the booking screen); `submit_review`
-still accepts reviews for a suspended business (pre-existing).
+Minors left: ~~an unchanged "Update reply" re-saves and bumps `replied_at` (not shown anywhere)~~ Done in Plan 28; a suspended-then-reinstated
+business never gets the skipped request back (the customer can still review from the booking screen); ~~`submit_review`
+still accepts reviews for a suspended business (pre-existing)~~ Done in Plan 28.
 
 ## Plan 23 — site visits respect the venue's calendar (2026-11-25)
 
@@ -555,7 +555,7 @@ and the business then shows as waiting for review; the booking confirm summary s
 admin review rows show the service name. A live admin list read before 0049 maps the missing service name to empty.
 
 Minors left: no push is
-sent on resubmission (the admin sees the business in the waiting list again); ~~the admin sees neither that a pending business was resubmitted nor its previous reason~~ Done in Plan 26; a pending owner can change the name or CR while the admin is reviewing (approval does not pin the version reviewed); ~~no Arabic-name check on the live write path~~ Done in Plan 26 (`0050`).
+sent on resubmission (the admin sees the business in the waiting list again); ~~the admin sees neither that a pending business was resubmitted nor its previous reason~~ Done in Plan 26; ~~a pending owner can change the name or CR while the admin is reviewing (approval does not pin the version reviewed)~~ Done in Plan 28; ~~no Arabic-name check on the live write path~~ Done in Plan 26 (`0050`).
 
 Live (2026-11-25, owner's yes): `0049_resubmit.sql` pushed before PR #33 merged; types regenerated (adds `resubmit_business` and the service names in `admin_reviews`).
 
@@ -569,3 +569,25 @@ note reads «السبب السابق» (rejected and suspended keep «سبب ا�
 column is read). The demo resubmit keeps the note and stamps the time; its name rules already matched the server. The owner's pending banner still hides the note.
 
 Live (2026-11-25, owner's yes): `0050_resubmit_context.sql` pushed before PR #34 merged; no type changes; live tests pass; smoke ok.
+
+## Plan 28 — approval pins the details reviewed; no reviews of a business that is not approved (2026-11-25)
+
+Built (`0052`): `admin_set_business_status` takes the Arabic name, CR and vet licence the admin saw (`p_name_ar`,
+`p_cr_number`, `p_vet_licence`, each optional); on approval the row is read for update and a sent value that no longer
+matches is refused with `details_changed` (the licence compared as `''` when there is none); a rejection or suspension
+ignores them, and the old three-argument call still approves as before. `submit_review` and `my_reviewable_bookings` need
+the business to be approved, so a visit at a suspended, rejected or pending business is `not_reviewable` and drops off
+«قيّم زيارتك» (reviewable again once reinstated, inside the 30 days).
+App: approve and reinstate send the name, CR and licence the detail screen shows (`''` for no licence); `details_changed`
+reads «عدّل صاحب النشاط بياناته أثناء مراجعتك. راجع البيانات الجديدة ثم قرّر.» and refetches the list so the new details show
+at once; the owner's «تحديث الرد» stays off while the text is empty or still the saved reply (spaces aside). The live call
+sends the three values only when given, through the untyped rpc helper, so no types refresh. The demo admin refuses a
+stale approval the same way, and the demo skips visits at a business that is not approved.
+
+Minors left: a pending owner can still change the category through the API (not the app); category and city are not
+pinned, nor the business phone and district the screen also shows; after `details_changed` only the detail screen's list
+refetches, so the admin home tabs show the old name until their next fetch; builds before this one still approve without
+pinning; the demo checks `already_reviewed` before the business's status, so a reviewed visit at a suspended demo business
+says «قيّمت هذه الزيارة من قبل» where live says `not_reviewable`.
+
+Not live yet: push 0052 (owner's yes).
