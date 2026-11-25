@@ -27,6 +27,8 @@ export const bqk = {
   overrides: (id: string, from: string, to: string) => ['biz', id, 'overrides', from, to] as const,
   clients: (id: string, search: string) => ['biz', id, 'clients', search] as const,
   history: (id: string, phone: string) => ['biz', id, 'history', phone] as const,
+  /** A venue client's hall bookings (0055). */
+  venueHistory: (id: string, phone: string) => ['biz', id, 'venueHistory', phone] as const,
   petRecords: (id: string, petId: string) => ['biz', id, 'petRecords', petId] as const,
   venue: (id: string) => ['biz', id, 'venue'] as const,
   venueBookings: (id: string, from: string, to: string, cancelled: boolean) => ['biz', id, 'venueBookings', from, to, cancelled] as const,
@@ -109,6 +111,14 @@ export function useBizClients(id: string, search: string, enabled: boolean) {
 export function useClientHistory(id: string, phone: string) {
   const b = useBackend();
   return useQuery<Awaited<ReturnType<typeof b.biz.clientHistory>>, AppError>({ queryKey: bqk.history(id, phone), queryFn: () => run(() => b.biz.clientHistory(id, phone)) });
+}
+
+/** A venue client's hall bookings; only a venue's owner asks (`enabled`). */
+export function useClientVenueHistory(id: string, phone: string, enabled: boolean) {
+  const b = useBackend();
+  return useQuery<BizVenueBooking[], AppError>({
+    queryKey: bqk.venueHistory(id, phone), queryFn: () => run(() => b.biz.clientVenueHistory(id, phone)), enabled,
+  });
 }
 
 /** Pass null for `range` until the screen knows which days it shows. */

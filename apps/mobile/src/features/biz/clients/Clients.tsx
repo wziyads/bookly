@@ -2,12 +2,13 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { VENUE } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { countText } from '@/i18n/count';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { useAuth } from '@/state/AuthProvider';
-import { useBizClients } from '@/state/bizQueries';
+import { useBizClients, useBizSettings } from '@/state/bizQueries';
 import { Banner } from '@/theme/Banner';
 import { radius, space, useTheme, raised } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
@@ -32,6 +33,9 @@ export function Clients() {
     return () => clearTimeout(id);
   }, [typed]);
   const list = useBizClients(business.id, search, isOwner);
+  // At a venue «زيارة» is the site visit (the «زائر» tag), so completed bookings are counted as such there (0055 counts hall bookings).
+  const settings = useBizSettings(business.id);
+  const venue = (business.categorySlug ?? settings.data?.categorySlug ?? null) === VENUE;
   const count = (n: number) => localDigits(String(n), lang);
 
   if (!isOwner) return <Screen><ErrorState code="forbidden" /></Screen>;
@@ -57,13 +61,13 @@ export function Clients() {
               {c.visitor ? <Badge icon="pin" label={t('bizClients.visitor')} color={colors.primary} /> : null}
               <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{c.phone}</Txt>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-                <Txt variant="small">{countText('bizClients.visitsN', c.visits)}</Txt>
+                <Txt variant="small">{countText(venue ? 'bizClients.doneN' : 'bizClients.visitsN', c.visits)}</Txt>
                 {c.upcoming ? <Txt variant="small">{t('bizClients.upcoming', { count: count(c.upcoming) })}</Txt> : null}
                 {c.noShows ? (
                   <Txt variant="small" color={c.noShows >= 2 ? colors.danger : colors.muted}>{countText('bizClients.noShowsN', c.noShows)}</Txt>
                 ) : null}
               </View>
-              {c.lastVisit ? <Txt variant="small" muted>{t('bizClients.lastVisit', { date: dualDate(riyadhDay(new Date(c.lastVisit)), lang, hijriFirst) })}</Txt> : null}
+              {c.lastVisit ? <Txt variant="small" muted>{t(venue ? 'bizClients.lastDone' : 'bizClients.lastVisit', { date: dualDate(riyadhDay(new Date(c.lastVisit)), lang, hijriFirst) })}</Txt> : null}
             </Pressable>
           ))}
           {list.hasNextPage ? (

@@ -729,10 +729,49 @@ select and `businesses_read`, 0038); the app never reads it there. Closing it ne
 revoke was rejected: PostgREST's `RETURNING` on writes under column privileges could not be verified (a write that returns
 the row could fail), and a per-column grant must name every other column, so each later column would need its own grant.
 `50-visitors-reason` records the gap as a test to flip.
-At a venue the tag marks nearly everyone: `business_clients` and `client_history` read `bookings` only, never
+~~At a venue the tag marks nearly everyone: `business_clients` and `client_history` read `bookings` only, never
 `venue_bookings` (0041), and a venue's customers can book nothing there but a site visit, so a customer who only booked a
 hall is not in Clients at all, and a site visitor who went on to book the hall is still tagged «زائر» (the hall booking is
-not counted). True since 0041 and unchanged here; listing hall customers in Clients is for the owner to decide.
+not counted). True since 0041 and unchanged here; listing hall customers in Clients is for the owner to decide.~~ Done in
+Plan 33.
 
 Live (2026-11-25, owner's yes): `0054_visitors_reason.sql` pushed before PR #40 merged; types regenerated (adds
 `visitor` to `business_clients`); `pg_proc` has one `business_clients`, ending in `visitor boolean`.
+
+## Plan 33 — hall customers appear in a venue's Clients (2026-11-25)
+
+The owner's decision at the 2026-11-25 check-in ("list hall customers"). The plan file is not in the repo: the owner
+asked for it to be removed, and the plan was followed from outside the repo.
+
+Built (`0055_hall_clients.sql`): `business_clients` counts the business's `venue_bookings` (0041) with its `bookings`,
+grouped by the number as stored, so a customer who only booked the hall is a client. Every hall booking with a number counts,
+whatever its status: completed ones are visits (and the last visit), no-shows are no-shows, confirmed ones ahead are
+upcoming, and the latest-starting row of either kind names the client (a hall booking by its `person_name`; the pet-booker
+rule stays for ordinary rows). `visitor` is true only when the client has an ordinary booking, every one a site visit, and
+no hall booking: any hall booking, even a cancelled one, ends the tag. Search, order, pages, columns and grants are as in
+0054 (replaced in place). A new owner-only `client_venue_history(p_business_id, p_phone)` (`auth_required`, then
+`forbidden`) returns one number's hall bookings in `business_venue_bookings`' (0042) columns, unmasked, every status, latest
+first, with `client_history`'s grants. `set_client_note` (0022) also accepts a number that only has hall bookings there,
+so a hall-only client can be given a note. `client_history` is unchanged.
+App: the business backend has `clientVenueHistory`. Live, it calls the function and maps its rows with `venueBookings`'
+mapper; a server before 0055 (PGRST202 / `42883`, `not_supported`) gives an empty list, so the screen works before the push.
+The client detail, at a venue only and for the owner, loads the client's hall bookings. It reads the category as the
+calendar does: from the business list, else from the settings, waiting for them while the list has none. It loads them
+(`bqk.venueHistory`, `useClientVenueHistory`) and lists them under «حجوزات المكان» / "Venue bookings" above the other
+bookings. It reuses the venue calendar's card (exported as `VenueBookingCard`), and a tap opens `/biz/venue-booking/[id]`
+with its day. The section waits and fails together with the history, and is left out when there are no hall bookings. A
+hall-only client gets no empty «الزيارات والحجوزات» heading. Any other business never asks. At a venue, «زيارة» means the
+site visit (the «زائر» tag), so the Clients rows and the detail header count completed bookings there: «حجز مكتمل واحد» / "1
+completed booking" (`bizClients.doneN`) and «آخر حجز مكتمل» / "Last completed" (`bizClients.lastDone`). Every other business
+keeps «زيارة» / "visit". The demo counts its hall bookings the same way in `clients()`, saves a note for a hall-only client
+and filters its hall bookings by number in `clientVenueHistory`. In a venue registered in demo business mode, last night's
+hall booking now belongs to the site visitor who comes tomorrow (خالد الشمري), so the sample shows one visitor tagged «زائر»
+and one who lost the tag. Plan 32's demo visitor test now expects the hall customers in the list.
+
+Minors left: old app builds show a hall-only client in Clients, and their detail shows the counts above an empty history,
+until this build ships (nothing crashes, and notes save). In the detail, each hall booking card repeats the client's name
+from the header (the card is the calendar's, reused as is). If neither the business list nor the settings can give the
+category, the detail leaves the hall bookings out rather than show an error.
+
+Live (2026-11-25, owner's yes): `0055_hall_clients.sql` pushed before PR #41 merged; types regenerated (adds
+`client_venue_history`); `pg_proc` has one each of `business_clients`, `client_venue_history` and `set_client_note`.

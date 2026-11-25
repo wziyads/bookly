@@ -1,4 +1,5 @@
 import { AppError, type AppErrorCode } from '@/lib/errors';
+import { normalizeSaPhone } from '@/lib/phone';
 
 import type { BizStatus, BizVenueBooking, BusinessStatus, VenueConfig } from '../bizTypes';
 import type { BusinessBackend } from '../bizBackend';
@@ -27,7 +28,8 @@ export interface DemoVenueBizContext<S> {
   newId(b: VenueBizState, kind: string): string;
 }
 type VenueMethods = Pick<BusinessBackend, 'venueConfig' | 'saveVenueDetails' | 'saveVenueCapacity' | 'saveVenueSession' | 'saveVenuePrices'
-  | 'saveVenueOverride' | 'deleteVenueOverride' | 'saveVenueAddon' | 'publishVenueTerms' | 'venueBookings' | 'setVenueBookingStatus'>;
+  | 'saveVenueOverride' | 'deleteVenueOverride' | 'saveVenueAddon' | 'publishVenueTerms' | 'venueBookings' | 'setVenueBookingStatus'
+  | 'clientVenueHistory'>;
 
 /** A venue's model, made empty for a venue saved before it had one. */
 function modelOf(b: VenueBizState, businessId: string): VenueModel {
@@ -205,6 +207,20 @@ export function createDemoVenueBiz<S>(ctx: DemoVenueBizContext<S>): VenueMethods
           && (includeCancelled || !k.status.startsWith('cancelled')))
         .sort((x, y) => x.start.localeCompare(y.start) || x.id.localeCompare(y.id))
         .map((k) => toBooking(m, k, owner));
+    },
+
+    // 0055: one number's hall bookings, every status, latest first, as the owner sees them; the owner's only.
+    async clientVenueHistory(businessId, phone) {
+      const { b, uid } = await ctx.open();
+      const biz = b.businesses.find((x) => x.id === businessId);
+      if (!biz || biz.ownerId !== uid) fail('forbidden');
+      const p = normalizeSaPhone(phone);
+      const m = biz!.categorySlug === VENUE ? modelOf(b, businessId) : null;
+      if (!m || p === null) return [];
+      return (b.venueBookings ?? [])
+        .filter((k) => k.businessId === businessId && k.personPhone === p)
+        .sort((x, y) => y.start.localeCompare(x.start) || x.id.localeCompare(y.id))
+        .map((k) => toBooking(m, k, true));
     },
 
     async setVenueBookingStatus(id, status: BizStatus) {
