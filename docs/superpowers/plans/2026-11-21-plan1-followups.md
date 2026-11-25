@@ -454,7 +454,7 @@ Minors from the review: no truthful status for an app booking the business faile
 Hijri suffix makes some next-year SMS two segments; `42883` also covers server bugs (PGRST202 alone is "missing RPC");
 the session editor retry after a lost price reply; a second query for the business category; Gregorian first in
 notifications vs Hijri first in the app; stiff English place copy; the venue filter reuses the picker footer;
-`venue.loadFailed` has no caller; `category=venue&today=1` holds today.
+~~`venue.loadFailed` has no caller~~ Done in Plan 29; `category=venue&today=1` holds today.
 
 ## Plan 19 — venue site visits (2026-11-23)
 
@@ -488,8 +488,8 @@ Live (2026-11-25, owner's yes): `0045_search_filters.sql` pushed after PR #27 me
 
 Minors from the review: the demo's day + home-visit check is stricter than the SQL when rooms block in-shop slots only;
 the demo checks the rating range after `gender_required`; a shared decimal helper (`localDecimal` in
-`features/pets/petText.ts` could move to `lib`; `ratingText` uses `toFixed(1)`); a city change sends one search with the
-old district (hidden by placeholderData); district chips sort by label, so a label without «حي» sorts first; demo
+`features/pets/petText.ts` could move to `lib`; `ratingText` uses `toFixed(1)`); ~~a city change sends one search with the
+old district (hidden by placeholderData)~~ Done in Plan 29; district chips sort by label, so a label without «حي» sorts first; demo
 `priceOf` computed twice.
 
 ## Plan 21 — category colors on bookings and venue screens (2026-11-25)
@@ -584,8 +584,9 @@ Accepted: the check is not limited to site visits, so an ordinary (non-visit) bo
 Review fixes: the closure editor holds Save while it counts (one save, one back; a failed count goes back without an error), locks its
 fields from Save on, and the venue calendar's attention view has its own hint and hides the range controls.
 
-Minors left: the closure editor's locked fields look editable (no dimming); `DateInput`'s `disabled` does not reach quick-choice
-children (no caller combines them yet); `bookingsAhead` fetches its pages one after another (`Promise.all` would cut the wait).
+Minors left: ~~the closure editor's locked fields look editable (no dimming)~~ Done in Plan 29; ~~`DateInput`'s `disabled` does not
+reach quick-choice children (no caller combines them yet)~~ Done in Plan 29; ~~`bookingsAhead` fetches its pages one after another
+(`Promise.all` would cut the wait)~~ Done in Plan 29.
 
 Live (2026-11-25, owner's yes): `0051_visit_attention.sql` pushed after PR #35 merged; no type changes.
 
@@ -608,10 +609,28 @@ stale approval the same way, and the demo skips visits at a business that is not
 Minors left: a pending owner can still change the category through the API (not the app); category and city are not
 pinned, nor the business phone and district the screen also shows; ~~after `details_changed` only the detail screen's list
 refetches, so the admin home tabs show the old name until their next fetch~~ Done in Plan 28 (every admin list refreshes); builds before this one still approve without
-pinning; the demo checks `already_reviewed` before the business's status, so a reviewed visit at a suspended demo business
-says «قيّمت هذه الزيارة من قبل» where live says `not_reviewable`; an approval sends what the screen shows when pressed, so an
+pinning; ~~the demo checks `already_reviewed` before the business's status, so a reviewed visit at a suspended demo business
+says «قيّمت هذه الزيارة من قبل» where live says `not_reviewable`~~ Done in Plan 29; an approval sends what the screen shows when pressed, so an
 owner's edit that a refetch (opening and cancelling a reject or suspend dialog) already put on screen is approved without a prompt.
 
 Live (2026-11-25, owner's yes): `0051` pushed after PR #35 merged, then `0052_review_approval_integrity.sql` before PR #36
 merged; types regenerated (adds `p_name_ar`, `p_cr_number`, `p_vet_licence`); `pg_proc` has one `admin_set_business_status`,
 with six arguments and four defaults. Builds from this branch onward send the details on approve and reinstate.
+
+## Plan 29 — app polish (2026-11-25)
+
+Built: the shared inputs look locked. When disabled, `RadioList`, `Segmented` and `DateInput` render at half opacity (one
+`DISABLED_OPACITY` in `theme/ui.tsx`), and so does `Field` when it takes no typing; `accessibilityState.disabled` is as before.
+`DateInput`'s quick choices dim with it and no longer take taps, so the venue closure editor's fields look and are locked after
+the notice. An existing city's short English name, fixed for good, shows as plain text in the city editor rather than as a
+dimmed field. `bookingsAhead` asks for its 31-day pieces at most four at a time (a small local pool, no new dependency) and
+returns the same array as before: piece order, the server's order within a piece, each booking once; one failing piece still
+fails the call. The search sends a district only with the city it was chosen in (`districtCity` in the filter state), so a
+city change never searches the new city with the old district, and the sheet shows «كل الأحياء» from that render on. The
+demo's `submitReview` refuses a booking that cannot be reviewed (a business that is not approved included) before
+`already_reviewed`, as `0052` does; `invalid` and `too_long` still come first. `venue.loadFailed` had no caller (none dynamic
+either) and is gone from both languages.
+
+Minors left: after one piece fails, the pieces already in flight still finish (their answers are dropped; no new piece starts).
+
+App only; no migration.
