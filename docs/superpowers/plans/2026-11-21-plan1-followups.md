@@ -800,5 +800,5 @@ anything and kept visit links; one test now pins that.
 Minors left: two simultaneous guest bookings by one booker can both see a count of 2 and queue 4 SMS in all (bookings of
 one person are rare to race). A client that does not send a null or foreign id never sees `invalid` from these functions.
 
-Not live yet: push 0056 (owner's yes); regenerate types (adds `set_service_staff`, `set_staff_services`). Until then the app
-build that calls them fails to save links on the live database.
+Live (2026-11-26, owner's yes): `0056_sms_cap_links.sql` pushed before PR #45 merged; types regenerated (adds
+`set_service_staff`, `set_staff_services`).
