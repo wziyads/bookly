@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { I18nManager, StyleSheet } from 'react-native';
 
 import { ar } from '@/i18n/ar';
 import type { AppErrorCode } from '@/lib/errors';
+import { shownOpacity } from '@/test/render';
 
-import { Button, ErrorState, Field } from './ui';
+import { Button, ErrorState, Field, Segmented } from './ui';
 
 // The app's own direction (Arabic sets it right-to-left), which can differ from the phone's language.
 let appIsRTL = false;
@@ -43,4 +44,33 @@ test("a Field's typed text lines up with the app's direction", async () => {
   appIsRTL = false;
   await render(<Field label="ltr" value="" onChangeText={() => {}} />);
   expect(StyleSheet.flatten(screen.getByLabelText('ltr').props.style).textAlign).toBe('left');
+});
+
+test('a Field that takes no typing is dimmed, its prefix with it; an editable one is not (Plan 29)', async () => {
+  await render(<>
+    <Field label="locked" value="5" onChangeText={() => {}} editable={false} prefix="+966" />
+    <Field label="open" value="5" onChangeText={() => {}} prefix="+966" />
+  </>);
+  expect(StyleSheet.flatten(screen.getByLabelText('locked').props.style).opacity).toBe(0.5);
+  expect(shownOpacity(screen.getByLabelText('locked'))).toBe(0.5);
+  expect(shownOpacity(screen.getAllByText('+966')[0])).toBe(0.5);
+  expect(shownOpacity(screen.getByLabelText('open'))).toBe(1);
+  expect(shownOpacity(screen.getAllByText('+966')[1])).toBe(1);
+});
+
+test('a disabled Segmented is dimmed as a whole; an enabled one is not (Plan 29)', async () => {
+  const options = [{ value: 'a', label: 'أ' }, { value: 'b', label: 'ب' }];
+  await render(<>
+    <Segmented label="locked" options={options} value="a" onChange={() => {}} disabled />
+    <Segmented label="open" options={options} value="a" onChange={() => {}} />
+  </>);
+  expect(StyleSheet.flatten(screen.getByLabelText('locked').props.style).opacity).toBe(0.5);
+  for (const radio of within(screen.getByLabelText('locked')).getAllByRole('radio')) expect(shownOpacity(radio)).toBe(0.5);
+  for (const radio of within(screen.getByLabelText('open')).getAllByRole('radio')) expect(shownOpacity(radio)).toBe(1);
+});
+
+test('a disabled Button dims by the same amount as a locked field (Plan 29)', async () => {
+  await render(<><Button label="off" onPress={() => {}} disabled /><Button label="on" onPress={() => {}} /></>);
+  expect(shownOpacity(screen.getByRole('button', { name: 'off' }))).toBe(0.5);
+  expect(shownOpacity(screen.getByRole('button', { name: 'on' }))).toBe(1);
 });

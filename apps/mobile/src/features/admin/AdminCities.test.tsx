@@ -57,3 +57,21 @@ test("a city's names are not autocorrected", async () => {
   expectNoAutocorrect(await screen.findByLabelText(ar.admin.city.nameAr));
   expectNoAutocorrect(screen.getByLabelText(ar.admin.city.nameEn));
 });
+
+test("an existing city's short English name cannot change: it shows as text, not as a field, and without the typing hint", async () => {
+  const backend = newBackend();
+  const city = (await backend.listCities())[0];
+  setMockParams({ id: city.id });
+  await renderWithProviders(<CityEditor />, { backend, signedIn: true });
+  expect(await screen.findByText(city.slug)).toBeTruthy();
+  expect(screen.getByText(ar.admin.city.slug)).toBeTruthy();
+  expect(screen.queryByLabelText(ar.admin.city.slug)).toBeNull();
+  expect(screen.queryByText(ar.admin.city.slugHint)).toBeNull();
+});
+
+test("a new city's short English name is a field with its typing hint", async () => {
+  setMockParams({ id: 'new' });
+  await renderWithProviders(<CityEditor />, { signedIn: true });
+  expect((await screen.findByLabelText(ar.admin.city.slug)).props.editable).not.toBe(false);
+  expect(screen.getByText(ar.admin.city.slugHint)).toBeTruthy();
+});

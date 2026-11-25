@@ -51,6 +51,9 @@ export function Txt({ variant = 'body', muted, color, heading, style, ...rest }:
   return <Text {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]} />;
 }
 
+/** How a control that cannot be used right now shows: a disabled button, a locked field or choice. */
+export const DISABLED_OPACITY = 0.5;
+
 /** `accessibilityLabel`: what a screen reader says when the visible label needs its context ("تعديل" → "تعديل سجل …"). */
 export function Button({
   label,
@@ -93,7 +96,7 @@ export function Button({
         justifyContent: 'center',
         flexDirection: 'row',
         gap: space.sm,
-        opacity: inactive ? 0.5 : 1,
+        opacity: inactive ? DISABLED_OPACITY : 1,
       }}>
       {loading ? <ActivityIndicator color={look.fg} /> : null}
       <Txt variant="heading" color={look.fg}>
@@ -106,6 +109,7 @@ export function Button({
 /**
  * `noAutocorrect`: the field holds a name or a code, which the keyboard must not "correct" ("Rabies" became "Raves",
  * "DHPP" "DHPPi"); autocorrect and spell check are off. Free text (notes, descriptions) keeps the keyboard's defaults.
+ * `editable={false}`: the box (and its prefix) shows dimmed and takes no typing; the label stays as it is.
  */
 export function Field({
   label,
@@ -117,18 +121,21 @@ export function Field({
   style,
   onFocus,
   onBlur,
+  editable,
   ...rest
 }: TextInputProps & {
   label: string; value: string; onChangeText: (text: string) => void; error?: string; noAutocorrect?: boolean; prefix?: string;
 }) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
+  const dim = editable === false ? { opacity: DISABLED_OPACITY } : null;
   const input = (
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
         {...(noAutocorrect ? { autoCorrect: false, spellCheck: false } : null)}
         {...rest}
+        editable={editable}
         value={value}
         onChangeText={onChangeText}
         onFocus={(e) => { setFocused(true); onFocus?.(e); }}
@@ -149,6 +156,7 @@ export function Field({
             textAlign: I18nManager.isRTL ? 'right' : 'left',
           },
           prefix ? { flex: 1 } : null,
+          dim,
           style,
         ]}
       />
@@ -162,7 +170,7 @@ export function Field({
         // The prefix stays before the value, left to right in either language («+966 5…»), beside the box itself so
         // it lines up with it while an error shows underneath.
         <View style={{ direction: 'ltr', flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Txt variant="heading">{prefix}</Txt>
+          <Txt variant="heading" style={dim}>{prefix}</Txt>
           {input}
         </View>
       ) : input}
@@ -237,7 +245,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   );
 }
 
-/** `disabled`: the choice shows but cannot be changed. */
+/** `disabled`: the choice shows, dimmed, but cannot be changed. */
 export function Segmented<T extends string | number>({
   options,
   value,
@@ -265,6 +273,7 @@ export function Segmented<T extends string | number>({
         padding: 3,
         gap: 3,
         backgroundColor: hero ? 'rgba(255,255,255,0.14)' : colors.border,
+        opacity: disabled ? DISABLED_OPACITY : 1,
       }}>
       {options.map((o) => {
         const selected = o.value === value;

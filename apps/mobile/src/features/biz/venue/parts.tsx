@@ -4,11 +4,11 @@ import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';
 import { Icon } from '@/theme/Icon';
 import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
-import { Txt } from '@/theme/ui';
+import { DISABLED_OPACITY, Txt } from '@/theme/ui';
 
 import { Badge } from '../calendar/BizStatusBadge';
 
-/** One choice among a few, listed down (session names can be long): each a radio with a 44 pt target. `disabled`: shown, not changeable. */
+/** One choice among a few, listed down (session names can be long): each a radio with a 44 pt target. `disabled`: the choices show dimmed, not changeable. */
 export function RadioList<T extends string>({ label, options, value, onChange, disabled = false }: {
   label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; disabled?: boolean;
 }) {
@@ -16,7 +16,7 @@ export function RadioList<T extends string>({ label, options, value, onChange, d
   return (
     <View style={{ gap: space.xs }}>
       <Txt variant="small" muted>{label}</Txt>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: space.xs }}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: space.xs, opacity: disabled ? DISABLED_OPACITY : 1 }}>
         {options.map((o) => {
           const selected = o.value === value;
           return (
