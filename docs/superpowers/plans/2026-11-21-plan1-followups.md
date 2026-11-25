@@ -619,17 +619,19 @@ with six arguments and four defaults. Builds from this branch onward send the de
 
 ## Plan 29 — app polish (2026-11-25)
 
-Built: the shared inputs look locked. When disabled, `RadioList`, `Segmented` and `DateInput` render at half opacity (one
-`DISABLED_OPACITY` in `theme/ui.tsx`), and so does `Field` when it takes no typing; `accessibilityState.disabled` is as before.
-`DateInput`'s quick choices dim with it and no longer take taps, so the venue closure editor's fields look and are locked after
-the notice. An existing city's short English name, fixed for good, shows as plain text in the city editor rather than as a
-dimmed field. `bookingsAhead` asks for its 31-day pieces at most four at a time (a small local pool, no new dependency) and
-returns the same array as before: piece order, the server's order within a piece, each booking once; one failing piece still
-fails the call. The search sends a district only with the city it was chosen in (`districtCity` in the filter state), so a
-city change never searches the new city with the old district, and the sheet shows «كل الأحياء» from that render on. The
-demo's `submitReview` refuses a booking that cannot be reviewed (a business that is not approved included) before
-`already_reviewed`, as `0052` does; `invalid` and `too_long` still come first. `venue.loadFailed` had no caller (none dynamic
-either) and is gone from both languages.
+Built: the shared inputs look locked. When disabled, `Segmented` dims as a whole, `RadioList` dims its choices, and a `Field`
+with `editable={false}` dims its box and prefix; labels are unchanged and nothing dims twice. One `DISABLED_OPACITY` in
+`theme/ui.tsx`, which `Button` also uses; `accessibilityState.disabled` is as before. The venue closure editor's fields and
+choices now look locked from Save on (they were already locked since Plan 27), and the `BizReviews` reply box dims while a
+reply sends. A disabled `DateInput` dims its fields (through `Field`) and its quick choices, which take no taps and are hidden
+from screen readers (no caller combines them yet). `CityEditor` shows an existing city's short English name as plain text, and
+its hint only for a new city. `bookingsAhead` asks for its 31-day pieces at most four at a time (a small local pool, no new
+dependency) and returns the same array as before: piece order, the server's order within a piece, each booking once; one
+failing piece still fails the call. The search sends a district only with the city it was chosen in (`districtCity` in the
+filter state), so a city change never searches the new city with the old district, and the sheet shows «كل الأحياء» from that
+render on. The demo's `submitReview` refuses a booking that cannot be reviewed (a business that is not approved included)
+before `already_reviewed`, as `0052` does; `invalid` and `too_long` still come first. `venue.loadFailed` had no caller (none
+dynamic either) and is gone from both languages.
 
 Minors left: after one piece fails, the pieces already in flight still finish (their answers are dropped; no new piece starts).
 

@@ -39,8 +39,8 @@ export function Search() {
   }, [typed]);
   // A district belongs to the city it was chosen in: with any other city (or none) it is neither searched nor shown, from the
   // very render that changes the city. Afterwards it is forgotten, so going back to that city does not bring it back. The
-  // first render keeps what it started with.
-  const district = filters.district !== null && filters.districtCity === cityId ? filters.district : null;
+  // effect skips its run on mount: only a change of city clears the district.
+  const district = filters.district !== null && filters.districtCity !== null && filters.districtCity === cityId ? filters.district : null;
   const firstCity = useRef(true);
   useEffect(() => {
     if (firstCity.current) { firstCity.current = false; return; }
