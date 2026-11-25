@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import type { AdminCity, CityInput } from '@/data/adminTypes';
 import { t } from '@/i18n';
@@ -8,7 +9,7 @@ import { toLatinDigits } from '@/lib/digits';
 import { useAdminAction, useAdminCities } from '@/state/adminQueries';
 import { useBackend } from '@/state/BackendProvider';
 import { Banner } from '@/theme/Banner';
-import { useTheme } from '@/theme/tokens';
+import { space, useTheme } from '@/theme/tokens';
 import { Button, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 /** "٢٦٫١٤", "26,14" or "26.14" → 26.14; anything else is NaN. */
@@ -50,9 +51,19 @@ function Form({ existing }: { existing: AdminCity | null }) {
       <Banner title={existing ? t('admin.city.editTitle') : t('admin.city.newTitle')} />
       <Field label={t('admin.city.nameAr')} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={60} />
       <Field label={t('admin.city.nameEn')} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={60} />
-      <Field label={t('admin.city.slug')} value={slug} onChangeText={setSlug} autoCapitalize="none" noAutocorrect editable={!existing}
-        style={{ writingDirection: 'ltr' }} maxLength={40} />
-      <Txt variant="small" muted>{t('admin.city.slugHint')}</Txt>
+      {existing ? (
+        // Fixed once the city exists: shown as text, not as a field that looks locked for now.
+        <View accessible accessibilityLabel={`${t('admin.city.slug')}: ${slug}`} style={{ gap: space.xs }}>
+          <Txt variant="small" muted>{t('admin.city.slug')}</Txt>
+          <Txt style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{slug}</Txt>
+        </View>
+      ) : (
+        <>
+          <Field label={t('admin.city.slug')} value={slug} onChangeText={setSlug} autoCapitalize="none" noAutocorrect
+            style={{ writingDirection: 'ltr' }} maxLength={40} />
+          <Txt variant="small" muted>{t('admin.city.slugHint')}</Txt>
+        </>
+      )}
       <Field label={t('admin.city.lat')} value={lat} onChangeText={setLat} keyboardType="decimal-pad" style={{ writingDirection: 'ltr' }} />
       <Field label={t('admin.city.lng')} value={lng} onChangeText={setLng} keyboardType="decimal-pad" style={{ writingDirection: 'ltr' }} />
       <Txt variant="small" muted>{t('admin.city.coordsHint')}</Txt>

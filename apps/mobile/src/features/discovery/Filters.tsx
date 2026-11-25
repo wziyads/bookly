@@ -90,9 +90,9 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
             {cityId !== null && districts.length > 0 ? (
               <Group label={t('search.district')}>
                 <ScrollView horizontal accessibilityLabel={t('search.district')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
-                  <Chip label={t('search.allDistricts')} selected={value.district === null} onPress={() => onChange({ district: null })} />
+                  <Chip label={t('search.allDistricts')} selected={value.district === null} onPress={() => onChange({ district: null, districtCity: null })} />
                   {districts.map((d) => (
-                    <Chip key={d} label={d} selected={value.district === d} onPress={() => onChange({ district: d })} />
+                    <Chip key={d} label={d} selected={value.district === d} onPress={() => onChange({ district: d, districtCity: cityId })} />
                   ))}
                 </ScrollView>
               </Group>

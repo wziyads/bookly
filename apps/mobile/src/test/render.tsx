@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { render, screen, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import type { Backend } from '@/data/backend';
@@ -55,6 +56,16 @@ export function expectRightAbove(el: Element, button: string) {
   const box = next as Element;
   const target = screen.getByRole('button', { name: button });
   expect(box === target || within(box).queryAllByRole('button', { name: button }).includes(target)).toBe(true);
+}
+
+/** How strongly `el` shows on screen: its own opacity times every container's, so a locked control dims once, never twice. */
+export function shownOpacity(el: Element): number {
+  let shown = 1;
+  for (let e: Element | null = el; e; e = e.parent) {
+    const opacity = StyleSheet.flatten(e.props.style)?.opacity;
+    if (typeof opacity === 'number') shown *= opacity;
+  }
+  return shown;
 }
 
 export interface RenderOptions { backend?: Backend; signedIn?: boolean; profile?: ProfilePatch; lang?: Lang; now?: () => Date }

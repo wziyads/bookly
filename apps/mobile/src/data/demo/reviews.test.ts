@@ -50,3 +50,20 @@ test('a past visit at a business that is not approved cannot be reviewed; reinst
   expect(await b.reviewableBookings()).toContain(id);
   await b.submitReview(id, 5, 'ممتاز');
 });
+
+test('a reviewed visit at a business that is not approved answers not_reviewable, as the server does (Plan 29)', async () => {
+  now = new Date('2026-11-22T06:00:00Z');
+  const b = make();
+  await b.verifyCode('+966500000101', '123456');
+  await b.updateProfile({ fullName: 'سارة العتيبي', gender: 'male', consentedAt: now.toISOString() });
+  const id = await b.createBooking({ serviceId: SEED.ids.barberHaircut, start: '2026-11-22T13:00:00.000Z' });
+  now = new Date('2026-11-23T06:00:00Z'); // the visit is over
+  await b.submitReview(id, 5, 'ممتاز');
+  await b.admin.setBusinessStatus(SEED.ids.barber, 'suspended', 'مراجعة');
+  await expect(b.submitReview(id, 4, '')).rejects.toMatchObject({ code: 'not_reviewable' });
+  // The checks of the input still come first.
+  await expect(b.submitReview(id, 0, '')).rejects.toMatchObject({ code: 'invalid' });
+  await expect(b.submitReview(id, 4, 'x'.repeat(501))).rejects.toMatchObject({ code: 'too_long' });
+  await b.admin.setBusinessStatus(SEED.ids.barber, 'approved');
+  await expect(b.submitReview(id, 4, '')).rejects.toMatchObject({ code: 'already_reviewed' });
+});
