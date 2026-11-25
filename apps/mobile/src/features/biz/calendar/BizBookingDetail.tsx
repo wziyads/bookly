@@ -172,8 +172,8 @@ export function BizBookingDetail() {
         loading={action.isPending}
         onConfirm={() => void run('cancelled_by_business')}
         onCancel={() => setConfirmCancel(false)}>
-        {/* A group is one booking: the people still to come are cancelled with this one. */}
-        <Txt>{b.groupId ? t('bizCal.cancelGroupBody', { people: countText('group.people', b.groupSize ?? 0) }) : t('bizCal.cancelBody')}</Txt>
+        {/* A group is one booking: the owner cancels every person still to come; a staff member only their own people. */}
+        <Txt>{b.groupId ? t(isOwner ? 'bizCal.cancelGroupBody' : 'bizCal.cancelGroupStaffBody', { people: countText('group.people', b.groupSize ?? 0) }) : t('bizCal.cancelBody')}</Txt>
       </ConfirmDialog>
     </Screen>
   );

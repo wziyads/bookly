@@ -571,7 +571,7 @@ test('the business marks each person separately and cancels the whole group', as
     assert.equal((await row(reem.id)).status, 'completed');
     assert.equal((await row(lama.id)).status, 'cancelled_by_business');
 
-    // together: cancelling one person cancels everyone, also when the assigned staff member does it
+    // together: the owner's cancel reaches everyone; a staff member's only their own people (0061)
     const tog = await group(CUST_G, d('13:00'), [P(F.MAKEUP, 'female', 'Mona'), P(F.MAKEUP, 'female', 'Dana')]);
     const t1 = await group(CUST_H, d('16:00'), [P(F.MAKEUP, 'female', 'Huda'), P(F.MAKEUP, 'female', 'Sara')]);
     await setStatus(F.OWNER2, (await rowsOf(tog))[0].id, 'cancelled_by_business');
@@ -579,7 +579,8 @@ test('the business marks each person separately and cancels the whole group', as
     await db.query('update staff set profile_id = $1 where id = $2', [F.STAFF_USER, F.ARTIST2]);
     const hers = (await rowsOf(t1)).find(r => r.staff_id === F.ARTIST2);
     await setStatus(F.STAFF_USER, hers.id, 'cancelled_by_business');
-    assert.deepEqual((await rowsOf(t1)).map(r => r.status), ['cancelled_by_business', 'cancelled_by_business']);
+    assert.deepEqual((await rowsOf(t1)).map(r => [r.staff_id === F.ARTIST2, r.status]).sort(),
+      [[false, 'confirmed'], [true, 'cancelled_by_business']]);
   } finally { await reset(); }
 });
 

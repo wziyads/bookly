@@ -845,9 +845,9 @@ transaction) were fixed in Plan 35. Still open, most important first:
 - `_notif_text` has near-copy blocks for venue and ordinary bookings, and `_queue_venue` copies `_queue`; merge them the
   next time `_notif_text` changes.
 - ~~Dead code: `BizPlaceholder` and `biz.placeholder`, `categoryTint` (only its own test), `iconNames`.~~ Done (PR #47).
-- Smaller ones noted by the audit: a no-show frees its time for walk-ins but not app bookings; a pending owner with an
-  API-recorded package cannot delete their account; ~~`profiles.full_name` has no length limit~~ Done (`0060`: at most 80, as the app's NAME_MAX; live 2026-11-26, owner's yes); a staff member who cancels a
-  group also cancels colleagues' people.
+- ~~Smaller ones noted by the audit: a no-show frees its time for walk-ins but not app bookings; a pending owner with an
+  API-recorded package cannot delete their account; a staff member who cancels a group also cancels colleagues' people.~~
+  Done in Plan 39 (`0061`); `profiles.full_name` had no length limit: ~~done~~ (`0060`: at most 80, as the app's NAME_MAX; live 2026-11-26, owner's yes).
 
 ## Plan 37 (2026-11-26): the time step stops building the whole previous day
 
@@ -873,3 +873,19 @@ lists only files it removed now, the rest count as gone and their rows are settl
 stay. Test 55. The job itself still needs the owner's secret (`docs/storage-cleanup.md`); queuing is correct either way.
 Live (2026-11-26, owner's yes): `0059_photo_cleanup.sql` pushed before PR #51 merged; no type changes; the three
 triggers are present and their functions closed to clients.
+
+## Plan 39 (2026-11-26): three small rules the owner decided
+
+1. A staff member (not the owner) who cancels a group booking cancels only the group's people booked with them
+   (`set_booking_status`, from 0043); the owner still cancels everyone still to come. The booker is told once per cancel action
+   (rows told in the same transaction count once), and a partial cancel reads "part of your booking (n of total)".
+   The staff dialog says so (`bizCal.cancelGroupStaffBody`); the demo backend does the same.
+2. A `no_show` no longer blocks an app booking or its slot: `_slot_check` (from 0047) drops it from both busy lists, as
+   walk-ins (0048) already did. The `bookings` exclusion constraints (0033) never covered `no_show`, so none changed; two
+   live bookings still cannot overlap, and a no-show turned back into completed fails `staff_busy` / `no_room`.
+3. Packages of a never-approved business no longer block deleting the owner's account: the refusal came from the
+   services' in-use guard (0032) during the cascade, not from a check in `delete_my_account`; the function (from 0041)
+   now deletes the owner's businesses' packages first. Approved or suspended businesses are still refused (`owns_business`).
+
+Test 57; `31-group-bookings` updated (a staff member's cancel no longer reaches the colleague's person).
+Live (2026-11-26, owner's yes): `0061_owner_rules.sql` pushed before PR #53 merged; no type changes.

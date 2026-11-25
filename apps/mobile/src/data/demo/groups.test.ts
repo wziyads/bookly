@@ -238,4 +238,24 @@ describe('demo group bookings: business side', () => {
     const after = (await again.biz.bookings(businessId, from, to, { includeCancelled: true })).filter((r) => r.groupId === 'group-1');
     expect(after.map((r) => r.status)).toEqual(['cancelled_by_business', 'cancelled_by_business']);
   });
+
+  test('a staff member cancelling a group cancels only their own people', async () => {
+    const { businessId, storage } = await owner();
+    const from = '2026-11-21T21:00:00.000Z';
+    const to = '2026-11-23T21:00:00.000Z';
+    const raw = JSON.parse((await storage.getItem('demo-state'))!);
+    const team = raw.biz.staff.filter((s: { businessId: string }) => s.businessId === businessId);
+    const upcoming = raw.biz.bookings.filter((k: { status: string; source: string }) => k.status === 'confirmed' && k.source === 'app');
+    expect(upcoming).toHaveLength(2);
+    if (team.length < 2) { const extra = { ...team[0], id: 'staff-extra', profileId: null }; raw.biz.staff.push(extra); team.push(extra); }
+    upcoming.forEach((k: { groupId: string; staffId: string }, i: number) => { k.groupId = 'group-1'; k.staffId = team[i].id; });
+    const biz = raw.biz.businesses.find((b: { id: string }) => b.id === businessId);
+    team[0].profileId = biz.ownerId; // the signed-in user becomes a staff member, no longer the owner
+    biz.ownerId = '00000000-0000-4000-8000-0000000000aa';
+    await storage.setItem('demo-state', JSON.stringify(raw));
+    const again = createDemoBackend({ now: () => NOW, storage });
+    await again.biz.setStatus(upcoming[0].id, 'cancelled_by_business');
+    const after = (await again.biz.bookings(businessId, from, to, { includeCancelled: true })).filter((r) => r.groupId === 'group-1');
+    expect(after.map((r) => r.status).sort()).toEqual(['cancelled_by_business', 'confirmed']);
+  });
 });
