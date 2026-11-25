@@ -1,5 +1,5 @@
 import type { IconName } from '@/theme/Icon';
-import { categoryColors, type CategoryColors, type CategoryKey, type Colors } from '@/theme/tokens';
+import { categoryColors, type CategoryColors, type CategoryKey } from '@/theme/tokens';
 
 /** The icon that stands for a category on tiles and photo-less covers. */
 export function categoryIcon(slug: string): IconName {
@@ -19,11 +19,6 @@ export function categoryKey(slug: string): CategoryKey {
   return 'event';
 }
 
-/** The soft tile background for a category. */
-export function categoryTint(slug: string, c: Colors): string {
-  const key = categoryKey(slug);
-  return key === 'barber' ? c.tileBarber : key === 'spa' ? c.tileSpa : key === 'pet' ? c.tilePet : key === 'venue' ? c.tileVenue : c.tileEvent;
-}
 
 /** A category's colors (accent, tint and gradient) for the current scheme. */
 export function categoryPalette(slug: string, isDark: boolean): CategoryColors {
