@@ -859,4 +859,5 @@ itself: before the next 00:00). Same signature, result, grants and order; a star
 still comes out as two rows, ordered previous-day branch first (the old order for such ties was unspecified; it is now
 fixed to what the old plan produced). Test 54 compares the new function with 0033's text row for row over the fixtures
 of test 53 plus home visits, chosen staff and shifts ending or starting at midnight. Local: one date 340 ms → 160 ms.
-**Not live yet:** push `0058` (owner's yes).
+**Live (2026-11-26, owner's yes): `0058_slots_prev_day.sql` pushed before PR #50 merged; same signature, no type changes;
+the live service lists its slots as before (53 over three days).
