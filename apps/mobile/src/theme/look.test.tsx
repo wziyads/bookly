@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { processColor, StyleSheet } from 'react-native';
 
-import { categoryIcon, categoryKey, categoryPalette, categoryTint } from '@/lib/categoryLook';
+import { categoryIcon, categoryKey, categoryPalette } from '@/lib/categoryLook';
 import { renderWithProviders } from '@/test/render';
 
 import { Cover } from './Cover';
@@ -45,8 +45,7 @@ function contrast(a: string, b: string): number {
 test('each category has its own color family; halls no longer share the events color', () => {
   expect(['barber', 'spa', 'pet_clinic', 'venue', 'event_service'].map(categoryKey)).toEqual(['barber', 'spa', 'pet', 'venue', 'event']);
   expect(categoryKey('something-new')).toBe('event');
-  expect(categoryTint('venue', colors.light)).toBe(colors.light.tileVenue);
-  expect(categoryTint('venue', colors.light)).not.toBe(categoryTint('event_service', colors.light));
+  expect(categoryPalette('venue', false)).not.toBe(categoryPalette('event_service', false));
   expect(categoryPalette('pet_clinic', true)).toBe(categoryColors.dark.pet);
 });
 

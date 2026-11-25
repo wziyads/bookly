@@ -347,7 +347,6 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     leaveBody: "You will no longer see this business's calendar. The owner can invite you again.",
     leaveConfirm: 'Leave',
     leaveKeep: 'Stay',
-    placeholder: 'This part is coming next.',
     reg: {
       back: 'Back',
       title: 'Register your business',
