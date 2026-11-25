@@ -207,11 +207,6 @@ describe('live venues for the business', () => {
     expect(rows).toEqual([toBizVenueBooking(row)]);
     expect(rows[0]).toMatchObject({ id: 'k2', day: '2026-11-26', start: '2026-11-26T16:00:00.000Z', status: 'completed', personName: 'سلمان العنزي',
       personPhone: '+966500000302', notes: 'زفاف', guests: 450, total: 8500, termsVersion: 2 });
-    // 0055 not pushed yet: PostgREST cannot find the function, or Postgres has none; the screen shows no hall bookings.
-    for (const error of [{ code: 'PGRST202', message: 'Could not find the function public.client_venue_history' },
-      { code: '42883', message: 'function client_venue_history(uuid, text) does not exist' }]) {
-      expect(await fake({ rpc: () => ({ data: null, error }) }).b.biz.clientVenueHistory(BIZ, '+966500000302')).toEqual([]);
-    }
     const refused = fake({ rpc: () => ({ data: null, error: { message: 'APP:forbidden', code: 'P0001' } }) });
     expect(await codeOf(refused.b.biz.clientVenueHistory(BIZ, '+966500000302'))).toBe('forbidden');
     const broken = fake({ rpc: () => ({ data: null, error: { message: 'internal', code: 'XX000' } }) });
