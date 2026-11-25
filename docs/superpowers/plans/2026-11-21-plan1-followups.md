@@ -840,8 +840,8 @@ transaction) were fixed in Plan 35. Still open, most important first:
   Fix: limit the previous day to the after-midnight window before checking slots.~~ Done in Plan 37 (`0058`: the date window is applied to the candidates before `_slot_check`).
 - ~~Late cancellations are stored (`late_cancel`) but the business booking detail never shows them (the venue screen does);
   `MyBooking.lateCancel` is unused and the demo derives it from the clock.~~ Done (PR #48: the business booking detail shows the late-cancel badge).
-- A staff photo folder can fill up (3 files) after silent failed removals, blocking new photos; queue old paths in
-  `storage_cleanup` from the database as pet photos do.
+- ~~A staff photo folder can fill up (3 files) after silent failed removals, blocking new photos; queue old paths in
+  `storage_cleanup` from the database as pet photos do.~~ Done in Plan 38 (`0059`).
 - `_notif_text` has near-copy blocks for venue and ordinary bookings, and `_queue_venue` copies `_queue`; merge them the
   next time `_notif_text` changes.
 - ~~Dead code: `BizPlaceholder` and `biz.placeholder`, `categoryTint` (only its own test), `iconNames`.~~ Done (PR #47).
@@ -861,3 +861,14 @@ fixed to what the old plan produced). Test 54 compares the new function with 003
 of test 53 plus home visits, chosen staff and shifts ending or starting at midnight. Local: one date 340 ms → 160 ms.
 **Live (2026-11-26, owner's yes): `0058_slots_prev_day.sql` pushed before PR #50 merged; same signature, no type changes;
 the live service lists its slots as before (53 over three days).
+
+## Plan 38 (2026-11-26): old staff and business photos are queued for clean-up
+
+Storage allows 3 files in a staff folder (12 for a business), and the app's best-effort removal of an old file can fail
+unnoticed (`remove()` reports failure in its reply), so a staff folder could fill up and refuse new photos. `0059` mirrors
+pets (`_queue_pet_photo`): `staff` queues the old `photo_path` (bucket `photos`, `on conflict do nothing`) after an update
+that changes it (old not null) and after delete; `business_photos` queues its path after delete. Trigger functions are
+`security definer`, fixed search path, closed to clients. A path the app already removed is handled by the job: Storage
+lists only files it removed now, the rest count as gone and their rows are settled as done. The app's immediate removes
+stay. Test 55. The job itself still needs the owner's secret (`docs/storage-cleanup.md`); queuing is correct either way.
+Not live yet: push 0059 (owner's yes).
