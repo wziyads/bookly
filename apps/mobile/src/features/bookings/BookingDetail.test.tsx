@@ -338,3 +338,34 @@ test('a booking for a pet names the pet, with its species and size when it is st
   expect(screen.queryByText(ar.bookings.person)).toBeNull();
   expect(label).toBeTruthy();
 });
+
+// Plan 34: the free-cancel deadline and a home visit's departure, as times.
+const until = (when: string) => ar.bookings.freeCancelUntil.replace('{{when}}', when);
+const leaves = (when: string) => ar.bookings.homeLeaves.replace('{{when}}', when);
+
+test('before the deadline the page says when free cancellation ends (start 1 pm, 2 free hours: 11 am today)', async () => {
+  await open([makeBooking()]);
+  expect(await screen.findByText(until('اليوم ١١:٠٠ ص'))).toBeTruthy();
+  expect(screen.queryByText(/ينطلق|يخرج/)).toBeNull();
+});
+
+test('after the deadline, with 0 free hours, for a site visit or once cancelled: no free-cancel line', async () => {
+  for (const o of [{ start: riyadhAt(10) }, { cancelFreeHours: 0 }, { siteVisit: true }, { status: 'cancelled_by_customer' as const }]) {
+    const r = await open([makeBooking(o)]);
+    await screen.findByText('صالون الأناقة');
+    expect(screen.queryByText(/الإلغاء المجاني حتى/)).toBeNull();
+    r.unmount();
+  }
+});
+
+test('a home visit counts the deadline from departure and says when the team member leaves', async () => {
+  await open([makeBooking({ atHome: true, busyFrom: riyadhAt(12), start: riyadhAt(13) })]);
+  expect(await screen.findByText(until('اليوم ١٠:٠٠ ص'))).toBeTruthy();
+  expect(screen.getByText(leaves('اليوم ١٢:٠٠ م'))).toBeTruthy();
+});
+
+test('a home visit already on its way shows no departure line', async () => {
+  await open([makeBooking({ atHome: true, busyFrom: riyadhAt(8), start: riyadhAt(10) })]);
+  await screen.findByText(ar.bookings.homeOnTheWay);
+  expect(screen.queryByText(/يخرج الموظف إليك (اليوم|غدًا)/)).toBeNull();
+});

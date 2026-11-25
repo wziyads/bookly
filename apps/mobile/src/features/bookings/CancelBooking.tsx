@@ -4,8 +4,10 @@ import type { MyBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
+import { dualDate, formatTime, relativeDayKey, riyadhDay } from '@/lib/dates';
 import { hoursPhrase } from '@/lib/hoursPhrase';
 import { toAppError } from '@/lib/errors';
+import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
 import { useCancelBooking } from '@/state/queries';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
@@ -17,6 +19,29 @@ import { Button, Txt } from '@/theme/ui';
  * visit (as the server, 0036), the start for a visit in the shop.
  */
 export const cancelFrom = (b: Pick<MyBooking, 'atHome' | 'busyFrom' | 'start'>): string => (b.atHome ? b.busyFrom : b.start);
+
+/** The last moment cancelling is still free: `hours` before `from` (see cancelFrom, or a group's first start). */
+export const freeCancelUntil = (from: string, hours: number): number => Date.parse(from) - hours * 3_600_000;
+
+/** A moment as «اليوم ٤:٠٠ م» / «غدًا …», or with its full date further out (venue bookings can be months ahead). */
+export function useWhenText(): (iso: string, now: Date) => string {
+  const lang = currentLang();
+  const hijriFirst = useAuth().profile?.hijriFirst ?? true;
+  return (iso, now) => {
+    const day = riyadhDay(new Date(iso));
+    const rel = relativeDayKey(day, now);
+    return `${rel ? t(`booking.${rel}`) : dualDate(day, lang, hijriFirst)} ${formatTime(iso, lang)}`;
+  };
+}
+
+/** «Free cancellation until <day> <time>» while that moment is ahead; nothing with no free hours or once it has passed. */
+export function FreeCancelLine({ from, hours, ns }: { from: string; hours: number; ns: 'bookings' | 'venue' }) {
+  const now = useClock()();
+  const whenText = useWhenText();
+  const until = freeCancelUntil(from, hours);
+  if (hours <= 0 || now.getTime() >= until) return null;
+  return <Txt variant="small" muted>{t(`${ns}.freeCancelUntil`, { when: whenText(new Date(until).toISOString(), now) })}</Txt>;
+}
 
 /**
  * The cancel button, its confirmation (with the late warning when due) and the outcome message. For a group,
@@ -36,9 +61,8 @@ export function CancelBooking({ booking, group, onCancelled, onNotice }: {
   const [retryNote, setRetryNote] = useState<string | null>(null); // a dropped connection, dialog stays
   const busy = useRef(false);
 
-  const msAway = Date.parse(group?.firstStart ?? cancelFrom(booking)) - now().getTime();
   // Cancelling a free site visit is never late (the venue's free-cancel hours are for its sessions; 0043).
-  const late = !booking.siteVisit && msAway < booking.cancelFreeHours * 3_600_000;
+  const late = !booking.siteVisit && now().getTime() > freeCancelUntil(group?.firstStart ?? cancelFrom(booking), booking.cancelFreeHours);
 
   const confirm = async () => {
     if (busy.current) return;
