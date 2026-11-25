@@ -846,7 +846,7 @@ transaction) were fixed in Plan 35. Still open, most important first:
   next time `_notif_text` changes.
 - ~~Dead code: `BizPlaceholder` and `biz.placeholder`, `categoryTint` (only its own test), `iconNames`.~~ Done (PR #47).
 - Smaller ones noted by the audit: a no-show frees its time for walk-ins but not app bookings; a pending owner with an
-  API-recorded package cannot delete their account; ~~`profiles.full_name` has no length limit~~ Done (`0060`: at most 80, as the app's NAME_MAX); a staff member who cancels a
+  API-recorded package cannot delete their account; ~~`profiles.full_name` has no length limit~~ Done (`0060`: at most 80, as the app's NAME_MAX; live 2026-11-26, owner's yes); a staff member who cancels a
   group also cancels colleagues' people.
 
 ## Plan 37 (2026-11-26): the time step stops building the whole previous day
