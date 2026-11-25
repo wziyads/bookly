@@ -58,6 +58,12 @@ export function formatTime(iso: string, lang: Lang): string {
   return `${time} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
+/** An instant's wall-clock "HH:MM" in Riyadh, as shifts and venue sessions store it. */
+export function riyadhWallTime(iso: string): string {
+  const { hour, minute } = riyadhParts(new Date(iso));
+  return `${String(hour).padStart(2, '0')}:${minute}`;
+}
+
 /** A wall-clock "HH:MM" (as shifts store it) in the same style as formatTime. */
 export function formatWallTime(hhmm: string, lang: Lang): string {
   const [hour, minute] = hhmm.split(':').map(Number);

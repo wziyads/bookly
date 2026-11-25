@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { VenueBookingInput } from '@/data/types';
+import type { VenueBooking, VenueBookingInput } from '@/data/types';
 import { toAppError, type AppErrorCode } from '@/lib/errors';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
@@ -15,12 +15,13 @@ import { findExistingVenue, stepForCode, type VenueStep } from './flowRules';
  * Confirm for a venue, as for other bookings: a customer who is not signed in goes to sign in (coming back to the
  * summary); one request per tap; a lost connection is checked against My Bookings before asking again. A refusal
  * about the session, the date, the guests, the add-ons, the terms or the price reloads what it is about and sends the
- * customer back to that step (`onProblem`); the rest stay on the summary.
+ * customer back to that step (`onProblem`); the rest stay on the summary. `onDone` gets the booking found after a lost
+ * answer (what was booked, for the done screen), and `earlier` when its date or session is not the one now chosen.
  */
 export function useSubmitVenue({ businessId, input, onDone, onProblem }: {
   businessId: string;
   input: VenueBookingInput | null;
-  onDone: (earlier: boolean) => void;
+  onDone: (earlier: boolean, found?: VenueBooking) => void;
   onProblem: (step: VenueStep, code: AppErrorCode) => void;
 }) {
   const backend = useBackend();
@@ -63,10 +64,11 @@ export function useSubmitVenue({ businessId, input, onDone, onProblem }: {
       const attempt = getVenueAttempt(businessId);
       if (attempt) {
         const rows = await qc.fetchQuery({ ...myVenueBookingsQuery(backend, true), staleTime: 0 });
-        if (findExistingVenue(rows, businessId, attempt)) {
+        const found = findExistingVenue(rows, businessId, attempt);
+        if (found) {
           void qc.invalidateQueries({ queryKey: qk.slots });
           void qc.invalidateQueries({ queryKey: qk.myBookings });
-          onDone(attempt.day !== input.day || attempt.sessionId !== input.sessionId);
+          onDone(attempt.day !== input.day || attempt.sessionId !== input.sessionId, found);
           return;
         }
         clearVenueAttempt(businessId);

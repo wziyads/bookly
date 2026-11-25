@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react-nativ
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
+import { dualDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { getVenueDraft } from '@/state/draft';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
@@ -14,6 +15,7 @@ import { VenueFlow } from './VenueFlow';
 const { ids } = SEED;
 const VENUE = ids.venue;
 const THU = '2026-11-26';
+const TUE = '2026-11-24';
 const fill = (s: string, vars: Record<string, string>) => Object.entries(vars).reduce((x, [k, v]) => x.replace(`{{${k}}}`, v), s);
 const EVENING = fill(ar.venue.sessionA11y, { name: 'سهرة', time: fill(ar.venue.sessionTime, { start: '٧:٠٠ م', end: '١:٠٠ ص' }) });
 const FULL_DAY = fill(ar.venue.sessionA11y, { name: 'يوم كامل', time: fill(ar.venue.sessionTime, { start: '٨:٠٠ ص', end: '١١:٠٠ م' }) });
@@ -173,6 +175,56 @@ test('a customer who is not signed in goes to sign in from the summary and comes
   await press(ar.venue.confirm);
   expect(mockRouter.replace).toHaveBeenCalledWith(`/(auth)/sign-in?returnTo=${encodeURIComponent(RETURN_TO)}`);
   expect(create).not.toHaveBeenCalled();
+});
+
+// Plan 31: the customer retried with another date after a lost answer, and the first request had gone through.
+test('an earlier request that went through: the done card is the booking that exists, never the new draft', async () => {
+  const { backend, create } = await renderFlow();
+  await toSummary();
+  // The request reaches the server; its answer is lost.
+  create.mockRestore();
+  const real = backend.createVenueBooking.bind(backend);
+  const lost = jest.spyOn(backend, 'createVenueBooking').mockImplementationOnce(async (input) => {
+    await real(input);
+    throw new AppError('network');
+  });
+  await press(ar.venue.confirm);
+  // The day is read again: the section is now held (by this very booking), so the flow goes back to the sessions.
+  await screen.findByText(ar.venue.steps.session);
+
+  // Back to the date: the Tuesday before, and fewer guests.
+  await press(ar.booking.back);
+  await screen.findByText(ar.venue.steps.date);
+  await fireEvent.press(screen.getByTestId(`day-${TUE}`));
+  await cont();
+  await fireEvent.press(await screen.findByRole('radio', { name: EVENING }));
+  await cont();
+  await screen.findByText(ar.venue.steps.sections);
+  await fireEvent.press(screen.getByRole('checkbox', { name: new RegExp(ar.venue.section.male) }));
+  await cont();
+  await screen.findByText(ar.venue.steps.guests);
+  await fireEvent.changeText(screen.getByLabelText(ar.venue.guestsLabel), '١٠٠');
+  await cont();
+  await screen.findByText(ar.venue.steps.addons);
+  await cont();
+  await cont();
+  await screen.findByText(ar.venue.steps.summary);
+  expect(screen.getByText(dualDate(TUE, 'ar', true))).toBeTruthy();
+  await press(ar.venue.confirm);
+
+  expect(await screen.findByText(ar.venue.doneTitle)).toBeTruthy();
+  expect(screen.getByText(ar.booking.earlierBooked)).toBeTruthy();
+  // What was booked: Thursday, 250 guests, Thursday's price. Not Tuesday, not 100 guests.
+  expect(screen.getByText(dualDate(THU, 'ar', true))).toBeTruthy();
+  expect(screen.queryByText(dualDate(TUE, 'ar', true))).toBeNull();
+  expect(screen.getByText('٢٥٠ ضيفًا')).toBeTruthy();
+  expect(screen.queryByText('١٠٠ ضيف')).toBeNull();
+  expect(screen.getAllByText('٨٬٥٠٠ ر.س').length).toBeGreaterThan(0);
+  expect(screen.getByText(fill(ar.venue.sessionTime, { start: '٧:٠٠ م', end: '١:٠٠ ص' }))).toBeTruthy(); // Riyadh wall times
+  expect(screen.getByText(ar.venue.nextDay)).toBeTruthy();
+  expect(lost).toHaveBeenCalledTimes(1);
+  const mine = await backend.myVenueBookings(true);
+  expect(mine.map((b) => b.day)).toEqual([THU]);
 });
 
 test('other refusals stay on the summary in plain words', async () => {

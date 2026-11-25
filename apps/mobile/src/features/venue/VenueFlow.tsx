@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { isVenue, type BusinessDetail, type VenueDetails, type VenueType } from '@/data/types';
+import { isVenue, type BusinessDetail, type VenueBooking, type VenueDetails, type VenueType } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { addDays, riyadhDay } from '@/lib/dates';
@@ -19,7 +19,7 @@ import { Notice, StepHeader } from '@/features/booking/parts';
 import { capacityOf, chosenRows, firstIncomplete, parseGuests, venueInput, venueSteps, venueTotal, type VenueStep } from './flowRules';
 import { VenueDatePicker } from './VenueDatePicker';
 import { AddonsStep, GuestsStep, guestsProblem, SectionsStep, SessionStep, TermsStep } from './VenueSteps';
-import { VenueConfirm, VenueDone, type VenueSummaryData } from './VenueSummary';
+import { bookedSummary, VenueConfirm, VenueDone, type VenueSummaryData } from './VenueSummary';
 import { placeVars } from './venueText';
 import { useSubmitVenue } from './useSubmitVenue';
 
@@ -82,9 +82,11 @@ function Flow({ business, venue, openOnSummary }: { business: BusinessDetail; ve
     guests: input.guests, lines: price.lines, total: price.total, termsVersion: venue.terms && input.termsId ? venue.terms.version : null,
   } : null;
 
-  // The summary of what was sent: this render's draft.
-  const onDone = (earlier: boolean) => {
-    if (summary) setDone({ data: summary, earlier });
+  // What was booked: a booking found after a lost answer as it exists (never the draft, which may hold another date);
+  // otherwise what was sent, this render's draft.
+  const onDone = (earlier: boolean, found?: VenueBooking) => {
+    const data = found ? bookedSummary(business, found, lang) : summary;
+    if (data) setDone({ data, earlier });
     clearVenueDraft(business.id);
   };
   // Back to the step the refusal is about, without what it refused (the data is read again by the submit hook).

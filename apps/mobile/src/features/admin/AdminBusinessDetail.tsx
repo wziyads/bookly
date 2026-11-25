@@ -143,7 +143,7 @@ export function AdminBusinessDetail() {
         onConfirm={() => void confirm()}
         onCancel={() => { setDialog(null); setError(null); }}>
         <Txt muted>{t('admin.reasonHint')}</Txt>
-        {dialog === 'suspended' && b.upcoming > 0 ? <Txt>{t('admin.suspendBookings', { bookings: countText('admin.upcomingN', b.upcoming) })}</Txt> : null}
+        {dialog === 'suspended' && b.upcoming > 0 ? <Txt>{countText('admin.suspendBookings', b.upcoming)}</Txt> : null}
         <Field label={t('admin.reason')} value={note} onChangeText={setNote} maxLength={ADMIN_LIMITS.noteMax} multiline
           submitBehavior="blurAndSubmit" returnKeyType="done" />
         {error ? <Txt color={colors.danger}>{error}</Txt> : null}

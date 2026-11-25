@@ -52,7 +52,43 @@ test('the suspend dialog says how many upcoming bookings stay booked', async () 
   await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
   await backend.createBooking({ serviceId: SEED.ids.barberHaircut, start: '2026-11-22T13:00:00.000Z' });
   await fireEvent.press(await screen.findByRole('button', { name: ar.admin.suspend }));
-  expect(await screen.findByText(ar.admin.suspendBookings.replace('{{bookings}}', ar.admin.upcomingN.one))).toBeTruthy();
+  expect(await screen.findByText('يبقى حجز قادم واحد قائمًا، ويراه العميل في حجوزاته.')).toBeTruthy();
+});
+
+// Plan 31: the sentence agrees with the count (one, two, then the rest), in both languages; with none it is left out.
+describe('the suspend notice agrees with the number of upcoming bookings', () => {
+  const withUpcoming = (backend: ReturnType<typeof newBackend>, n: number) => {
+    const real = backend.admin.listBusinesses.bind(backend.admin);
+    jest.spyOn(backend.admin, 'listBusinesses').mockImplementation(async (s) =>
+      (await real(s)).map((b) => (b.id === SEED.ids.barber ? { ...b, upcoming: n } : b)));
+  };
+  test.each([
+    [0, null],
+    [2, 'يبقى حجزان قادمان قائمين، ويراهما العملاء في حجوزاتهم.'],
+    [3, 'تبقى الحجوزات القادمة (٣) قائمة، ويراها العملاء في حجوزاتهم.'],
+    [11, 'تبقى الحجوزات القادمة (١١) قائمة، ويراها العملاء في حجوزاتهم.'],
+    [100, 'تبقى الحجوزات القادمة (١٠٠) قائمة، ويراها العملاء في حجوزاتهم.'],
+  ])('Arabic, %i', async (n, text) => {
+    setMockParams({ id: SEED.ids.barber });
+    const backend = newBackend();
+    withUpcoming(backend, n);
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    await fireEvent.press(await screen.findByRole('button', { name: ar.admin.suspend }));
+    expect(await screen.findByText(ar.admin.suspendTitle)).toBeTruthy();
+    if (text) expect(screen.getByText(text)).toBeTruthy();
+    else expect(screen.queryByText(/الحجوزات القادمة|حجز قادم|حجزان قادمان/)).toBeNull();
+  });
+  test.each([
+    [1, 'Its 1 upcoming booking stays booked, and the customer still sees it.'],
+    [2, 'Its upcoming bookings (2) stay booked, and customers still see them.'],
+  ])('English, %i', async (n, text) => {
+    setMockParams({ id: SEED.ids.barber });
+    const backend = newBackend();
+    withUpcoming(backend, n);
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true, lang: 'en' });
+    await fireEvent.press(await screen.findByRole('button', { name: en.admin.suspend }));
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
 });
 
 test('the reason field closes the keyboard on Return, and cancelling clears the error', async () => {
