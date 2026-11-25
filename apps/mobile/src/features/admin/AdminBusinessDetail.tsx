@@ -1,9 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import type { AdminStatus } from '@/data/adminTypes';
-import { ADMIN_LIMITS, isResubmitted } from '@/data/adminTypes';
+import type { AdminStatus, ReviewedDetails } from '@/data/adminTypes';
+import { ADMIN_LIMITS, isResubmitted, reviewedDetails } from '@/data/adminTypes';
 import { currentLang, t } from '@/i18n';
 import { joinList } from '@/lib/separator';
 import { countText } from '@/i18n/count';
@@ -12,7 +13,7 @@ import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
 import { localName } from '@/lib/names';
-import { useAdminAction, useAdminBusinesses } from '@/state/adminQueries';
+import { aqk, useAdminAction, useAdminBusinesses } from '@/state/adminQueries';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { useCategories, useCities } from '@/state/queries';
@@ -38,10 +39,14 @@ export function AdminBusinessDetail() {
   const backend = useBackend();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const { id } = useLocalSearchParams<{ id: string }>();
+  const qc = useQueryClient();
   const list = useAdminBusinesses();
   const categories = useCategories().data;
   const cities = useCities().data;
-  const decide = useAdminAction((v: { status: AdminStatus; note?: string }) => backend.admin.setBusinessStatus(String(id), v.status, v.note));
+  // An approval sends the details it was of; a rejection or suspension is about the business, so it sends none.
+  const decide = useAdminAction((v: { status: AdminStatus; note?: string; seen?: ReviewedDetails }) => (v.seen
+    ? backend.admin.setBusinessStatus(String(id), v.status, v.note, v.seen)
+    : backend.admin.setBusinessStatus(String(id), v.status, v.note)));
   const [dialog, setDialog] = useState<'rejected' | 'suspended' | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -59,12 +64,19 @@ export function AdminBusinessDetail() {
   // Booking-worded codes read wrong here; say what happened to the business.
   const message = (e: unknown) => {
     const code = toAppError(e).code;
-    return code === 'invalid_transition' ? t('admin.staleStatus') : code === 'not_found' ? t('admin.notFound') : errorText(e);
+    return code === 'invalid_transition' ? t('admin.staleStatus') : code === 'not_found' ? t('admin.notFound')
+      : code === 'details_changed' ? t('admin.detailsChanged') : errorText(e);
   };
 
   const approve = async () => {
     setError(null);
-    try { await decide.mutateAsync({ status: 'approved' }); } catch (e) { setError(message(e)); }
+    try {
+      await decide.mutateAsync({ status: 'approved', seen: reviewedDetails(b) });
+    } catch (e) {
+      setError(message(e));
+      // Show what the owner changed, to decide on that: here and in the home tabs (as a decision's success refreshes them).
+      if (toAppError(e).code === 'details_changed') void qc.invalidateQueries({ queryKey: aqk.all });
+    }
   };
   const open = (kind: 'rejected' | 'suspended') => {
     setNote('');
@@ -89,6 +101,8 @@ export function AdminBusinessDetail() {
       <Button label={t('admin.back')} variant="secondary" onPress={back} />
       <Banner title={localName(b.nameAr, b.nameEn, lang)} subtitle={t(`admin.tabs.${b.status}`)} />
       <Card>
+        {/* The Arabic name is what an approval pins; the banner shows the English one in English. */}
+        {lang === 'en' && b.nameEn.trim() ? <Fact label={t('admin.nameAr')} value={b.nameAr} /> : null}
         <Fact label={t('admin.owner')} value={b.ownerName} />
         {b.ownerPhone ? <Fact label={t('admin.ownerPhone')} value={b.ownerPhone} ltr /> : null}
         {b.phone ? <Fact label={t('admin.businessPhone')} value={b.phone} ltr /> : null}

@@ -2096,8 +2096,11 @@ export type Database = {
       admin_set_business_status: {
         Args: {
           p_business_id: string
+          p_cr_number?: string
+          p_name_ar?: string
           p_note?: string
           p_status: Database["public"]["Enums"]["business_status"]
+          p_vet_licence?: string
         }
         Returns: undefined
       }

@@ -35,3 +35,18 @@ test('a past visit can be reviewed once; the review then shows with the first na
   await expect(b.submitReview(id, 4, '')).rejects.toMatchObject({ code: 'already_reviewed' });
   expect((await b.businessReviews(SEED.ids.barber))[0]).toEqual(expect.objectContaining({ author: 'سارة', rating: 5, body: 'ممتاز' }));
 });
+
+test('a past visit at a business that is not approved cannot be reviewed; reinstated, it can (Plan 28)', async () => {
+  now = new Date('2026-11-22T06:00:00Z');
+  const b = make();
+  await b.verifyCode('+966500000101', '123456');
+  await b.updateProfile({ fullName: 'سارة العتيبي', gender: 'male', consentedAt: now.toISOString() });
+  const id = await b.createBooking({ serviceId: SEED.ids.barberHaircut, start: '2026-11-22T13:00:00.000Z' });
+  now = new Date('2026-11-23T06:00:00Z'); // the visit is over
+  await b.admin.setBusinessStatus(SEED.ids.barber, 'suspended', 'مراجعة');
+  expect(await b.reviewableBookings()).not.toContain(id);
+  await expect(b.submitReview(id, 5, 'ممتاز')).rejects.toMatchObject({ code: 'not_reviewable' });
+  await b.admin.setBusinessStatus(SEED.ids.barber, 'approved');
+  expect(await b.reviewableBookings()).toContain(id);
+  await b.submitReview(id, 5, 'ممتاز');
+});

@@ -18,6 +18,10 @@ export interface AdminBusiness {
 }
 /** A pending business with a status stamp was sent back for review after a rejection (a first sign-up has none). */
 export const isResubmitted = (b: Pick<AdminBusiness, 'status' | 'statusChangedAt'>): boolean => b.status === 'pending' && b.statusChangedAt !== null;
+/** The identity details an admin approves: what the detail screen showed, '' for no licence (0052 refuses an approval once they changed). */
+export interface ReviewedDetails { nameAr: string; crNumber: string; vetLicence: string }
+export const reviewedDetails = (b: Pick<AdminBusiness, 'nameAr' | 'crNumber' | 'vetLicence'>): ReviewedDetails =>
+  ({ nameAr: b.nameAr, crNumber: b.crNumber, vetLicence: b.vetLicence ?? '' });
 export interface AdminReview { id: string; businessId: string; businessNameAr: string; businessNameEn: string; rating: number; body: string; author: string; createdAt: string; reply: string | null; hidden: boolean;
   /** The reviewed visit's service; '' when unknown. */
   serviceNameAr: string; serviceNameEn: string }

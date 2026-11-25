@@ -4,7 +4,9 @@ import { createDemoBackend } from '@/data/demo/demoBackend';
 import { PENDING_SAMPLE } from '@/data/demo/admin';
 import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
+import { en } from '@/i18n/en';
 import { AppError } from '@/lib/errors';
+import { aqk } from '@/state/adminQueries';
 import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 import { adminWithBusiness, NOTE } from '@/test/resubmitted';
 
@@ -76,6 +78,93 @@ test('a business that is gone, or whose status just changed, gets an admin messa
   await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
   await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
   expect(await screen.findByText(ar.admin.staleStatus)).toBeTruthy();
+});
+
+describe('Plan 28: approval is of the details shown', () => {
+  test('the message says the owner changed the details, and to check them before deciding', () => {
+    expect(ar.admin.detailsChanged).toBe('عدّل صاحب النشاط بياناته أثناء مراجعتك. راجع البيانات الجديدة ثم قرّر.');
+    expect(en.admin.detailsChanged).toBe('The owner changed the business details while you were reviewing. Check the new details, then decide.');
+  });
+
+  test('approving sends the name, CR and licence the screen shows ("" for none)', async () => {
+    setMockParams({ id: PENDING_SAMPLE.id });
+    const backend = newBackend();
+    const spy = jest.spyOn(backend.admin, 'setBusinessStatus');
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(PENDING_SAMPLE.id, 'approved', undefined,
+      { nameAr: PENDING_SAMPLE.nameAr, crNumber: PENDING_SAMPLE.crNumber, vetLicence: '' }));
+  });
+
+  test('reinstating a pet clinic sends its licence', async () => {
+    setMockParams({ id: SEED.ids.petClinic });
+    const backend = newBackend();
+    await backend.verifyCode('+966500000001', '123456');
+    await backend.admin.setBusinessStatus(SEED.ids.petClinic, 'suspended', 'مراجعة');
+    const shown = (await backend.admin.listBusinesses()).find((b) => b.id === SEED.ids.petClinic)!;
+    const spy = jest.spyOn(backend.admin, 'setBusinessStatus');
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    await fireEvent.press(await screen.findByRole('button', { name: ar.admin.reinstate }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(SEED.ids.petClinic, 'approved', undefined,
+      { nameAr: shown.nameAr, crNumber: shown.crNumber, vetLicence: 'VET-2025/041' }));
+  });
+
+  test('details changed since the list loaded: the admin is told, the new details show (in the home tabs too), and approving again sends them', async () => {
+    setMockParams({ id: PENDING_SAMPLE.id });
+    const backend = newBackend();
+    const RENAMED = 'صالون الريادة الحديث';
+    let renamed = false;
+    const real = backend.admin.listBusinesses.bind(backend.admin);
+    jest.spyOn(backend.admin, 'listBusinesses').mockImplementation(async (s) =>
+      (await real(s)).map((b) => (renamed && b.id === PENDING_SAMPLE.id ? { ...b, nameAr: RENAMED } : b)));
+    const spy = jest.spyOn(backend.admin, 'setBusinessStatus').mockImplementationOnce(async () => {
+      renamed = true; // the owner renamed it while the admin was reading
+      throw new AppError('details_changed');
+    });
+    const { queryClient } = await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    queryClient.setQueryData(aqk.businesses('pending'), []); // AdminHome's waiting tab, read before the owner's edit
+    await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
+    expect(await screen.findByText(ar.admin.detailsChanged)).toBeTruthy();
+    expect(await screen.findByText(RENAMED)).toBeTruthy();
+    expect(queryClient.getQueryState(aqk.businesses('pending'))?.isInvalidated).toBe(true);
+    spy.mockResolvedValueOnce(undefined);
+    await fireEvent.press(screen.getByRole('button', { name: ar.admin.approve }));
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(PENDING_SAMPLE.id, 'approved', undefined,
+      { nameAr: RENAMED, crNumber: PENDING_SAMPLE.crNumber, vetLicence: '' }));
+  });
+});
+
+describe('Plan 28: the Arabic name an admin approves is shown in English too', () => {
+  test('in English, with an English name in the banner, the Arabic name shows as a fact', async () => {
+    setMockParams({ id: PENDING_SAMPLE.id });
+    await renderWithProviders(<AdminBusinessDetail />, { signedIn: true, lang: 'en' });
+    expect(await screen.findByText(PENDING_SAMPLE.nameEn)).toBeTruthy();
+    expect(screen.getByText(en.admin.nameAr)).toBeTruthy();
+    expect(screen.getByText(PENDING_SAMPLE.nameAr)).toBeTruthy();
+  });
+
+  test('in Arabic the banner already shows it: no second copy', async () => {
+    setMockParams({ id: PENDING_SAMPLE.id });
+    await renderWithProviders(<AdminBusinessDetail />, { signedIn: true });
+    expect(await screen.findAllByText(PENDING_SAMPLE.nameAr)).toHaveLength(1);
+    expect(screen.queryByText(ar.admin.nameAr)).toBeNull();
+  });
+
+  test('in English without an English name the banner shows the Arabic name, and no fact repeats it', async () => {
+    const { backend, id } = await adminWithBusiness('resubmitted');
+    const real = backend.admin.listBusinesses.bind(backend.admin);
+    jest.spyOn(backend.admin, 'listBusinesses').mockImplementation(async (s) =>
+      (await real(s)).map((b) => (b.id === id ? { ...b, nameEn: ' ' } : b)));
+    setMockParams({ id });
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true, lang: 'en' });
+    expect(await screen.findAllByText('صالون التجربة')).toHaveLength(1);
+    expect(screen.queryByText(en.admin.nameAr)).toBeNull();
+  });
+
+  test('the label reads «الاسم بالعربية» / "Arabic name"', () => {
+    expect(ar.admin.nameAr).toBe('الاسم بالعربية');
+    expect(en.admin.nameAr).toBe('Arabic name');
+  });
 });
 
 describe('Plan 26: resubmissions on the detail screen', () => {

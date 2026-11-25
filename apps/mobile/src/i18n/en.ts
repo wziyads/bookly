@@ -668,6 +668,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     tabs: { pending: 'Waiting', approved: 'Approved', suspended: 'Suspended', rejected: 'Rejected' },
     empty: 'No businesses here.',
     registered: 'Registered {{date}}',
+    nameAr: 'Arabic name',
     owner: 'Owner',
     ownerPhone: "Owner's mobile",
     businessPhone: 'Business phone',
@@ -697,6 +698,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     back: 'Back',
     notFound: 'This business was not found; the list may have changed. Go back and refresh it.',
     staleStatus: "This business's status just changed. Go back to the list and try again.",
+    detailsChanged: 'The owner changed the business details while you were reviewing. Check the new details, then decide.',
     reference: 'Reference data',
     calendar: 'Ramadan and Eid',
     cities: 'Cities',
@@ -1218,5 +1220,6 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     venue_busy: 'The venue is booked or closed at this time. Choose another time.',
     visit_limit: 'You already have an upcoming site visit here. You can book another after it, or after cancelling it.',
     staff_required: 'Choose who receives visitors.',
+    details_changed: 'The details changed since they were shown to you. Check the new details, then try again.',
   },
 };
