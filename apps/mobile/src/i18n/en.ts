@@ -382,6 +382,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     week: 'Week',
     all: 'All',
     attention: 'Needs attention',
+    lateCancel: 'The customer cancelled late, inside the free-cancellation hours.',
     attentionHint: 'Bookings the latest changes to hours, time off or staff left uncovered.',
     attentionEmpty: 'Nothing needs attention.',
     empty: 'No bookings on this day.',
