@@ -2,16 +2,16 @@
 --
 -- resubmit_business and _guard_business are copied from 0049 with three changes: resubmit_business no longer clears
 -- status_note; the guard's resubmit branch requires the note unchanged (so a direct update of the note stays forbidden);
--- the guard checks name_ar on insert or change for every writer (btrim, empty -> name_required, over 80 -> too_long).
+-- the guard checks name_ar on insert or change for every writer (whitespace-trimmed, empty -> name_required, over 80 -> too_long).
 -- admin_set_business_status (0026) already sets the note to '' on approval and replaces it on a rejection or suspension:
 -- unchanged. resubmit_business is a plain function replace (grants persist, re-applied below as in 0049).
 
 create or replace function _guard_business() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  -- The Arabic business name: required, at most 80 characters, stored trimmed (every writer, admins included).
+  -- The Arabic business name: required, at most 80 characters, stored trimmed of all whitespace incl. tab, newline, U+00A0 and U+3000 (every writer, admins included).
   if tg_op = 'INSERT' or new.name_ar is distinct from old.name_ar then
-    new.name_ar := btrim(coalesce(new.name_ar, ''));
+    new.name_ar := regexp_replace(coalesce(new.name_ar, ''), E'^[\\s\u00A0\u3000]+|[\\s\u00A0\u3000]+$', '', 'g');
     if new.name_ar = '' then raise exception 'APP:name_required'; end if;
     if char_length(new.name_ar) > 80 then raise exception 'APP:too_long'; end if;
   end if;

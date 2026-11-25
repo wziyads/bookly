@@ -1,6 +1,7 @@
 import { SEED } from './seed';
 import { createDemoBackend } from './demoBackend';
 import type { NewBusiness } from '../bizTypes';
+import { PENDING_SAMPLE } from './admin';
 
 const TEST_NOW = '2026-11-22T06:00:00Z';
 const memoryStorage = () => {
@@ -83,6 +84,16 @@ describe('Plan 26: a resubmission keeps its reason', () => {
     expect((await backend.admin.listBusinesses('pending')).find((b) => b.id === id)).toMatchObject({ statusNote: 'السبب', statusChangedAt: new Date(TEST_NOW).toISOString() });
     const fresh = await owner('pending');
     expect((await fresh.backend.admin.listBusinesses('pending')).find((b) => b.id === fresh.id)?.statusChangedAt).toBeNull();
+  });
+
+  test('an admin decision stamps the change time, as live does, and stays out of the resubmitted tag', async () => {
+    const { backend, id } = await owner('rejected');
+    await backend.admin.setBusinessStatus(id, 'approved');
+    expect((await backend.admin.listBusinesses('approved')).find((b) => b.id === id)?.statusChangedAt).toBe(new Date(TEST_NOW).toISOString());
+    await backend.admin.setBusinessStatus(PENDING_SAMPLE.id, 'rejected', 'ناقص');
+    expect((await backend.admin.listBusinesses('rejected')).find((b) => b.id === PENDING_SAMPLE.id)?.statusChangedAt).toBe(new Date(TEST_NOW).toISOString());
+    await backend.admin.setBusinessStatus(SEED.ids.barber, 'suspended', 'ب');
+    expect((await backend.admin.listBusinesses('suspended')).find((b) => b.id === SEED.ids.barber)?.statusChangedAt).toBe(new Date(TEST_NOW).toISOString());
   });
 
   test('approving a resubmitted business clears the earlier reason', async () => {

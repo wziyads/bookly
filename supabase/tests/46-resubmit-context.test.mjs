@@ -33,13 +33,26 @@ test('a new rejection replaces the note; approval leaves no stale note', async (
   assert.equal(r.status_note, '');
 });
 
-test('the owner cannot change the status or the note directly, and cannot slip a new note into a resubmission', async () => {
+test('the owner cannot change the status or the note directly, and cannot slip a new note into a resubmission (also with the setting forged)', async () => {
   await setStatus('rejected', 'ناقص');
   await expectCode(as(db, F.OWNER2, `update businesses set status = 'pending' where id = $1`, [BIZ]), 'forbidden');
   await expectCode(as(db, F.OWNER2, `update businesses set status_note = 'x' where id = $1`, [BIZ]), 'forbidden');
   await expectCode(as(db, F.OWNER2, `update businesses set status = 'pending', status_note = '' where id = $1`, [BIZ]), 'forbidden');
   await expectCode(as(db, F.OWNER2, `update businesses set status = 'pending', status_note = 'ناقص' where id = $1`, [BIZ]), 'forbidden');
   assert.equal((await row()).status, 'rejected');
+  // The guard's note clause alone: with app.resubmit forged, a changed note is still refused; a plain status change passes.
+  await db.exec(`select set_config('app.resubmit', '${BIZ}', false)`);
+  try {
+    await expectCode(as(db, F.OWNER2, `update businesses set status = 'pending', status_note = '' where id = $1`, [BIZ]), 'forbidden');
+    assert.equal((await row()).status, 'rejected');
+    await as(db, F.OWNER2, `update businesses set status = 'pending' where id = $1`, [BIZ]);
+    const r = await row();
+    assert.equal(r.status, 'pending');
+    assert.equal(r.status_note, 'ناقص');
+  } finally {
+    await db.exec(`select set_config('app.resubmit', '', false)`);
+    await setStatus('rejected', 'ناقص');
+  }
 });
 
 const insert = (name) => db.query(
@@ -51,9 +64,13 @@ test('the Arabic name is required, at most 80 characters, and trimmed (insert an
   await expectCode(insert('ا'.repeat(81)), 'too_long');
   assert.equal((await insert('  صالون  ')).rows[0].name_ar, 'صالون');
   assert.equal((await insert('ا'.repeat(80))).rows[0].name_ar.length, 80);
+  for (const w of ['\t', '\n', '\u00A0', '\u3000', ' \t\n\u00A0\u3000 ']) await expectCode(insert(w), 'name_required');
+  assert.equal((await insert(' \u00A0\u3000صالون\u3000\t ')).rows[0].name_ar, 'صالون');
+  assert.equal((await insert('ا'.repeat(80) + '\u3000')).rows[0].name_ar.length, 80);
   await setStatus('rejected', 'ناقص');
   await expectCode(as(db, F.OWNER2, `update businesses set name_ar = '   ' where id = $1`, [BIZ]), 'name_required');
   await expectCode(as(db, F.OWNER2, `update businesses set name_ar = $2 where id = $1`, [BIZ, 'ا'.repeat(81)]), 'too_long');
+  await expectCode(as(db, F.OWNER2, `update businesses set name_ar = $2 where id = $1`, [BIZ, '\u3000\u00A0\t']), 'name_required');
   await as(db, F.OWNER2, `update businesses set name_ar = '  صالون  ' where id = $1`, [BIZ]);
   assert.equal((await db.query('select name_ar from businesses where id = $1', [BIZ])).rows[0].name_ar, 'صالون');
   // no policy lets an admin update a business directly, so this runs as the service role: the same guard applies

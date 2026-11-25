@@ -118,5 +118,7 @@ describe('Plan 26: resubmissions on the detail screen', () => {
     await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
     expect(await screen.findByText(NOTE)).toBeTruthy();
     expect(screen.queryByText(ar.admin.resubmitted)).toBeNull();
+    expect(screen.queryByText(ar.admin.earlierReason)).toBeNull();
+    expect(screen.getByText(ar.admin.noteLabel)).toBeTruthy();
   });
 });
