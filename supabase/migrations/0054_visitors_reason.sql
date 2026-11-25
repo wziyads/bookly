@@ -7,7 +7,11 @@
 -- 2. my_businesses (0026) sends '' as the note on a linked staff member's rows: staff see that the business is rejected or
 --    suspended, not why. The owner's rows are unchanged. Same result type, so it is replaced in place and keeps its grants.
 --    A known gap stays: 0013's table-wide select and businesses_read (0038) still let a linked staff member select
---    businesses.status_note directly. Closing it needs the note in its own table (50-visitors-reason records the gap).
+--    businesses.status_note directly (50-visitors-reason records it). Column privileges could close it but are not used:
+--    PostgREST's RETURNING under column grants is unverified for the app's businesses insert and update, and every later
+--    column would need its own grant. Moving the note to its own table closes it cleanly. The app never selects
+--    status_note (SETTINGS_COLS and BUSINESS_COLS omit it), so reaching it takes a hand-made request with the staff
+--    member's token.
 --
 -- Written to apply on top of the live schema (0001–0053).
 

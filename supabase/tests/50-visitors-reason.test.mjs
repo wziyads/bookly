@@ -10,7 +10,8 @@ const db = await makeDb();
 const F = await seedFixture(db);
 const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const V_OWNER = uid(98);
-await db.query('insert into auth.users (id) values ($1)', [V_OWNER]);
+const V_STAFF = uid(96); // linked to the venue's staff member below, in the owner-only check
+await db.query('insert into auth.users (id) values ($1), ($2)', [V_OWNER, V_STAFF]);
 const M_PHONE = '+966500000050';
 const F_PHONE = '+966500000051';
 await db.query('update profiles set phone = $2 where id = $1', [F.CUST_M, M_PHONE]);
@@ -85,6 +86,12 @@ test('business_clients: one function, the same columns with visitor last, the sa
   const r = await call(V_OWNER, 'select * from business_clients($1)', [V]);
   assert.deepEqual(r.fields.map(x => x.name),
     ['phone', 'name', 'visits', 'no_shows', 'upcoming', 'last_visit', 'note', 'visitor']);
+  // the venue's own linked staff member is refused, as is someone else's
+  await db.query('update staff set profile_id = $1 where id = $2', [V_STAFF, sup]);
+  try {
+    assert.deepEqual((await call(V_STAFF, 'select business_id, role from my_businesses()')).rows, [{ business_id: V, role: 'staff' }]);
+    await expectCode(call(V_STAFF, 'select * from business_clients($1)', [V]), 'forbidden');
+  } finally { await db.query('update staff set profile_id = null where id = $1', [sup]); }
   await expectCode(call(F.STAFF_USER, 'select * from business_clients($1)', [V]), 'forbidden');
   await expectCode(call(F.OWNER, 'select * from business_clients($1)', [V]), 'forbidden');
   await expectCode(call(null, 'select * from business_clients($1)', [V]), 'auth_required');
@@ -122,8 +129,10 @@ test('my_businesses: the owner gets the reason, a linked staff member the status
   assert.deepEqual([fns[0].prosecdef, fns[0].provolatile, fns[0].proconfig], [true, 's', ['search_path=public']]);
 }));
 
-// Flip this when a plan moves the note into its own table: then the staff member's direct read should fail.
-test('known gap: a linked staff member can still select businesses.status_note directly (closing it needs the note in its own table)',
+// The app never selects status_note: this takes a hand-made request with the staff member's token. Column privileges
+// could close it (unverified under PostgREST's RETURNING, and every later column would need a grant); moving the note to
+// its own table closes it cleanly. Flip this when a plan closes the direct read.
+test('known gap: a linked staff member can still select businesses.status_note directly (column grants or the note in its own table would close it)',
   () => suspended(async () => {
     const r = await call(F.STAFF_USER, 'select status, status_note from businesses where id = $1', [F.BARBER]);
     assert.deepEqual(r.rows, [{ status: 'suspended', status_note: NOTE }]);
