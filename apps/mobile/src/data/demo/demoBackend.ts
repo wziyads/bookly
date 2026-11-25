@@ -498,10 +498,12 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const text = (body ?? '').trim();
       if (text.length > 500) throw new AppError('too_long');
       const all = ensureReviews(st);
+      // As the server (0052): a booking that cannot be reviewed (not found, not the customer's, not over, a site visit, a
+      // business that is not approved) is refused before a review already written is.
       const target = st.bookings.find((x) => x.id === bookingId);
-      if (all.some((r) => r.bookingId === bookingId) || (target && reviewed(st, target))) throw new AppError('already_reviewed');
       const b = target && canReview(hiddenSeedIds(st), session.userId, target) ? target : null;
       if (!b) throw new AppError('not_reviewable');
+      if (all.some((r) => r.bookingId === bookingId) || reviewed(st, b)) throw new AppError('already_reviewed');
       const svc = BUSINESSES.find((x) => x.id === b.businessId)?.services.find((x) => x.id === b.serviceId);
       all.push({
         id: `41000000-0000-4000-8000-${String(all.length + 1).padStart(12, '0')}`, bookingId, businessId: b.businessId, authorId: session.userId,

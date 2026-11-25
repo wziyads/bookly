@@ -10,11 +10,13 @@ export interface FilterState {
   maxPrice: string;
   day: string | null;
   district: string | null;
+  /** The city whose district list the district was chosen from; a district is searched only with that city. */
+  districtCity: string | null;
   homeVisit: boolean;
   minRating: number | null;
 }
 
-export const emptyFilters = (category: string | null): FilterState => ({ category, femaleStaff: false, maxPrice: '', day: null, district: null, homeVisit: false, minRating: null });
+export const emptyFilters = (category: string | null): FilterState => ({ category, femaleStaff: false, maxPrice: '', day: null, district: null, districtCity: null, homeVisit: false, minRating: null });
 
 /** Home visits can be filtered for all categories and for those that may turn them on. */
 export const homeVisitOffered = (category: string | null): boolean =>

@@ -302,6 +302,27 @@ test('changing the city clears the district', async () => {
   await waitFor(() => expect(lastCall(spy).district).toBeUndefined());
 });
 
+test('a city change never searches the new city with the old city\'s district (Plan 29)', async () => {
+  const backend = createDemoBackend();
+  // The new city has a district of the same name, so a stale choice would also look chosen there.
+  const districtsOf = backend.searchDistricts.bind(backend);
+  jest.spyOn(backend, 'searchDistricts').mockImplementation(async (cityId) => (cityId === UNAIZAH ? ['حي الصفراء', 'حي الضباط'] : districtsOf(cityId)));
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await openFilters();
+  await pickCity('بريدة');
+  await pickDistrict('حي الصفراء');
+  await waitFor(() => expect(lastCall(spy).district).toBe('حي الصفراء'));
+  await pickCity('عنيزة');
+  await waitFor(() => expect(lastCall(spy)).toEqual(expect.objectContaining({ cityId: UNAIZAH })));
+  await screen.findByText('حي الضباط');
+  for (const [f] of spy.mock.calls) if (f.cityId === UNAIZAH) expect(f.district).toBeUndefined();
+  // The sheet shows every district of the new city, none of them chosen.
+  const row = within(screen.getByLabelText(ar.search.district));
+  expect(row.getByRole('button', { name: ar.search.allDistricts }).props.accessibilityState.selected).toBe(true);
+  expect(row.getByRole('button', { name: 'حي الصفراء' }).props.accessibilityState.selected).toBe(false);
+});
+
 test.each([['fails', () => Promise.reject(new AppError('not_supported'))], ['has none', () => Promise.resolve([] as string[])]])(
   'no district row when the city\'s district list %s',
   async (_name, answer) => {

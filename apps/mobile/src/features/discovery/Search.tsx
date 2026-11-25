@@ -37,11 +37,14 @@ export function Search() {
     const id = setTimeout(() => setName(typed.trim()), PRICE_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [typed]);
-  // A district belongs to a city: choosing another city (or none) drops it. The first render keeps what it started with.
+  // A district belongs to the city it was chosen in: with any other city (or none) it is neither searched nor shown, from the
+  // very render that changes the city. Afterwards it is forgotten, so going back to that city does not bring it back. The
+  // first render keeps what it started with.
+  const district = filters.district !== null && filters.districtCity === cityId ? filters.district : null;
   const firstCity = useRef(true);
   useEffect(() => {
     if (firstCity.current) { firstCity.current = false; return; }
-    setFilters((f) => (f.district === null ? f : { ...f, district: null }));
+    setFilters((f) => (f.district === null ? f : { ...f, district: null, districtCity: null }));
   }, [cityId]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const categories = useCategories();
@@ -68,7 +71,7 @@ export function Search() {
     femaleStaff: filters.femaleStaff ? true : undefined,
     maxPrice: maxPriceNumber(price),
     day: filters.day ?? undefined,
-    district: filters.district ?? undefined,
+    district: district ?? undefined,
     homeVisit: filters.homeVisit || undefined,
     minRating: filters.minRating ?? undefined,
   } : null;
@@ -143,7 +146,7 @@ export function Search() {
       {body()}
       <Filters
         visible={sheetOpen}
-        value={{ ...filters, category }}
+        value={{ ...filters, category, district }}
         onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
         onClear={clear}
         onClose={() => setSheetOpen(false)}
