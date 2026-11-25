@@ -146,6 +146,21 @@ describe('demo business backend', () => {
     expect(after.conflict).toBe(true);
   });
 
+  test('links are saved all or nothing: a foreign id is invalid and the old links stay (as set_service_staff / set_staff_services)', async () => {
+    const { backend, businessId } = await owner();
+    const [service] = await backend.biz.listServices(businessId);
+    const [staff] = await backend.biz.listStaff(businessId);
+    const before = { staff: (await backend.biz.listStaff(businessId)).map((m) => m.serviceIds), service: service.staffIds };
+    expect(await code(backend.biz.saveService(businessId, { ...service, staffIds: [...service.staffIds, 'nobody'] }))).toBe('invalid');
+    expect(await code(backend.biz.saveStaff(businessId, { ...staff, serviceIds: [...staff.serviceIds, 'nothing'] }))).toBe('invalid');
+    expect((await backend.biz.listServices(businessId)).find((s) => s.id === service.id)?.staffIds).toEqual(before.service);
+    expect((await backend.biz.listStaff(businessId)).map((m) => m.serviceIds)).toEqual(before.staff);
+    // a new service with a foreign id adds no row
+    const count = (await backend.biz.listServices(businessId)).length;
+    expect(await code(backend.biz.saveService(businessId, { ...service, id: undefined, staffIds: ['nobody'] }))).toBe('invalid');
+    expect((await backend.biz.listServices(businessId)).length).toBe(count);
+  });
+
   test('a staff member with the user\'s own phone shows as an invite; accepting links the row', async () => {
     const { backend, businessId } = await owner();
     const [staff] = await backend.biz.listStaff(businessId);

@@ -2720,6 +2720,10 @@ export type Database = {
         Args: { p_staff_id: string; p_visible: boolean }
         Returns: undefined
       }
+      set_service_staff: {
+        Args: { p_service_id: string; p_staff_ids: string[] }
+        Returns: undefined
+      }
       set_site_visits: {
         Args: {
           p_business_id: string
@@ -2727,6 +2731,10 @@ export type Database = {
           p_on: boolean
           p_staff_ids?: string[]
         }
+        Returns: undefined
+      }
+      set_staff_services: {
+        Args: { p_service_ids: string[]; p_staff_id: string }
         Returns: undefined
       }
       set_staff_shifts: {
