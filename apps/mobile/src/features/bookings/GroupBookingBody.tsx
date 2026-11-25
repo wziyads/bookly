@@ -19,7 +19,7 @@ import { Notice } from '@/features/booking/parts';
 import { RateVisit } from '@/features/reviews/RateVisit';
 
 import { CancelBooking } from './CancelBooking';
-import { groupStatus } from './groups';
+import { groupStatus, lastStart } from './groups';
 import { StatusBadge } from './StatusBadge';
 
 function Line({ label, value }: { label: string; value: string }) {
@@ -49,7 +49,8 @@ export function GroupBookingBody({ rows }: { rows: MyBooking[] }) {
   const statusOf = (b: MyBooking) =>
     (cancelled && b.status === 'confirmed' && Date.parse(b.start) > now().getTime() ? 'cancelled_by_customer' : b.status);
   const status = groupStatus(rows, statusOf);
-  const passed = status === 'confirmed' && Date.parse(first.start) <= now().getTime();
+  // As on its card: passed only once the last person's time has begun.
+  const passed = status === 'confirmed' && Date.parse(lastStart(rows)) <= now().getTime();
   // Cancelling any person still to come cancels the group.
   const toCancel = rows.find((b) => statusOf(b) === 'confirmed' && now().getTime() < Date.parse(b.start));
   const total = rows.reduce((sum, b) => sum + b.price, 0);

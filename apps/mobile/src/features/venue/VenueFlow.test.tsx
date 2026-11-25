@@ -227,6 +227,71 @@ test('an earlier request that went through: the done card is the booking that ex
   expect(mine.map((b) => b.day)).toEqual([THU]);
 });
 
+test('found on the same date and session but with other guests: the notice says the card is the earlier booking', async () => {
+  const { backend, create, avail } = await renderFlow();
+  await toSummary();
+  // The day's sessions as read from elsewhere (a stale read): the section still shows free, so the customer stays here.
+  avail.mockImplementation(async (id, day) => newBackend().venueAvailability(id, day));
+  create.mockRestore();
+  const real = backend.createVenueBooking.bind(backend);
+  jest.spyOn(backend, 'createVenueBooking').mockImplementationOnce(async (input) => {
+    await real(input);
+    throw new AppError('network');
+  });
+  await press(ar.venue.confirm);
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  for (let i = 0; i < 3; i++) await press(ar.booking.back); // terms, add-ons, guests
+  await screen.findByText(ar.venue.steps.guests);
+  await fireEvent.changeText(screen.getByLabelText(ar.venue.guestsLabel), '١٠٠');
+  for (let i = 0; i < 3; i++) await cont();
+  await screen.findByText(ar.venue.steps.summary);
+  await press(ar.venue.confirm);
+
+  expect(await screen.findByText(ar.venue.doneTitle)).toBeTruthy();
+  expect(screen.getByText(ar.booking.earlierBooked)).toBeTruthy();
+  expect(screen.getByText('٢٥٠ ضيفًا')).toBeTruthy();
+  expect(screen.queryByText('١٠٠ ضيف')).toBeNull();
+  expect(await backend.myVenueBookings(true)).toHaveLength(1);
+});
+
+test('a booking already held for other sections that night is not taken for a lost request: it is sent again', async () => {
+  const { backend, create } = await renderFlow();
+  // The customer already holds the men's section on Tuesday evening.
+  const menPrice = (await backend.venueAvailability(VENUE, TUE)).find((r) => r.sessionId === ids.venueEvening && r.sectionId === ids.venueMen)?.price ?? 0;
+  await backend.createVenueBooking({ businessId: VENUE, day: TUE, sessionId: ids.venueEvening, sectionIds: [ids.venueMen], guests: 100, addonIds: [],
+    termsId: ids.venueTerms, expectedTotal: menPrice });
+  create.mockClear();
+  // Now the women's section that same evening; the first request never reaches the server.
+  await screen.findByText(ar.venue.steps.date);
+  await fireEvent.press(screen.getByTestId(`day-${TUE}`));
+  await cont();
+  await fireEvent.press(await screen.findByRole('radio', { name: EVENING }));
+  await cont();
+  await screen.findByText(ar.venue.steps.sections);
+  await fireEvent.press(screen.getByRole('checkbox', { name: new RegExp(ar.venue.section.female) }));
+  await cont();
+  await screen.findByText(ar.venue.steps.guests);
+  await fireEvent.changeText(screen.getByLabelText(ar.venue.guestsLabel), '١٠٠');
+  await cont();
+  await screen.findByText(ar.venue.steps.addons);
+  await cont();
+  await screen.findByText(fill(ar.venue.steps.terms, { place: 'القاعة' }));
+  await fireEvent(screen.getByRole('switch'), 'valueChange', true);
+  await cont();
+  await screen.findByText(ar.venue.steps.summary);
+  create.mockRejectedValueOnce(new AppError('network'));
+  await press(ar.venue.confirm);
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  await press(ar.venue.confirm);
+
+  expect(await screen.findByText(ar.venue.doneTitle)).toBeTruthy();
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(ar.booking.earlierBooked)).toBeNull();
+  expect(screen.getByText(ar.venue.section.female)).toBeTruthy();
+  const mine = await backend.myVenueBookings(true);
+  expect(mine).toHaveLength(2);
+});
+
 test('other refusals stay on the summary in plain words', async () => {
   const { create } = await renderFlow();
   await toSummary();

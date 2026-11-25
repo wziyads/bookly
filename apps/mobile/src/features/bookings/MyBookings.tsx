@@ -49,6 +49,9 @@ function List() {
   const up = useMyBookings(true);
   const past = useMyBookings(false);
   const query = upcoming ? up : past;
+  // A group's rows can be in both lists, so each waits for the other (rows never jump between them); if the other fails,
+  // this one shows what it has.
+  const other = upcoming ? past : up;
   // Venue bookings (0041) join the list; their failure (a project without venues) never hides the other bookings.
   const venueUp = useMyVenueBookings(true);
   const venuePast = useMyVenueBookings(false);
@@ -71,7 +74,7 @@ function List() {
         value={upcoming ? 'up' : 'past'}
         onChange={(v) => setUpcoming(v === 'up')}
       />
-      {query.isPending || venue.isPending ? (
+      {query.isPending || other.isPending || venue.isPending ? (
         <Loading />
       ) : query.isError ? (
         <ErrorState code={query.error.code} onRetry={() => void query.refetch()} />

@@ -235,7 +235,9 @@ test('opened for venues with today=1, today is not held: venues are searched wit
   await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ category: 'venue' })));
   expect(spy.mock.calls.every(([f]) => f.day === undefined)).toBe(true);
   await openFilters();
-  expect(within(screen.getByLabelText(ar.search.filtersTitle)).getByTestId('day-2026-11-22').props.accessibilityState.selected).toBeFalsy();
+  const sheet = within(screen.getByLabelText(ar.search.filtersTitle));
+  expect(sheet.getByRole('button', { name: ar.search.anyDay }).props.accessibilityState.selected).toBe(true);
+  expect(sheet.getByTestId('day-2026-11-22').props.accessibilityState.selected).toBeFalsy();
 });
 
 test('venues: the day chosen for another category stays when it is a venue day too', async () => {

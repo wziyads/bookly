@@ -126,8 +126,8 @@ export function setVenueDraft(businessId: string, patch: Partial<VenueDraft>): v
   venueDrafts.set(businessId, { ...getVenueDraft(businessId), ...patch });
   emit();
 }
-/** A venue request whose answer was lost: its date and session, checked against My Bookings before asking again. */
-export interface VenueAttempt { day: string; sessionId: string }
+/** A venue request whose answer was lost: its date, session and sections, checked against My Bookings before asking again. */
+export interface VenueAttempt { day: string; sessionId: string; sectionIds: string[] }
 const venueAttempts = new Map<string, VenueAttempt>();
 export const getVenueAttempt = (businessId: string): VenueAttempt | null => venueAttempts.get(businessId) ?? null;
 export const setVenueAttempt = (businessId: string, a: VenueAttempt): void => { venueAttempts.set(businessId, a); };
