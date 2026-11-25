@@ -4,8 +4,10 @@
 --    bodies, which are not checked until they run (after this migration's transaction has committed).
 -- 2. _notify_business_pending (after insert, or after update of status): a business that enters pending (a registration,
 --    or rejected -> pending through resubmit_business) queues one push per admin, the business's own owner left out, with
---    data.resubmitted (old status rejected; false on insert). Like _notify_business_status (0027), a failure never undoes
---    the write. That trigger is left as it is: it queues only for approved, rejected and suspended.
+--    data.resubmitted (old status rejected; false on insert). One account can register any number of businesses, so a
+--    registration queues nothing when the same owner already had a business_pending push in the last 10 minutes; a
+--    resubmission is never held back (each needs an admin's rejection first). Like _notify_business_status (0027), a
+--    failure never undoes the write. That trigger is left as it is: it queues only for approved, rejected and suspended.
 -- 3. _notif_text: a business_pending branch, rendered while the business is still pending and the recipient still an
 --    admin. It names the business as the other business messages do and opens /admin/business/<id>. The dispatcher (0035)
 --    adds a business key only for new_booking, cancelled_by_customer and daily_agenda, so this push carries none and the
@@ -24,6 +26,10 @@ begin
   if tg_op = 'UPDATE' then
     if old.status = 'pending' then return new; end if;
     v_resubmitted := old.status = 'rejected';
+  elsif exists (select 1 from notifications x join businesses o on o.id = x.business_id
+                 where x.kind = 'business_pending' and o.owner_id = new.owner_id
+                   and x.created_at > now() - interval '10 minutes') then
+    return new; -- a burst of registrations from one account pushes the admins once
   end if;
   perform _queue('business_pending', 'push', p.id, null, null, new.id, now(), jsonb_build_object('resubmitted', v_resubmitted))
      from profiles p

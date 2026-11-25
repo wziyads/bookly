@@ -10,7 +10,8 @@ const db = await makeDb();
 const F = await seedFixture(db);
 const NEW_OWNER = '00000000-0000-0000-0000-000000000049';
 const ADMIN2 = '00000000-0000-0000-0000-000000000149';
-await db.query('insert into auth.users (id) values ($1), ($2)', [NEW_OWNER, ADMIN2]);
+const OTHER_OWNER = '00000000-0000-0000-0000-000000000249';
+await db.query('insert into auth.users (id) values ($1), ($2), ($3)', [NEW_OWNER, ADMIN2, OTHER_OWNER]);
 await db.query('update profiles set is_admin = true where id = $1', [ADMIN2]);
 
 // Fakes for the two HTTP wrappers, as in 25: requests are recorded.
@@ -104,6 +105,53 @@ test('a former admin hears nothing', async () => {
   await db.query('update profiles set is_admin = false where id = $1', [ADMIN2]);
   const id = await signUp();
   assert.deepEqual((await pendingPushes(id)).map(x => x.user_id), [F.ADMIN]);
+});
+
+// One account can register any number of businesses: its registrations push the admins once per 10 minutes.
+const backdate = (id, minutes) => db.query(
+  `update notifications set created_at = now() - make_interval(mins => $2) where business_id = $1`, [id, minutes]);
+
+test('a second registration by the same owner within 10 minutes queues nothing new', async () => {
+  const a = await signUp();
+  assert.equal((await pendingPushes(a)).length, 2);
+  const b = await signUp({ name: 'نشاط ثان' });
+  assert.deepEqual(await pendingPushes(b), []);
+  // still inside the window at 9 minutes
+  await backdate(a, 9);
+  const c = await signUp({ name: 'نشاط ثالث' });
+  assert.deepEqual(await pendingPushes(c), []);
+  assert.equal(await status(c), 'pending');
+});
+
+test('a different owner still notifies inside the window', async () => {
+  const a = await signUp();
+  const b = await signUp({ owner: OTHER_OWNER, name: 'نشاط آخر' });
+  assert.equal((await pendingPushes(a)).length, 2);
+  assert.deepEqual((await pendingPushes(b)).map(r => r.user_id).sort(), [F.ADMIN, ADMIN2].sort());
+});
+
+test('after the window the same owner notifies again', async () => {
+  const a = await signUp();
+  await backdate(a, 11);
+  const b = await signUp({ name: 'نشاط ثان' });
+  const rows = await pendingPushes(b);
+  assert.deepEqual(rows.map(r => r.user_id).sort(), [F.ADMIN, ADMIN2].sort());
+  assert.ok(rows.every(r => r.data.resubmitted === false));
+});
+
+test('a resubmission inside the window still notifies', async () => {
+  const a = await signUp();
+  const b = await signUp({ name: 'نشاط ثان' });
+  assert.deepEqual(await pendingPushes(b), []);
+  await decide(b, 'rejected', 'ناقص');
+  await resubmit(b);
+  const rows = await pendingPushes(b);
+  assert.deepEqual(rows.map(r => r.user_id).sort(), [F.ADMIN, ADMIN2].sort());
+  assert.ok(rows.every(r => r.data.resubmitted === true));
+  // and the first one's resubmission too, right after
+  await decide(a, 'rejected', 'ناقص');
+  await resubmit(a);
+  assert.equal((await pendingPushes(a)).filter(r => r.data.resubmitted === true).length, 2);
 });
 
 test('a failing queue never blocks a registration or a resubmission', async () => {
