@@ -104,9 +104,14 @@ test('a shift change still flags; a barber\'s ordinary booking is unaffected by 
   assert.equal(await flag(b), true);
   await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, 0, '16:00', '22:00')`, [sup]);
   assert.equal(await flag(b), false);
-  // a barber has no venue rows, so the new alternative is false whatever the venue is doing
+  // the venue is booked and closed over the same 19:00-19:30: the venue's own window is unavailable, the barber's is not
+  // (_venue_unavailable reads only the given business's rows)
+  await event(`${SUN}T19:00:00`, `${SUN}T23:00:00`);
+  await closure(SUN);
   await db.query(`insert into shifts (staff_id, weekday, start_time, end_time) values ($1, 0, '16:00', '22:00')`, [F.S1]);
-  const r = await db.query(`select _booking_conflict('confirmed', 'app', $1, $2, true, $3::timestamptz, $4::timestamptz) c`,
-    [F.BARBER, F.S1, `${SUN}T19:00:00+03:00`, `${SUN}T19:30:00+03:00`]);
-  assert.equal(r.rows[0].c, false);
+  const conflict = async (business, staff) => (await db.query(
+    `select _booking_conflict('confirmed', 'app', $1, $2, true, $3::timestamptz, $4::timestamptz) c`,
+    [business, staff, `${SUN}T19:00:00+03:00`, `${SUN}T19:30:00+03:00`])).rows[0].c;
+  assert.equal(await conflict(V, sup), true);
+  assert.equal(await conflict(F.BARBER, F.S1), false);
 });
