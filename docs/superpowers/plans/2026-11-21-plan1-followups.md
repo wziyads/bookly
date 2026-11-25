@@ -802,3 +802,23 @@ one person are rare to race). A client that does not send a null or foreign id n
 
 Live (2026-11-26, owner's yes): `0056_sms_cap_links.sql` pushed before PR #45 merged; types regenerated (adds
 `set_service_staff`, `set_staff_services`).
+
+## Plan 36 (2026-11-26): the earliest free time stops at the first free slot
+
+`next_free_slots` (Home/Search card) ran `slots_on_date` for every active service per business and day, building and
+checking every slot only to take `min()`: on PGlite 10 businesses x 8 services x 3 staff took about 3.7 s (Supabase cuts
+anonymous queries at 3 s). `0057_fast_next_free.sql` adds the internal `_first_free_slot(business, day, gender)`: it builds
+the same unchecked candidates `slots_on_date` / `available_slots` build (same staff links, step, shifts of the day and the
+previous day's after-midnight part, section/gender and pet-clinic rules, active non-site-visit services), orders them by
+start and returns the first `_slot_check` accepts. One pure pruning: candidates before now + minimum notice or beyond
+`max_days_ahead` are skipped (`_slot_check` would refuse them). `next_free_slots` is 0043's text with only that call
+changed (same signature, 50-id and 14-day caps, grants). `slots_on_date` / `available_slots` are untouched. The same
+benchmark now takes about 24 ms.
+
+`53-fast-next-free.test.mjs` loads 0043's function as `next_free_slots_0043` and compares both inside one transaction
+(one `now()`) over about 20 fixtures x genders x horizons, bookings filling the first slots one by one, cancellations and
+time off, plus a speed check and the grants. No "Repo audit (2026-11-25)" section exists on this branch (it is in an
+unmerged PR), so the slow-earliest-time item is not marked there; mark it done when that PR lands. The previous-day item
+stays open.
+
+Not live yet: push 0057 (owner's yes).
