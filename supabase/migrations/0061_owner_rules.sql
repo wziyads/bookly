@@ -1,6 +1,7 @@
 -- Three small rules the owner decided (Plan 39; repo audit 2026-11-25, smaller items).
 --  1. A staff member (not the owner) who cancels a group booking cancels only the group's people booked with them; the
---     owner still cancels the whole group. Notifications are unchanged: the trigger tells the booker once per group.
+--     owner still cancels the whole group. The booker is told once per cancel action (not once per group for ever), and a
+--     partial cancel says so (_notify_booking, _notif_text).
 --  2. A no_show frees its time for app bookings too, as it already did for walk-ins: _slot_check no longer counts it busy.
 --     The exclusion constraints on bookings (0033) already cover only pending_payment/confirmed/completed, so they need no
 --     change: a no-show never blocked an insert, and turning one back into completed still fails with staff_busy / no_room
@@ -252,4 +253,330 @@ begin
 
   -- The sign-in account; the profile, device tokens and the person's notifications go with it.
   delete from auth.users where id = v_uid;
+end $$;
+
+-- 0056's _notify_booking with one change: a business cancel of a group's person is told once per cancel action, not once
+-- per group for ever. Other kinds keep _group_told.
+create or replace function _notify_booking() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_owner uuid;
+  v_staff uuid;
+  -- the person served, when they have the account; in a group or for a pet, the booker (the phone on the row is theirs)
+  v_person uuid := case when new.for_self or new.group_id is not null or new.pet_id is not null then new.booked_by end;
+  -- a guest's SMS (the booking's, and its two reminders) is skipped once this booker has had 3 guest bookings in 24 hours
+  v_capped boolean := false;
+begin
+  if new.source <> 'app' then return new; end if; -- walk-ins are at the counter already
+  select owner_id into v_owner from businesses where id = new.business_id;
+  select profile_id into v_staff from staff where id = new.staff_id;
+  if v_staff = v_owner then v_staff := null; end if;
+
+  if tg_op = 'INSERT' then
+    if new.status <> 'confirmed' then return new; end if;
+    -- A group is one booking: its booker hears of it once (from the first row stored); the business of each person.
+    if _group_told(new.group_id, new.id, 'booking_confirmed') then
+      perform _queue('new_booking', 'push', v_owner, null, new.id, new.business_id, now());
+      perform _queue('new_booking', 'push', v_staff, null, new.id, new.business_id, now());
+      return new;
+    end if;
+    perform _queue('booking_confirmed', 'push', new.booked_by, null, new.id, new.business_id, now());
+    if new.for_self or new.group_id is not null or new.pet_id is not null then
+      perform _queue('booking_confirmed', 'sms', new.booked_by, new.person_phone, new.id, new.business_id, now());
+    else
+      select count(*) >= 3 into v_capped from notifications n join bookings b on b.id = n.booking_id
+       where n.kind = 'guest_booked' and b.booked_by = new.booked_by and n.created_at > now() - interval '24 hours';
+      if not v_capped then
+        perform _queue('guest_booked', 'sms', null, new.person_phone, new.id, new.business_id, now());
+      end if;
+    end if;
+    -- Not when the booking is barely more than a day away: it would arrive minutes after the confirmation.
+    if new.starts_at > now() + interval '30 hours' then
+      perform _queue('reminder_24h', 'push', new.booked_by, null, new.id, new.business_id, new.starts_at - interval '24 hours');
+      if not v_capped then
+        perform _queue('reminder_24h', 'sms', v_person, new.person_phone, new.id, new.business_id, new.starts_at - interval '24 hours');
+      end if;
+    end if;
+    if new.starts_at - interval '2 hours' > now() then
+      perform _queue('reminder_2h', 'push', new.booked_by, null, new.id, new.business_id, new.starts_at - interval '2 hours');
+      if not v_capped then
+        perform _queue('reminder_2h', 'sms', v_person, new.person_phone, new.id, new.business_id, new.starts_at - interval '2 hours');
+      end if;
+    end if;
+    perform _queue('new_booking', 'push', v_owner, null, new.id, new.business_id, now());
+    perform _queue('new_booking', 'push', v_staff, null, new.id, new.business_id, now());
+  elsif new.status is distinct from old.status then
+    -- One notice per cancel action: not when another person of the group was told in this same transaction (an owner's
+    -- cancel of the whole group), while a later, separate cancel (a staff member's, then the owner's) tells again.
+    if new.status = 'cancelled_by_business' and not exists (
+         select 1 from bookings g join notifications x on x.booking_id = g.id
+          where g.group_id = new.group_id and g.id <> new.id and x.kind = 'cancelled_by_business' and x.created_at = now()) then
+      perform _queue('cancelled_by_business', 'push', new.booked_by, null, new.id, new.business_id, now());
+      perform _queue('cancelled_by_business', 'sms', v_person, new.person_phone, new.id, new.business_id, now());
+    elsif new.status = 'cancelled_by_customer' then
+      perform _queue('cancelled_by_customer', 'push', v_owner, null, new.id, new.business_id, now());
+      perform _queue('cancelled_by_customer', 'push', v_staff, null, new.id, new.business_id, now());
+    elsif new.status = 'completed' and not _group_told(new.group_id, new.id, 'review_request')
+          and not exists (select 1 from services s where s.id = new.service_id and s.kind = 'site_visit') then
+      -- Ask the person who booked for a review once the visit has settled.
+      perform _queue('review_request', 'push', new.booked_by, null, new.id, new.business_id, now() + interval '2 hours');
+    end if;
+  end if;
+  return new;
+exception when others then
+  -- A notification must never undo the booking or the cancellation itself.
+  raise warning 'notify_booking %: %', new.id, sqlerrm;
+  return new;
+end $$;
+
+-- 0053's _notif_text with one change: a group's cancelled_by_business notice, when people of the group are still booked,
+-- says part of the booking was cancelled ("n of total") and that the rest stands. Every other text is unchanged.
+create or replace function _notif_text(p_id uuid, p_now timestamptz) returns table (title text, body text, open text)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  n notifications%rowtype;
+  k bookings%rowtype;
+  b businesses%rowtype;
+  loc text := 'ar';
+  en boolean;
+  svc text;
+  biz text;
+  w text;
+  who text;
+  cnt int;
+  first_at timestamptz;
+  pr pet_records%rowtype;
+  pt pets%rowtype;
+  vk venue_bookings%rowtype;
+  visit boolean;
+  rest int := 0;
+  total int := 0;
+begin
+  select * into n from notifications where id = p_id;
+  if not found then return; end if;
+  if n.user_id is not null then select coalesce(p.locale, 'ar') into loc from profiles p where p.id = n.user_id; end if;
+  loc := coalesce(loc, 'ar');
+  en := loc = 'en';
+
+  -- A venue booking: the session in place of the service; only while what it says is still true.
+  if n.venue_booking_id is not null then
+    select * into vk from venue_bookings where id = n.venue_booking_id;
+    if not found then return; end if;
+    select * into b from businesses where id = vk.business_id;
+    -- An SMS names the business by its Arabic name, locked after approval; the English one is not locked (it could carry
+    -- the business's own words to the customer's phone).
+    biz := case when en and n.channel <> 'sms' and coalesce(b.name_en, '') <> '' then b.name_en else b.name_ar end;
+    -- The name the session was booked under, not its current one.
+    svc := case when en and coalesce(vk.session_name_en, '') <> '' then vk.session_name_en else vk.session_name_ar end;
+    -- The SMS leaves the session name out: it is free text the owner writes (and may rename after booking), and must not
+    -- carry a link, a number or a message to the customer's phone under the Bookly sender. The push keeps it.
+    if n.channel = 'sms' then svc := null; end if;
+    w := _notif_when(vk.starts_at, loc, p_now);
+    if n.kind = 'booking_confirmed' then
+      if vk.status <> 'confirmed' or vk.starts_at <= p_now then return; end if;
+      return query select
+        case when en then 'Booking confirmed' else 'تم تأكيد حجزك' end,
+        case when en then 'Booking confirmed' || coalesce(': ' || svc, '') || ' at ' || biz || ', ' || w || '.'
+             else 'تم تأكيد حجزك' || coalesce(': ' || svc, '') || ' لدى ' || biz || '، ' || w || '.' end,
+        '/venue-booking/' || vk.id;
+    elsif n.kind = 'reminder_24h' then
+      if vk.status <> 'confirmed' or vk.starts_at <= p_now or vk.starts_at > p_now + interval '26 hours' then return; end if;
+      return query select
+        case when en then 'Booking reminder' else 'تذكير بحجزك' end,
+        case when en then 'Reminder: your booking is ' || w || ' at ' || biz || coalesce(' (' || svc || ')', '') || '.'
+             else 'تذكير: حجزك ' || w || ' لدى ' || biz || coalesce(' (' || svc || ')', '') || '.' end,
+        '/venue-booking/' || vk.id;
+    elsif n.kind = 'cancelled_by_business' then
+      if vk.status <> 'cancelled_by_business' then return; end if;
+      return query select
+        case when en then 'Booking cancelled' else 'أُلغي حجزك' end,
+        case when en then biz || ' cancelled your booking ' || w || coalesce(' (' || svc || ')', '') || '. Sorry about that.'
+             else 'أُلغي حجزك لدى ' || biz || ' ' || w || coalesce(' (' || svc || ')', '') || '. نعتذر عن ذلك.' end,
+        '/venue-booking/' || vk.id;
+    elsif n.kind = 'new_booking' then
+      if vk.status <> 'confirmed' then return; end if;
+      return query select
+        case when en then 'New booking' else 'حجز جديد' end,
+        case when en then vk.person_name || ': ' || svc || ', ' || w || '.'
+             else vk.person_name || ': ' || svc || '، ' || w || '.' end,
+        '/biz/venue-booking/' || vk.id;
+    elsif n.kind = 'cancelled_by_customer' then
+      if vk.status <> 'cancelled_by_customer' then return; end if;
+      return query select
+        case when en then 'Booking cancelled' else 'أُلغي حجز' end,
+        case when en then 'Booking cancelled: ' || vk.person_name || ', ' || svc || ', ' || w || '.'
+             else 'أُلغي حجز ' || vk.person_name || ': ' || svc || '، ' || w || '.' end,
+        '/biz/venue-booking/' || vk.id;
+    end if;
+    return;
+  end if;
+
+  if n.booking_id is not null then
+    select * into k from bookings where id = n.booking_id;
+    if not found then return; end if;
+    select * into b from businesses where id = k.business_id;
+    select case when en and coalesce(s.name_en, '') <> '' then s.name_en else s.name_ar end, s.kind = 'site_visit'
+      into svc, visit from services s where s.id = k.service_id;
+    -- The SMS leaves the service name out: it is free text the business writes (and may rename at any time), and must
+    -- not carry a link, a number or a message to the customer's phone under the Bookly sender. The push keeps it; a
+    -- group's own words ("group of 3") are Bookly's and stay.
+    if n.channel = 'sms' then svc := null; end if;
+    -- A site visit is named in Bookly's own words, in the SMS too (never the row's name).
+    if visit then svc := case when en then 'Site visit' else 'زيارة معاينة' end; end if;
+    w := _notif_when(k.starts_at, loc, p_now);
+    -- A group is one booking for its booker: "group of 3" in place of the service, at the group's first start (its people
+    -- in this row's state: everyone, unless one had started before the business cancelled the rest).
+    if k.group_id is not null and n.kind in ('booking_confirmed', 'reminder_24h', 'reminder_2h', 'cancelled_by_business') then
+      select count(*)::int, min(g.starts_at) into cnt, first_at from bookings g
+       where g.group_id = k.group_id and g.status = k.status;
+      svc := case when en then 'group of ' || cnt else 'مجموعة، ' || translate(cnt::text, '0123456789', '٠١٢٣٤٥٦٧٨٩') end;
+      w := _notif_when(first_at, loc, p_now);
+      -- A group cancelled in part (a staff member's own people): people of it still to come (confirmed, not yet started).
+      if n.kind = 'cancelled_by_business' then
+        select count(*) filter (where g.status = 'confirmed' and g.starts_at > p_now)::int, count(*)::int into rest, total from bookings g
+         where g.group_id = k.group_id;
+      end if;
+    end if;
+  elsif n.business_id is not null then
+    select * into b from businesses where id = n.business_id;
+    if not found then return; end if;
+  end if;
+  -- An SMS names the business by its Arabic name, locked after approval (the English one is not locked).
+  biz := case when en and n.channel <> 'sms' and coalesce(b.name_en, '') <> '' then b.name_en else b.name_ar end;
+
+  if n.kind = 'booking_confirmed' then
+    if k.status <> 'confirmed' or k.starts_at <= p_now then return; end if;
+    return query select
+      case when en then 'Booking confirmed' else 'تم تأكيد حجزك' end,
+      case when en then 'Booking confirmed' || coalesce(': ' || svc, '') || ' at ' || biz || ', ' || w || '.'
+           else 'تم تأكيد حجزك' || coalesce(': ' || svc, '') || ' لدى ' || biz || '، ' || w || '.' end,
+      '/booking/' || k.id;
+  elsif n.kind = 'guest_booked' then
+    if k.status <> 'confirmed' or k.starts_at <= p_now then return; end if;
+    -- The booker's name goes to someone else's phone: letters and spaces only, at most 30, so it cannot carry a
+    -- link, a number or a message.
+    select nullif(left(btrim(regexp_replace(regexp_replace(p.full_name, '[^A-Za-z ء-يٱ-ۓ]', '', 'g'), '\s+', ' ', 'g')), 30), '')
+      into who from profiles p where p.id = k.booked_by;
+    who := nullif(btrim(who), '');
+    return query select
+      case when en then 'Appointment booked for you' else 'حُجز لك موعد' end,
+      case when en then case when svc is null then coalesce(who || ' booked an appointment for you', 'An appointment was booked for you')
+                             else coalesce(who || ' booked you: ', 'Booked for you: ') || svc end || ' at ' || biz || ', ' || w || '.'
+           else coalesce('حجز لك ' || who || ' موعدًا', 'حُجز لك موعد') || coalesce(': ' || svc, '') || ' لدى ' || biz || '، ' || w || '.' end,
+      '/booking/' || k.id;
+  elsif n.kind in ('reminder_24h', 'reminder_2h') then
+    -- Only while the booking still stands, starts later, and has not been moved further away.
+    if k.status <> 'confirmed' or k.starts_at <= p_now
+       or k.starts_at > p_now + (case when n.kind = 'reminder_24h' then interval '26 hours' else interval '3 hours' end) then
+      return;
+    end if;
+    return query select
+      case when en then 'Appointment reminder' else 'تذكير بموعدك' end,
+      case when en then 'Reminder: your appointment is ' || w || ' at ' || biz || coalesce(' (' || svc || ')', '') || '.'
+           else 'تذكير: موعدك ' || w || ' لدى ' || biz || coalesce(' (' || svc || ')', '') || '.' end,
+      '/booking/' || k.id;
+  elsif n.kind = 'cancelled_by_business' then
+    if k.status <> 'cancelled_by_business' then return; end if;
+    if rest > 0 then
+      return query select
+        case when en then 'Booking cancelled' else 'أُلغي حجزك' end,
+        case when en then biz || ' cancelled part of your booking ' || w || ' (' || cnt || ' of ' || total
+                          || '). The rest of your group is still booked. Sorry about that.'
+             else 'أُلغي جزء من حجزك لدى ' || biz || ' ' || w || ' (' || translate(cnt::text, '0123456789', '٠١٢٣٤٥٦٧٨٩')
+                  || ' من ' || translate(total::text, '0123456789', '٠١٢٣٤٥٦٧٨٩')
+                  || '). باقي المجموعة ما زال محجوزًا. نعتذر عن ذلك.' end,
+        '/booking/' || k.id;
+      return;
+    end if;
+    return query select
+      case when en then 'Booking cancelled' else 'أُلغي حجزك' end,
+      case when en then biz || ' cancelled your booking ' || w || coalesce(' (' || svc || ')', '') || '. Sorry about that.'
+           else 'أُلغي حجزك لدى ' || biz || ' ' || w || coalesce(' (' || svc || ')', '') || '. نعتذر عن ذلك.' end,
+      '/booking/' || k.id;
+  elsif n.kind = 'new_booking' then
+    if k.status <> 'confirmed' then return; end if;
+    return query select
+      case when en then 'New booking' else 'حجز جديد' end,
+      case when en then k.person_name || ': ' || svc || ', ' || w || '.' else k.person_name || ': ' || svc || '، ' || w || '.' end,
+      '/biz/booking/' || k.id;
+  elsif n.kind = 'cancelled_by_customer' then
+    if k.status <> 'cancelled_by_customer' then return; end if;
+    return query select
+      case when en then 'Booking cancelled' else 'أُلغي حجز' end,
+      case when en then 'Booking cancelled: ' || k.person_name || ', ' || svc || ', ' || w || '.'
+           else 'أُلغي حجز ' || k.person_name || ': ' || svc || '، ' || w || '.' end,
+      '/biz/booking/' || k.id;
+  elsif n.kind = 'review_request' then
+    -- Nothing to ask once the 30-day review window has closed, or for a business that is not approved (suspended).
+    if k.status <> 'completed' or k.ends_at < p_now - interval '30 days' or b.status <> 'approved'
+       or exists (select 1 from reviews r join bookings g on g.id = r.booking_id
+                   where g.id = k.id or g.group_id = k.group_id) then return; end if;
+    return query select
+      case when en then 'Rate your visit' else 'قيّم زيارتك' end,
+      case when en then 'How was your visit to ' || biz || '? Share your rating.'
+           else 'كيف كانت زيارتك لدى ' || biz || '؟ شاركنا تقييمك.' end,
+      '/booking/' || k.id;
+  elsif n.kind = 'daily_agenda' then
+    -- "today" is only true on that day; a late delivery is skipped.
+    if (n.data ->> 'day') is distinct from ((p_now at time zone 'Asia/Riyadh')::date)::text then return; end if;
+    cnt := coalesce((n.data ->> 'count')::int, 0);
+    return query select
+      case when en then 'Today''s appointments' else 'مواعيد اليوم' end,
+      case when en then 'You have ' || cnt || case when cnt = 1 then ' appointment' else ' appointments' end || ' today at ' || biz || '.'
+           else 'لديك ' || _ar_appointments(cnt) || ' اليوم في ' || biz || '.' end,
+      '/calendar'::text;
+  elsif n.kind in ('business_approved', 'business_rejected', 'business_suspended') then
+    if b.status::text <> substr(n.kind::text, 10) then return; end if; -- decided otherwise since
+    return query select
+      case n.kind when 'business_approved' then case when en then 'Your business is approved' else 'اعتُمدت منشأتك' end
+                  when 'business_rejected' then case when en then 'Your business was not approved' else 'لم تُعتمد منشأتك' end
+                  else case when en then 'Your business is suspended' else 'أُوقفت منشأتك مؤقتًا' end end,
+      case n.kind when 'business_approved' then case when en then biz || ' is approved and now visible to customers.'
+                                                     else 'تم اعتماد ' || biz || '، ويمكن للعملاء الآن الحجز لديك.' end
+                  when 'business_rejected' then case when en then biz || ' was not approved. Reason: ' || coalesce(n.data ->> 'note', '')
+                                                     else 'لم يتم اعتماد ' || biz || '. السبب: ' || coalesce(n.data ->> 'note', '') end
+                  else case when en then biz || ' is suspended and hidden from customers. Reason: ' || coalesce(n.data ->> 'note', '')
+                            else 'تم إيقاف ' || biz || ' مؤقتًا عن الظهور للعملاء. السبب: ' || coalesce(n.data ->> 'note', '') end end,
+      '/profile'::text;
+  elsif n.kind = 'business_pending' then
+    -- Only while it still waits (another admin may have decided since) and the recipient is still an admin.
+    if b.status is distinct from 'pending'
+       or not exists (select 1 from profiles p where p.id = n.user_id and p.is_admin) then return; end if;
+    return query select
+      case when en then 'A business is waiting for review' else 'منشأة بانتظار المراجعة' end,
+      case when n.data -> 'resubmitted' = 'true'::jsonb
+           then case when en then biz || ' resubmitted its details for review.' else 'أعادت منشأة ' || biz || ' إرسال بياناتها للمراجعة.' end
+           else case when en then biz || ' registered and is waiting for your decision.' else 'سُجّلت منشأة ' || biz || ' وتنتظر قرارك.' end end,
+      '/admin/business/' || b.id;
+  elsif n.kind in ('pet_due_7d', 'pet_due_today') then
+    -- Only while the record and its pet stand (the pet still the recipient's), the due date is the one queued, the day
+    -- in Riyadh is the stage's (7 days before it, or the day itself), and no later record has replaced it.
+    select * into pr from pet_records where id = n.pet_record_id;
+    if not found then return; end if;
+    select * into pt from pets where id = pr.pet_id;
+    if not found or pt.owner_id is distinct from n.user_id then return; end if;
+    if pr.next_due is distinct from (n.data ->> 'due')::date
+       or pr.next_due - (p_now at time zone 'Asia/Riyadh')::date <> (case when n.kind = 'pet_due_7d' then 7 else 0 end)
+       or _pet_record_superseded(pr.id) then
+      return;
+    end if;
+    return query select
+      case pr.kind when 'vaccine' then case when en then 'Vaccine reminder' else 'تذكير بموعد تطعيم' end
+                   when 'checkup' then case when en then 'Check-up reminder' else 'تذكير بموعد فحص' end
+                   else case when en then 'Treatment reminder' else 'تذكير بموعد علاج' end end,
+      -- The SMS names only the kind and the pet: a record's name is free text a clinic writes, and must not carry a
+      -- link, a number or a message to the customer's phone under the Bookly sender.
+      case when n.channel = 'sms'
+           then case when en then (case pr.kind when 'vaccine' then 'Vaccine' when 'checkup' then 'Check-up' else 'Treatment' end)
+                                  || ' for ' || pt.name
+                                  || (case when n.kind = 'pet_due_7d' then ' is due in 7 days' else ' is due today' end)
+                     else 'موعد ' || (case pr.kind when 'vaccine' then 'تطعيم' when 'checkup' then 'فحص' else 'علاج' end)
+                                  || ' ' || pt.name || (case when n.kind = 'pet_due_7d' then ' بعد ٧ أيام' else ' اليوم' end) end
+           when n.kind = 'pet_due_7d'
+           then case when en then pr.name || ' for ' || pt.name || ' is due in 7 days'
+                     else 'موعد ' || pr.name || ' لـ' || pt.name || ' بعد ٧ أيام' end
+           else case when en then pr.name || ' for ' || pt.name || ' is due today'
+                     else 'موعد ' || pr.name || ' لـ' || pt.name || ' اليوم' end end,
+      '/pet/' || pt.id;
+  end if;
 end $$;

@@ -113,3 +113,42 @@ test('packages of a pending business do not block deleting the account; approved
     assert.equal((await db.query('select 1 from businesses where id = $1', [b])).rows.length, 1);
   }
 });
+
+// ---------------------------------------------------------------- 1b. the booker's notice follows each cancel action
+test('the booker gets one notice per cancel action; a partial cancel says so', async () => {
+  const notices = async () => (await db.query(
+    `select id from notifications where kind = 'cancelled_by_business' and channel = 'push' and user_id = $1 order by created_at, id`,
+    [F.CUST_M])).rows.map(r => r.id);
+  const text = async (id, loc) => {
+    await db.query('update profiles set locale = $2 where id = $1', [F.CUST_M, loc]);
+    return (await one('select body from _notif_text($1, now())', [id])).body;
+  };
+  const mk = async () => {
+    const g = (await one(`insert into booking_groups (business_id, booked_by, arrangement) values ($1, $2, 'together') returning id`,
+      [F.BARBER, F.CUST_M])).id;
+    const a = await insertBooking({ staff: F.S1, at: '17:00', group: g, name: 'A' });
+    const b = await insertBooking({ staff: F.S2, at: '17:00', group: g, name: 'B' });
+    const c = await insertBooking({ staff: F.S2, at: '18:00', group: g, name: 'C' });
+    return { a, b, c };
+  };
+  try {
+    await db.query('update staff set profile_id = $1 where id = $2', [F.STAFF_USER, F.S1]);
+    const g = await mk();
+    await setStatus(F.STAFF_USER, g.a, 'cancelled_by_business'); // 1 of 3
+    let n = await notices();
+    assert.equal(n.length, 1);
+    assert.match(await text(n[0], 'en'), /cancelled part of your booking .*\(1 of 3\)\. The rest of your group is still booked\. Sorry about that\./);
+    assert.match(await text(n[0], 'ar'), /^أُلغي جزء من حجزك لدى .*\(١ من ٣\)\. باقي المجموعة ما زال محجوزًا\. نعتذر عن ذلك\.$/);
+    await setStatus(F.OWNER, g.b, 'cancelled_by_business'); // the remaining 2
+    n = await notices();
+    assert.equal(n.length, 2, 'a separate cancel tells again');
+    const whole = await text(n[1], 'en');
+    assert.match(whole, /cancelled your booking .*\(group of 3\)\. Sorry about that\./);
+    assert.doesNotMatch(whole, /part of/);
+    await reset();
+    await db.query('delete from notifications');
+    const h = await mk();
+    await setStatus(F.OWNER, h.a, 'cancelled_by_business'); // a whole group at once
+    assert.equal((await notices()).length, 1);
+  } finally { await db.query(`update profiles set locale = 'ar' where id = $1`, [F.CUST_M]); await reset(); }
+});

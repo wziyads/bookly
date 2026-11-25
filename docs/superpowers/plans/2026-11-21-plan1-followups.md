@@ -877,9 +877,9 @@ triggers are present and their functions closed to clients.
 ## Plan 39 (2026-11-26): three small rules the owner decided
 
 1. A staff member (not the owner) who cancels a group booking cancels only the group's people booked with them
-   (`set_booking_status`, from 0043); the owner still cancels everyone still to come. Notifications unchanged (the
-   trigger tells the booker once per group, so a colleague's later cancel of the rest sends no second message). The
-   staff dialog says so (`bizCal.cancelGroupStaffBody`); the demo backend does the same.
+   (`set_booking_status`, from 0043); the owner still cancels everyone still to come. The booker is told once per cancel action
+   (rows told in the same transaction count once), and a partial cancel reads "part of your booking (n of total)".
+   The staff dialog says so (`bizCal.cancelGroupStaffBody`); the demo backend does the same.
 2. A `no_show` no longer blocks an app booking or its slot: `_slot_check` (from 0047) drops it from both busy lists, as
    walk-ins (0048) already did. The `bookings` exclusion constraints (0033) never covered `no_show`, so none changed; two
    live bookings still cannot overlap, and a no-show turned back into completed fails `staff_busy` / `no_room`.
