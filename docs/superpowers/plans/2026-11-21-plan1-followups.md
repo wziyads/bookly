@@ -842,8 +842,8 @@ transaction) were fixed in Plan 35. Still open, most important first:
   `MyBooking.lateCancel` is unused and the demo derives it from the clock.~~ Done (PR #48: the business booking detail shows the late-cancel badge).
 - ~~A staff photo folder can fill up (3 files) after silent failed removals, blocking new photos; queue old paths in
   `storage_cleanup` from the database as pet photos do.~~ Done in Plan 38 (`0059`).
-- `_notif_text` has near-copy blocks for venue and ordinary bookings, and `_queue_venue` copies `_queue`; merge them the
-  next time `_notif_text` changes.
+- ~~`_notif_text` has near-copy blocks for venue and ordinary bookings~~ (done in Plan 40, `0062`); `_queue_venue` still copies
+  `_queue` (left as is: separate trigger paths, nothing changes it).
 - ~~Dead code: `BizPlaceholder` and `biz.placeholder`, `categoryTint` (only its own test), `iconNames`.~~ Done (PR #47).
 - ~~Smaller ones noted by the audit: a no-show frees its time for walk-ins but not app bookings; a pending owner with an
   API-recorded package cannot delete their account; a staff member who cancels a group also cancels colleagues' people.~~
@@ -889,3 +889,13 @@ triggers are present and their functions closed to clients.
 
 Test 57; `31-group-bookings` updated (a staff member's cancel no longer reaches the colleague's person).
 Live (2026-11-26, owner's yes): `0061_owner_rules.sql` pushed before PR #53 merged; no type changes.
+## Plan 40 (2026-11-26): notification texts written once
+
+`_notif_text` (`0062`) now works out each booking's facts once (venue or ordinary: the status the text must still be true of,
+start, person name, link, business, session/service label, time phrase), and one shared set of texts renders
+booking_confirmed, the reminders, cancelled_by_business (incl. the partial-cancel text), new_booking and
+cancelled_by_customer for both. Guest, review, agenda, business and pet kinds are untouched. Pure refactor: test 58 loads
+0061's function under another name and requires identical `(title, body, open)`, no-row cases included, over every
+notification kind. `_queue_venue` was not merged.
+Live (2026-11-26, owner's yes): `0062_notif_text_once.sql` pushed before PR #54 merged; no type changes; live notices
+render as before (cancellations and approvals with text; notices of since-cancelled bookings none).
