@@ -2,12 +2,12 @@ import { useRef, useState } from 'react';
 
 import type { MyBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
-import { dayChipLabel } from '@/features/biz/calendar/dayLabel';
 import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
-import { formatTime, riyadhDay } from '@/lib/dates';
+import { dualDate, formatTime, relativeDayKey, riyadhDay } from '@/lib/dates';
 import { hoursPhrase } from '@/lib/hoursPhrase';
 import { toAppError } from '@/lib/errors';
+import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
 import { useCancelBooking } from '@/state/queries';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
@@ -23,14 +23,24 @@ export const cancelFrom = (b: Pick<MyBooking, 'atHome' | 'busyFrom' | 'start'>):
 /** The last moment cancelling is still free: `hours` before `from` (see cancelFrom, or a group's first start). */
 export const freeCancelUntil = (from: string, hours: number): number => Date.parse(from) - hours * 3_600_000;
 
+/** A moment as «اليوم ٤:٠٠ م» / «غدًا …», or with its full date further out (venue bookings can be months ahead). */
+export function useWhenText(): (iso: string, now: Date) => string {
+  const lang = currentLang();
+  const hijriFirst = useAuth().profile?.hijriFirst ?? true;
+  return (iso, now) => {
+    const day = riyadhDay(new Date(iso));
+    const rel = relativeDayKey(day, now);
+    return `${rel ? t(`booking.${rel}`) : dualDate(day, lang, hijriFirst)} ${formatTime(iso, lang)}`;
+  };
+}
+
 /** «Free cancellation until <day> <time>» while that moment is ahead; nothing with no free hours or once it has passed. */
 export function FreeCancelLine({ from, hours, ns }: { from: string; hours: number; ns: 'bookings' | 'venue' }) {
   const now = useClock()();
+  const whenText = useWhenText();
   const until = freeCancelUntil(from, hours);
   if (hours <= 0 || now.getTime() >= until) return null;
-  const at = new Date(until);
-  const when = `${dayChipLabel(riyadhDay(at), now)} ${formatTime(at.toISOString(), currentLang())}`;
-  return <Txt variant="small" muted>{t(`${ns}.freeCancelUntil`, { when })}</Txt>;
+  return <Txt variant="small" muted>{t(`${ns}.freeCancelUntil`, { when: whenText(new Date(until).toISOString(), now) })}</Txt>;
 }
 
 /**

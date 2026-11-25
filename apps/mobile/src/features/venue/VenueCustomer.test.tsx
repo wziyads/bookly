@@ -184,5 +184,6 @@ test("the venue booking's page says when free cancellation ends, while it still 
   const id = await backend.createVenueBooking({ ...MON, expectedTotal: 7500 });
   setMockParams({ id });
   await renderWithProviders(<VenueBookingDetail />, { backend, now: () => new Date('2026-11-19T06:00:00Z') });
-  expect(await screen.findByText(ar.venue.freeCancelUntil.replace('{{when}}', 'السبت ٢١ ٧:٠٠ م'))).toBeTruthy();
+  // beyond tomorrow the day carries its full date: a venue booking can be months away
+  expect(await screen.findByText(/^الإلغاء المجاني حتى .*٢١ نوفمبر ٢٠٢٦ ٧:٠٠ م$/)).toBeTruthy();
 });
