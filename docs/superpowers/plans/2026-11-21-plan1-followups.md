@@ -888,4 +888,4 @@ triggers are present and their functions closed to clients.
    now deletes the owner's businesses' packages first. Approved or suspended businesses are still refused (`owns_business`).
 
 Test 57; `31-group-bookings` updated (a staff member's cancel no longer reaches the colleague's person).
-Not live yet: push 0061 (owner's yes).
+Live (2026-11-26, owner's yes): `0061_owner_rules.sql` pushed before PR #53 merged; no type changes.
