@@ -96,7 +96,7 @@ export function VenueDone({ data, earlier }: { data: VenueSummaryData; earlier: 
         <Txt variant="title" heading style={{ textAlign: 'center' }}>{t('venue.doneTitle')}</Txt>
         <Txt muted style={{ textAlign: 'center' }}>{t('venue.doneHint')}</Txt>
       </View>
-      {earlier ? <Notice tone="info" text={t('booking.earlierBooked')} /> : null}
+      {earlier ? <Notice tone="info" text={t('venue.earlierBooked')} /> : null}
       <VenueSummaryCard data={data} />
       <Button label={t('booking.viewBookings')} onPress={() => router.replace('/bookings')} />
       <Button label={t('booking.backHome')} variant="secondary" onPress={() => router.replace('/')} />

@@ -161,9 +161,9 @@ Still open:
 - Check the reject/suspend reason box with the on-screen keyboard on a device (it now moves up with the keyboard).
 - From the final review (minor): repeated period saves can drift past three days; the generator's "do nothing" also
   blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; linked staff see the
-  reason; ~~a rejected owner gets no next step~~ Done in Plan 25; ~~Arabic plurals for a count of one ("١ حجوزات")~~
-  Done in Plan 5; the live admin test suspends a real listed business for a moment (use a dedicated test business
-  before the pilot).
+  reason (owner 2026-11-25: the reason is for the owner only; to build); ~~a rejected owner gets no next step~~ Done in
+  Plan 25; ~~Arabic plurals for a count of one ("١ حجوزات")~~ Done in Plan 5; the live admin test suspends a real listed
+  business for a moment (use a dedicated test business before the pilot).
 - ~~The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b
   (notifications).~~ Done in Plan 4b (0027).
 - Not seen on the simulator (no screen control): the Profile entry, the reject dialog, and the owner's banner after
@@ -214,11 +214,12 @@ explained in Arabic and English, and the image picker no longer asks for the cam
 Checked and left: the danger button's text contrast (about 6:1 light, 11:1 dark) already passes.
 Migration `0029_polish.sql` is live (pushed 2026-11-22, owner's yes; live tests 19/19, smoke ok; jobs `notify-cleanup` and
 `cron-history-cleanup` active).
-From the Plan 5 review (minor, left): the agenda's Arabic count and ~~the gender-change notice~~ use the 11+ form for
-100+ (the gender-change notice done in Plan 31; 100–102 still read the 11+ form); ~~the walk-in phone still rejects
-"+966 05…"~~ Done in Plan 31; the guest-name filter drops accented Latin letters and joins words split by a line break;
-clean-up keys on `created_at`; check on the first native build that the Arabic photo text appears (Expo may need
-`CFBundleAllowMixedLocalizations`); ~~the suspend notice reads awkwardly for one booking~~ Done in Plan 31.
+From the Plan 5 review (minor, left): the agenda's Arabic count and the gender-change notice use the 11+ form for 100+
+(partly: since Plan 31 the gender-change notice takes the shared count rule, so 103–110 and 111+ read right; 100–102 and
+200–202 still read the 11+ form); ~~the walk-in phone still rejects "+966 05…"~~ Done in Plan 31; the guest-name filter
+drops accented Latin letters and joins words split by a line break; clean-up keys on `created_at`; check on the first
+native build that the Arabic photo text appears (Expo may need `CFBundleAllowMixedLocalizations`); ~~the suspend notice
+reads awkwardly for one booking~~ Done in Plan 31.
 
 ## Plan 6 — account deletion (2026-11-22)
 
@@ -443,9 +444,9 @@ Owner decisions (as built until told otherwise): a venue without terms takes boo
 upcoming bookings per venue per account; weekend = Thursday, Friday, Saturday dates; min notice = after today; only the
 owner cancels for the venue (staff complete / no-show); no 2-hour reminder.
 
-Next for venues (later plans): online deposits and payment/refund schedules, ~~site visits~~ (Done in Plan 19), Tabby/Tamara (need the payment
-gateway). ~~Pre-existing, all categories: service and business names reach booking SMS as written — filter or leave them
-out of SMS like the venue session name.~~ Done in Plan 18 (0042).
+Next for venues (later plans): online deposits and payment/refund schedules, ~~site visits~~ Done in Plan 19,
+Tabby/Tamara (need the payment gateway). ~~Pre-existing, all categories: service and business names reach booking SMS as
+written — filter or leave them out of SMS like the venue session name.~~ Done in Plan 18 (0042).
 
 Minors from the review: ~~the app's date search needs a gender and offers 60 days (venues need neither and book months
 ahead)~~ Done in Plan 18; ~~the session editor saves session then prices separately (a failure can leave a duplicate
@@ -488,10 +489,10 @@ its last receiver is deactivated or removed.
 
 Owner decisions (as built): visits bookable 14 days ahead like any slot (sessions 365); admin counts include visits.
 
-Minors from the review: staff see colleagues' visits in the venue calendar but open only their own; ~~the visit-hours hint
-promises prayer blocking even when the venue turned it off~~ (Done in Plan 23); ~~venue closed days and session bookings do not block visit
-slots~~ (Done in Plan 23); visitors count as clients in the Clients tab; an ordinary service can still be inserted at a venue (no customer
-effect).
+Minors from the review: staff see colleagues' visits in the venue calendar but open only their own; ~~the visit-hours
+hint promises prayer blocking even when the venue turned it off~~ (Done in Plan 23); ~~venue closed days and session
+bookings do not block visit slots~~ (Done in Plan 23); visitors count as clients in the Clients tab (owner 2026-11-25:
+keep them, tagged «زائر»; to build); an ordinary service can still be inserted at a venue (no customer effect).
 
 ## Plan 20 — search filters (2026-11-25)
 
@@ -684,17 +685,21 @@ Live (2026-11-25, owner's yes): `0053_admin_review_push.sql` pushed before PR #3
 Built: a venue request found in My Bookings after a lost answer fills the done screen from the booking actually found
 (`bookedSummary`: its date, session, sections, guests, price lines and terms version), never from the draft, so under
 "an earlier request was booked" the card shows what was booked. My Bookings treats a group as one unit: it stays in
-Upcoming while any of its rows is upcoming (its ended rows join it there, by start) and moves to Past only when every row
-has ended. The walk-in form normalises the phone as the customer screens do (`normalizeSaPhone`: «+966 05…», «05…» and
-Arabic digits all become +9665…); a number it cannot read shows `errors.invalid_phone` and is not sent. The home-visit
-privacy line (`homePrivacy`) now names Bookly's support team, when needed, beside the owner and the visiting staff
-member; admins still read every booking's location (support and disputes). `category=venue&today=1` searches without a
-day: today is kept only where the filter offers it (`dayOffered`), and venues are booked from tomorrow. `countForm` in
-`i18n/count.ts` is now the shared Arabic count rule: the gender-change notice picks its form with it (103–110 read the
-3–10 form and 111+ the 11+ form, as elsewhere), and the admin suspend notice (`admin.suspendBookings`) has count forms
-of its own (one and two read naturally; English singular and plural); `admin.upcomingN` is gone (it had no other
-caller). The doc above now strikes 49 items that later plans had fixed or that no longer hold, and the seven fixed here;
-three partly done items carry a "(partly: …)" note.
+Upcoming while any of its rows is upcoming (its ended rows join it there, by start) and moves to Past only when every
+row has ended. The walk-in form normalises the phone as the customer screens do (`normalizeSaPhone`: «+966 05…», «05…»
+and Arabic digits all become +9665…); a number it cannot read shows `errors.invalid_phone` and is not sent. The
+home-visit privacy line (`homePrivacy`) now names Bookly's support team, when needed, beside the owner and the visiting
+staff member; admins still read every booking's location (support and disputes). `category=venue&today=1` searches
+without a day: today is kept only where the filter offers it (`dayOffered`), and venues are booked from tomorrow.
+`countForm` in `i18n/count.ts` is now the shared Arabic count rule: the gender-change notice picks its form with it
+(103–110 read the 3–10 form and 111+ the 11+ form, as elsewhere), and the admin suspend notice (`admin.suspendBookings`)
+has count forms of its own (one and two read naturally; English singular and plural); `admin.upcomingN` is gone (it had
+no other caller). In the review's fix round: a lost venue request matches a booking only when it holds exactly the
+sections asked for; the earlier notice also shows when the sections, guests or add-ons differ from the draft, in the
+venue's own wording (`venue.earlierBooked`: the new choice, not the new time, was not booked); a group counts as "time
+passed" from its last start, on its row and in its detail; and each bookings list waits for the other, so rows never
+jump between them. The doc above now strikes 49 items that later plans had fixed or that no longer hold, and six of the
+seven fixed here; four partly done items carry a "(partly: …)" note, the gender-change notice among them.
 
 Minors left: a group cut by `my_bookings`' 50-row page shows only the rows on that page; the gender-change notice reads
 100–102 (and 200–202…) with the "many" (11+) form, because its sentence has no fifth key for the form without tanween.

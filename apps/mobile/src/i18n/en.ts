@@ -997,6 +997,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     confirm: 'Confirm booking',
     doneTitle: 'Your booking is confirmed',
     doneHint: "We've sent you the confirmation; you'll find it in My bookings.",
+    earlierBooked: 'The connection dropped during your earlier request, but it went through: what is booked is shown below. Your new choice was not booked.',
     notice: {
       section_busy: 'A section was just booked. Here are the sessions again, as they are free now.',
       price_changed: 'The price changed since it was shown. This is the new price; check it, then confirm.',

@@ -213,7 +213,7 @@ test('an earlier request that went through: the done card is the booking that ex
   await press(ar.venue.confirm);
 
   expect(await screen.findByText(ar.venue.doneTitle)).toBeTruthy();
-  expect(screen.getByText(ar.booking.earlierBooked)).toBeTruthy();
+  expect(screen.getByText(ar.venue.earlierBooked)).toBeTruthy();
   // What was booked: Thursday, 250 guests, Thursday's price. Not Tuesday, not 100 guests.
   expect(screen.getByText(dualDate(THU, 'ar', true))).toBeTruthy();
   expect(screen.queryByText(dualDate(TUE, 'ar', true))).toBeNull();
@@ -248,7 +248,9 @@ test('found on the same date and session but with other guests: the notice says 
   await press(ar.venue.confirm);
 
   expect(await screen.findByText(ar.venue.doneTitle)).toBeTruthy();
-  expect(screen.getByText(ar.booking.earlierBooked)).toBeTruthy();
+  // The venue's own wording: the choice was not booked, not "the new time" (the time is the same).
+  expect(screen.getByText(ar.venue.earlierBooked)).toBeTruthy();
+  expect(screen.queryByText(ar.booking.earlierBooked)).toBeNull();
   expect(screen.getByText('٢٥٠ ضيفًا')).toBeTruthy();
   expect(screen.queryByText('١٠٠ ضيف')).toBeNull();
   expect(await backend.myVenueBookings(true)).toHaveLength(1);
@@ -286,7 +288,7 @@ test('a booking already held for other sections that night is not taken for a lo
 
   expect(await screen.findByText(ar.venue.doneTitle)).toBeTruthy();
   expect(create).toHaveBeenCalledTimes(2);
-  expect(screen.queryByText(ar.booking.earlierBooked)).toBeNull();
+  expect(screen.queryByText(ar.venue.earlierBooked)).toBeNull();
   expect(screen.getByText(ar.venue.section.female)).toBeTruthy();
   const mine = await backend.myVenueBookings(true);
   expect(mine).toHaveLength(2);
