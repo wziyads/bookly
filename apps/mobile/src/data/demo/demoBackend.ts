@@ -103,15 +103,17 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     const business = BUSINESSES.find((x) => x.id === b.businessId);
     return business ? isSiteVisit(business, { id: b.serviceId }) : false;
   };
-  // Demo has no "completed" step: a confirmed visit that has ended counts, for 30 days. A site visit is never reviewed.
-  const canReview = (uid: string, b: StoredBooking) => b.userId === uid && b.status === 'confirmed'
-    && Date.parse(b.end) <= now().getTime() && Date.parse(b.end) >= now().getTime() - 30 * 86_400_000 && !isVisitBooking(b);
+  // Demo has no "completed" step: a confirmed visit that has ended counts, for 30 days. A site visit is never reviewed, nor a
+  // business that is not approved (0052; reinstated, it is again).
+  const canReview = (st: State, uid: string, b: StoredBooking) => b.userId === uid && b.status === 'confirmed'
+    && Date.parse(b.end) <= now().getTime() && Date.parse(b.end) >= now().getTime() - 30 * 86_400_000 && !isVisitBooking(b)
+    && !hiddenSeedIds(st).has(b.businessId);
   // A group is one booking: one review, on any of its people's rows.
   const reviewed = (st: State, b: StoredBooking) => (st.reviews ?? []).some((r) => r.bookingId === b.id
     || (b.groupId !== undefined && st.bookings.some((k) => k.id === r.bookingId && k.groupId === b.groupId)));
   // A group once: the row of its first person.
   const reviewable = (st: State, uid: string) => {
-    const open = st.bookings.filter((b) => canReview(uid, b) && !reviewed(st, b));
+    const open = st.bookings.filter((b) => canReview(st, uid, b) && !reviewed(st, b));
     return open.filter((b) => !b.groupId || !open.some((o) => o.groupId === b.groupId && (o.start < b.start || (o.start === b.start && o.id < b.id))));
   };
   /** Upcoming bookings at a business, a group counted once. */
@@ -497,7 +499,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const all = ensureReviews(st);
       const target = st.bookings.find((x) => x.id === bookingId);
       if (all.some((r) => r.bookingId === bookingId) || (target && reviewed(st, target))) throw new AppError('already_reviewed');
-      const b = target && canReview(session.userId, target) ? target : null;
+      const b = target && canReview(st, session.userId, target) ? target : null;
       if (!b) throw new AppError('not_reviewable');
       const svc = BUSINESSES.find((x) => x.id === b.businessId)?.services.find((x) => x.id === b.serviceId);
       all.push({

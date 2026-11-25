@@ -27,6 +27,8 @@ function Reply({ review, businessId }: { review: OwnerReview; businessId: string
   }
   const [error, setError] = useState<string | null>(null);
   const post = useBizAction(businessId, (v: { id: string; reply: string }) => backend.biz.replyToReview(v.id, v.reply));
+  // Nothing to send while the text is empty or still the saved reply (spaces aside).
+  const changed = text.trim() !== '' && text.trim() !== (review.reply ?? '').trim();
   const send = async () => {
     setError(null);
     try {
@@ -40,7 +42,7 @@ function Reply({ review, businessId }: { review: OwnerReview; businessId: string
     <View style={{ gap: space.xs }}>
       <Field label={t('reviews.replyPlaceholder')} value={text} onChangeText={(v) => { setDirty(true); setText(v); }} maxLength={500} multiline editable={!post.isPending} />
       {error ? <Txt color={colors.danger}>{error}</Txt> : null}
-      <Button label={t(review.reply ? 'reviews.replyUpdate' : 'reviews.replySend')} variant="secondary" disabled={!text.trim()} loading={post.isPending} onPress={() => void send()} />
+      <Button label={t(review.reply ? 'reviews.replyUpdate' : 'reviews.replySend')} variant="secondary" disabled={!changed} loading={post.isPending} onPress={() => void send()} />
     </View>
   );
 }

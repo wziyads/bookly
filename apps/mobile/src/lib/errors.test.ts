@@ -69,3 +69,6 @@ test('venue_busy is known and says the venue is booked or closed (Plan 23)', () 
   expect(ar.errors.venue_busy).toBe('المكان محجوز أو مغلق في هذا الوقت. اختر وقتًا آخر.');
   expect(en.errors.venue_busy).toBe('The venue is booked or closed at this time. Choose another time.');
 });
+test('details_changed is known (Plan 28: approval of details the owner changed meanwhile)', () => {
+  expect(toAppError({ message: 'APP:details_changed', code: 'P0001' }).code).toBe('details_changed');
+});

@@ -4,6 +4,7 @@ import { createDemoBackend } from '@/data/demo/demoBackend';
 import { PENDING_SAMPLE } from '@/data/demo/admin';
 import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
+import { en } from '@/i18n/en';
 import { AppError } from '@/lib/errors';
 import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 import { adminWithBusiness, NOTE } from '@/test/resubmitted';
@@ -76,6 +77,58 @@ test('a business that is gone, or whose status just changed, gets an admin messa
   await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
   await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
   expect(await screen.findByText(ar.admin.staleStatus)).toBeTruthy();
+});
+
+describe('Plan 28: approval is of the details shown', () => {
+  test('the message says the owner changed the details, and to check them before deciding', () => {
+    expect(ar.admin.detailsChanged).toBe('عدّل صاحب النشاط بياناته أثناء مراجعتك. راجع البيانات الجديدة ثم قرّر.');
+    expect(en.admin.detailsChanged).toBe('The owner changed the business details while you were reviewing. Check the new details, then decide.');
+  });
+
+  test('approving sends the name, CR and licence the screen shows ("" for none)', async () => {
+    setMockParams({ id: PENDING_SAMPLE.id });
+    const backend = newBackend();
+    const spy = jest.spyOn(backend.admin, 'setBusinessStatus');
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(PENDING_SAMPLE.id, 'approved', undefined,
+      { nameAr: PENDING_SAMPLE.nameAr, crNumber: PENDING_SAMPLE.crNumber, vetLicence: '' }));
+  });
+
+  test('reinstating a pet clinic sends its licence', async () => {
+    setMockParams({ id: SEED.ids.petClinic });
+    const backend = newBackend();
+    await backend.verifyCode('+966500000001', '123456');
+    await backend.admin.setBusinessStatus(SEED.ids.petClinic, 'suspended', 'مراجعة');
+    const shown = (await backend.admin.listBusinesses()).find((b) => b.id === SEED.ids.petClinic)!;
+    const spy = jest.spyOn(backend.admin, 'setBusinessStatus');
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    await fireEvent.press(await screen.findByRole('button', { name: ar.admin.reinstate }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(SEED.ids.petClinic, 'approved', undefined,
+      { nameAr: shown.nameAr, crNumber: shown.crNumber, vetLicence: 'VET-2025/041' }));
+  });
+
+  test('details changed since the list loaded: the admin is told, the new details show, and approving again sends them', async () => {
+    setMockParams({ id: PENDING_SAMPLE.id });
+    const backend = newBackend();
+    const RENAMED = 'صالون الريادة الحديث';
+    let renamed = false;
+    const real = backend.admin.listBusinesses.bind(backend.admin);
+    jest.spyOn(backend.admin, 'listBusinesses').mockImplementation(async (s) =>
+      (await real(s)).map((b) => (renamed && b.id === PENDING_SAMPLE.id ? { ...b, nameAr: RENAMED } : b)));
+    const spy = jest.spyOn(backend.admin, 'setBusinessStatus').mockImplementationOnce(async () => {
+      renamed = true; // the owner renamed it while the admin was reading
+      throw new AppError('details_changed');
+    });
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
+    expect(await screen.findByText(ar.admin.detailsChanged)).toBeTruthy();
+    expect(await screen.findByText(RENAMED)).toBeTruthy();
+    spy.mockResolvedValueOnce(undefined);
+    await fireEvent.press(screen.getByRole('button', { name: ar.admin.approve }));
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(PENDING_SAMPLE.id, 'approved', undefined,
+      { nameAr: RENAMED, crNumber: PENDING_SAMPLE.crNumber, vetLicence: '' }));
+  });
 });
 
 describe('Plan 26: resubmissions on the detail screen', () => {

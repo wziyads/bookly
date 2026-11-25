@@ -30,7 +30,7 @@ test('an owner with many reviews reaches older ones with "show more"', async () 
   expect(await screen.findByText('رأي 99')).toBeTruthy();
 });
 
-test('a review with a reply starts the field with it and offers "update"; clearing it disables the button', async () => {
+test('a review with a reply starts the field with it and offers "update", off until the text changes; clearing it disables the button', async () => {
   const { backend, businessId } = await demoOwner();
   const row = (id: string, reply: string | null) => ({ id, rating: 5, body: `رأي ${id}`, author: 'سارة', serviceNameAr: '', serviceNameEn: '', createdAt: '2026-11-20T10:00:00.000Z',
     reply, repliedAt: reply ? '2026-11-21T10:00:00.000Z' : null, hidden: false });
@@ -40,8 +40,10 @@ test('a review with a reply starts the field with it and offers "update"; cleari
   const field = await screen.findByLabelText(ar.reviews.replyPlaceholder);
   expect(field.props.value).toBe('شكرًا');
   const update = screen.getByRole('button', { name: ar.reviews.replyUpdate });
-  expect(update.props.accessibilityState?.disabled).toBeFalsy();
+  expect(update.props.accessibilityState?.disabled).toBe(true); // Plan 28: nothing to update yet
   expect(screen.queryByRole('button', { name: ar.reviews.replySend })).toBeNull();
+  await fireEvent.changeText(field, 'شكرًا لك');
+  expect(screen.getByRole('button', { name: ar.reviews.replyUpdate }).props.accessibilityState?.disabled).toBeFalsy();
   await fireEvent.changeText(field, '  ');
   expect(screen.getByRole('button', { name: ar.reviews.replyUpdate }).props.accessibilityState?.disabled).toBe(true);
 });
@@ -89,6 +91,9 @@ test('a first post: the field keeps the reply and the button turns to "update"',
   await waitFor(() => expect(save).toHaveBeenCalledWith('c', 'أهلًا بك'));
   expect(await screen.findByRole('button', { name: ar.reviews.replyUpdate })).toBeTruthy();
   expect(screen.getByLabelText(ar.reviews.replyPlaceholder).props.value).toBe('أهلًا بك');
+  // Plan 28: the saved reply is unchanged, so "update" waits for an edit.
+  expect(screen.getByRole('button', { name: ar.reviews.replyUpdate }).props.accessibilityState?.disabled).toBe(true);
+  await fireEvent.changeText(screen.getByLabelText(ar.reviews.replyPlaceholder), 'أهلًا بك دائمًا');
   expect(screen.getByRole('button', { name: ar.reviews.replyUpdate }).props.accessibilityState?.disabled).toBeFalsy();
 });
 
@@ -119,4 +124,19 @@ test('an edit in progress survives a reply changed elsewhere', async () => {
   setReply('من جهاز آخر');
   await act(async () => { await queryClient.invalidateQueries(); });
   expect(screen.getByLabelText(ar.reviews.replyPlaceholder).props.value).toBe('مسودتي');
+});
+
+test('an unchanged reply keeps "update" off, whitespace alone is no change, and a save turns it off again (Plan 28)', async () => {
+  const { save } = await savingOwner('شكرًا');
+  const field = await screen.findByLabelText(ar.reviews.replyPlaceholder);
+  const off = () => screen.getByRole('button', { name: ar.reviews.replyUpdate }).props.accessibilityState?.disabled;
+  expect(off()).toBe(true);
+  await fireEvent.changeText(field, '  شكرًا\n');
+  expect(off()).toBe(true);
+  await fireEvent.changeText(field, 'شكرًا لك');
+  expect(off()).toBeFalsy();
+  await fireEvent.press(screen.getByRole('button', { name: ar.reviews.replyUpdate }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith('c', 'شكرًا لك'));
+  await waitFor(() => expect(off()).toBe(true));
+  expect(save).toHaveBeenCalledTimes(1);
 });

@@ -1,4 +1,5 @@
-import { toAdminBusiness, toAdminReview } from './admin';
+import { createSupabaseAdminBackend, toAdminBusiness, toAdminReview } from './admin';
+import type { Client } from './client';
 
 // Plan 17: admin_businesses ends with venue_type (0041); a project without it reads as none.
 const ROW = {
@@ -24,4 +25,14 @@ test('status_changed_at is mapped, and a row without it reads as null', () => {
   expect(toAdminBusiness({ ...ROW, status_changed_at: '2026-11-24T08:00:00+00:00' }).statusChangedAt).toBe('2026-11-24T08:00:00.000Z');
   expect(toAdminBusiness({ ...ROW, status_changed_at: null }).statusChangedAt).toBeNull();
   expect(toAdminBusiness(ROW).statusChangedAt).toBeNull();
+});
+
+test('the status call sends the details shown only when given (Plan 28: an old build sends none)', async () => {
+  const rpc = jest.fn(async () => ({ data: null, error: null }));
+  const admin = createSupabaseAdminBackend({ rpc } as unknown as Client, async () => 'u');
+  await admin.setBusinessStatus('b', 'approved', undefined, { nameAr: 'قاعة', crNumber: '1010000000', vetLicence: '' });
+  expect(rpc).toHaveBeenLastCalledWith('admin_set_business_status',
+    { p_business_id: 'b', p_status: 'approved', p_note: '', p_name_ar: 'قاعة', p_cr_number: '1010000000', p_vet_licence: '' });
+  await admin.setBusinessStatus('b', 'rejected', 'ناقص');
+  expect(rpc).toHaveBeenLastCalledWith('admin_set_business_status', { p_business_id: 'b', p_status: 'rejected', p_note: 'ناقص' });
 });

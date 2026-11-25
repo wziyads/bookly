@@ -4,7 +4,7 @@ import { riyadhDay } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 
 import type { AdminBackend } from '../adminBackend';
-import { ADMIN_LIMITS, type AdminBusiness, type AdminCity, type AdminPeriod, type AdminStatus } from '../adminTypes';
+import { ADMIN_LIMITS, reviewedDetails, type AdminBusiness, type AdminCity, type AdminPeriod, type AdminStatus } from '../adminTypes';
 import type { BusinessStatus } from '../bizTypes';
 import type { Category, City, Session } from '../types';
 import type { BizState } from './biz';
@@ -126,14 +126,18 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
       return copy(rows(st, a, session).filter((b) => !status || b.status === status).sort(order));
     },
 
-    async setBusinessStatus(id, status: AdminStatus, note = '') {
+    async setBusinessStatus(id, status: AdminStatus, note = '', seen) {
       const { st, a, session } = await open();
       const current = rows(st, a, session).find((b) => b.id === id) ?? fail('not_found');
       if (!['approved', 'rejected', 'suspended'].includes(status)) fail('invalid');
       if (current.status === status) fail('invalid_transition');
       let text = (note ?? '').trim();
-      if (status === 'approved') text = '';
-      else if (!text) fail('note_required');
+      if (status === 'approved') {
+        text = '';
+        // As 0052: an approval is of the details the admin saw (a rejection or suspension ignores them).
+        const stored = reviewedDetails(current); // the licence as '' when there is none
+        if (seen && (seen.nameAr !== stored.nameAr || seen.crNumber !== stored.crNumber || seen.vetLicence !== stored.vetLicence)) fail('details_changed');
+      } else if (!text) fail('note_required');
       else if (text.length > ADMIN_LIMITS.noteMax) fail('too_long');
       const own = st.biz?.businesses.find((x) => x.id === id);
       if (own) {

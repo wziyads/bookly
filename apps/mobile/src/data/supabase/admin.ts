@@ -72,8 +72,12 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
     async listBusinesses(status) {
       return (await rpc<AdminBusinessRow[]>('admin_businesses', status ? { p_status: status } : {})).map(toAdminBusiness);
     },
-    async setBusinessStatus(id, status, note = '') {
-      await rpc('admin_set_business_status', { p_business_id: id, p_status: status, p_note: note });
+    async setBusinessStatus(id, status, note = '', seen) {
+      // The details shown go only when given (0052); without them, the call is the three-argument one old builds make.
+      await rpc('admin_set_business_status', {
+        p_business_id: id, p_status: status, p_note: note,
+        ...(seen ? { p_name_ar: seen.nameAr, p_cr_number: seen.crNumber, p_vet_licence: seen.vetLicence } : {}),
+      });
     },
     async listPeriods() {
       await mustBeAdmin();

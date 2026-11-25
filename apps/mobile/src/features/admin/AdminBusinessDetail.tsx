@@ -2,8 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import type { AdminStatus } from '@/data/adminTypes';
-import { ADMIN_LIMITS, isResubmitted } from '@/data/adminTypes';
+import type { AdminStatus, ReviewedDetails } from '@/data/adminTypes';
+import { ADMIN_LIMITS, isResubmitted, reviewedDetails } from '@/data/adminTypes';
 import { currentLang, t } from '@/i18n';
 import { joinList } from '@/lib/separator';
 import { countText } from '@/i18n/count';
@@ -41,7 +41,10 @@ export function AdminBusinessDetail() {
   const list = useAdminBusinesses();
   const categories = useCategories().data;
   const cities = useCities().data;
-  const decide = useAdminAction((v: { status: AdminStatus; note?: string }) => backend.admin.setBusinessStatus(String(id), v.status, v.note));
+  // An approval sends the details it was of; a rejection or suspension is about the business, so it sends none.
+  const decide = useAdminAction((v: { status: AdminStatus; note?: string; seen?: ReviewedDetails }) => (v.seen
+    ? backend.admin.setBusinessStatus(String(id), v.status, v.note, v.seen)
+    : backend.admin.setBusinessStatus(String(id), v.status, v.note)));
   const [dialog, setDialog] = useState<'rejected' | 'suspended' | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -59,12 +62,18 @@ export function AdminBusinessDetail() {
   // Booking-worded codes read wrong here; say what happened to the business.
   const message = (e: unknown) => {
     const code = toAppError(e).code;
-    return code === 'invalid_transition' ? t('admin.staleStatus') : code === 'not_found' ? t('admin.notFound') : errorText(e);
+    return code === 'invalid_transition' ? t('admin.staleStatus') : code === 'not_found' ? t('admin.notFound')
+      : code === 'details_changed' ? t('admin.detailsChanged') : errorText(e);
   };
 
   const approve = async () => {
     setError(null);
-    try { await decide.mutateAsync({ status: 'approved' }); } catch (e) { setError(message(e)); }
+    try {
+      await decide.mutateAsync({ status: 'approved', seen: reviewedDetails(b) });
+    } catch (e) {
+      setError(message(e));
+      if (toAppError(e).code === 'details_changed') void list.refetch(); // show what the owner changed, to decide on that
+    }
   };
   const open = (kind: 'rejected' | 'suspended') => {
     setNote('');
