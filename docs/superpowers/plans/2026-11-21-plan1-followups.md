@@ -581,7 +581,8 @@ the business to be approved, so a visit at a suspended, rejected or pending busi
 App: approve and reinstate send the name, CR and licence the detail screen shows (`''` for no licence); in English, with an
 English name in the banner, the screen also shows the Arabic name («الاسم بالعربية» / "Arabic name") the approval pins;
 `details_changed` reads «عدّل صاحب النشاط بياناته أثناء مراجعتك. راجع البيانات الجديدة ثم قرّر.» and refreshes every admin
-list (the detail screen and the home tabs) so the new details show at once; the owner's «تحديث الرد» stays off while the text is empty or still the saved reply (spaces aside). The live call
+list (the detail screen and the home tabs) so the new details show at once; the owner's «تحديث الرد» stays off while the
+text is empty or still the saved reply (spaces aside). The live call
 sends the three values only when given, through the untyped rpc helper, so no types refresh. The demo admin refuses a
 stale approval the same way, and the demo skips visits at a business that is not approved.
 
@@ -589,6 +590,10 @@ Minors left: a pending owner can still change the category through the API (not 
 pinned, nor the business phone and district the screen also shows; ~~after `details_changed` only the detail screen's list
 refetches, so the admin home tabs show the old name until their next fetch~~ Done in Plan 28 (every admin list refreshes); builds before this one still approve without
 pinning; the demo checks `already_reviewed` before the business's status, so a reviewed visit at a suspended demo business
-says «قيّمت هذه الزيارة من قبل» where live says `not_reviewable`.
+says «قيّمت هذه الزيارة من قبل» where live says `not_reviewable`; an approval sends what the screen shows when pressed, so an
+owner's edit that a refetch (opening and cancelling a reject or suspend dialog) already put on screen is approved without a prompt;
+`database.types.ts` still lists three arguments until the types are regenerated after the push.
 
-Not live yet: push 0052 (owner's yes) before this PR merges or any build from it reaches live; until then approve and reinstate fail as not_supported (reject and suspend are unaffected).
+Not live yet: push 0052 (owner's yes) before this PR merges or any build from it reaches live; until then approve and
+reinstate fail as `not_supported` (reject and suspend are unaffected). Push it after 0051 (Plan 27 merges and goes live
+first), from a tree that has both files; if 0052 went first, pushing 0051 would need `supabase db push --include-all`.

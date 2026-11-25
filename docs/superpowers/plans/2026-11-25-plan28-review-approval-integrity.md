@@ -64,7 +64,7 @@
   - Reject with stale expected values → rejected.
   - A completed booking at a suspended business: not in `my_reviewable_bookings`; `submit_review` → `not_reviewable`. Reinstate → listed and reviewable.
   - Pending/rejected business likewise not reviewable (one case is enough).
-  - `pg_proc` has exactly one `admin_set_business_status`, with six arguments; `anon` has no execute, `authenticated` has.
+  - `pg_proc` has exactly one `admin_set_business_status`, with six arguments; execute granted to `anon` and `authenticated` as 0026 did (anon then hears `auth_required`), none to `public`.
 - [ ] **Step 2:** run, see them fail.
 - [ ] **Step 3:** write the migration as above.
 - [ ] **Step 4:** run the new file, then the whole DB suite (`npm run test:db` or the repo's equivalent); all green.
