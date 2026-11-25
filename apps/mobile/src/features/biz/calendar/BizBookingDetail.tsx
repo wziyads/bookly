@@ -100,6 +100,7 @@ export function BizBookingDetail() {
         {b.atHome ? <Badge icon="home" label={t('bizCal.homeVisit')} color={colors.primary} /> : null}
         {b.groupId ? <Badge icon="people" label={t('bizCal.group', { n: localDigits(String(b.groupSize ?? 0), lang) })} color={colors.accent} /> : null}
         {b.conflict ? <Badge icon="alert" label={t('bizCal.attention')} color={colors.danger} /> : null}
+        {b.lateCancel && b.status === 'cancelled_by_customer' ? <Badge icon="alert" label={t('bizCal.lateCancel')} color={colors.accent} /> : null}
       </View>
       <Card>
         {/* A venue's site visit (0043): named in Bookly's words, and free. */}

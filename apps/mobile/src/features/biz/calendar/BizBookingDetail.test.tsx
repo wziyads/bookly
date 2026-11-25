@@ -94,3 +94,22 @@ test('a cancellation the server finds too late says so in words for a cancellati
   await press(ar.bizCal.cancelConfirm);
   expect(await screen.findByText(ar.bizCal.cancelTooLate)).toBeTruthy();
 });
+
+// The customer was warned their cancellation is recorded as late; the owner now sees it, as on a venue booking.
+test('a booking the customer cancelled late says so; a business cancellation does not', async () => {
+  const { backend, businessId } = await demoOwner();
+  const booking = (await backend.biz.bookings(businessId, ...RANGE)).find((b) => b.status === 'confirmed' && b.source === 'app')!;
+  const read = backend.biz.bookings.bind(backend.biz);
+  let late = { status: 'cancelled_by_customer' as const, lateCancel: true };
+  jest.spyOn(backend.biz, 'bookings').mockImplementation(async (...args) =>
+    (await read(...args)).map((b) => (b.id === booking.id ? { ...b, ...late } : b)));
+  setMockParams({ id: booking.id, day: '2026-11-22' });
+  await AsyncStorage.setItem('mode', JSON.stringify({ userId: DEMO_USER, businessId }));
+  const view = await renderWithProviders(<BizGate><BizBookingDetail /></BizGate>, { backend });
+  expect(await screen.findByText(ar.bizCal.lateCancel)).toBeTruthy();
+  view.unmount();
+  late = { status: 'cancelled_by_business' as never, lateCancel: true };
+  await renderWithProviders(<BizGate><BizBookingDetail /></BizGate>, { backend });
+  await screen.findByText(booking.serviceNameAr);
+  expect(screen.queryByText(ar.bizCal.lateCancel)).toBeNull();
+});

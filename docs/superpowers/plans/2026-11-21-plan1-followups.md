@@ -802,28 +802,49 @@ one person are rare to race). A client that does not send a null or foreign id n
 
 Live (2026-11-26, owner's yes): `0056_sms_cap_links.sql` pushed before PR #45 merged; types regenerated (adds
 `set_service_staff`, `set_staff_services`).
+## Plan 36 (2026-11-26): the earliest free time stops at the first free slot
+
+`next_free_slots` (Home/Search card) ran `slots_on_date` for every active service per business and day, building and
+checking every slot only to take `min()`: on PGlite 10 businesses x 8 services x 3 staff took about 3.7 s (Supabase cuts
+anonymous queries at 3 s). `0057_fast_next_free.sql` adds the internal `_first_free_slot(business, day, gender)`: it builds
+the same unchecked candidates `slots_on_date` / `available_slots` build (same staff links, step, shifts of the day and the
+previous day's after-midnight part, section/gender and pet-clinic rules, active non-site-visit services), orders them by
+start and returns the first `_slot_check` accepts. One pure pruning: candidates before now + minimum notice or beyond
+`max_days_ahead` are skipped (`_slot_check` would refuse them). `next_free_slots` is 0043's text with only that call
+changed (same signature, 50-id and 14-day caps, grants). `slots_on_date` / `available_slots` are untouched. The same
+benchmark now takes about 24 ms.
+
+`53-fast-next-free.test.mjs` loads 0043's function as `next_free_slots_0043` and compares both inside one transaction
+(one `now()`) over about 20 fixtures x genders x horizons, bookings filling the first slots one by one, cancellations and
+time off, plus a speed check and the grants. No "Repo audit (2026-11-25)" section exists on this branch (it is in an
+unmerged PR), so the slow-earliest-time item is not marked there; mark it done when that PR lands. The previous-day item
+stays open.
+
+Live (2026-11-26, owner's yes): `0057_fast_next_free.sql` pushed before PR #49 merged; types regenerated (adds the
+internal `_first_free_slot`, which clients cannot execute). Live timing for its one business: 81 ms before, 70 ms after.
+
 ## Repo audit (2026-11-25) — open items
 
 A whole-repo audit (read-only) confirmed every client-callable function checks its caller and has a fixed search path,
 internal helpers are closed to clients, and no secrets are in the code. Items 2 (guest SMS cap) and 3 (staff links in one
 transaction) were fixed in Plan 35. Still open, most important first:
 
-- **Earliest free time is slow** (`next_free_slots`, latest `0043`; the app refreshes it every 60 s on Home and Search,
+- ~~**Earliest free time is slow** (`next_free_slots`, latest `0043`; the app refreshes it every 60 s on Home and Search,
   which is needed so a passed time leaves the card). It builds every slot of every service for the day and checks each
   before taking the earliest. Local PGlite: 10 businesses with 8 services and 3 staff took 8.6 s, 20 took 17 s. Live
   (2026-11-26, one approved business with one service and one staff member): 81 ms. A realistic business is likely a few
   hundred ms live, so a 20-card Search page nears the 3 s anonymous timeout once a city has real businesses. Fix: check
-  candidate times in time order across services and stop at the first free one, instead of `min()` over every slot.
+  candidate times in time order across services and stop at the first free one, instead of `min()` over every slot.~~ Done in Plan 36 (`0057`: stops at the first free slot; local 3.7 s → 24 ms).
 - **Every slot list also builds the previous day** (`slots_on_date`, `0033`): to catch shifts past midnight it builds
   the whole day before, then keeps only the after-midnight slots — about twice the work for the time step and day search.
   Fix: limit the previous day to the after-midnight window before checking slots.
-- Late cancellations are stored (`late_cancel`) but the business booking detail never shows them (the venue screen does);
-  `MyBooking.lateCancel` is unused and the demo derives it from the clock.
+- ~~Late cancellations are stored (`late_cancel`) but the business booking detail never shows them (the venue screen does);
+  `MyBooking.lateCancel` is unused and the demo derives it from the clock.~~ Done (PR #48: the business booking detail shows the late-cancel badge).
 - A staff photo folder can fill up (3 files) after silent failed removals, blocking new photos; queue old paths in
   `storage_cleanup` from the database as pet photos do.
 - `_notif_text` has near-copy blocks for venue and ordinary bookings, and `_queue_venue` copies `_queue`; merge them the
   next time `_notif_text` changes.
-- Dead code: `BizPlaceholder` and `biz.placeholder`, `categoryTint` (only its own test), `iconNames`.
+- ~~Dead code: `BizPlaceholder` and `biz.placeholder`, `categoryTint` (only its own test), `iconNames`.~~ Done (PR #47).
 - Smaller ones noted by the audit: a no-show frees its time for walk-ins but not app bookings; a pending owner with an
   API-recorded package cannot delete their account; `profiles.full_name` has no length limit; a staff member who cancels a
   group also cancels colleagues' people.

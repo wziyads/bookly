@@ -39,7 +39,6 @@ const glyphs = {
 } as const;
 
 export type IconName = keyof typeof glyphs;
-export const iconNames = Object.keys(glyphs) as IconName[];
 
 /** The glyph for a name; the chevrons flip in right-to-left layouts so they follow the reading direction. */
 export function glyphFor(name: IconName, rtl: boolean): string {

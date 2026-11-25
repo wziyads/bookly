@@ -347,7 +347,6 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     leaveBody: "You will no longer see this business's calendar. The owner can invite you again.",
     leaveConfirm: 'Leave',
     leaveKeep: 'Stay',
-    placeholder: 'This part is coming next.',
     reg: {
       back: 'Back',
       title: 'Register your business',
@@ -382,6 +381,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     week: 'Week',
     all: 'All',
     attention: 'Needs attention',
+    lateCancel: 'The customer cancelled late, inside the free-cancellation hours.',
     attentionHint: 'Bookings the latest changes to hours, time off or staff left uncovered.',
     attentionEmpty: 'Nothing needs attention.',
     empty: 'No bookings on this day.',

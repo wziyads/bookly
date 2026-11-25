@@ -1870,6 +1870,14 @@ export type Database = {
         Returns: number
       }
       _district_key: { Args: { p: string }; Returns: string }
+      _first_free_slot: {
+        Args: {
+          p_business_id: string
+          p_day: string
+          p_person_gender: Database["public"]["Enums"]["gender"]
+        }
+        Returns: string
+      }
       _first_name: { Args: { p: string }; Returns: string }
       _free_room: {
         Args: { p_busy_until: string; p_section_id: string; p_start: string }
