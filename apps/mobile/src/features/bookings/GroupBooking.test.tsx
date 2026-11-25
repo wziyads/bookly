@@ -157,3 +157,12 @@ test('the late warning counts from the group\'s first start', async () => {
   await press(ar.bookings.groupCancel);
   expect(screen.getByText(ar.bookings.lateCancelWarning.replace('{{hours}}', 'ساعتين'))).toBeTruthy();
 });
+
+// Plan 34: the group's free-cancel deadline counts from its first start (1 pm, 2 free hours: 11 am).
+test('a group page says when free cancellation ends', async () => {
+  const backend = newBackend();
+  stubBookings(backend, rows());
+  setMockParams({ id: 'g-1' });
+  await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+  expect(await screen.findByText(ar.bookings.freeCancelUntil.replace('{{when}}', 'اليوم ١١:٠٠ ص'))).toBeTruthy();
+});

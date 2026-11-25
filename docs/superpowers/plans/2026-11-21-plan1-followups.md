@@ -348,7 +348,7 @@ out group guests.
 
 Live (2026-11-22, owner's yes): `0036_polish.sql` pushed, types regenerated.
 
-Still open (minor): the customer never sees the departure time or the free-cancel deadline as a time; if home visits
+Still open (minor): ~~the customer never sees the departure time or the free-cancel deadline as a time~~ Done in Plan 34; if home visits
 for groups ever ship, three places still count from the start; the expired tag uses the device clock.
 
 ## Plan 13 — pet clinics core (2026-11-22)
@@ -775,3 +775,11 @@ category, the detail leaves the hall bookings out rather than show an error.
 
 Live (2026-11-25, owner's yes): `0055_hall_clients.sql` pushed before PR #41 merged; types regenerated (adds
 `client_venue_history`); `pg_proc` has one each of `business_clients`, `client_venue_history` and `set_client_note`.
+
+## Plan 34 — the free-cancel deadline and a home visit's departure as a time (2026-11-25)
+
+App only; no migration. A confirmed, cancellable booking (not a site visit) shows «الإلغاء المجاني حتى {{when}}» while the
+deadline (`cancelFrom` minus the free hours; a group counts from its first start; a hall booking from its start) is ahead,
+on the booking, group and hall screens; a home visit also shows «يخرج الموظف إليك {{when}}» until it leaves. `{{when}}` is
+the day chip label (today / tomorrow / weekday and day) and the Riyadh time. After the deadline, or with 0 free hours,
+nothing is shown: the cancel dialog already warns.

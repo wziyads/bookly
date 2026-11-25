@@ -19,7 +19,7 @@ import { HomePrice, Notice } from '@/features/booking/parts';
 import { usePassed, useBookingWhen } from './BookingRow';
 import { RateVisit } from '@/features/reviews/RateVisit';
 
-import { CancelBooking, cancelFrom } from './CancelBooking';
+import { CancelBooking, cancelFrom, FreeCancelLine, useWhenText } from './CancelBooking';
 import { StatusBadge } from './StatusBadge';
 
 function Line({ label, value }: { label: string; value: string }) {
@@ -35,6 +35,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const now = useClock();
+  const whenText = useWhenText();
   const when = useBookingWhen(b);
   const { open: openLink, failed: callFailed } = useOpenLink();
   const [cancelled, setCancelled] = useState(false);
@@ -103,6 +104,8 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
       </Card>
       {notice ? <Notice text={notice} /> : null}
       <RateVisit bookingId={b.id} />
+      {canCancel && !b.siteVisit ? <FreeCancelLine from={cancelFrom(b)} hours={b.cancelFreeHours} ns="bookings" /> : null}
+      {canCancel && b.atHome ? <Txt variant="small" muted>{t('bookings.homeLeaves', { when: whenText(b.busyFrom, now()) })}</Txt> : null}
       {canCancel ? <CancelBooking booking={b} onCancelled={() => { setNotice(null); setCancelled(true); }} onNotice={setNotice} /> : null}
       {onTheWay ? <Txt muted>{t('bookings.homeOnTheWay')}</Txt> : null}
       {b.businessPhone ? <Button label={t('bookings.call')} variant="secondary" onPress={call} /> : null}
