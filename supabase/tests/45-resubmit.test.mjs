@@ -26,7 +26,7 @@ test('only the owner of a rejected business resubmits it', async () => {
   assert.equal((await row()).status, 'rejected');
 });
 
-test('the owner resubmits: pending, earlier note kept, change time set, no notification of an unknown kind', async () => {
+test('the owner resubmits: pending, earlier note kept, change time set, the admin told (Plan 30)', async () => {
   await setStatus('rejected', 'ناقص');
   const before = await kinds();
   await resubmit(F.OWNER2);
@@ -34,7 +34,8 @@ test('the owner resubmits: pending, earlier note kept, change time set, no notif
   assert.equal(r.status, 'pending');
   assert.equal(r.status_note, 'ناقص'); // Plan 26: the admin keeps the earlier reason
   assert.ok(r.status_changed_at);
-  assert.ok(!(await kinds()).slice(before.length).some(k => k === 'business_pending'));
+  // Plan 30 (0053): one business_pending push to the fixture's one admin; 49 covers the rest
+  assert.deepEqual((await kinds()).slice(before.length), ['business_pending']);
   await expectCode(resubmit(F.OWNER2), 'invalid');
 });
 

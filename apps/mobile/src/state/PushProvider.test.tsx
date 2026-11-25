@@ -28,6 +28,17 @@ test("tapping a pet's due reminder opens that pet's page (0039 sends /pet/<id>),
   expect(JSON.parse((await AsyncStorage.getItem('mode')) ?? '{}').businessId).toBeUndefined();
 });
 
+test('tapping the admin push for a business waiting for review opens its admin screen, not business mode (0053)', async () => {
+  await renderWithProviders(<Text>app</Text>, { signedIn: true });
+  const listener = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls.at(-1)![0];
+  const path = '/admin/business/00000000-0000-4000-8000-b00000000001';
+  await act(async () => {
+    listener({ notification: { request: { content: { data: { open: path } } } } } as never);
+  });
+  expect(mockRouter.push).toHaveBeenCalledWith(path);
+  expect(JSON.parse((await AsyncStorage.getItem('mode')) ?? '{}').businessId).toBeUndefined();
+});
+
 test('signed in with permission already given, the device registers by itself; signing out removes it', async () => {
   device.isDevice = true;
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ status: 'granted' } as never);

@@ -554,8 +554,8 @@ sees «عدّل البيانات المطلوبة ثم أعد الإرسال ل�
 and the business then shows as waiting for review; the booking confirm summary says «المختص» / «أي مختص متاح» at pet clinics;
 admin review rows show the service name. A live admin list read before 0049 maps the missing service name to empty.
 
-Minors left: no push is
-sent on resubmission (the admin sees the business in the waiting list again); ~~the admin sees neither that a pending business was resubmitted nor its previous reason~~ Done in Plan 26; ~~a pending owner can change the name or CR while the admin is reviewing (approval does not pin the version reviewed)~~ Done in Plan 28; ~~no Arabic-name check on the live write path~~ Done in Plan 26 (`0050`).
+Minors left: ~~no push is sent on resubmission (the admin sees the business in the waiting list again)~~ Done in Plan 30;
+~~the admin sees neither that a pending business was resubmitted nor its previous reason~~ Done in Plan 26; ~~a pending owner can change the name or CR while the admin is reviewing (approval does not pin the version reviewed)~~ Done in Plan 28; ~~no Arabic-name check on the live write path~~ Done in Plan 26 (`0050`).
 
 Live (2026-11-25, owner's yes): `0049_resubmit.sql` pushed before PR #33 merged; types regenerated (adds `resubmit_business` and the service names in `admin_reviews`).
 
@@ -636,3 +636,27 @@ dynamic either) and is gone from both languages.
 Minors left: after one piece fails, the pieces already in flight still finish (their answers are dropped; no new piece starts).
 
 App only; no migration.
+
+## Plan 30 — admins hear about a business waiting for review (2026-11-25)
+
+Built (`0053`): a notification kind, `business_pending`. `_notify_business_pending` (after insert, or after update of status) queues one
+push per admin, leaving out the business's own owner, when a business enters pending: on registration (`resubmitted: false`) or on
+resubmission (`resubmitted: true`). A failure never undoes the write. A registration queues nothing when the same owner already had a
+registration push (`resubmitted: false`) in the last 10 minutes, so a burst of sign-ups from one account pushes the admins once;
+resubmissions are never held back (each needs an admin's rejection first) and never hold back another business's registration.
+`_notif_text` (0046's, with only this branch added) reads «منشأة بانتظار المراجعة» / "A business is waiting for review", with
+«سُجّلت منشأة {biz} وتنتظر قرارك.» / "{biz} registered and is waiting for your decision." or
+«أعادت منشأة {biz} إرسال بياناتها للمراجعة.» / "{biz} resubmitted its details for review.", and opens `/admin/business/<id>`; it renders
+nothing once the business is no longer pending or the recipient is no longer an admin. Dispatch is unchanged: `dispatch_notifications`
+adds a `business` key only for `new_booking`, `cancelled_by_customer` and `daily_agenda`, so this push carries none. 45's resubmit test now
+expects the admin's push in place of none.
+App: no code. A tap opens `/admin/business/<id>` without entering business mode (`PushProvider` test); `AdminGate` already sends a
+non-admin away.
+
+Minors left: any move into pending other than from rejected is worded "registered"; a rejection and a resubmission within one
+dispatch minute give two pushes; the business name in the push is its current Arabic name (English when set), which is not locked
+while pending; the throttle's lookup has no index of its own (a partial index on `notifications (business_id, created_at) where kind =
+'business_pending'` needs a later migration, since the enum value is new in 0053).
+
+Live (2026-11-25, owner's yes): `0053_admin_review_push.sql` pushed before PR #38 merged; types regenerated (adds
+`business_pending` to `notification_kind`); no function deploy.
