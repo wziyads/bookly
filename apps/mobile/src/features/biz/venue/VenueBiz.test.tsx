@@ -9,7 +9,7 @@ import { BizGate } from '@/features/biz/BizGate';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
 import { DEMO_USER, demoOwner, renderInBusiness } from '@/test/biz';
-import { expectNoAutocorrect, expectRightAbove, mockRouter, renderWithProviders, setMockParams } from '@/test/render';
+import { expectNoAutocorrect, expectRightAbove, mockRouter, renderWithProviders, setMockParams, shownOpacity } from '@/test/render';
 
 import { BizVenueBookingDetail } from './BizVenueBookingDetail';
 import { VenueAddonEditor } from './VenueAddonEditor';
@@ -244,24 +244,26 @@ test('a count that fails after the closure is saved is no save error: the closur
   expect((await backend.biz.venueConfig(businessId)).overrides.some((o) => o.closed && o.startsOn === '2027-09-23')).toBe(true);
 });
 
-test('once the notice shows the form is read-only, so nothing changed is lost on «تم» (Plan 27)', async () => {
+test('once the notice shows the form is read-only and looks it, so nothing changed is lost on «تم» (Plan 27, Plan 29)', async () => {
   const { render } = await venueSetup();
   setMockParams({ id: 'new' });
   await render(<VenueOverrideEditor />);
   await screen.findByText(ar.bizVenue.overrideNew);
+  const dateParts = () => (['override-from', 'override-to'] as const).flatMap((id) => [ar.records.day, ar.records.month, ar.records.year]
+    .map((part) => within(screen.getByTestId(id)).getByLabelText(fill(ar.records.part, { field: id === 'override-from' ? ar.bizVenue.from : ar.bizVenue.to, part }))));
+  const radios = () => [ar.bizVenue.allSessions, 'سهرة', ar.bizVenue.allSections, ar.bizVenue.kindPrice, ar.bizVenue.kindClosed]
+    .map((name) => screen.getByRole('radio', { name }));
+  // Before Save nothing is dimmed.
+  for (const el of [screen.getByLabelText(ar.bizVenue.label), ...dateParts(), ...radios()]) expect(shownOpacity(el)).toBe(1);
   await fillDates('23', '11', '2026');
   await fireEvent.press(screen.getByRole('radio', { name: ar.bizVenue.kindClosed }));
   await press(ar.bizVenue.save);
   await screen.findByText(ar.bizEd.affected.one);
   expect(screen.getByLabelText(ar.bizVenue.label).props.editable).toBe(false);
-  for (const [id, field] of [['override-from', ar.bizVenue.from], ['override-to', ar.bizVenue.to]] as const) {
-    for (const part of [ar.records.day, ar.records.month, ar.records.year]) {
-      expect(within(screen.getByTestId(id)).getByLabelText(fill(ar.records.part, { field, part })).props.editable).toBe(false);
-    }
-  }
-  for (const name of [ar.bizVenue.allSessions, 'سهرة', ar.bizVenue.allSections, ar.bizVenue.kindPrice, ar.bizVenue.kindClosed]) {
-    expect(screen.getByRole('radio', { name }).props.accessibilityState).toMatchObject({ disabled: true });
-  }
+  for (const el of dateParts()) expect(el.props.editable).toBe(false);
+  for (const el of radios()) expect(el.props.accessibilityState).toMatchObject({ disabled: true });
+  // Locked fields look locked: every field and choice is dimmed, once.
+  for (const el of [screen.getByLabelText(ar.bizVenue.label), ...dateParts(), ...radios()]) expect(shownOpacity(el)).toBe(0.5);
 });
 
 test('a dated price of the same session and section scope on an overlapping date is refused in plain words', async () => {

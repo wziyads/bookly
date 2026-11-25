@@ -936,7 +936,6 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     hideTerms: 'Hide the terms',
     noTerms: 'There are no booking terms for {{place}}.',
     noSessions: 'No sessions can be booked right now.',
-    loadFailed: 'The details of {{place}} could not be loaded.',
     steps: {
       date: 'Pick the event date',
       session: 'Pick the session',

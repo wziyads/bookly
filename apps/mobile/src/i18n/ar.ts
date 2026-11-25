@@ -936,7 +936,6 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     hideTerms: 'إخفاء الشروط',
     noTerms: 'لا توجد شروط للحجز لدى {{place}}.',
     noSessions: 'لا توجد جلسات متاحة للحجز حاليًا.',
-    loadFailed: 'تعذّر تحميل تفاصيل {{place}}.',
     steps: {
       date: 'اختر تاريخ المناسبة',
       session: 'اختر الجلسة',

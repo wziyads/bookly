@@ -57,3 +57,35 @@ test("a city's names are not autocorrected", async () => {
   expectNoAutocorrect(await screen.findByLabelText(ar.admin.city.nameAr));
   expectNoAutocorrect(screen.getByLabelText(ar.admin.city.nameEn));
 });
+
+test("an existing city's short English name cannot change: it shows as text, not as a field, and without the typing hint", async () => {
+  const backend = newBackend();
+  const city = (await backend.listCities())[0];
+  setMockParams({ id: city.id });
+  await renderWithProviders(<CityEditor />, { backend, signedIn: true });
+  expect(await screen.findByText(city.slug)).toBeTruthy();
+  expect(screen.getByText(ar.admin.city.slug)).toBeTruthy();
+  expect(screen.queryByLabelText(ar.admin.city.slug)).toBeNull();
+  expect(screen.queryByText(ar.admin.city.slugHint)).toBeNull();
+  // A screen reader reads the name and its value together.
+  expect(screen.getByLabelText(`${ar.admin.city.slug}: ${city.slug}`)).toBeTruthy();
+});
+
+test('saving an existing city still sends its unchanged short English name', async () => {
+  const backend = newBackend();
+  const city = (await backend.listCities())[0];
+  const spy = jest.spyOn(backend.admin, 'saveCity');
+  setMockParams({ id: city.id });
+  await renderWithProviders(<CityEditor />, { backend, signedIn: true });
+  await fireEvent.changeText(await screen.findByLabelText(ar.admin.city.nameEn), 'Buraidah');
+  await fireEvent.press(screen.getByRole('button', { name: ar.admin.city.save }));
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ id: city.id, slug: city.slug, nameEn: 'Buraidah' })));
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+});
+
+test("a new city's short English name is a field with its typing hint", async () => {
+  setMockParams({ id: 'new' });
+  await renderWithProviders(<CityEditor />, { signedIn: true });
+  expect((await screen.findByLabelText(ar.admin.city.slug)).props.editable).not.toBe(false);
+  expect(screen.getByText(ar.admin.city.slugHint)).toBeTruthy();
+});
