@@ -44,4 +44,3 @@ test('a venue\'s site visitor is tagged «زائر» under their name; an ordina
   await open();
   expect(screen.queryByText(ar.bizClients.visitor)).toBeNull();
 });
-

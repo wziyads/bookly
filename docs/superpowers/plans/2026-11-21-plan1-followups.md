@@ -161,8 +161,8 @@ Still open:
 - Check the reject/suspend reason box with the on-screen keyboard on a device (it now moves up with the keyboard).
 - From the final review (minor): repeated period saves can drift past three days; the generator's "do nothing" also
   blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; ~~linked staff see the
-  reason~~ Done in Plan 32 (owner 2026-11-25: the reason is for the owner only; done in the app, the direct read is a
-  recorded gap); ~~a rejected owner gets no next step~~ Done in Plan 25; ~~Arabic plurals for a count of one ("١
+  reason~~ Done in Plan 32 (owner 2026-11-25: the reason is for the owner only; done in `my_businesses` and the banner, the direct
+  table read is a recorded gap); ~~a rejected owner gets no next step~~ Done in Plan 25; ~~Arabic plurals for a count of one ("١
   حجوزات")~~ Done in Plan 5; the live admin test suspends a real listed business for a moment (use a dedicated test
   business before the pilot).
 - ~~The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b
@@ -706,7 +706,7 @@ Minors left: a group cut by `my_bookings`' 50-row page shows only the rows on th
 100–102 (and 200–202…) with the "many" (11+) form, because its sentence has no fifth key for the form without tanween.
 Owner's decisions (2026-11-25, check-in): site visitors stay in a venue's Clients tab, tagged «زائر» (Plan 19 minor;
 built in Plan 32); linked staff see that the business is rejected or suspended but not the admin's reason, which is for
-the owner (Plan 4a minor; built in Plan 32 in the app); admins keep reading home-visit locations for support and
+the owner (Plan 4a minor; built in Plan 32 in `my_businesses` and the banner); admins keep reading home-visit locations for support and
 disputes, and the privacy line says so (done here).
 
 App only; no migration.
@@ -729,5 +729,9 @@ select and `businesses_read`, 0038); the app never reads it there. Closing it ne
 revoke was rejected: PostgREST's `RETURNING` on writes under column privileges could not be verified (a write that returns
 the row could fail), and a per-column grant must name every other column, so each later column would need its own grant.
 `50-visitors-reason` records the gap as a test to flip.
+At a venue the tag marks nearly everyone: `business_clients` and `client_history` read `bookings` only, never
+`venue_bookings` (0041), and a venue's customers can book nothing there but a site visit, so a customer who only booked a
+hall is not in Clients at all, and a site visitor who went on to book the hall is still tagged «زائر» (the hall booking is
+not counted). True since 0041 and unchanged here; listing hall customers in Clients is for the owner to decide.
 
 Not live yet: push 0054 (owner's yes); regenerate types (adds `visitor` to `business_clients`).
