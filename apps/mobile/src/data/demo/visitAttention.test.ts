@@ -45,7 +45,7 @@ test('a price override does not flag it', async () => {
 });
 
 test('a venue booking made over the visit afterwards flags it; a cancelled one does not', async () => {
-  const { backend, businessId, storage, visits } = await venue();
+  const { businessId, storage, visits } = await venue();
   const [visit] = await visits();
   const raw = JSON.parse((await storage.getItem('demo-state'))!);
   const evening = raw.biz.venueBookings.find((b: { businessId: string }) => b.businessId === businessId);
@@ -58,5 +58,4 @@ test('a venue booking made over the visit afterwards flags it; a cancelled one d
   raw.biz.venueBookings.find((b: { id: string }) => b.id === 'late').status = 'cancelled_by_business';
   await storage.setItem('demo-state', JSON.stringify(raw));
   expect((await find(createDemoBackend({ now: () => new Date(NOW), storage }))).conflict).toBe(false);
-  void backend;
 });

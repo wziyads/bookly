@@ -114,8 +114,9 @@ function OverrideForm({ config, existing }: { config: VenueConfig; existing: Ven
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
       <AffectedNotice count={affected} />
       <CheckAbove show={anyFieldError} />
-      <Button label={t('bizVenue.save')} loading={save.isPending} onPress={() => void submit()} />
-      {existing ? <Button label={t('bizVenue.delete')} variant="danger" disabled={remove.isPending} onPress={() => setConfirmDelete(true)} /> : null}
+      {affected ? <Button label={t('search.done')} onPress={back} />
+        : <Button label={t('bizVenue.save')} loading={save.isPending} onPress={() => void submit()} />}
+      {existing && !affected ? <Button label={t('bizVenue.delete')} variant="danger" disabled={remove.isPending} onPress={() => setConfirmDelete(true)} /> : null}
       <ConfirmDialog visible={confirmDelete} destructive title={t('bizVenue.deleteTitle')} confirmLabel={t('bizVenue.deleteConfirm')} cancelLabel={t('bizVenue.keep')}
         loading={remove.isPending} onConfirm={() => void doDelete()} onCancel={() => setConfirmDelete(false)}>
         <Txt>{t('bizVenue.deleteBody')}</Txt>

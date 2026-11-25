@@ -109,7 +109,7 @@ export function VenueCalendar() {
   const dayVisits = useBizBookings(business.id, range, { includeCancelled: cancelled });
   // "Needs attention" looks across the whole booking window, in pieces the server accepts (venue bookings are never flagged).
   const flagged = useQuery({
-    queryKey: [...bqk.all(business.id), 'attention', today, ahead, {}],
+    queryKey: bqk.attention(business.id, today, ahead, {}),
     queryFn: () => bookingsAhead(backend, business.id, now, ahead),
     enabled: attention && settings.isSuccess,
   });
@@ -138,7 +138,7 @@ export function VenueCalendar() {
       </View>
       {attention ? <Txt variant="small" muted>{t('bizCal.attentionHint')}</Txt> : null}
       {(attention ? false : list.isPending) || visits.isPending ? <Loading />
-        : failed ? <ErrorState code={toAppError(failed).code} onRetry={() => { void list.refetch(); void visits.refetch(); }} />
+        : failed ? <ErrorState code={toAppError(failed).code} onRetry={() => { if (!attention) void list.refetch(); void visits.refetch(); }} />
           : items.length === 0 ? <EmptyState title={t(attention ? 'bizCal.attentionEmpty' : 'bizVenue.noBookings')} />
             : items.map((i) => (i.kind === 'venue' ? <Card key={`venue-${i.b.id}`} b={i.b} owner={isOwner} onPress={() => open(i.b)} />
               : <VisitCard key={`visit-${i.b.id}`} b={i.b} onPress={() => openVisit(i.b)} />))}

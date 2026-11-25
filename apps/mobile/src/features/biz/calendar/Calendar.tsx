@@ -73,7 +73,7 @@ function ServiceCalendar() {
   const dayList = useBizBookings(business.id, attention ? null : daysRange(day, view === 'day' ? 1 : 7), opts);
   // "Needs attention" looks across the whole booking window, in pieces the server accepts.
   const flaggedList = useQuery({
-    queryKey: [...bqk.all(business.id), 'attention', today, ahead, opts],
+    queryKey: bqk.attention(business.id, today, ahead, opts),
     queryFn: () => bookingsAhead(backend, business.id, now, ahead, opts),
     enabled: attention && settings.isSuccess,
   });
