@@ -14,7 +14,7 @@ App only; no migration (every value is already on `MyBooking` / the venue bookin
 - **Booking detail** (`features/bookings/BookingBody.tsx`), only while the booking is confirmed, cancellable and not a
   site visit (site visits are never late, as `CancelBooking` says):
   - before the deadline: ar «الإلغاء المجاني حتى {{when}}», en "Free cancellation until {{when}}";
-  - after it (still cancellable): ar «الإلغاء الآن يُسجَّل إلغاءً متأخرًا», en "Cancelling now counts as a late cancellation".
+  - after the deadline: nothing (the cancel dialog already warns);
   - `cancelFreeHours` of 0: show nothing.
 - **Home visit** (same screen): while confirmed and before `busyFrom`, ar «يخرج الموظف إليك {{when}}»,
   en "The team member leaves for you {{when}}".
@@ -26,7 +26,7 @@ App only; no migration (every value is already on `MyBooking` / the venue bookin
 - No change to the dialog, the server, or notifications.
 
 ## Tests
-Before/after the deadline, `cancelFreeHours` 0, site visit (no line), home visit departure line, a group, a venue booking;
+Before/after the deadline (no line after), `cancelFreeHours` 0, site visit (no line), home visit departure line, a group, a venue booking;
 the shared helper; the existing `CancelBooking` late tests stay green.
 
 ## Doc

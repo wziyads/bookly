@@ -175,3 +175,14 @@ test('no customer venue text says «القاعة» but the hall itself', () => {
   const said = [...texts(ar.venue, 'venue.'), ...texts(ar.errors, 'errors.')].filter(([, v]) => /القاعة|قاعة/.test(v)).map(([k]) => k);
   expect(said.sort()).toEqual(['venue.bookingOf.hall', 'venue.place.hall', 'venue.placeLabel.hall', 'venue.type.hall']);
 });
+
+// Plan 34: the free-cancel deadline as a time (the demo hall's 48 free hours before Monday 7 pm: Saturday 7 pm).
+test("the venue booking's page says when free cancellation ends, while it still holds", async () => {
+  const backend = backendAt('2026-11-19T06:00:00Z');
+  await backend.verifyCode('+966500000001', '123456');
+  await backend.updateProfile({ fullName: 'سارة', gender: 'female', consentedAt: '2026-11-01T00:00:00Z' });
+  const id = await backend.createVenueBooking({ ...MON, expectedTotal: 7500 });
+  setMockParams({ id });
+  await renderWithProviders(<VenueBookingDetail />, { backend, now: () => new Date('2026-11-19T06:00:00Z') });
+  expect(await screen.findByText(ar.venue.freeCancelUntil.replace('{{when}}', 'السبت ٢١ ٧:٠٠ م'))).toBeTruthy();
+});

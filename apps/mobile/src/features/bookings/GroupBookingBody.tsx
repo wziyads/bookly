@@ -18,7 +18,7 @@ import { Button, Card, Screen, Txt } from '@/theme/ui';
 import { Notice } from '@/features/booking/parts';
 import { RateVisit } from '@/features/reviews/RateVisit';
 
-import { CancelBooking } from './CancelBooking';
+import { CancelBooking, FreeCancelLine } from './CancelBooking';
 import { groupStatus, lastStart } from './groups';
 import { StatusBadge } from './StatusBadge';
 
@@ -90,6 +90,7 @@ export function GroupBookingBody({ rows }: { rows: MyBooking[] }) {
       </Card>
       {notice ? <Notice text={notice} /> : null}
       <RateVisit bookingId={rateId} />
+      {toCancel ? <FreeCancelLine from={first.start} hours={first.cancelFreeHours} ns="bookings" /> : null}
       {toCancel ? (
         <CancelBooking
           booking={toCancel}

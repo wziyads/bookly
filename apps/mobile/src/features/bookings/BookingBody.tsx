@@ -4,6 +4,8 @@ import { View } from 'react-native';
 
 import type { MyBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { riyadhDay, formatTime } from '@/lib/dates';
+import { dayChipLabel } from '@/features/biz/calendar/dayLabel';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useOpenLink } from '@/lib/useOpenLink';
@@ -19,7 +21,7 @@ import { HomePrice, Notice } from '@/features/booking/parts';
 import { usePassed, useBookingWhen } from './BookingRow';
 import { RateVisit } from '@/features/reviews/RateVisit';
 
-import { CancelBooking, cancelFrom } from './CancelBooking';
+import { CancelBooking, cancelFrom, FreeCancelLine } from './CancelBooking';
 import { StatusBadge } from './StatusBadge';
 
 function Line({ label, value }: { label: string; value: string }) {
@@ -103,6 +105,8 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
       </Card>
       {notice ? <Notice text={notice} /> : null}
       <RateVisit bookingId={b.id} />
+      {canCancel && !b.siteVisit ? <FreeCancelLine from={cancelFrom(b)} hours={b.cancelFreeHours} ns="bookings" /> : null}
+      {canCancel && b.atHome ? <Txt variant="small" muted>{t('bookings.homeLeaves', { when: dayChipLabel(riyadhDay(new Date(b.busyFrom)), now()) + ' ' + formatTime(b.busyFrom, lang) })}</Txt> : null}
       {canCancel ? <CancelBooking booking={b} onCancelled={() => { setNotice(null); setCancelled(true); }} onNotice={setNotice} /> : null}
       {onTheWay ? <Txt muted>{t('bookings.homeOnTheWay')}</Txt> : null}
       {b.businessPhone ? <Button label={t('bookings.call')} variant="secondary" onPress={call} /> : null}

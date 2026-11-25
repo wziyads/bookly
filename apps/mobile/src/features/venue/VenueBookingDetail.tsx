@@ -19,6 +19,7 @@ import { Button, Card, EmptyState, ErrorState, Loading, Screen, Txt } from '@/th
 
 import { Notice } from '@/features/booking/parts';
 import { SignInPrompt } from '@/features/bookings/SignInPrompt';
+import { FreeCancelLine } from '@/features/bookings/CancelBooking';
 import { StatusBadge } from '@/features/bookings/StatusBadge';
 
 import { Fact, PriceLines, TermsText } from './parts';
@@ -98,6 +99,7 @@ function Body({ booking: b }: { booking: VenueBooking }) {
       {notice ? <Notice tone="info" text={notice} /> : null}
       {canCancel ? (
         <>
+          <FreeCancelLine from={b.start} hours={b.cancelFreeHours} ns="venue" />
           <Txt variant="small" muted>{t('venue.cancelFree', { hours })}</Txt>
           <Button label={t('venue.cancel')} variant="danger" onPress={() => { setNotice(null); setRetryNote(null); setDialog(true); }} />
         </>
