@@ -153,8 +153,8 @@ Still open:
   Ramadan periods cover every year that has prayer rows (a Ramadan without a period would get the 90-minute Isha).
 - Check the reject/suspend reason box with the on-screen keyboard on a device (it now moves up with the keyboard).
 - From the final review (minor): repeated period saves can drift past three days; the generator's "do nothing" also
-  blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; linked staff see the
-  reason; ~~a rejected owner gets no next step~~ Done in Plan 25; Arabic plurals for a count of one ("١ حجوزات"); the live admin test
+  blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; ~~linked staff see the
+  reason~~ Done in Plan 32 (in the app; the direct read is a recorded gap); ~~a rejected owner gets no next step~~ Done in Plan 25; Arabic plurals for a count of one ("١ حجوزات"); the live admin test
   suspends a real listed business for a moment (use a dedicated test business before the pilot).
 - The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b (notifications).
 - Not seen on the simulator (no screen control): the Profile entry, the reject dialog, and the owner's banner after
@@ -472,7 +472,7 @@ Owner decisions (as built): visits bookable 14 days ahead like any slot (session
 
 Minors from the review: staff see colleagues' visits in the venue calendar but open only their own; ~~the visit-hours hint
 promises prayer blocking even when the venue turned it off~~ (Done in Plan 23); ~~venue closed days and session bookings do not block visit
-slots~~ (Done in Plan 23); visitors count as clients in the Clients tab; an ordinary service can still be inserted at a venue (no customer
+slots~~ (Done in Plan 23); ~~visitors count as clients in the Clients tab~~ Done in Plan 32 (tagged «زائر»); an ordinary service can still be inserted at a venue (no customer
 effect).
 
 ## Plan 20 — search filters (2026-11-25)
@@ -660,3 +660,24 @@ while pending; the throttle's lookup has no index of its own (a partial index on
 
 Live (2026-11-25, owner's yes): `0053_admin_review_push.sql` pushed before PR #38 merged; types regenerated (adds
 `business_pending` to `notification_kind`); no function deploy.
+
+## Plan 32 — site visitors tagged «زائر»; the admin's reason is for the owner (2026-11-25)
+
+Built (`0054_visitors_reason.sql`): `business_clients` returns `visitor boolean` as its last column, true when every booking
+counted for the client at that business (the rows the list already counts, cancelled ones included) is a site visit
+(`services.kind = 'site_visit'`). Every other column, filter and order is as before; the function was dropped and created
+again with 0022's grants. `my_businesses` sends `''` as the note on a linked staff member's rows, so staff see that the
+business is rejected or suspended but not why; the owner's rows are unchanged. An old build ignores the extra column.
+App: the Clients list tags a site visitor with a «زائر» / "Visitor" badge (the shared `Badge`), which a screen reader hears
+after the name; the client detail header shows the same badge, since it reads the same `business_clients` row. The mapper
+reads `visitor`, and a row without it (a live read before 0054) is not a visitor. `StatusBanner` shows the admin's reason
+only to the owner; staff see the headline alone. The demo computes `visitor` the same way from its bookings and sends staff
+an empty note.
+
+Minors left: a linked staff member can still read `businesses.status_note` directly through the API (0013's table-wide
+select and `businesses_read`, 0038); the app never reads it there. Closing it needs the note in its own table. A column-level
+revoke was rejected: PostgREST's `RETURNING` on writes under column privileges could not be verified (a write that returns
+the row could fail), and a per-column grant must name every other column, so each later column would need its own grant.
+`50-visitors-reason` records the gap as a test to flip.
+
+Not live yet: push 0054 (owner's yes); regenerate types (adds `visitor` to `business_clients`).

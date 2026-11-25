@@ -9,7 +9,8 @@ import { useTheme } from '@/theme/tokens';
 import { Button, Card, Txt } from '@/theme/ui';
 
 /**
- * Why customers cannot see the business yet, with the admin's reason when there is one; nothing once approved.
+ * Why customers cannot see the business yet, with the admin's reason for the owner when there is one; nothing once
+ * approved. The reason is the owner's: staff see the headline only (the server already sends them none, 0054).
  * A rejected business's owner (`isOwner`, with the `businessId`) can send it back for review after fixing its details.
  */
 export function StatusBanner({ status, note = '', businessId, isOwner = false }: {
@@ -31,7 +32,7 @@ export function StatusBanner({ status, note = '', businessId, isOwner = false }:
   return (
     <Card style={{ borderColor: colors.accent }}>
       <Txt color={colors.accent}>{headline}</Txt>
-      {shown !== 'pending' && note.trim() ? <Txt>{t('biz.reason', { note: note.trim() })}</Txt> : null}
+      {isOwner && shown !== 'pending' && note.trim() ? <Txt>{t('biz.reason', { note: note.trim() })}</Txt> : null}
       {canResubmit ? <Resubmit businessId={businessId} onSent={() => setSentFor(businessId)} /> : null}
     </Card>
   );

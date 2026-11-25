@@ -318,7 +318,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const linked = b.staff.filter((s) => s.profileId === uid && s.active && findBiz(b, s.businessId)?.ownerId !== uid)
         .map((s) => {
           const x = findBiz(b, s.businessId)!;
-          return { id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'staff' as const, staffId: s.id, statusNote: x.statusNote ?? '', categorySlug: x.categorySlug };
+          // The admin's reason is the owner's: a linked staff member sees the status only (as my_businesses, 0054).
+          return { id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, status: x.status, role: 'staff' as const, staffId: s.id, statusNote: '', categorySlug: x.categorySlug };
         });
       const byName = (p: { nameAr: string }, q: { nameAr: string }) => p.nameAr.localeCompare(q.nameAr);
       return [...own.sort(byName), ...linked.sort(byName)];
@@ -844,6 +845,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
           upcoming: ks.filter((k) => k.status === 'confirmed' && Date.parse(k.start) > now).length,
           lastVisit: done.length ? done[done.length - 1] : null,
           note: b.notes.find((n) => n.businessId === id && n.phone === phone)?.note ?? '',
+          // every booking counted for them here is a site visit (as business_clients, 0054)
+          visitor: ks.every((k) => b.services.find((s) => s.id === k.serviceId)?.siteVisit === true),
         };
       }).filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || (digits !== '' && c.phone.includes(digits)));
       rows.sort((p, r) => (p.lastVisit === r.lastVisit ? 0 : p.lastVisit === null ? 1 : r.lastVisit === null ? -1 : r.lastVisit.localeCompare(p.lastVisit))

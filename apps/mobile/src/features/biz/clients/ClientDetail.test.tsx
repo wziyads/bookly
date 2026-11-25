@@ -32,3 +32,16 @@ test('a note is saved for the business, with a character counter in Arabic digit
   expect(await screen.findByText(ar.bizClients.noteSaved)).toBeTruthy();
   await waitFor(async () => expect((await backend.biz.clients(businessId))[0].note).toBe('يفضل خالد.'));
 });
+
+// Plan 32: the header reads the same business_clients row as the list, so a site visitor is tagged here too.
+test('a venue\'s site visitor is tagged «زائر» under their name; an ordinary client is not', async () => {
+  const venue = await businessSetup({ categorySlug: 'venue', serves: 'both', nameAr: 'قاعة التجربة' });
+  setMockParams({ phone: '+966500000311' });
+  const view = await venue.render(<BizGate><ClientDetail /></BizGate>);
+  expect(await screen.findByText('منيرة العتيبي')).toBeTruthy();
+  expect(screen.getByText(ar.bizClients.visitor)).toBeTruthy();
+  await view.unmount();
+  await open();
+  expect(screen.queryByText(ar.bizClients.visitor)).toBeNull();
+});
+

@@ -165,4 +165,6 @@ test('a rejected business shows staff no resubmit button on the calendar', async
   await renderWithProviders(<BizGate><Calendar /></BizGate>, { backend });
   expect(await screen.findByText(ar.biz.rejected)).toBeTruthy();
   expect(screen.queryByRole('button', { name: ar.biz.resubmit })).toBeNull();
+  // the admin's reason is the owner's (Plan 32)
+  expect(screen.queryByText(ar.biz.reason.replace('{{note}}', 'x'))).toBeNull();
 });

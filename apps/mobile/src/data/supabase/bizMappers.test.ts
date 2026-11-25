@@ -120,8 +120,17 @@ describe('calendar rows', () => {
 
 test('client and invite rows', () => {
   expect(toBizClient({ phone: '+966512345678', name: 'Ali', visits: 3, no_shows: 1, upcoming: 0, last_visit: '2026-11-01T10:00:00+00:00', note: '' }))
-    .toEqual({ phone: '+966512345678', name: 'Ali', visits: 3, noShows: 1, upcoming: 0, lastVisit: '2026-11-01T10:00:00.000Z', note: '' });
+    .toEqual({ phone: '+966512345678', name: 'Ali', visits: 3, noShows: 1, upcoming: 0, lastVisit: '2026-11-01T10:00:00.000Z', note: '', visitor: false });
   expect(toBizClient({ phone: 'p', name: 'n', visits: 0, no_shows: 0, upcoming: 1, last_visit: null, note: 'x' }).lastVisit).toBeNull();
   expect(toInvite({ staff_id: 's', business_id: 'b', business_name_ar: 'ص', business_name_en: '', staff_name: 'خالد' }))
     .toEqual({ staffId: 's', businessId: 'b', businessNameAr: 'ص', businessNameEn: '', staffName: 'خالد' });
+});
+
+// Plan 32 (0054): business_clients says who only came for site visits. A live read before 0054 has no such column.
+test('a client row says whether they are a site visitor; a row without it is not one', () => {
+  const row = { phone: 'p', name: 'n', visits: 1, no_shows: 0, upcoming: 0, last_visit: '2026-11-01T10:00:00+00:00', note: '' };
+  expect(toBizClient({ ...row, visitor: true }).visitor).toBe(true);
+  expect(toBizClient({ ...row, visitor: false }).visitor).toBe(false);
+  expect(toBizClient({ ...row, visitor: null }).visitor).toBe(false);
+  expect(toBizClient(row).visitor).toBe(false);
 });

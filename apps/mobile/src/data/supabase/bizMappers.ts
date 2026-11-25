@@ -162,10 +162,13 @@ export const toBizBooking = (r: BizBookingRow): BizBooking => ({
   siteVisit: r.site_visit === true,
 });
 
-export interface ClientRow { phone: string; name: string; visits: number; no_shows: number; upcoming: number; last_visit: string | null; note: string }
+/** `visitor` came with 0054; a read before it has none, and nobody is a visitor then. */
+export interface ClientRow {
+  phone: string; name: string; visits: number; no_shows: number; upcoming: number; last_visit: string | null; note: string; visitor?: boolean | null;
+}
 export const toBizClient = (r: ClientRow): BizClient => ({
   phone: r.phone, name: r.name, visits: r.visits, noShows: r.no_shows, upcoming: r.upcoming,
-  lastVisit: r.last_visit === null ? null : iso(r.last_visit), note: r.note,
+  lastVisit: r.last_visit === null ? null : iso(r.last_visit), note: r.note, visitor: r.visitor === true,
 });
 
 export interface InviteRow { staff_id: string; business_id: string; business_name_ar: string; business_name_en: string; staff_name: string }

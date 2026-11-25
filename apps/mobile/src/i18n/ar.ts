@@ -635,6 +635,7 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     history: 'الزيارات والحجوزات',
     monthIncome: 'هذا الشهر حتى الآن: {{count}} مكتملة · {{total}}',
     pets: 'الحيوانات',
+    visitor: 'زائر',
   },
   bizInvite: {
     title: 'دعوات',
