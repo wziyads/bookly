@@ -58,6 +58,11 @@ test('a Field that takes no typing is dimmed, its prefix with it; an editable on
   expect(shownOpacity(screen.getAllByText('+966')[1])).toBe(1);
 });
 
+test("a locked Field looks locked whatever the caller's style says (Plan 29)", async () => {
+  await render(<Field label="locked" value="5" onChangeText={() => {}} editable={false} style={{ opacity: 1 }} />);
+  expect(StyleSheet.flatten(screen.getByLabelText('locked').props.style).opacity).toBe(0.5);
+});
+
 test('a disabled Segmented is dimmed as a whole; an enabled one is not (Plan 29)', async () => {
   const options = [{ value: 'a', label: 'أ' }, { value: 'b', label: 'ب' }];
   await render(<>

@@ -12,7 +12,8 @@ import { dayFrom, type DateParts } from './recordText';
 /**
  * A Gregorian day typed as day, month and year (in reading order), with the day it names shown in both calendars once
  * it is a real day. Each field is announced with the date's label ("التاريخ: اليوم"). `children`: quick choices.
- * `disabled`: the fields show the day, dimmed, but take no typing, and the quick choices show dimmed and take no taps.
+ * `disabled`: the fields show the day, dimmed, but take no typing; the quick choices show dimmed, take no taps and are hidden
+ * from screen readers (a double tap would still fire them).
  */
 export function DateInput({ label, value, onChange, error, children, disabled = false }: {
   label: string; value: DateParts; onChange: (v: DateParts) => void; error?: string; children?: ReactNode; disabled?: boolean;
@@ -44,7 +45,8 @@ export function DateInput({ label, value, onChange, error, children, disabled = 
       </View>
       {day !== null && day !== 'bad' && day !== 'hijri' ? <Txt variant="small" color={colors.primary}>{dualDate(day, lang, hijriFirst)}</Txt> : null}
       {children ? (
-        <View pointerEvents={disabled ? 'none' : 'auto'}
+        <View pointerEvents={disabled ? 'none' : 'auto'} accessibilityElementsHidden={disabled}
+          importantForAccessibility={disabled ? 'no-hide-descendants' : 'auto'}
           style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, opacity: disabled ? DISABLED_OPACITY : 1 }}>
           {children}
         </View>

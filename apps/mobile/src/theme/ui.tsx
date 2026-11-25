@@ -156,8 +156,9 @@ export function Field({
             textAlign: I18nManager.isRTL ? 'right' : 'left',
           },
           prefix ? { flex: 1 } : null,
-          dim,
           style,
+          // Last, so a caller's style never makes a locked field look editable.
+          dim,
         ]}
       />
   );

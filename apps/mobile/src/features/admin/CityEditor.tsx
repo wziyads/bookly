@@ -53,7 +53,7 @@ function Form({ existing }: { existing: AdminCity | null }) {
       <Field label={t('admin.city.nameEn')} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={60} />
       {existing ? (
         // Fixed once the city exists: shown as text, not as a field that looks locked for now.
-        <View style={{ gap: space.xs }}>
+        <View accessible accessibilityLabel={`${t('admin.city.slug')}: ${slug}`} style={{ gap: space.xs }}>
           <Txt variant="small" muted>{t('admin.city.slug')}</Txt>
           <Txt style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{slug}</Txt>
         </View>
