@@ -96,8 +96,9 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- privileges
--- Client functions: anon may execute only to receive APP:auth_required (each checks auth.uid() first). The replaced
--- functions keep theirs; stated again.
+-- Client functions: anon may execute only to receive APP:auth_required (each checks auth.uid() first).
+-- admin_set_business_status was dropped and recreated: its grants are re-applied as 0026 did. submit_review and
+-- my_reviewable_bookings were replaced in place and keep theirs; stated again.
 revoke all on function admin_set_business_status(uuid, business_status, text, text, text, text) from public, anon, authenticated;
 grant execute on function admin_set_business_status(uuid, business_status, text, text, text, text) to anon, authenticated;
 revoke all on function submit_review(uuid, int, text) from public, anon, authenticated;

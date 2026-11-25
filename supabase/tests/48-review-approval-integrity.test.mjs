@@ -66,6 +66,11 @@ test('the vet licence: no licence shown and one set since, or a changed licence:
   assert.equal(await status(clinic), 'pending');
   await decide(clinic, 'approved', '', { nameAr: 'نشاط جديد', crNumber: '1010123456', vetLicence: 'VET-7' });
   assert.equal(await status(clinic), 'approved');
+  // A pet clinic shown with its licence that has since become a spa with none (a null licence still differs).
+  const former = await signUp('pet_clinic', 'VET-9', 'both');
+  await edit(former, `category_slug = 'spa', vet_licence = null`);
+  await expectCode(decide(former, 'approved', '', { vetLicence: 'VET-9' }), 'details_changed');
+  assert.equal(await status(former), 'pending');
 });
 
 test('an old build sends no expected values: the named three-argument call still approves (and the two-argument one)', async () => {
@@ -92,8 +97,9 @@ test('a rejection or suspension with stale expected values still goes through (t
 
 test('the other checks keep their order and codes', async () => {
   const id = await signUp('barber');
+  // stale values: the admin check runs before the row is read and compared
   await expectCode(as(db, F.CUST_M, 'select admin_set_business_status($1, $2, $3, $4, $5, $6)',
-    [id, 'approved', '', 'نشاط جديد', '1010123456', '']), 'forbidden');
+    [id, 'approved', '', 'x', 'x', 'x']), 'forbidden');
   await expectCode(as(db, null, 'select admin_set_business_status($1, $2, $3, $4, $5, $6)',
     [id, 'approved', '', 'x', 'x', 'x']), 'auth_required');
   await expectCode(decide('00000000-0000-0000-0000-000000000999', 'approved', '', { nameAr: 'x' }), 'not_found');
@@ -165,4 +171,30 @@ test('a pending or rejected business is not reviewable either', async () => {
   }
   assert.equal(await listed(b), true);
   assert.equal((await one('select count(*)::int c from reviews where booking_id = $1', [b])).c, 0);
+});
+
+test('a group booking at a suspended business: not listed, and no row of it reviewable; reinstated, listed once', async () => {
+  const gid = (await one(`insert into booking_groups (business_id, booked_by, arrangement) values ($1, $2, 'together') returning id`,
+    [F.BARBER, F.CUST_M])).id;
+  const start = `now() - interval '${2 + n++} days'`;
+  const rows = [];
+  for (const [staff, name] of [[F.S1, 'Customer'], [F.S2, 'Guest']]) {
+    rows.push((await one(
+      `insert into bookings (business_id, section_id, service_id, staff_id, booked_by, for_self, person_name, person_phone, person_gender,
+         source, starts_at, ends_at, busy_until, price, status, group_id)
+       values ($1, $2, $3, $4, $5, $6, $7, '+966500000044', 'male', 'app', ${start}, ${start} + interval '30 minutes',
+         ${start} + interval '30 minutes', 40, 'completed', $8) returning id`,
+      [F.BARBER, F.BARBER_SECTION, F.HAIRCUT, staff, F.CUST_M, name === 'Customer', name, gid])).id);
+  }
+  const inGroup = async () => (await as(db, F.CUST_M, 'select my_reviewable_bookings() id')).rows.filter(r => rows.includes(r.id));
+  assert.equal((await inGroup()).length, 1);
+  await as(db, F.ADMIN, `select admin_set_business_status($1, 'suspended', 'مخالفة')`, [F.BARBER]);
+  try {
+    assert.equal((await inGroup()).length, 0);
+    for (const r of rows) await expectCode(submit(r), 'not_reviewable');
+  } finally {
+    await as(db, F.ADMIN, `select admin_set_business_status($1, 'approved')`, [F.BARBER]);
+  }
+  assert.equal((await inGroup()).length, 1);
+  assert.equal((await one('select count(*)::int c from reviews r join bookings k on k.id = r.booking_id where k.group_id = $1', [gid])).c, 0);
 });
