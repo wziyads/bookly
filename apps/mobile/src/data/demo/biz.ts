@@ -831,18 +831,18 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       owned(b, id, uid);
       const now = ctx.now().getTime();
       // The bookings that count and the venue's hall bookings (every status), by number, as business_clients (0055).
-      type Row = { name: string; start: string; createdAt: string; status: BookingStatus; isVisit: boolean; isVenue: boolean };
+      type Row = { name: string; start: string; createdAt: string; status: BookingStatus; isVisit: boolean };
       const groups = new Map<string, Row[]>();
       const add = (phone: string, row: Row) => groups.set(phone, [...(groups.get(phone) ?? []), row]);
       for (const k of b.bookings) {
         if (k.businessId !== id || !k.personPhone || isGuest(k)) continue;
         // A pet's client is its owner, under the name on their profile (as business_clients).
         add(k.personPhone, { name: k.pet ? k.bookerName || k.personName : k.personName, start: k.start, createdAt: '', status: k.status,
-          isVisit: b.services.find((s) => s.id === k.serviceId)?.siteVisit === true, isVenue: false });
+          isVisit: b.services.find((s) => s.id === k.serviceId)?.siteVisit === true });
       }
       for (const v of b.venueBookings ?? []) {
         if (v.businessId !== id || !v.personPhone) continue;
-        add(v.personPhone, { name: v.personName, start: v.start, createdAt: v.createdAt, status: v.status, isVisit: false, isVenue: true });
+        add(v.personPhone, { name: v.personName, start: v.start, createdAt: v.createdAt, status: v.status, isVisit: false });
       }
       const q = (search ?? '').trim();
       const digits = toLatinDigits(q).replace(/\D/g, '');
@@ -850,14 +850,13 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         // the latest-starting row of either kind names them
         const latest = [...ks].sort((p, r) => r.start.localeCompare(p.start) || r.createdAt.localeCompare(p.createdAt))[0];
         const done = ks.filter((k) => k.status === 'completed').map((k) => k.start).sort();
-        const ordinary = ks.filter((k) => !k.isVenue);
         return {
           phone, name: latest.name, visits: done.length, noShows: ks.filter((k) => k.status === 'no_show').length,
           upcoming: ks.filter((k) => k.status === 'confirmed' && Date.parse(k.start) > now).length,
           lastVisit: done.length ? done[done.length - 1] : null,
           note: b.notes.find((n) => n.businessId === id && n.phone === phone)?.note ?? '',
-          // an ordinary booking, every one a site visit, and no hall booking (as business_clients, 0055)
-          visitor: ordinary.length > 0 && ordinary.every((k) => k.isVisit) && ordinary.length === ks.length,
+          // every row a site visit: a hall row never is (as business_clients, 0055)
+          visitor: ks.every((k) => k.isVisit),
         };
       }).filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || (digits !== '' && c.phone.includes(digits)));
       rows.sort((p, r) => (p.lastVisit === r.lastVisit ? 0 : p.lastVisit === null ? 1 : r.lastVisit === null ? -1 : r.lastVisit.localeCompare(p.lastVisit))

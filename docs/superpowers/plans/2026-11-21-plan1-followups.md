@@ -754,7 +754,7 @@ no hall booking: any hall booking, even a cancelled one, ends the tag. Search, o
 first, with `client_history`'s grants. `set_client_note` (0022) also accepts a number that only has hall bookings there,
 so a hall-only client can be given a note. `client_history` is unchanged.
 App: the business backend has `clientVenueHistory`. Live, it calls the function and maps its rows with `venueBookings`'
-mapper; a server before 0055 (PGRST202 / `42883`, `not_supported`) gives an empty list, so the screen works before the push.
+mapper; since 0055 is live, a missing function is an error, not an empty list (the pre-push fallback was removed after review).
 The client detail, at a venue only and for the owner, loads the client's hall bookings. It reads the category as the
 calendar does: from the business list, else from the settings, waiting for them while the list has none. It loads them
 (`bqk.venueHistory`, `useClientVenueHistory`) and lists them under «حجوزات المكان» / "Venue bookings" above the other
