@@ -775,3 +775,22 @@ category, the detail leaves the hall bookings out rather than show an error.
 
 Live (2026-11-25, owner's yes): `0055_hall_clients.sql` pushed before PR #41 merged; types regenerated (adds
 `client_venue_history`); `pg_proc` has one each of `business_clients`, `client_venue_history` and `set_client_note`.
+## Plan 35 — guest SMS capped per booker; staff links saved all or nothing (2026-11-26)
+
+Built (`0056_sms_cap_links.sql`): `_notify_booking` (0043's text) counts the booker's `guest_booked` notifications of the last
+24 hours before a booking for a guest queues its SMS; at 3 or more that booking's guest SMS is skipped (`guest_booked` and
+the guest's `reminder_24h` / `reminder_2h` SMS). Pushes, self, group and pet bookings are unchanged; a cancelled booking
+still counts, and a skipped SMS queues no row, so the cap is on SMS actually queued. `set_service_staff` and
+`set_staff_services` (owner only: `auth_required`, `forbidden`; foreign or null ids `invalid`; duplicates ignored) replace
+the links in one transaction; `check_staff_service` still runs (same section, else `invalid`). Because the functions run as
+the database owner, 0043's link guard does not see them, so they keep its rule: `set_service_staff` for a site visit is
+`forbidden`, and `set_staff_services` never adds or drops a visit's link (a visit among the ids is ignored). The app's
+`replaceLinks` calls them through the business backend's `rpc`; a failed link save for a row just inserted deletes that row
+(best effort) before rethrowing, so Save again makes no duplicate. The demo backend already validated before changing
+anything and kept visit links; one test now pins that.
+
+Minors left: two simultaneous guest bookings by one booker can both see a count of 2 and queue 4 SMS in all (bookings of
+one person are rare to race). A client that does not send a null or foreign id never sees `invalid` from these functions.
+
+Not live yet: push 0056 (owner's yes); regenerate types (adds `set_service_staff`, `set_staff_services`). Until then the app
+build that calls them fails to save links on the live database.
