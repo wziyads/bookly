@@ -54,7 +54,7 @@ test('customer sees only own bookings; owner sees all; other owner none', async 
 test('pending business is invisible to the public and visible to its owner', async () => {
   await db.query(`insert into services (business_id, section_id, name_ar, duration_min, price)
     select business_id, id, 'p', 30, 10 from sections where business_id = $1`, [F.PENDING_BIZ]);
-  const biz = 'select id from businesses where id = $1'; // status_note is not selectable by clients (0054)
+  const biz = 'select * from businesses where id = $1';
   const svc = 'select * from services where business_id = $1';
   const sec = 'select * from sections where business_id = $1';
   for (const uid of [null, F.CUST_M, F.OWNER]) {
@@ -188,9 +188,9 @@ test('only admin approves', async () => {
   await expectCode(as(db, F.OWNER2, `select admin_set_business_status($1,'approved')`, [F.PENDING_BIZ]), 'forbidden');
   await expectCode(as(db, F.OWNER, `select admin_set_business_status($1,'approved')`, [F.PENDING_BIZ]), 'forbidden');
   await expectCode(as(db, null, `select admin_set_business_status($1,'approved')`, [F.PENDING_BIZ]), 'auth_required');
-  assert.equal(await n(null, 'select id from businesses where id = $1', [F.PENDING_BIZ]), 0);
+  assert.equal(await n(null, 'select * from businesses where id = $1', [F.PENDING_BIZ]), 0);
   await as(db, F.ADMIN, `select admin_set_business_status($1,'approved')`, [F.PENDING_BIZ]);
-  assert.equal(await n(null, 'select id from businesses where id = $1', [F.PENDING_BIZ]), 1);
+  assert.equal(await n(null, 'select * from businesses where id = $1', [F.PENDING_BIZ]), 1);
   await expectCode(as(db, F.ADMIN, `select admin_set_business_status($1,'approved')`,
     ['00000000-0000-0000-0000-00000000dead']), 'not_found');
   await db.query(`update businesses set status = 'pending' where id = $1`, [F.PENDING_BIZ]);

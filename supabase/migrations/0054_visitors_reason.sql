@@ -6,13 +6,8 @@
 --    with 0022's grants (no later migration changed them). An old build ignores the extra column.
 -- 2. my_businesses (0026) sends '' as the note on a linked staff member's rows: staff see that the business is rejected or
 --    suspended, not why. The owner's rows are unchanged. Same result type, so it is replaced in place and keeps its grants.
--- 3. businesses.status_note is no longer selectable by a client role. 0013 granted select on the whole table to anon and
---    authenticated, and businesses_read (0038) lets a linked staff member read their business's row, so the reason was
---    one direct query away. A column cannot be hidden from some rows only, so select becomes per column: every column but
---    status_note, for both roles, exactly as before otherwise (rows are still decided by businesses_read). The owner reads
---    the reason through my_businesses and admins through admin_businesses (0041), as the app always has; no client
---    selects status_note or * from the table. A column added to businesses from now on needs its own
---    grant select (column) to anon, authenticated (50-visitors-reason checks every column).
+--    A known gap stays: 0013's table-wide select and businesses_read (0038) still let a linked staff member select
+--    businesses.status_note directly. Closing it needs the note in its own table (50-visitors-reason records the gap).
 --
 -- Written to apply on top of the live schema (0001–0053).
 
@@ -84,14 +79,6 @@ begin
     ) x
    order by (x.rl <> 'owner'), x.nar, x.bid;
 end $$;
-
--- ---------------------------------------------------------------- 3. businesses.status_note
-revoke select on businesses from anon, authenticated;
-grant select (id, owner_id, category_slug, name_ar, name_en, description, city_id, district, address, lat, lng, phone,
-              cr_number, serves, status, hide_staff_photos, closes_for_prayer, prayer_minutes, jumuah_minutes,
-              slot_interval_min, min_notice_min, max_days_ahead, cancel_free_hours, created_at, status_changed_at,
-              home_visits, home_radius_km, home_fee, home_travel_min, group_bookings, vet_licence, venue_type, amenities)
-  on businesses to anon, authenticated;
 
 -- ---------------------------------------------------------------- privileges
 -- business_clients, dropped to change its result: the same privileges as 0022 gave it (anon may execute it only to receive

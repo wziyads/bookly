@@ -17,8 +17,7 @@ const MATRIX = {
   calendar_periods: { anon: S, authenticated: ALL },
   prayer_times:     { anon: S, authenticated: ALL },
   profiles:         { anon: [], authenticated: ['select', 'update'] },
-  // select is per column since 0054: every column but status_note, for both roles (50-visitors-reason)
-  businesses:       { anon: [], authenticated: ['insert', 'update'] },
+  businesses:       { anon: S, authenticated: ['select', 'insert', 'update'] },
   sections:         { anon: S, authenticated: S },
   staff:            { anon: [], authenticated: ALL },
   rooms:            { anon: S, authenticated: ALL },
