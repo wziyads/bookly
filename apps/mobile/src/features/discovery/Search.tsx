@@ -15,7 +15,7 @@ import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { BusinessList } from './BusinessList';
-import { dayNeedsGender, emptyFilters, maxPriceNumber, type FilterState } from './filterState';
+import { dayNeedsGender, dayOffered, emptyFilters, maxPriceNumber, type FilterState } from './filterState';
 import { Filters } from './Filters';
 import { GenderPicker } from './GenderPicker';
 
@@ -24,12 +24,16 @@ const PRICE_DEBOUNCE_MS = 400;
 export function Search() {
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ category?: string; focus?: string; today?: string }>();
-  const today = riyadhDay(useClock()());
+  const clock = useClock();
   const { cityId, gender, ready, setCity } = useBrowse();
-  const [filters, setFilters] = useState<FilterState>(() => ({
-    ...emptyFilters(typeof params.category === 'string' ? params.category : null),
-    ...(params.today === '1' ? { day: today } : null),
-  }));
+  // «Available today» holds today only where the filter offers it: venues are booked from tomorrow, so they are searched
+  // without a day (any day) rather than on a day they cannot be booked.
+  const [filters, setFilters] = useState<FilterState>(() => {
+    const routeCategory = typeof params.category === 'string' ? params.category : null;
+    const now = clock();
+    const today = riyadhDay(now);
+    return { ...emptyFilters(routeCategory), ...(params.today === '1' && dayOffered(today, routeCategory, now) ? { day: today } : null) };
+  });
   // The name search waits a moment after the last keystroke, like the price field.
   const [typed, setTyped] = useState('');
   const [name, setName] = useState('');

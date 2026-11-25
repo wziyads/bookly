@@ -226,6 +226,20 @@ test('venues: a date needs no gender and can be a year ahead; a day the others d
   expect(sheet.getByText(ar.search.tomorrow)).toBeTruthy();
 });
 
+// Plan 31: a venue is booked from tomorrow, so «available today» does not hold today for venues; it searches every day.
+test('opened for venues with today=1, today is not held: venues are searched without a day', async () => {
+  setMockParams({ category: 'venue', today: '1' });
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ category: 'venue' })));
+  expect(spy.mock.calls.every(([f]) => f.day === undefined)).toBe(true);
+  await openFilters();
+  const sheet = within(screen.getByLabelText(ar.search.filtersTitle));
+  expect(sheet.getByRole('button', { name: ar.search.anyDay }).props.accessibilityState.selected).toBe(true);
+  expect(sheet.getByTestId('day-2026-11-22').props.accessibilityState.selected).toBeFalsy();
+});
+
 test('venues: the day chosen for another category stays when it is a venue day too', async () => {
   const backend = createDemoBackend();
   const spy = jest.spyOn(backend, 'searchBusinesses');

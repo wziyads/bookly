@@ -82,6 +82,19 @@ export function stepForCode(code: AppErrorCode): VenueStep | null {
   return null;
 }
 
-/** A lost request turned out to be booked: one of their upcoming bookings at this venue on that date and session. */
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+const heldSections = (b: VenueBooking) => b.priceLines.flatMap((l) => (l.type === 'section' ? [l.sectionId] : []));
+const heldAddons = (b: VenueBooking) => b.priceLines.flatMap((l) => (l.type === 'addon' ? [l.addonId] : []));
+
+/**
+ * A lost request turned out to be booked: one of their upcoming bookings at this venue on that date and session, holding
+ * exactly the sections asked for (a booking they already held for other sections that night is not it).
+ */
 export const findExistingVenue = (rows: VenueBooking[], businessId: string, a: VenueAttempt): VenueBooking | undefined =>
-  rows.find((b) => b.businessId === businessId && b.day === a.day && b.sessionId === a.sessionId && b.status === 'confirmed');
+  rows.find((b) => b.businessId === businessId && b.day === a.day && b.sessionId === a.sessionId && b.status === 'confirmed'
+    && sameIds(heldSections(b), a.sectionIds));
+
+/** Whether what was booked is not what the screen now holds (date, session, sections, guests or add-ons). */
+export const bookedDiffers = (b: VenueBooking, input: VenueBookingInput): boolean =>
+  b.day !== input.day || b.sessionId !== input.sessionId || !sameIds(heldSections(b), input.sectionIds) || b.guests !== input.guests
+  || !sameIds(heldAddons(b), input.addonIds);

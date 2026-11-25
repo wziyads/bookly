@@ -13,7 +13,7 @@ import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
 import { DayTile } from '@/theme/DayTile';
 import { Txt } from '@/theme/ui';
 
-import { groupStatus } from './groups';
+import { groupStatus, lastStart } from './groups';
 import { StatusBadge } from './StatusBadge';
 
 /** The date line of a booking, in both calendars and the customer's order. */
@@ -90,7 +90,8 @@ export function GroupRow({ rows }: { rows: MyBooking[] }) {
   const last = rows.reduce((a, b) => (Date.parse(b.end) > Date.parse(a.end) ? b : a), first);
   const span = { ...first, end: last.end, status: groupStatus(rows) };
   const when = useBookingWhen(span);
-  const passed = usePassed(span);
+  // Passed only once the last person's time has begun: a group with someone still to come is not "time passed".
+  const passed = usePassed({ ...span, start: lastStart(rows) });
   return (
     <RowCard b={first} passed={passed} onPress={() => router.push(`/booking/${first.id}`)}>
       <Txt variant="heading">{localName(first.businessNameAr, first.businessNameEn, lang)}</Txt>

@@ -6,6 +6,7 @@ import { createDemoBackend } from '@/data/demo/demoBackend';
 import { SEED } from '@/data/demo/seed';
 import type { BusinessDetail } from '@/data/types';
 import { ar } from '@/i18n/ar';
+import { en } from '@/i18n/en';
 import { AppError } from '@/lib/errors';
 import { getDraft } from '@/state/draft';
 import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
@@ -161,6 +162,15 @@ test('at home: location only on tap, an address, slots with travel time, the fee
   expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();
   expect(create).toHaveBeenCalledWith({ serviceId: HOME_SERVICE, start: FIRST_HOME_START, home: { lat: 26.335, lng: 43.98, address: ADDRESS } });
   expect(screen.getByText('٨٥ ر.س')).toBeTruthy();
+});
+
+// Plan 31: admins can read a booking's location for support and disputes (mig 0038), so the line says so.
+test('the privacy line under the address names the support team too, in both languages', async () => {
+  await renderFlow();
+  await toWhere();
+  await fireEvent.press(radio(ar.booking.whereHome));
+  expect(screen.getByText('لا يرى موقعك وعنوانك إلا صاحب المنشأة والموظف الذي سيزورك، وفريق دعم Bookly عند الحاجة فقط.')).toBeTruthy();
+  expect(en.booking.homePrivacy).toBe("Only the business owner, the team member visiting you and, when needed, Bookly's support team see your location and address.");
 });
 
 test('location refused: explained with a way to settings, nothing stored, no way on', async () => {

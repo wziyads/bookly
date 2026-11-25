@@ -10,6 +10,7 @@ import { localDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
 import { formatSar } from '@/lib/money';
 import { localName, NAME_MAX } from '@/lib/names';
+import { normalizeSaPhone } from '@/lib/phone';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
@@ -68,11 +69,17 @@ export function WalkIn() {
 
   const submit = async () => {
     if (saving.current || !chosenService || !chosenStaff || (sizePrices && !size)) return;
+    // Written as the customer screens write it («+966 05…», «05…», Arabic digits all become +9665…); the phone is optional.
+    const sent = phone.trim() ? normalizeSaPhone(phone) : '';
+    if (sent === null) {
+      setError(t('errors.invalid_phone'));
+      return;
+    }
     saving.current = true;
     setError(null);
     try {
       const start = new Date(clock().getTime() + offset * 60_000).toISOString();
-      await add.mutateAsync({ serviceId: chosenService, staffId: chosenStaff, start, name: name.trim(), phone: phone.trim(), ...(sizePrices && size ? { size } : {}) });
+      await add.mutateAsync({ serviceId: chosenService, staffId: chosenStaff, start, name: name.trim(), phone: sent, ...(sizePrices && size ? { size } : {}) });
       try { await AsyncStorage.setItem(lastKey(business.id), JSON.stringify({ serviceId: chosenService, staffId: chosenStaff })); } catch { /* only a convenience */ }
       back();
     } catch (e) {

@@ -55,14 +55,16 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   attention", with a count after each edit (Tasks 3, 9, 10).
 - ~~An approved owner can change the CR number, name and category with no re-review~~ (moved from Plan 4): locked
   after approval (0019, Task 1).
-- Not done in Plan 3: special Eid prices (no schema yet), packages, staff uploading their own photo.
+- Not done in Plan 3: special Eid prices (no schema yet; partly: venues have dated overrides since Plan 17, ordinary
+  services don't), ~~packages~~ (Done in Plan 8, 0032), staff uploading their own photo.
 
 ## Plan 4 — admin panel and notifications
-- Re-running the calendar generator overwrites admin edits to period end dates and duplicates periods whose
+- ~~Re-running the calendar generator overwrites admin edits to period end dates and duplicates periods whose
   start date was adjusted. Fix before admin date adjustment ships. Shifting Ramadan must also move the
-  120-minute Isha rule. A city added by an admin has no prayer data.
+  120-minute Isha rule. A city added by an admin has no prayer data.~~ Done in Plan 4a (0026).
 - Changing `serves` as an admin does not create the missing section.
-- PDPL account deletion needs an anonymising function (deleting a user currently fails on foreign keys).
+- ~~PDPL account deletion needs an anonymising function (deleting a user currently fails on foreign keys).~~ Done in
+  Plan 6 (0030).
 - Add the two-connection race test for the booking lock and the exclusion-error mapping (real Postgres).
 - ~~Add a district filter to search.~~ Done in Plan 20.
 - Replace the draft privacy text (`legal.privacyDraft`) with lawyer-checked text.
@@ -71,11 +73,12 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   provider with a real Saudi one (waits on the commercial registration and SMS sender name, spec §13).
   Until then only the test numbers can sign in. Owner decision (2026-11-21): the two test sign-in numbers stay
   on until the pilot.
-- From Plan 3: an admin approval screen (new businesses stay pending until then; admins have no update policy on
-  `businesses` yet); notify the customer when a business cancels; an audit log of completed / no-show corrections;
-  Eid special prices; an Arabic photo-permission text in `app.json` (`expo-image-picker` plugin); undo the live owner
-  change on "[DEMO] Test Barber" (now owned by the `+966500000101` test account) before the pilot, with the other
-  `[DEMO]` rows. Live test runs leave inactive `[DEMO] contract …` services on that business.
+- From Plan 3: ~~an admin approval screen (new businesses stay pending until then; admins have no update policy on
+  `businesses` yet)~~ Done in Plan 4a (0026); ~~notify the customer when a business cancels~~ Done in Plan 4b (0027); an
+  audit log of completed / no-show corrections; Eid special prices; ~~an Arabic photo-permission text in `app.json`
+  (`expo-image-picker` plugin)~~ Done in Plan 5 (`locales/ar.json`); undo the live owner change on "[DEMO] Test Barber"
+  (now owned by the `+966500000101` test account) before the pilot, with the other `[DEMO]` rows. Live test runs leave
+  inactive `[DEMO] contract …` services on that business.
 - Demo mode cannot show staff mode alone (one user who is also the owner); consider a sample linked staff member.
 
 ## Customer app — checks and clean-up before release (from Plan 2)
@@ -87,21 +90,25 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - A native Saudi reader must review the Arabic wording before release (spec §12), especially `errors.*` and
   the late-cancellation text. Known weak spots: `too_far` is awkward;
   `person_busy` says "you" but may be about a guest.
-- Offline sign-out fails: supabase-js keeps the local session on a network error.
+- Offline sign-out fails: supabase-js keeps the local session on a network error (partly: auth-js now clears the
+  local session first, but `supabaseBackend.ts:151-152` still throws).
 - Auth edge cases: `getSession` returns null for any non-network error including 5xx and 429; a stale session
   in `userId()` maps to `unknown` instead of `auth_required`; the AppState listener is never removed;
   `AuthGate` unmounts the stack while the profile is in error, so navigation restarts after a retry.
-- Phone input: "+966 05…" (trunk 0 after the country code) is rejected by `normalizeSaPhone`; weekly hours with
-  start equal to end read as 24 hours.
-- Booking flow: the in-flight guard is per screen instance (the server's `person_busy` covers it); two
-  same-named guests at one start match the first row; a failed sign-out after `auth_required` leaves the
-  customer on Confirm with a message only; "today" does not roll over at midnight while a screen stays open.
+- Phone input: ~~"+966 05…" (trunk 0 after the country code) is rejected by `normalizeSaPhone`~~ Done in Plan 5;
+  ~~weekly hours with start equal to end read as 24 hours~~ Done (`0003` refuses start = end, and so does the hours
+  editor).
+- Booking flow: the in-flight guard is per screen instance (the server's `person_busy` covers it); ~~two
+  same-named guests at one start match the first row~~ Moot (`0016` refuses one name twice at overlapping times:
+  `person_busy`); a failed sign-out after `auth_required` leaves the customer on Confirm with a message only; "today"
+  does not roll over at midnight while a screen stays open.
 - Demo backend: it changes memory before the save succeeds; stored state is only shallowly validated.
 - Profile: the locale-sync flag is not reset on
-  account switch; no test that a changed gender writes the browse gender.
+  account switch; ~~no test that a changed gender writes the browse gender~~ Done (`Profile.test.tsx`).
 - Home: the reference-data gate also blocks "available today"; the browse choice is not cleared on sign-out.
-- Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; the danger
-  button uses the background colour as its text colour; field errors are not linked to inputs for screen readers.
+- Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; ~~the danger
+  button uses the background colour as its text colour~~ Done in Plan 5 (checked: the contrast passes); field errors
+  are not linked to inputs for screen readers.
 - The Plan 2 document (`docs/superpowers/plans/2026-11-21-bookly-wave1a-plan2-customer-app.md`) contains the
   project's publishable key in its state note. The key is public by design, but rotate it or remove the line
   if the repo is ever made public.
@@ -154,9 +161,11 @@ Still open:
 - Check the reject/suspend reason box with the on-screen keyboard on a device (it now moves up with the keyboard).
 - From the final review (minor): repeated period saves can drift past three days; the generator's "do nothing" also
   blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; linked staff see the
-  reason; ~~a rejected owner gets no next step~~ Done in Plan 25; Arabic plurals for a count of one ("١ حجوزات"); the live admin test
-  suspends a real listed business for a moment (use a dedicated test business before the pilot).
-- The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b (notifications).
+  reason (owner 2026-11-25: the reason is for the owner only; to build); ~~a rejected owner gets no next step~~ Done in
+  Plan 25; ~~Arabic plurals for a count of one ("١ حجوزات")~~ Done in Plan 5; the live admin test suspends a real listed
+  business for a moment (use a dedicated test business before the pilot).
+- ~~The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b
+  (notifications).~~ Done in Plan 4b (0027).
 - Not seen on the simulator (no screen control): the Profile entry, the reject dialog, and the owner's banner after
   a decision. The tests cover each.
 
@@ -176,19 +185,21 @@ Still open:
   tests 19/19, smoke ok; the first runs skipped the live tests' cancelled bookings as expected.
 - **Try it on a phone:** iPhone with Expo Go receives push once the project is linked; Android needs a development
   build (Expo Go dropped Android push in SDK 53).
-- **SMS:** messages are written to the outbox as `recorded` and never sent. Sending needs a Saudi provider
-  (Unifonic or Taqnyat) and a registered sender name, which need the commercial registration (spec §13).
+- **SMS:** ~~messages are written to the outbox as `recorded` and never sent. Sending needs a Saudi provider
+  (Unifonic or Taqnyat) and a registered sender name, which need the commercial registration (spec §13).~~ Done in
+  Plan 11 (0035, in code; live sending waits on the owner's steps in `docs/sms-setup.md`).
 - Expo push receipts (a second check minutes later) are not read yet; only the immediate tickets are, which already
   catch dead tokens.
-- Old outbox rows are never cleaned up; add a monthly job that deletes rows older than 90 days.
+- ~~Old outbox rows are never cleaned up; add a monthly job that deletes rows older than 90 days.~~ Done in Plan 5 (0029).
 - No per-person notification preferences yet (all or nothing per device); WhatsApp comes in wave 1b.
 - A booking's reminders are fixed at booking time; if bookings can be moved later, re-queue them on a move.
-- From the final review (minor): a late daily agenda still says "today"; the guest SMS carries the booker's own
-  wording for their name (limit it before an SMS provider is wired); a pending-payment booking that becomes
-  confirmed queues nothing (payments plan); a booking made just over 24 h ahead gets its 24 h reminder minutes after
-  the confirmation; clean up `push_messages` and `cron.job_run_details` too; check on a phone that tapping a
-  notification that starts the app opens the right screen; create the Android channel before asking permission and
-  give it an Arabic name; the card could open the device settings when notifications are refused.
+- From the final review (minor): ~~a late daily agenda still says "today"~~ Done in Plan 5 (0029); ~~the guest SMS
+  carries the booker's own wording for their name (limit it before an SMS provider is wired)~~ Done in Plan 5 (0029); a
+  pending-payment booking that becomes confirmed queues nothing (payments plan); ~~a booking made just over 24 h ahead
+  gets its 24 h reminder minutes after the confirmation~~ Done in Plan 5 (0029); ~~clean up `push_messages` and
+  `cron.job_run_details` too~~ Done in Plan 5 (0029); check on a phone that tapping a notification that starts the app
+  opens the right screen; ~~create the Android channel before asking permission and give it an Arabic name~~ Done in
+  Plan 5; ~~the card could open the device settings when notifications are refused~~ Done in Plan 5.
 
 ## Plan 5 — pre-pilot polish (2026-11-22)
 
@@ -203,10 +214,12 @@ explained in Arabic and English, and the image picker no longer asks for the cam
 Checked and left: the danger button's text contrast (about 6:1 light, 11:1 dark) already passes.
 Migration `0029_polish.sql` is live (pushed 2026-11-22, owner's yes; live tests 19/19, smoke ok; jobs `notify-cleanup` and
 `cron-history-cleanup` active).
-From the Plan 5 review (minor, left): the agenda's Arabic count and the gender-change notice use the 11+ form for
-100+; the walk-in phone still rejects "+966 05…"; the guest-name filter drops accented Latin letters and joins words
-split by a line break; clean-up keys on `created_at`; check on the first native build that the Arabic photo text
-appears (Expo may need `CFBundleAllowMixedLocalizations`); the suspend notice reads awkwardly for one booking.
+From the Plan 5 review (minor, left): the agenda's Arabic count and the gender-change notice use the 11+ form for 100+
+(partly: since Plan 31 the gender-change notice takes the shared count rule, so 103–110 and 111+ read right; 100–102 and
+200–202 still read the 11+ form); ~~the walk-in phone still rejects "+966 05…"~~ Done in Plan 31; the guest-name filter
+drops accented Latin letters and joins words split by a line break; clean-up keys on `created_at`; check on the first
+native build that the Arabic photo text appears (Expo may need `CFBundleAllowMixedLocalizations`); ~~the suspend notice
+reads awkwardly for one booking~~ Done in Plan 31.
 
 ## Plan 6 — account deletion (2026-11-22)
 
@@ -219,8 +232,9 @@ Still open:
 - An owner of an approved business, or of one with bookings, cannot delete the account; there is no way yet to close a
   business or hand it over, and the message says "contact the app team" with no address: **the owner should give a
   support email or WhatsApp number to show there.** (A registration never approved or booked goes with the account.)
-- Photo files of deleted staff links and deleted registrations are listed in `storage_cleanup`; a service-role job
-  (an Edge Function or a script) must remove them from Storage.
+- ~~Photo files of deleted staff links and deleted registrations are listed in `storage_cleanup`; a service-role job
+  (an Edge Function or a script) must remove them from Storage.~~ Done in Plan 16 (0040, `storage-cleanup`; the owner's
+  secrets are still to be set).
 - From the Plan 6 review (minor): booking drafts in memory are not cleared by deletion; `late_cancel` is not set when
   deletion cancels a booking minutes before it starts; no delete button while the profile is incomplete; a booking
   made in another session during deletion fails it with an unknown error (retry works).
@@ -260,9 +274,10 @@ Still open:
 - Selling packages in the app (spec: "later"); adding sessions to an existing package; showing the remaining sessions
   on the business's booking screen; a package covering several services.
 - Not seen on a device (no screen control in this session).
-- From the Plan 8 review (minor): an expired package shows no tag and "منتهية" (ended) reads like "expired"; a used-up
-  package still offers "إنهاء"; the close dialog closes silently on failure; expiry presets are 30/90/180 days rather
-  than calendar months; the customer's packages on Profile refresh only when the screen remounts.
+- From the Plan 8 review (minor): ~~an expired package shows no tag and "منتهية" (ended) reads like "expired"; a
+  used-up package still offers "إنهاء"; the close dialog closes silently on failure; expiry presets are 30/90/180 days
+  rather than calendar months; the customer's packages on Profile refresh only when the screen remounts.~~ Done in
+  Plan 12.
 
 ## Plan 9 — home visits (2026-11-22)
 
@@ -277,12 +292,13 @@ Still open:
   from this branch onwards needs it (it reads the new columns).
 - ~~The search filter for home visits; marking home-visit services on the business page.~~ Done in Plan 20.
 - Distance is a straight line, not driving distance; no per-staff home-visit availability.
-- The day's income ignores travel fees.
+- ~~The day's income ignores travel fees.~~ Done in Plan 12.
 - Not seen on a device (no screen control in this session), including the location permission prompt.
-- From the Plan 9 review (minor): out of area is found only at Confirm; the business calendar does not draw travel time
-  (a walk-in just before a home visit is refused while the slot looks free); a home visit can be cancelled until its
-  start, after the staff member has left; the business detail has no total with the fee; reading the location has no
-  timeout; the privacy line does not mention admins.
+- From the Plan 9 review (minor): ~~out of area is found only at Confirm; the business calendar does not draw travel
+  time (a walk-in just before a home visit is refused while the slot looks free); a home visit can be cancelled until
+  its start, after the staff member has left; the business detail has no total with the fee; reading the location has
+  no timeout~~ Done in Plan 12; ~~the privacy line does not mention admins~~ Done in Plan 31 (copy made honest; admin
+  reads kept).
 
 ## Plan 10 — group bookings (2026-11-22)
 
@@ -300,7 +316,7 @@ Still open:
 - Home visits for groups; deposits for groups when payments arrive; editing a group (adding or removing a person).
 - In "one after another" the same staff member may take everyone even when another is free; the confirm step does not
   show each person's time (the app does not know buffers).
-- A group that has partly ended can show in both upcoming and past.
+- ~~A group that has partly ended can show in both upcoming and past.~~ Done in Plan 31.
 - Not seen on a device.
 
 ## Plan 11 — real SMS through Unifonic (2026-11-22)
@@ -343,8 +359,9 @@ the booker's gender is ignored and one section is used (staff keep their own gen
 Live (2026-11-22, owner's yes): `0037_pets.sql` pushed with `0038_hardening.sql`; live tests 29/29 (pets checks create
 and delete a test pet).
 
-Still open: deleted photos are only queued (`storage_cleanup`) until the clean-up job (Plan 16) is live; vaccination
-records and reminders (Plan 14); minors from the review — ~~a walk-in on a size-priced service records the lowest price~~ Done in Plan 24 (new builds; older builds still record the lowest price); a
+Still open: ~~deleted photos are only queued (`storage_cleanup`) until the clean-up job (Plan 16) is live~~ Done in
+Plan 16 (0040; removal waits on the owner's secrets); ~~vaccination records and reminders (Plan 14)~~ Done in Plan 14
+(0039); minors from the review — ~~a walk-in on a size-priced service records the lowest price~~ Done in Plan 24 (new builds; older builds still record the lowest price); a
 clinic changed to another category keeps size prices; the clinic reads pet details through cancelled bookings; the
 owner's chosen size sets the price; ~~«اختر الموظف» at a clinic~~ Done in Plan 24; the signed-out pet editor shows a bare error; photo path
 always `.jpg`. Approve the first real clinic only with this app build or later.
@@ -358,7 +375,7 @@ fixed `search_path`, 15 foreign-key indexes. Advisor after the push: auth RLS in
 Left as designed: RLS with no policy on closed tables; the `staff_public` definer view; security-definer functions that
 check the caller; extensions in `public`; leaked-password protection (no passwords). Revisit with real traffic:
 multiple permissive SELECT policies (admin + read) and unused indexes. Minors: `alter policy` instead of drop/create
-next time; a `lock_timeout` for future migrations that touch hot tables.
+next time; a `lock_timeout` for future migrations that touch hot tables (partly: only 0042 and 0043 use it).
 
 ## Plan 14 — pet records and reminders (2026-11-23)
 
@@ -382,11 +399,12 @@ adding a record.
 
 Minors from the review: no date sanity on the server beyond "not in the future" (the app floors years at 1900); the
 rendered reminder text is kept in `notifications.body` up to 90 days (deleted with the record or pet); no catch-up for a
-missed day or a record added after 09:00 for that day's stage; walk-ins carry no pet, so no records from them; record
-sections hide on any error but a dropped connection — narrow to "function missing" now 0039 is live; a superseded
-record still shows «الموعد القادم» and overdue dates are not marked; `records.deleteClinicBody` assumes a feminine
-clinic name («أضاف هذا السجل: …» is safer); «لـ» before a Latin or «ال» pet name reads awkwardly; the plan names
-`0038_pet_records.sql` (the file is 0039).
+missed day or a record added after 09:00 for that day's stage; walk-ins carry no pet, so no records from them; ~~record
+sections hide on any error but a dropped connection — narrow to "function missing" now 0039 is live~~ Done in Plan 18;
+~~a superseded record still shows «الموعد القادم» and overdue dates are not marked~~ Done in Plan 18;
+~~`records.deleteClinicBody` assumes a feminine clinic name («أضاف هذا السجل: …» is safer)~~ Done (it now reads
+«أضاف هذا السجل: …»); «لـ» before a Latin or «ال» pet name reads awkwardly; the plan names `0038_pet_records.sql` (the
+file is 0039).
 
 ## Plan 16 — storage clean-up job (2026-11-23)
 
@@ -426,17 +444,18 @@ Owner decisions (as built until told otherwise): a venue without terms takes boo
 upcoming bookings per venue per account; weekend = Thursday, Friday, Saturday dates; min notice = after today; only the
 owner cancels for the venue (staff complete / no-show); no 2-hour reminder.
 
-Next for venues (later plans): online deposits and payment/refund schedules, site visits, Tabby/Tamara (need the payment
-gateway). Pre-existing, all categories: service and business names reach booking SMS as written — filter or leave them
-out of SMS like the venue session name.
+Next for venues (later plans): online deposits and payment/refund schedules, ~~site visits~~ Done in Plan 19,
+Tabby/Tamara (need the payment gateway). ~~Pre-existing, all categories: service and business names reach booking SMS as
+written — filter or leave them out of SMS like the venue session name.~~ Done in Plan 18 (0042).
 
-Minors from the review: the app's date search needs a gender and offers 60 days (venues need neither and book months
-ahead); the session editor saves session then prices separately (a failure can leave a duplicate session); the owner can
-cancel after the event ended (the customer gets a cancellation message); session names are not frozen on bookings; the
-accepted terms text is not viewable once a newer version is published; notification dates have no year or Hijri date;
-"earlier request was booked" can show the current draft; the Calendar tab waits on settings for every business;
-«القاعة» is used for istirahas and chalets too; terms cannot be withdrawn; `venue_bookings.booked_by` has no delete
-action (as `bookings.booked_by`).
+Minors from the review: ~~the app's date search needs a gender and offers 60 days (venues need neither and book months
+ahead)~~ Done in Plan 18; ~~the session editor saves session then prices separately (a failure can leave a duplicate
+session)~~ Done in Plan 18; ~~the owner can cancel after the event ended (the customer gets a cancellation message)~~
+Done in Plan 18 (0042); ~~session names are not frozen on bookings~~ Done in Plan 18 (0042); ~~the accepted terms text
+is not viewable once a newer version is published~~ Done in Plan 18; ~~notification dates have no year or Hijri date~~
+Done in Plan 18 (0042); ~~"earlier request was booked" can show the current draft~~ Done in Plan 31; ~~the Calendar tab
+waits on settings for every business~~ Done in Plan 18; ~~«القاعة» is used for istirahas and chalets too~~ Done in
+Plan 18; terms cannot be withdrawn; `venue_bookings.booked_by` has no delete action (as `bookings.booked_by`).
 
 ## Plan 18 — polish after waves 2–3 (2026-11-23)
 
@@ -454,7 +473,7 @@ Minors from the review: no truthful status for an app booking the business faile
 Hijri suffix makes some next-year SMS two segments; `42883` also covers server bugs (PGRST202 alone is "missing RPC");
 the session editor retry after a lost price reply; a second query for the business category; Gregorian first in
 notifications vs Hijri first in the app; stiff English place copy; the venue filter reuses the picker footer;
-~~`venue.loadFailed` has no caller~~ Done in Plan 29; `category=venue&today=1` holds today.
+~~`venue.loadFailed` has no caller~~ Done in Plan 29; ~~`category=venue&today=1` holds today~~ Done in Plan 31.
 
 ## Plan 19 — venue site visits (2026-11-23)
 
@@ -470,10 +489,10 @@ its last receiver is deactivated or removed.
 
 Owner decisions (as built): visits bookable 14 days ahead like any slot (sessions 365); admin counts include visits.
 
-Minors from the review: staff see colleagues' visits in the venue calendar but open only their own; ~~the visit-hours hint
-promises prayer blocking even when the venue turned it off~~ (Done in Plan 23); ~~venue closed days and session bookings do not block visit
-slots~~ (Done in Plan 23); visitors count as clients in the Clients tab; an ordinary service can still be inserted at a venue (no customer
-effect).
+Minors from the review: staff see colleagues' visits in the venue calendar but open only their own; ~~the visit-hours
+hint promises prayer blocking even when the venue turned it off~~ (Done in Plan 23); ~~venue closed days and session
+bookings do not block visit slots~~ (Done in Plan 23); visitors count as clients in the Clients tab (owner 2026-11-25:
+keep them, tagged «زائر»; to build); an ordinary service can still be inserted at a venue (no customer effect).
 
 ## Plan 20 — search filters (2026-11-25)
 
@@ -660,3 +679,33 @@ while pending; the throttle's lookup has no index of its own (a partial index on
 
 Live (2026-11-25, owner's yes): `0053_admin_review_push.sql` pushed before PR #38 merged; types regenerated (adds
 `business_pending` to `notification_kind`); no function deploy.
+
+## Plan 31 — bugs users can hit today; the doc brought in line (2026-11-25)
+
+Built: a venue request found in My Bookings after a lost answer fills the done screen from the booking actually found
+(`bookedSummary`: its date, session, sections, guests, price lines and terms version), never from the draft, so under
+"an earlier request was booked" the card shows what was booked. My Bookings treats a group as one unit: it stays in
+Upcoming while any of its rows is upcoming (its ended rows join it there, by start) and moves to Past only when every
+row has ended. The walk-in form normalises the phone as the customer screens do (`normalizeSaPhone`: «+966 05…», «05…»
+and Arabic digits all become +9665…); a number it cannot read shows `errors.invalid_phone` and is not sent. The
+home-visit privacy line (`homePrivacy`) now names Bookly's support team, when needed, beside the owner and the visiting
+staff member; admins still read every booking's location (support and disputes). `category=venue&today=1` searches
+without a day: today is kept only where the filter offers it (`dayOffered`), and venues are booked from tomorrow.
+`countForm` in `i18n/count.ts` is now the shared Arabic count rule: the gender-change notice picks its form with it
+(103–110 read the 3–10 form and 111+ the 11+ form, as elsewhere), and the admin suspend notice (`admin.suspendBookings`)
+has count forms of its own (one and two read naturally; English singular and plural); `admin.upcomingN` is gone (it had
+no other caller). In the review's fix round: a lost venue request matches a booking only when it holds exactly the
+sections asked for; the earlier notice also shows when the sections, guests or add-ons differ from the draft, in the
+venue's own wording (`venue.earlierBooked`: the new choice, not the new time, was not booked); a group counts as "time
+passed" from its last start, on its row and in its detail; and each bookings list waits for the other, so rows never
+jump between them. The doc above now strikes 49 items that later plans had fixed or that no longer hold, and six of the
+seven fixed here; four partly done items carry a "(partly: …)" note, the gender-change notice among them.
+
+Minors left: a group cut by `my_bookings`' 50-row page shows only the rows on that page; the gender-change notice reads
+100–102 (and 200–202…) with the "many" (11+) form, because its sentence has no fifth key for the form without tanween.
+Owner's decisions (2026-11-25, check-in): site visitors stay in a venue's Clients tab, tagged «زائر» (Plan 19 minor; to
+build); linked staff see that the business is rejected or suspended but not the admin's reason, which is for the owner
+(Plan 4a minor; to build); admins keep reading home-visit locations for support and disputes, and the privacy line says
+so (done here).
+
+App only; no migration.

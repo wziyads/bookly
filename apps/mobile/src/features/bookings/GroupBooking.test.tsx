@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import type { MyBooking } from '@/data/types';
 import { ar } from '@/i18n/ar';
+import { AppError } from '@/lib/errors';
 import { makeBooking, riyadhAt, stubBookings } from '@/test/bookings';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
@@ -34,6 +35,79 @@ test('My Bookings shows a group as one card, and it opens the group', async () =
   expect(within(list).getByText('١:٠٠ م – ٦:٠٠ م')).toBeTruthy();
   await fireEvent.press(within(list).getByText(GROUP_OF_3));
   expect(mockRouter.push).toHaveBeenCalledWith('/booking/g-1');
+});
+
+// Plan 31: the lists split by each row's end; a group is one unit, upcoming while anyone in it is still to come.
+test('a group with one person done and one still to come is one card in Upcoming, and not in Past', async () => {
+  const backend = newBackend();
+  const OF_2 = separateNumbers(ar.bookings.groupOf.replace('{{people}}', 'شخصان'), 'ar');
+  stubBookings(backend, [
+    group({ id: 'g-1', groupSize: 2, start: riyadhAt(7), end: riyadhAt(8) }), // ended before now (09:00)
+    group({ id: 'g-2', groupSize: 2, forSelf: false, personName: 'نورة', start: riyadhAt(10), end: riyadhAt(11) }),
+    // A group whose people are all done stays in Past.
+    group({ id: 'o-1', groupId: 'g-old', groupSize: 2, businessNameAr: 'مضى', status: 'completed', start: riyadhAt(10, '2026-11-15'), end: riyadhAt(11, '2026-11-15') }),
+    group({ id: 'o-2', groupId: 'g-old', groupSize: 2, businessNameAr: 'مضى', status: 'completed', start: riyadhAt(11, '2026-11-15'), end: riyadhAt(12, '2026-11-15') }),
+  ]);
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  const list = await screen.findByTestId('bookings-list');
+  expect(await within(list).findByText('لمسة عروس')).toBeTruthy();
+  expect(within(list).getAllByText(OF_2)).toHaveLength(1);
+  expect(within(list).getByText('٧:٠٠ ص – ١١:٠٠ ص')).toBeTruthy(); // from the first person's start to the last one's end
+  // Someone is still to come: confirmed, not «time passed».
+  expect(within(list).getByText(ar.bookings.status.confirmed)).toBeTruthy();
+  expect(within(list).queryByText(ar.bookings.timePassed)).toBeNull();
+  expect(within(list).queryByText('مضى')).toBeNull();
+
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bookings.past }));
+  expect(await within(screen.getByTestId('bookings-list')).findByText('مضى')).toBeTruthy();
+  expect(within(screen.getByTestId('bookings-list')).queryByText('لمسة عروس')).toBeNull();
+  expect(within(screen.getByTestId('bookings-list')).getAllByText(OF_2)).toHaveLength(1);
+});
+
+const partEnded = () => [
+  group({ id: 'g-1', groupSize: 2, start: riyadhAt(7), end: riyadhAt(8) }),
+  group({ id: 'g-2', groupSize: 2, forSelf: false, personName: 'نورة', start: riyadhAt(10), end: riyadhAt(11) }),
+];
+
+test('each list waits for the other, so a group never shows in one and then jumps to the other', async () => {
+  const backend = newBackend();
+  const { myBookings } = stubBookings(backend, partEnded());
+  const real = myBookings.getMockImplementation()!;
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  myBookings.mockImplementation(async (upcoming) => {
+    if (!upcoming) await held;
+    return real(upcoming);
+  });
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  await waitFor(() => expect(myBookings).toHaveBeenCalledWith(false));
+  expect(screen.queryByTestId('bookings-list')).toBeNull();
+  await act(async () => { release(); });
+  const list = await screen.findByTestId('bookings-list');
+  expect(within(list).getByText('٧:٠٠ ص – ١١:٠٠ ص')).toBeTruthy();
+});
+
+test('when the other list fails, a list still shows what it has', async () => {
+  const backend = newBackend();
+  const { myBookings } = stubBookings(backend, partEnded());
+  const real = myBookings.getMockImplementation()!;
+  myBookings.mockImplementation(async (upcoming) => (upcoming ? real(upcoming) : Promise.reject(new AppError('network'))));
+  await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+  const list = await screen.findByTestId('bookings-list');
+  expect(await within(list).findByText('١٠:٠٠ ص – ١١:٠٠ ص')).toBeTruthy();
+});
+
+test('a group whose first person is done but whose last is still to come is confirmed in its detail too', async () => {
+  const backend = newBackend();
+  stubBookings(backend, [
+    group({ id: 'g-1', groupSize: 2, start: riyadhAt(7), end: riyadhAt(8) }),
+    group({ id: 'g-2', groupSize: 2, forSelf: false, personName: 'نورة', start: riyadhAt(10), end: riyadhAt(11) }),
+  ]);
+  setMockParams({ id: 'g-2' });
+  await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+  expect(await screen.findByText(ar.bookings.groupDetailTitle)).toBeTruthy();
+  expect(screen.getAllByText(ar.bookings.status.confirmed).length).toBeGreaterThan(0);
+  expect(screen.queryByText(ar.bookings.timePassed)).toBeNull();
 });
 
 test('the group detail lists each person with their service, staff and time, and the total', async () => {
