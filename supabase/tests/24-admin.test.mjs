@@ -88,8 +88,8 @@ test('rejecting or suspending needs a reason of at most 300 characters; other mo
 
 test('the owner reads the reason but cannot change it or the status', async () => {
   await db.query(`update businesses set status = 'rejected', status_note = 'ناقص' where id = $1`, [F.PENDING_BIZ]);
-  const r = await as(db, F.OWNER2, 'select status_note from businesses where id = $1', [F.PENDING_BIZ]);
-  assert.equal(r.rows[0].status_note, 'ناقص');
+  // 0054: not from the table (no client role selects status_note), through my_businesses
+  await assert.rejects(as(db, F.OWNER2, 'select status_note from businesses where id = $1', [F.PENDING_BIZ]), /permission denied/);
   const mine = await as(db, F.OWNER2, 'select business_id, status, status_note from my_businesses()');
   assert.deepEqual(mine.rows.find((x) => x.business_id === F.PENDING_BIZ), { business_id: F.PENDING_BIZ, status: 'rejected', status_note: 'ناقص' });
   await expectCode(as(db, F.OWNER2, `update businesses set status_note = '' where id = $1`, [F.PENDING_BIZ]), 'forbidden');
