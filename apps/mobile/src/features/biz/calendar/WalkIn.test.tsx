@@ -46,6 +46,23 @@ test('name and phone are optional, and the phone accepts Arabic digits', async (
   expect(added.personPhone).toBe('+966551234567');
 });
 
+// Plan 31: the server takes «+9665…» only; the phone is written as the customer screens write it before it is sent.
+test('a phone typed as «+966 05…» is sent as +9665…, and one that is not a Saudi mobile is stopped with the usual message', async () => {
+  const { backend } = await renderInBusiness(<BizGate><WalkIn /></BizGate>);
+  const add = jest.spyOn(backend.biz, 'addWalkIn');
+  await screen.findByRole('button', { name: ar.bizCal.addWalkIn });
+  await fireEvent.changeText(screen.getByLabelText(ar.bizCal.walkInPhone), '12345');
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.addWalkIn }));
+  expect(await screen.findByText(ar.errors.invalid_phone)).toBeTruthy();
+  expect(add).not.toHaveBeenCalled();
+
+  await fireEvent.changeText(screen.getByLabelText(ar.bizCal.walkInPhone), '+966 0551234567');
+  await fireEvent.press(screen.getByRole('button', { name: ar.bizCal.addWalkIn }));
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect(add).toHaveBeenCalledTimes(1);
+  expect(add.mock.calls[0][0]).toMatchObject({ phone: '+966551234567' });
+});
+
 test("the walk-in's name is not autocorrected", async () => {
   await renderInBusiness(<BizGate><WalkIn /></BizGate>);
   await screen.findByRole('button', { name: ar.bizCal.addWalkIn });

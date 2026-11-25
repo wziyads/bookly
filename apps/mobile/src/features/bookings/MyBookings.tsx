@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FlatList } from 'react-native';
 
 import { t } from '@/i18n';
-import type { VenueBooking } from '@/data/types';
+import type { MyBooking, VenueBooking } from '@/data/types';
 import { VenueBookingRow } from '@/features/venue/VenueBookingRow';
 import { useAuth } from '@/state/AuthProvider';
 import { useMyBookings, useMyVenueBookings } from '@/state/queries';
@@ -31,11 +31,27 @@ function merge(items: BookingItem[], venue: VenueBooking[], upcoming: boolean): 
   return out;
 }
 
+/**
+ * A group is one unit. The lists split by each row's end, so a group whose first people are done would be in both: it
+ * stays upcoming while anyone in it is still to come (its done rows join it there, by start) and is past once all are done.
+ * Each list is one page of `my_bookings` (at most 50 rows), so a group the page cuts shows only the rows it holds.
+ */
+function splitGroups(up: MyBooking[], past: MyBooking[]): { up: MyBooking[]; past: MyBooking[] } {
+  const live = new Set(up.flatMap((b) => (b.groupId ? [b.groupId] : [])));
+  const held = (b: MyBooking) => b.groupId !== null && live.has(b.groupId);
+  const moved = past.filter(held);
+  if (moved.length === 0) return { up, past };
+  return { up: [...up, ...moved].sort((a, b) => Date.parse(a.start) - Date.parse(b.start)), past: past.filter((b) => !held(b)) };
+}
+
 function List() {
   const [upcoming, setUpcoming] = useState(true);
   const up = useMyBookings(true);
   const past = useMyBookings(false);
   const query = upcoming ? up : past;
+  // A group's rows can be in both lists, so each waits for the other (rows never jump between them); if the other fails,
+  // this one shows what it has.
+  const other = upcoming ? past : up;
   // Venue bookings (0041) join the list; their failure (a project without venues) never hides the other bookings.
   const venueUp = useMyVenueBookings(true);
   const venuePast = useMyVenueBookings(false);
@@ -58,14 +74,14 @@ function List() {
         value={upcoming ? 'up' : 'past'}
         onChange={(v) => setUpcoming(v === 'up')}
       />
-      {query.isPending || venue.isPending ? (
+      {query.isPending || other.isPending || venue.isPending ? (
         <Loading />
       ) : query.isError ? (
         <ErrorState code={query.error.code} onRetry={() => void query.refetch()} />
       ) : (
         <FlatList<ListItem>
           testID="bookings-list"
-          data={merge(byGroup(query.data), venue.data ?? [], upcoming)}
+          data={merge(byGroup(splitGroups(up.data ?? [], past.data ?? [])[upcoming ? 'up' : 'past']), venue.data ?? [], upcoming)}
           keyExtractor={(item) => (item.kind === 'venue' ? `venue-${item.booking.id}` : itemKey(item))}
           renderItem={({ item }) => (item.kind === 'venue' ? <VenueBookingRow booking={item.booking} />
             : item.kind === 'single' ? <BookingRow booking={item.booking} /> : <GroupRow rows={item.rows} />)}

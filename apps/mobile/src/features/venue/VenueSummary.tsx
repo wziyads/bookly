@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import type { BusinessDetail, Gender, VenuePriceLine } from '@/data/types';
+import type { BusinessDetail, Gender, VenueBooking, VenuePriceLine } from '@/data/types';
 import { VENUE_LIMITS } from '@/data/venue';
-import { currentLang, t } from '@/i18n';
+import { currentLang, t, type Lang } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
-import { dualDate } from '@/lib/dates';
+import { dualDate, riyadhWallTime } from '@/lib/dates';
 import { hoursPhrase } from '@/lib/hoursPhrase';
 import { AppError, type AppErrorCode } from '@/lib/errors';
 import { localName } from '@/lib/names';
@@ -17,6 +17,7 @@ import { Button, Card, Field, Txt } from '@/theme/ui';
 import { Counter, Notice } from '@/features/booking/parts';
 
 import { Fact, PriceLines } from './parts';
+import { bookedSections } from './VenueBookingDetail';
 import { endsNextDay, guestsText, placeVars, sectionText, termsVersionText, wallRange } from './venueText';
 
 /** What the customer commits to: the venue, the date in both calendars, the session, the sections, the guests and the price. */
@@ -24,6 +25,13 @@ export interface VenueSummaryData {
   business: BusinessDetail; day: string; sessionName: string; startTime: string; endTime: string; sections: Gender[]; guests: number;
   lines: VenuePriceLine[]; total: number; termsVersion: number | null;
 }
+
+/** The summary of a booking that exists (a lost request found in My Bookings), from its own fields: never the draft. */
+export const bookedSummary = (business: BusinessDetail, b: VenueBooking, lang: Lang): VenueSummaryData => ({
+  business, day: b.day, sessionName: localName(b.sessionNameAr, b.sessionNameEn, lang), startTime: riyadhWallTime(b.start),
+  endTime: riyadhWallTime(b.end), sections: bookedSections(b), guests: b.guests, lines: b.priceLines, total: b.total,
+  termsVersion: b.termsVersion,
+});
 
 export function VenueSummaryCard({ data }: { data: VenueSummaryData }) {
   const { colors } = useTheme();
@@ -76,7 +84,7 @@ export function VenueConfirm({ data, notes, onNotes, loading, error, notice, onC
   );
 }
 
-/** Shown in place of the steps once booked; `earlier`: a lost earlier request was booked. */
+/** Shown in place of the steps once booked; `earlier`: a lost earlier request was booked (`data` is then that booking). */
 export function VenueDone({ data, earlier }: { data: VenueSummaryData; earlier: boolean }) {
   const { colors } = useTheme();
   return (
@@ -88,7 +96,7 @@ export function VenueDone({ data, earlier }: { data: VenueSummaryData; earlier: 
         <Txt variant="title" heading style={{ textAlign: 'center' }}>{t('venue.doneTitle')}</Txt>
         <Txt muted style={{ textAlign: 'center' }}>{t('venue.doneHint')}</Txt>
       </View>
-      {earlier ? <Notice tone="info" text={t('booking.earlierBooked')} /> : null}
+      {earlier ? <Notice tone="info" text={t('venue.earlierBooked')} /> : null}
       <VenueSummaryCard data={data} />
       <Button label={t('booking.viewBookings')} onPress={() => router.replace('/bookings')} />
       <Button label={t('booking.backHome')} variant="secondary" onPress={() => router.replace('/')} />

@@ -26,6 +26,10 @@ export function byGroup(rows: MyBooking[]): BookingItem[] {
 
 export const itemKey = (item: BookingItem): string => (item.kind === 'single' ? item.booking.id : `group-${item.rows[0].groupId}`);
 
+/** A group's last start: its time has passed only from then (until then someone is still to come). */
+export const lastStart = (rows: MyBooking[]): string =>
+  rows.reduce((at, b) => (Date.parse(b.start) > Date.parse(at) ? b.start : at), rows[0].start);
+
 /** A group's state: confirmed while anyone is still to come, otherwise its first person's. */
 export const groupStatus = (rows: MyBooking[], statusOf: (b: MyBooking) => BookingStatus = (b) => b.status): BookingStatus =>
   rows.some((b) => statusOf(b) === 'confirmed') ? 'confirmed' : statusOf(rows[0]);
