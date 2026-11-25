@@ -443,7 +443,7 @@ Owner decisions (as built until told otherwise): a venue without terms takes boo
 upcoming bookings per venue per account; weekend = Thursday, Friday, Saturday dates; min notice = after today; only the
 owner cancels for the venue (staff complete / no-show); no 2-hour reminder.
 
-Next for venues (later plans): online deposits and payment/refund schedules, site visits, Tabby/Tamara (need the payment
+Next for venues (later plans): online deposits and payment/refund schedules, ~~site visits~~ (Done in Plan 19), Tabby/Tamara (need the payment
 gateway). ~~Pre-existing, all categories: service and business names reach booking SMS as written — filter or leave them
 out of SMS like the venue session name.~~ Done in Plan 18 (0042).
 
@@ -698,8 +698,9 @@ three partly done items carry a "(partly: …)" note.
 
 Minors left: a group cut by `my_bookings`' 50-row page shows only the rows on that page; the gender-change notice reads
 100–102 (and 200–202…) with the "many" (11+) form, because its sentence has no fifth key for the form without tanween.
-Open questions for the owner (product decisions, not built): should site visitors count in a venue's Clients tab
-(Plan 19)? Should linked staff see the admin's rejection reason (Plan 4a)? Should admin reads of home-visit locations be
-limited (today any admin reads every booking's location: `bookings_read` … `or is_admin()`, 0038)?
+Owner's decisions (2026-11-25, check-in): site visitors stay in a venue's Clients tab, tagged «زائر» (Plan 19 minor; to
+build); linked staff see that the business is rejected or suspended but not the admin's reason, which is for the owner
+(Plan 4a minor; to build); admins keep reading home-visit locations for support and disputes, and the privacy line says
+so (done here).
 
 App only; no migration.
