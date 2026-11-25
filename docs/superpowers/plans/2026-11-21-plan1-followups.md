@@ -734,4 +734,5 @@ At a venue the tag marks nearly everyone: `business_clients` and `client_history
 hall is not in Clients at all, and a site visitor who went on to book the hall is still tagged «زائر» (the hall booking is
 not counted). True since 0041 and unchanged here; listing hall customers in Clients is for the owner to decide.
 
-Not live yet: push 0054 (owner's yes); regenerate types (adds `visitor` to `business_clients`).
+Live (2026-11-25, owner's yes): `0054_visitors_reason.sql` pushed before PR #40 merged; types regenerated (adds
+`visitor` to `business_clients`); `pg_proc` has one `business_clients`, ending in `visitor boolean`.

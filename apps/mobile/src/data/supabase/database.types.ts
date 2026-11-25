@@ -2190,6 +2190,7 @@ export type Database = {
           note: string
           phone: string
           upcoming: number
+          visitor: boolean
           visits: number
         }[]
       }
