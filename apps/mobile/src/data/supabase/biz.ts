@@ -59,10 +59,8 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
     if (!row) throw new AppError('invalid');
     return row.gender;
   };
-  const replaceLinks = async (table: 'staff_services', key: 'service_id' | 'staff_id', id: string, rows: Record<string, string>[]) => {
-    ok(await db.from(table).delete().eq(key, id));
-    if (rows.length) ok(await db.from(table).insert(rows));
-  };
+  // The links are saved by one call that is all or nothing (0056); a failure leaves the old links.
+  const replaceLinks = (fn: 'set_service_staff' | 'set_staff_services', args: Record<string, unknown>) => rpc<null>(fn, args);
   // Pet clinic columns (0037) are read for pet clinics only, so every other business asks exactly what it did before.
   const categories = new Map<string, string>();
   const categoryOf = async (businessId: string): Promise<string> => {
@@ -287,7 +285,13 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
         id = ok<{ id: string }>(await db.from('services')
           .insert({ ...values, business_id: businessId, section_id: input.sectionId }).select('id').single()).id;
       }
-      await replaceLinks('staff_services', 'service_id', id, [...new Set(input.staffIds)].map((s) => ({ staff_id: s, service_id: id as string })));
+      try {
+        await replaceLinks('set_service_staff', { p_service_id: id, p_staff_ids: [...new Set(input.staffIds)] });
+      } catch (e) {
+        // A service just inserted is removed (best effort), so that saving again does not make a duplicate.
+        if (!input.id) await db.from('services').delete().eq('id', id).then(() => undefined, () => undefined);
+        throw e;
+      }
       return getService(businessId, id);
     },
 
@@ -322,7 +326,12 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
         id = ok<{ id: string }>(await db.from('staff')
           .insert({ ...values, business_id: businessId, section_id: input.sectionId, gender }).select('id').single()).id;
       }
-      await replaceLinks('staff_services', 'staff_id', id, [...new Set(input.serviceIds)].map((s) => ({ staff_id: id as string, service_id: s })));
+      try {
+        await replaceLinks('set_staff_services', { p_staff_id: id, p_service_ids: [...new Set(input.serviceIds)] });
+      } catch (e) {
+        if (!input.id) await db.from('staff').delete().eq('id', id).then(() => undefined, () => undefined);
+        throw e;
+      }
       return getStaff(id);
     },
 
