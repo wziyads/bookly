@@ -757,10 +757,10 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       k.status = status;
       if (status === 'cancelled_by_business') k.cancelledAt = new Date(now).toISOString();
       applyPackageUse(b, k, before);
-      // A group is one booking: cancelling one person cancels every person still to come.
+      // A group is one booking: the owner's cancel reaches every person still to come; a staff member's only their own people.
       if (status === 'cancelled_by_business' && k.groupId) {
         for (const g of b.bookings) {
-          if (g.groupId === k.groupId && g.status === 'confirmed' && Date.parse(g.start) > now) { g.status = status; g.cancelledAt = k.cancelledAt; }
+          if (g.groupId === k.groupId && g.status === 'confirmed' && Date.parse(g.start) > now && (biz.ownerId === uid || g.staffId === k.staffId)) { g.status = status; g.cancelledAt = k.cancelledAt; }
         }
       }
       await ctx.save(st);

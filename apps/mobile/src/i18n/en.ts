@@ -441,6 +441,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     noServices: 'Add a service and a team member in Manage first.',
     group: 'Group · {{n}}',
     cancelGroupBody: 'This booking is part of a group of {{people}}; everyone in it still to come is cancelled too. The customer will see that you cancelled the group.',
+    cancelGroupStaffBody: 'This booking is part of a group of {{people}}. Only the people booked with you are cancelled; the rest stay with their team members. The customer will see that you cancelled part of the group.',
     pet: 'Pet',
     petKind: 'Kind',
     petBreed: 'Breed',
