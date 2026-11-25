@@ -103,7 +103,8 @@ export function VenueCalendar() {
   const now = useClock()();
   const settings = useBizSettings(business.id);
   const ahead = Math.min(settings.data?.maxDaysAhead ?? 60, 365);
-  const range = { from: dayStart(from), to: dayStart(addDays(from, SPAN)) };
+  // While the filter is on the 30 days are put away and not read.
+  const range = attention ? null : { from: dayStart(from), to: dayStart(addDays(from, SPAN)) };
   const list = useBizVenueBookings(business.id, range, cancelled);
   // Site visits are ordinary bookings (a venue has no others): the same days, from the business's bookings.
   const dayVisits = useBizBookings(business.id, range, { includeCancelled: cancelled });
@@ -125,18 +126,22 @@ export function VenueCalendar() {
     <Screen scroll>
       <Banner title={t('bizVenue.bookings')} subtitle={localName(business.nameAr, business.nameEn, lang)} />
       <StatusBanner status={business.status} note={business.statusNote} businessId={business.id} isOwner={isOwner} />
-      <Txt variant="heading" heading>
-        {t('bizVenue.range', { from: dualDate(from, lang, hijriFirst), to: dualDate(addDays(from, SPAN - 1), lang, hijriFirst) })}
-      </Txt>
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <View style={{ flex: 1 }}><Button label={t('bizVenue.prev')} variant="secondary" onPress={() => setFrom(addDays(from, -SPAN))} /></View>
-        <View style={{ flex: 1 }}><Button label={t('bizVenue.next')} variant="secondary" onPress={() => setFrom(addDays(from, SPAN))} /></View>
-      </View>
-      <Toggle label={t('bizVenue.showCancelled')} value={cancelled} onChange={setCancelled} />
+      {!attention ? (
+        <>
+          <Txt variant="heading" heading>
+            {t('bizVenue.range', { from: dualDate(from, lang, hijriFirst), to: dualDate(addDays(from, SPAN - 1), lang, hijriFirst) })}
+          </Txt>
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <View style={{ flex: 1 }}><Button label={t('bizVenue.prev')} variant="secondary" onPress={() => setFrom(addDays(from, -SPAN))} /></View>
+            <View style={{ flex: 1 }}><Button label={t('bizVenue.next')} variant="secondary" onPress={() => setFrom(addDays(from, SPAN))} /></View>
+          </View>
+          <Toggle label={t('bizVenue.showCancelled')} value={cancelled} onChange={setCancelled} />
+        </>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         <Chip label={t('bizCal.attention')} selected={attention} onPress={() => setAttention(!attention)} />
       </View>
-      {attention ? <Txt variant="small" muted>{t('bizCal.attentionHint')}</Txt> : null}
+      {attention ? <Txt variant="small" muted>{t('bizVenue.attentionHint')}</Txt> : null}
       {(attention ? false : list.isPending) || visits.isPending ? <Loading />
         : failed ? <ErrorState code={toAppError(failed).code} onRetry={() => { if (!attention) void list.refetch(); void visits.refetch(); }} />
           : items.length === 0 ? <EmptyState title={t(attention ? 'bizCal.attentionEmpty' : 'bizVenue.noBookings')} />

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
@@ -182,6 +182,86 @@ test('a price override never shows the notice and goes back (Plan 27)', async ()
   await press(ar.bizVenue.save);
   await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
   expect(screen.queryByText(ar.bizEd.affected.one)).toBeNull();
+});
+
+/** The count after a save reads the bookings ahead: hold it there until released. */
+function holdCount(backend: Awaited<ReturnType<typeof venueSetup>>['backend']) {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const read = backend.biz.bookings.bind(backend.biz);
+  const bookings = jest.spyOn(backend.biz, 'bookings').mockImplementation(async (...a) => { await gate; return read(...a); });
+  return { bookings, release };
+}
+const countDone = () => waitFor(() => expect(screen.getByRole('button', { name: ar.bizVenue.save }).props.accessibilityState).toMatchObject({ busy: false }));
+
+test('a second press while the count after a save runs does nothing: one save, one way back (Plan 27)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const id = await backend.biz.saveVenueOverride(businessId, { startsOn: '2027-09-23', endsOn: '2027-09-23', sessionId: null, sectionId: null, closed: true, price: null });
+  setMockParams({ id });
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideEdit);
+  const { bookings, release } = holdCount(backend);
+  const save = jest.spyOn(backend.biz, 'saveVenueOverride');
+  await press(ar.bizVenue.save);
+  await waitFor(() => expect(bookings).toHaveBeenCalled());
+  expect(screen.getByRole('button', { name: ar.bizVenue.save }).props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+  await press(ar.bizVenue.save);
+  release();
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  await countDone();
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+test('Back pressed while the count runs goes back once: the count ending does not pop the screen beneath too (Plan 27)', async () => {
+  const { backend, render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  const { bookings, release } = holdCount(backend);
+  await fillDates('23', '9', '2027');
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bizVenue.kindClosed }));
+  await press(ar.bizVenue.save);
+  await waitFor(() => expect(bookings).toHaveBeenCalled());
+  await press(ar.bizCal.back);
+  release();
+  await countDone();
+  await act(async () => {});
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+test('a count that fails after the closure is saved is no save error: the closure stands and the editor goes back (Plan 27)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  jest.spyOn(backend.biz, 'bookings').mockRejectedValue(new AppError('network'));
+  await fillDates('23', '9', '2027');
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bizVenue.kindClosed }));
+  await press(ar.bizVenue.save);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect(screen.queryByText(ar.errors.network)).toBeNull();
+  expect((await backend.biz.venueConfig(businessId)).overrides.some((o) => o.closed && o.startsOn === '2027-09-23')).toBe(true);
+});
+
+test('once the notice shows the form is read-only, so nothing changed is lost on «تم» (Plan 27)', async () => {
+  const { render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  await fillDates('23', '11', '2026');
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bizVenue.kindClosed }));
+  await press(ar.bizVenue.save);
+  await screen.findByText(ar.bizEd.affected.one);
+  expect(screen.getByLabelText(ar.bizVenue.label).props.editable).toBe(false);
+  for (const [id, field] of [['override-from', ar.bizVenue.from], ['override-to', ar.bizVenue.to]] as const) {
+    for (const part of [ar.records.day, ar.records.month, ar.records.year]) {
+      expect(within(screen.getByTestId(id)).getByLabelText(fill(ar.records.part, { field, part })).props.editable).toBe(false);
+    }
+  }
+  for (const name of [ar.bizVenue.allSessions, 'سهرة', ar.bizVenue.allSections, ar.bizVenue.kindPrice, ar.bizVenue.kindClosed]) {
+    expect(screen.getByRole('radio', { name }).props.accessibilityState).toMatchObject({ disabled: true });
+  }
 });
 
 test('a dated price of the same session and section scope on an overlapping date is refused in plain words', async () => {

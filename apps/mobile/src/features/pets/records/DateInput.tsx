@@ -12,9 +12,10 @@ import { dayFrom, type DateParts } from './recordText';
 /**
  * A Gregorian day typed as day, month and year (in reading order), with the day it names shown in both calendars once
  * it is a real day. Each field is announced with the date's label ("التاريخ: اليوم"). `children`: quick choices.
+ * `disabled`: the fields show the day but take no typing.
  */
-export function DateInput({ label, value, onChange, error, children }: {
-  label: string; value: DateParts; onChange: (v: DateParts) => void; error?: string; children?: ReactNode;
+export function DateInput({ label, value, onChange, error, children, disabled = false }: {
+  label: string; value: DateParts; onChange: (v: DateParts) => void; error?: string; children?: ReactNode; disabled?: boolean;
 }) {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -29,6 +30,7 @@ export function DateInput({ label, value, onChange, error, children }: {
         onChangeText={(v) => onChange({ ...value, [key]: v })}
         keyboardType="number-pad"
         maxLength={maxLength}
+        editable={!disabled}
       />
     </View>
   );

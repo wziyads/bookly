@@ -577,7 +577,9 @@ Built (`0051`): `_booking_conflict` gains a fourth alternative, `_venue_unavaila
 At a business that is not a venue nothing changes. A flagged visit stays booked (no cancellation, no push): the owner decides.
 App: the venue calendar's visit card shows «تحتاج متابعة» (red border and badge, as the ordinary booking card); the venue calendar reads
 `?attention=1` and its chip lists only flagged upcoming visits across the booking window; after saving a closure the venue closure
-editor counts what it uncovers and shows the "N upcoming bookings need follow-up" notice (a price override goes back as before).
+editor counts every flagged upcoming booking in the window, like the other editors (not only those the closure uncovered), and shows
+the "N upcoming bookings need follow-up" notice (a price override goes back as before).
 The demo mirrors the server through the same `venueUnavailable` check against the venue's bookings and closures.
+Accepted: the check is not limited to site visits, so an ordinary (non-visit) booking at a venue that an event or closure overlaps is flagged the same way.
 
 Not live yet: push 0051 (owner's yes).
