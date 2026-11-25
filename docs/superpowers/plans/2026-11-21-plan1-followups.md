@@ -105,7 +105,7 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - Demo backend: it changes memory before the save succeeds; stored state is only shallowly validated.
 - Profile: the locale-sync flag is not reset on
   account switch; ~~no test that a changed gender writes the browse gender~~ Done (`Profile.test.tsx`).
-- Home: the reference-data gate also blocks "available today"; the browse choice is not cleared on sign-out.
+- Home: the reference-data gate also blocks "available today"; ~~the browse choice is not cleared on sign-out.~~ Done (privacy-signout-cleanup).
 - Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; ~~the danger
   button uses the background colour as its text colour~~ Done in Plan 5 (checked: the contrast passes); field errors
   are not linked to inputs for screen readers.
@@ -236,7 +236,7 @@ Still open:
 - ~~Photo files of deleted staff links and deleted registrations are listed in `storage_cleanup`; a service-role job
   (an Edge Function or a script) must remove them from Storage.~~ Done in Plan 16 (0040, `storage-cleanup`; the owner's
   secrets are still to be set).
-- From the Plan 6 review (minor): booking drafts in memory are not cleared by deletion; `late_cancel` is not set when
+- From the Plan 6 review (minor): ~~booking drafts in memory are not cleared by deletion;~~ Done (privacy-signout-cleanup); `late_cancel` is not set when
   deletion cancels a booking minutes before it starts; no delete button while the profile is incomplete; a booking
   made in another session during deletion fails it with an unknown error (retry works).
 - Migration `0030_account_deletion.sql` is live (pushed 2026-11-22, owner's yes; the live `postgres` role may delete

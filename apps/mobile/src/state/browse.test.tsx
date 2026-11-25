@@ -4,6 +4,7 @@ import { Pressable, Text } from 'react-native';
 
 import { renderWithProviders } from '@/test/render';
 
+import { useAuth } from './AuthProvider';
 import { useBrowse } from './browse';
 
 function Probe() {
@@ -36,4 +37,17 @@ test('choices are saved under the browse key and restored', async () => {
   await renderWithProviders(<Probe />, { signedIn: true });
   // The saved choice beats the profile's gender (male).
   await waitFor(() => expect(screen.getByTestId('state').props.children).toBe('city-1|female'));
+});
+
+test('signing out resets the browse choice for the next person', async () => {
+  function Out() {
+    const { signOut } = useAuth();
+    return <Pressable onPress={() => void signOut()}><Text>out</Text></Pressable>;
+  }
+  await renderWithProviders(<><Probe /><Out /></>, { signedIn: true });
+  await fireEvent.press(await screen.findByText('choose'));
+  expect(screen.getByTestId('state').props.children).toBe('city-1|female');
+  await fireEvent.press(screen.getByText('out'));
+  await waitFor(() => expect(screen.getByTestId('state').props.children).toBe('none|none'));
+  await waitFor(async () => expect(JSON.parse((await AsyncStorage.getItem('browse')) ?? '{}')).toEqual({ cityId: null, gender: null }));
 });
