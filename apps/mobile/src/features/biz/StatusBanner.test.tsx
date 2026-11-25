@@ -8,22 +8,36 @@ import { AppProviders } from '@/state/AppProviders';
 
 import { StatusBanner } from './StatusBanner';
 
-test('a rejected business sees that it was not approved, and why', async () => {
-  await renderWithProviders(<StatusBanner status="rejected" note="السجل التجاري لا يطابق الاسم" />);
+test('a rejected business\'s owner sees that it was not approved, and why', async () => {
+  await renderWithProviders(<StatusBanner status="rejected" note="السجل التجاري لا يطابق الاسم" isOwner />);
   expect(screen.getByText(ar.biz.rejected)).toBeTruthy();
   expect(screen.getByText(ar.biz.reason.replace('{{note}}', 'السجل التجاري لا يطابق الاسم'))).toBeTruthy();
 });
 
-test('a suspended business sees that customers cannot find it, and why', async () => {
-  await renderWithProviders(<StatusBanner status="suspended" note="شكاوى متكررة" />);
+test('a suspended business\'s owner sees that customers cannot find it, and why', async () => {
+  await renderWithProviders(<StatusBanner status="suspended" note="شكاوى متكررة" isOwner />);
   expect(screen.getByText(ar.biz.suspended)).toBeTruthy();
   expect(screen.getByText(ar.biz.reason.replace('{{note}}', 'شكاوى متكررة'))).toBeTruthy();
 });
 
 test('without a reason, only the headline shows', async () => {
-  await renderWithProviders(<StatusBanner status="suspended" note="" />);
+  await renderWithProviders(<StatusBanner status="suspended" note="" isOwner />);
   expect(screen.getByText(ar.biz.suspended)).toBeTruthy();
   expect(screen.queryByText(/^السبب/)).toBeNull();
+});
+
+// Plan 32: the admin's reason is meant for the owner. The server already sends staff an empty note; the banner keeps it
+// from anyone else too.
+test.each(['rejected', 'suspended'] as const)('a %s business: staff see the headline without the reason; the owner sees both', async (status) => {
+  const headline = status === 'rejected' ? ar.biz.rejected : ar.biz.suspended;
+  const reason = ar.biz.reason.replace('{{note}}', 'شكاوى متكررة');
+  const view = await renderWithProviders(<StatusBanner status={status} note="شكاوى متكررة" />);
+  expect(screen.getByText(headline)).toBeTruthy();
+  expect(screen.queryByText(reason)).toBeNull();
+  await view.unmount();
+  await renderWithProviders(<StatusBanner status={status} note="شكاوى متكررة" isOwner />);
+  expect(screen.getByText(headline)).toBeTruthy();
+  expect(screen.getByText(reason)).toBeTruthy();
 });
 
 describe('resubmitting a rejected business', () => {
@@ -58,6 +72,7 @@ describe('resubmitting a rejected business', () => {
     expect(screen.getByText(ar.biz.rejected)).toBeTruthy();
     expect(screen.queryByRole('button', { name: ar.biz.resubmit })).toBeNull();
     expect(screen.queryByText(ar.biz.resubmitHint)).toBeNull();
+    expect(screen.queryByText(ar.biz.reason.replace('{{note}}', 'x'))).toBeNull();
   });
 
   test('a pending business shows no button', async () => {

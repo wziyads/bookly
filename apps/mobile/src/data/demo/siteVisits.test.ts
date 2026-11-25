@@ -101,12 +101,12 @@ describe('demo site visits for customers', () => {
 const VENUE: NewBusiness = {
   nameAr: 'قاعة التجربة', nameEn: '', categorySlug: 'venue', cityId: ids.buraydah, serves: 'both', crNumber: '1010123456', district: '', address: '', phone: '',
 };
-async function owner(input: NewBusiness = VENUE) {
-  const backend = createDemoBackend({ now: () => new Date(NOW), storage: memoryStorage() });
+async function owner(input: NewBusiness = VENUE, storage = memoryStorage()) {
+  const backend = createDemoBackend({ now: () => new Date(NOW), storage });
   await backend.verifyCode('+966500000001', '123456');
   await backend.updateProfile({ fullName: 'Owner', gender: 'male', consentedAt: '2026-11-01T00:00:00Z' });
   const businessId = await backend.biz.registerBusiness(input);
-  return { backend, businessId };
+  return { backend, businessId, storage };
 }
 const week = () => {
   const start = new Date(`${riyadhDay(new Date(NOW))}T00:00:00+03:00`);
@@ -161,5 +161,30 @@ describe('demo site visits for the venue', () => {
     expect(await barber.backend.biz.siteVisits(barber.businessId)).toEqual({ supported: false, on: false, minutes: 30, staffIds: [] });
     const cutter = (await barber.backend.biz.listStaff(barber.businessId))[0];
     expect(await code(barber.backend.biz.setSiteVisits(barber.businessId, { on: true, minutes: 30, staffIds: [cutter.id] }))).toBe('invalid');
+  });
+
+  // Plan 32 (as business_clients in 0054): a client is a visitor when every booking counted for them there is a site visit.
+  test('a client who only came for site visits is a visitor; any other booking at the venue makes them not one', async () => {
+    const { backend, businessId, storage } = await owner();
+    const visitors = async (b = backend, id = businessId) => (await b.biz.clients(id)).map((c) => [c.phone, c.visitor]);
+    expect((await visitors()).sort()).toEqual([['+966500000311', true], ['+966500000312', true]]);
+    // A venue lists no ordinary service in demo business mode: one is stored directly, with a cancelled booking there under
+    // the first visitor's number (a cancelled booking still counts, as in the database).
+    const raw = JSON.parse((await storage.getItem('demo-state'))!);
+    const visit = raw.biz.services.find((s: { businessId: string; siteVisit?: boolean }) => s.businessId === businessId && s.siteVisit);
+    const theirs = raw.biz.bookings.find((k: { businessId: string; personPhone: string }) =>
+      k.businessId === businessId && k.personPhone === '+966500000311');
+    raw.biz.services.push({ ...visit, id: 'svc-ordinary', nameAr: 'ضيافة', nameEn: 'Hospitality', price: 50, siteVisit: false });
+    raw.biz.bookings.push({ ...theirs, id: 'k-ordinary', serviceId: 'svc-ordinary', status: 'cancelled_by_customer', price: 50 });
+    await storage.setItem('demo-state', JSON.stringify(raw));
+    const again = createDemoBackend({ now: () => new Date(NOW), storage });
+    expect((await visitors(again)).sort()).toEqual([['+966500000311', false], ['+966500000312', true]]);
+    // the counts are as before: a visitor is counted like any client
+    expect((await again.biz.clients(businessId)).find((c) => c.phone === '+966500000312')).toMatchObject({ visits: 0, upcoming: 1 });
+    // a client of an ordinary business is never a visitor
+    const barber = await owner({ ...VENUE, categorySlug: 'barber', serves: 'men', nameAr: 'صالون' });
+    const theirClients = await visitors(barber.backend, barber.businessId);
+    expect(theirClients.length).toBeGreaterThan(0);
+    expect(theirClients.every(([, v]) => v === false)).toBe(true);
   });
 });

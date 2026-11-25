@@ -117,7 +117,10 @@ export interface BookingsOptions { staffId?: string; includeCancelled?: boolean 
 export interface WalkInInput { serviceId: string; staffId: string; start?: string; name?: string; phone?: string; size?: PetSize }
 export type BizStatus = 'completed' | 'no_show' | 'cancelled_by_business';
 
-export interface BizClient { phone: string; name: string; visits: number; noShows: number; upcoming: number; lastVisit: string | null; note: string }
+/** `visitor`: every booking counted for them at this business is a site visit (0054); they are tagged «زائر». */
+export interface BizClient {
+  phone: string; name: string; visits: number; noShows: number; upcoming: number; lastVisit: string | null; note: string; visitor: boolean;
+}
 export interface BizPhoto { id: string; path: string }
 export interface StaffInvite { staffId: string; businessId: string; businessNameAr: string; businessNameEn: string; staffName: string }
 

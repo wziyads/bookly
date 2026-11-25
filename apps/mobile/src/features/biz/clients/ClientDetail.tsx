@@ -21,14 +21,14 @@ import { Button, Card, ErrorState, Field, Loading, Screen, Txt } from '@/theme/u
 import { PackagesSection } from '@/features/packages/PackagesSection';
 
 import { useBiz } from '../BizGate';
-import { BizStatusBadge } from '../calendar/BizStatusBadge';
+import { Badge, BizStatusBadge } from '../calendar/BizStatusBadge';
 
 const NOTE_MAX = 1000;
 
 export function ClientDetail() {
   const { business, isOwner } = useBiz();
   const { phone = '' } = useLocalSearchParams<{ phone: string }>();
-  // The list row carries the name, counts and note; the history call carries the bookings.
+  // The list row carries the name, counts, note and whether they are a site visitor; the history call carries the bookings.
   const clients = useBizClients(business.id, phone.replace(/\D/g, '').slice(-9), isOwner);
   const history = useClientHistory(business.id, phone);
   if (!isOwner) return <Screen><ErrorState code="forbidden" /></Screen>;
@@ -37,11 +37,14 @@ export function ClientDetail() {
   if (failed) return <ErrorState code={failed.code} onRetry={() => { void clients.refetch(); void history.refetch(); }} />;
   const client = clients.data?.pages.flat().find((c) => c.phone === phone);
   if (!client) return <ErrorState code="not_found" />;
-  return <Detail key={phone} phone={phone} name={client.name} visits={client.visits} noShows={client.noShows} note={client.note} history={history.data!} />;
+  return (
+    <Detail key={phone} phone={phone} name={client.name} visits={client.visits} noShows={client.noShows} note={client.note} visitor={client.visitor}
+      history={history.data!} />
+  );
 }
 
-function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
-  phone: string; name: string; visits: number; noShows: number; note: string;
+function Detail({ phone, name, visits, noShows, note: initialNote, visitor, history }: {
+  phone: string; name: string; visits: number; noShows: number; note: string; visitor: boolean;
   history: NonNullable<ReturnType<typeof useClientHistory>['data']>;
 }) {
   const router = useRouter();
@@ -73,6 +76,7 @@ function Detail({ phone, name, visits, noShows, note: initialNote, history }: {
     <Screen scroll>
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={name} />
+      {visitor ? <Badge icon="pin" label={t('bizClients.visitor')} color={colors.primary} /> : null}
       <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{phone}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
         <Txt>{countText('bizClients.visitsN', visits)}</Txt>

@@ -635,6 +635,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     history: 'Visits and bookings',
     monthIncome: 'This month so far: {{count}} completed · {{total}}',
     pets: 'Pets',
+    visitor: 'Visitor',
   },
   bizInvite: {
     title: 'Invitations',

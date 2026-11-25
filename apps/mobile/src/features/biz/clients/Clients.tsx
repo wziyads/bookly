@@ -13,11 +13,12 @@ import { radius, space, useTheme, raised } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
+import { Badge } from '../calendar/BizStatusBadge';
 import { StatusBanner } from '../StatusBanner';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
-/** The owner's clients: people who booked with a mobile number, with visits and no-shows. */
+/** The owner's clients: people who booked with a mobile number, with visits and no-shows; a venue's site visitors are tagged. */
 export function Clients() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -49,10 +50,11 @@ export function Clients() {
               key={c.phone}
               testID={`client-${c.phone}`}
               accessibilityRole="button"
-              accessibilityLabel={c.name}
+              accessibilityLabel={[c.name, c.visitor ? t('bizClients.visitor') : null].filter(Boolean).join('، ')}
               onPress={() => router.push({ pathname: '/biz/client/[phone]', params: { phone: c.phone } })}
               style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, ...raised(colors) }}>
               <Txt variant="heading">{c.name}</Txt>
+              {c.visitor ? <Badge icon="pin" label={t('bizClients.visitor')} color={colors.primary} /> : null}
               <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{c.phone}</Txt>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
                 <Txt variant="small">{countText('bizClients.visitsN', c.visits)}</Txt>

@@ -26,7 +26,7 @@ async function owner(status: 'approved' | 'pending' | 'rejected' | 'suspended') 
   row.status = status;
   row.statusNote = status === 'rejected' ? 'السبب' : '';
   await storage.setItem('demo-state', JSON.stringify(raw));
-  return { backend: make(), id };
+  return { backend: make(), id, storage, make };
 }
 
 test('resubmit turns a rejected business into pending', async () => {
@@ -110,4 +110,19 @@ describe('Plan 26: a resubmission keeps its reason', () => {
     expect(await code(backend.biz.registerBusiness({ ...BARBER, nameAr: '  ' }))).toBe('name_required');
     expect(await code(backend.biz.registerBusiness({ ...BARBER, nameAr: 'ب'.repeat(81) }))).toBe('too_long');
   });
+});
+
+// Plan 32 (as my_businesses in 0054): a linked staff member sees that the business was rejected or suspended, but the
+// admin's reason is the owner's. Demo mode has one user, so the business is given another owner and a staff row is linked.
+test("the admin's reason is the owner's: a linked staff member gets the status with an empty note", async () => {
+  const { backend, id, storage, make } = await owner('rejected');
+  expect(await backend.biz.myBusinesses()).toEqual([expect.objectContaining({ id, role: 'owner', status: 'rejected', statusNote: 'السبب' })]);
+  const { userId } = (await backend.getSession())!;
+  const raw = JSON.parse((await storage.getItem('demo-state'))!);
+  raw.biz.businesses.find((b: { id: string }) => b.id === id).ownerId = '00000000-0000-4000-8000-0000000000aa';
+  const linked = raw.biz.staff.find((s: { businessId: string }) => s.businessId === id);
+  linked.profileId = userId;
+  await storage.setItem('demo-state', JSON.stringify(raw));
+  expect(await make().biz.myBusinesses())
+    .toEqual([expect.objectContaining({ id, role: 'staff', staffId: linked.id, status: 'rejected', statusNote: '' })]);
 });

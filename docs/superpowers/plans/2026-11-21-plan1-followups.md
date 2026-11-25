@@ -160,10 +160,11 @@ Still open:
   Ramadan periods cover every year that has prayer rows (a Ramadan without a period would get the 90-minute Isha).
 - Check the reject/suspend reason box with the on-screen keyboard on a device (it now moves up with the keyboard).
 - From the final review (minor): repeated period saves can drift past three days; the generator's "do nothing" also
-  blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; linked staff see the
-  reason (owner 2026-11-25: the reason is for the owner only; to build); ~~a rejected owner gets no next step~~ Done in
-  Plan 25; ~~Arabic plurals for a count of one ("١ حجوزات")~~ Done in Plan 5; the live admin test suspends a real listed
-  business for a moment (use a dedicated test business before the pilot).
+  blocks corrections to rows nobody adjusted; SQL allows status moves the screens do not offer; ~~linked staff see the
+  reason~~ Done in Plan 32 (owner 2026-11-25: the reason is for the owner only; done in `my_businesses` and the banner, the direct
+  table read is a recorded gap); ~~a rejected owner gets no next step~~ Done in Plan 25; ~~Arabic plurals for a count of one ("١
+  حجوزات")~~ Done in Plan 5; the live admin test suspends a real listed business for a moment (use a dedicated test
+  business before the pilot).
 - ~~The owner hears about approval or rejection only by opening the app; a message comes with Plan 4b
   (notifications).~~ Done in Plan 4b (0027).
 - Not seen on the simulator (no screen control): the Profile entry, the reject dialog, and the owner's banner after
@@ -491,8 +492,8 @@ Owner decisions (as built): visits bookable 14 days ahead like any slot (session
 
 Minors from the review: staff see colleagues' visits in the venue calendar but open only their own; ~~the visit-hours
 hint promises prayer blocking even when the venue turned it off~~ (Done in Plan 23); ~~venue closed days and session
-bookings do not block visit slots~~ (Done in Plan 23); visitors count as clients in the Clients tab (owner 2026-11-25:
-keep them, tagged «زائر»; to build); an ordinary service can still be inserted at a venue (no customer effect).
+bookings do not block visit slots~~ (Done in Plan 23); ~~visitors count as clients in the Clients tab~~ Done in Plan 32
+(owner 2026-11-25: keep them, tagged «زائر»); an ordinary service can still be inserted at a venue (no customer effect).
 
 ## Plan 20 — search filters (2026-11-25)
 
@@ -703,9 +704,35 @@ seven fixed here; four partly done items carry a "(partly: …)" note, the gende
 
 Minors left: a group cut by `my_bookings`' 50-row page shows only the rows on that page; the gender-change notice reads
 100–102 (and 200–202…) with the "many" (11+) form, because its sentence has no fifth key for the form without tanween.
-Owner's decisions (2026-11-25, check-in): site visitors stay in a venue's Clients tab, tagged «زائر» (Plan 19 minor; to
-build); linked staff see that the business is rejected or suspended but not the admin's reason, which is for the owner
-(Plan 4a minor; to build); admins keep reading home-visit locations for support and disputes, and the privacy line says
-so (done here).
+Owner's decisions (2026-11-25, check-in): site visitors stay in a venue's Clients tab, tagged «زائر» (Plan 19 minor;
+built in Plan 32); linked staff see that the business is rejected or suspended but not the admin's reason, which is for
+the owner (Plan 4a minor; built in Plan 32 in `my_businesses` and the banner); admins keep reading home-visit locations for support and
+disputes, and the privacy line says so (done here).
 
 App only; no migration.
+
+## Plan 32 — site visitors tagged «زائر»; the admin's reason is for the owner (2026-11-25)
+
+Built (`0054_visitors_reason.sql`): `business_clients` returns `visitor boolean` as its last column, true when every booking
+counted for the client at that business (the rows the list already counts, cancelled ones included) is a site visit
+(`services.kind = 'site_visit'`). Every other column, filter and order is as before; the function was dropped and created
+again with 0022's grants. `my_businesses` sends `''` as the note on a linked staff member's rows, so staff see that the
+business is rejected or suspended but not why; the owner's rows are unchanged. An old build ignores the extra column.
+App: the Clients list tags a site visitor with a «زائر» / "Visitor" badge (the shared `Badge`), which a screen reader hears
+after the name; the client detail header shows the same badge, since it reads the same `business_clients` row. The mapper
+reads `visitor`, and a row without it (a live read before 0054) is not a visitor. `StatusBanner` shows the admin's reason
+only to the owner; staff see the headline alone. The demo computes `visitor` the same way from its bookings and sends staff
+an empty note.
+
+Minors left: a linked staff member can still read `businesses.status_note` directly through the API (0013's table-wide
+select and `businesses_read`, 0038); the app never reads it there. Closing it needs the note in its own table. A column-level
+revoke was rejected: PostgREST's `RETURNING` on writes under column privileges could not be verified (a write that returns
+the row could fail), and a per-column grant must name every other column, so each later column would need its own grant.
+`50-visitors-reason` records the gap as a test to flip.
+At a venue the tag marks nearly everyone: `business_clients` and `client_history` read `bookings` only, never
+`venue_bookings` (0041), and a venue's customers can book nothing there but a site visit, so a customer who only booked a
+hall is not in Clients at all, and a site visitor who went on to book the hall is still tagged «زائر» (the hall booking is
+not counted). True since 0041 and unchanged here; listing hall customers in Clients is for the owner to decide.
+
+Live (2026-11-25, owner's yes): `0054_visitors_reason.sql` pushed before PR #40 merged; types regenerated (adds
+`visitor` to `business_clients`); `pg_proc` has one `business_clients`, ending in `visitor boolean`.

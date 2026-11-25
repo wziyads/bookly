@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup, renderAsStaff, renderInBusiness } from '@/test/biz';
@@ -37,6 +37,23 @@ test('a client who missed two bookings is flagged', async () => {
   }
   await render(<BizGate><Clients /></BizGate>);
   expect(await screen.findByText(ar.bizClients.noShowsN.two)).toBeTruthy();
+});
+
+// Plan 32: a venue's client who only came for site visits stays in the list, tagged «زائر».
+test('only a site visitor is tagged «زائر», in the row and in what a screen reader hears', async () => {
+  const { backend, businessId, render } = await businessSetup();
+  const real = backend.biz.clients.bind(backend.biz);
+  jest.spyOn(backend.biz, 'clients').mockImplementation(async (id, search, offset) =>
+    (await real(id, search, offset)).map((c) => ({ ...c, visitor: c.phone === '+966500000202' })));
+  expect((await real(businessId)).map((c) => c.phone)).toEqual(['+966500000201', '+966500000202']);
+  await render(<BizGate><Clients /></BizGate>);
+  const visitor = await screen.findByTestId('client-+966500000202');
+  expect(within(visitor).getByText(ar.bizClients.visitor)).toBeTruthy();
+  expect(visitor.props.accessibilityLabel).toBe(`سلمان العنزي، ${ar.bizClients.visitor}`);
+  const regular = screen.getByTestId('client-+966500000201');
+  expect(within(regular).queryByText(ar.bizClients.visitor)).toBeNull();
+  expect(regular.props.accessibilityLabel).toBe('فهد السبيعي');
+  expect(screen.getAllByText(ar.bizClients.visitor)).toHaveLength(1);
 });
 
 test('a client opens their detail screen', async () => {
