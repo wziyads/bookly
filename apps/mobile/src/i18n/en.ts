@@ -668,6 +668,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     tabs: { pending: 'Waiting', approved: 'Approved', suspended: 'Suspended', rejected: 'Rejected' },
     empty: 'No businesses here.',
     registered: 'Registered {{date}}',
+    nameAr: 'Arabic name',
     owner: 'Owner',
     ownerPhone: "Owner's mobile",
     businessPhone: 'Business phone',

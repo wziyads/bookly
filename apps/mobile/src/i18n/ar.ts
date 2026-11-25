@@ -668,6 +668,7 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     tabs: { pending: 'بانتظار', approved: 'معتمدة', suspended: 'موقوفة', rejected: 'مرفوضة' },
     empty: 'لا توجد منشآت هنا.',
     registered: 'سُجّلت في {{date}}',
+    nameAr: 'الاسم بالعربية',
     owner: 'المالك',
     ownerPhone: 'جوال المالك',
     businessPhone: 'هاتف المنشأة',

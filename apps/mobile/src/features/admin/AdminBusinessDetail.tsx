@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -12,7 +13,7 @@ import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
 import { localName } from '@/lib/names';
-import { useAdminAction, useAdminBusinesses } from '@/state/adminQueries';
+import { aqk, useAdminAction, useAdminBusinesses } from '@/state/adminQueries';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { useCategories, useCities } from '@/state/queries';
@@ -38,6 +39,7 @@ export function AdminBusinessDetail() {
   const backend = useBackend();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const { id } = useLocalSearchParams<{ id: string }>();
+  const qc = useQueryClient();
   const list = useAdminBusinesses();
   const categories = useCategories().data;
   const cities = useCities().data;
@@ -72,7 +74,8 @@ export function AdminBusinessDetail() {
       await decide.mutateAsync({ status: 'approved', seen: reviewedDetails(b) });
     } catch (e) {
       setError(message(e));
-      if (toAppError(e).code === 'details_changed') void list.refetch(); // show what the owner changed, to decide on that
+      // Show what the owner changed, to decide on that: here and in the home tabs (as a decision's success refreshes them).
+      if (toAppError(e).code === 'details_changed') void qc.invalidateQueries({ queryKey: aqk.all });
     }
   };
   const open = (kind: 'rejected' | 'suspended') => {
@@ -98,6 +101,8 @@ export function AdminBusinessDetail() {
       <Button label={t('admin.back')} variant="secondary" onPress={back} />
       <Banner title={localName(b.nameAr, b.nameEn, lang)} subtitle={t(`admin.tabs.${b.status}`)} />
       <Card>
+        {/* The Arabic name is what an approval pins; the banner shows the English one in English. */}
+        {lang === 'en' && b.nameEn.trim() ? <Fact label={t('admin.nameAr')} value={b.nameAr} /> : null}
         <Fact label={t('admin.owner')} value={b.ownerName} />
         {b.ownerPhone ? <Fact label={t('admin.ownerPhone')} value={b.ownerPhone} ltr /> : null}
         {b.phone ? <Fact label={t('admin.businessPhone')} value={b.phone} ltr /> : null}

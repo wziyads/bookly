@@ -6,6 +6,7 @@ import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
 import { en } from '@/i18n/en';
 import { AppError } from '@/lib/errors';
+import { aqk } from '@/state/adminQueries';
 import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 import { adminWithBusiness, NOTE } from '@/test/resubmitted';
 
@@ -108,7 +109,7 @@ describe('Plan 28: approval is of the details shown', () => {
       { nameAr: shown.nameAr, crNumber: shown.crNumber, vetLicence: 'VET-2025/041' }));
   });
 
-  test('details changed since the list loaded: the admin is told, the new details show, and approving again sends them', async () => {
+  test('details changed since the list loaded: the admin is told, the new details show (in the home tabs too), and approving again sends them', async () => {
     setMockParams({ id: PENDING_SAMPLE.id });
     const backend = newBackend();
     const RENAMED = 'صالون الريادة الحديث';
@@ -120,14 +121,49 @@ describe('Plan 28: approval is of the details shown', () => {
       renamed = true; // the owner renamed it while the admin was reading
       throw new AppError('details_changed');
     });
-    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    const { queryClient } = await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    queryClient.setQueryData(aqk.businesses('pending'), []); // AdminHome's waiting tab, read before the owner's edit
     await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
     expect(await screen.findByText(ar.admin.detailsChanged)).toBeTruthy();
     expect(await screen.findByText(RENAMED)).toBeTruthy();
+    expect(queryClient.getQueryState(aqk.businesses('pending'))?.isInvalidated).toBe(true);
     spy.mockResolvedValueOnce(undefined);
     await fireEvent.press(screen.getByRole('button', { name: ar.admin.approve }));
     await waitFor(() => expect(spy).toHaveBeenLastCalledWith(PENDING_SAMPLE.id, 'approved', undefined,
       { nameAr: RENAMED, crNumber: PENDING_SAMPLE.crNumber, vetLicence: '' }));
+  });
+});
+
+describe('Plan 28: the Arabic name an admin approves is shown in English too', () => {
+  test('in English, with an English name in the banner, the Arabic name shows as a fact', async () => {
+    setMockParams({ id: PENDING_SAMPLE.id });
+    await renderWithProviders(<AdminBusinessDetail />, { signedIn: true, lang: 'en' });
+    expect(await screen.findByText(PENDING_SAMPLE.nameEn)).toBeTruthy();
+    expect(screen.getByText(en.admin.nameAr)).toBeTruthy();
+    expect(screen.getByText(PENDING_SAMPLE.nameAr)).toBeTruthy();
+  });
+
+  test('in Arabic the banner already shows it: no second copy', async () => {
+    setMockParams({ id: PENDING_SAMPLE.id });
+    await renderWithProviders(<AdminBusinessDetail />, { signedIn: true });
+    expect(await screen.findAllByText(PENDING_SAMPLE.nameAr)).toHaveLength(1);
+    expect(screen.queryByText(ar.admin.nameAr)).toBeNull();
+  });
+
+  test('in English without an English name the banner shows the Arabic name, and no fact repeats it', async () => {
+    const { backend, id } = await adminWithBusiness('resubmitted');
+    const real = backend.admin.listBusinesses.bind(backend.admin);
+    jest.spyOn(backend.admin, 'listBusinesses').mockImplementation(async (s) =>
+      (await real(s)).map((b) => (b.id === id ? { ...b, nameEn: ' ' } : b)));
+    setMockParams({ id });
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true, lang: 'en' });
+    expect(await screen.findAllByText('صالون التجربة')).toHaveLength(1);
+    expect(screen.queryByText(en.admin.nameAr)).toBeNull();
+  });
+
+  test('the label reads «الاسم بالعربية» / "Arabic name"', () => {
+    expect(ar.admin.nameAr).toBe('الاسم بالعربية');
+    expect(en.admin.nameAr).toBe('Arabic name');
   });
 });
 
