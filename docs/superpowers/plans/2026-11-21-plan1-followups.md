@@ -610,9 +610,8 @@ pinned, nor the business phone and district the screen also shows; ~~after `deta
 refetches, so the admin home tabs show the old name until their next fetch~~ Done in Plan 28 (every admin list refreshes); builds before this one still approve without
 pinning; the demo checks `already_reviewed` before the business's status, so a reviewed visit at a suspended demo business
 says «قيّمت هذه الزيارة من قبل» where live says `not_reviewable`; an approval sends what the screen shows when pressed, so an
-owner's edit that a refetch (opening and cancelling a reject or suspend dialog) already put on screen is approved without a prompt;
-`database.types.ts` still lists three arguments until the types are regenerated after the push.
+owner's edit that a refetch (opening and cancelling a reject or suspend dialog) already put on screen is approved without a prompt.
 
-Not live yet: push 0052 (owner's yes) before this PR merges or any build from it reaches live; until then approve and
-reinstate fail as `not_supported` (reject and suspend are unaffected). Push it after 0051 (Plan 27 merges and goes live
-first), from a tree that has both files; if 0052 went first, pushing 0051 would need `supabase db push --include-all`.
+Live (2026-11-25, owner's yes): `0051` pushed after PR #35 merged, then `0052_review_approval_integrity.sql` before PR #36
+merged; types regenerated (adds `p_name_ar`, `p_cr_number`, `p_vet_licence`); `pg_proc` has one `admin_set_business_status`,
+with six arguments and four defaults. Builds from this branch onward send the details on approve and reinstate.
