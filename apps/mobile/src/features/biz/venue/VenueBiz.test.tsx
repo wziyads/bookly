@@ -140,6 +140,34 @@ test('a dated closure for one session, all sections, with a label', async () => 
     .toMatchObject({ startsOn: '2027-09-23', endsOn: '2027-09-23', sessionId: evening.id, sectionId: null, closed: true, price: null });
 });
 
+test('saving a closure that leaves a visit uncovered shows the notice and stays; a price override goes back (Plan 27)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const visit = (await backend.biz.bookings(businessId, '2026-11-23T00:00:00+03:00', '2026-11-24T00:00:00+03:00')).find((b) => b.siteVisit)!;
+  expect(visit.conflict).toBe(false);
+  setMockParams({ id: 'new' });
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  await fillDates('23', '11', '2026');
+  await fireEvent.press(screen.getByRole('radio', { name: ar.bizVenue.kindClosed }));
+  await press(ar.bizVenue.save);
+  expect(await screen.findByText(ar.bizEd.affected.one)).toBeTruthy();
+  expect(mockRouter.back).not.toHaveBeenCalled();
+  await press(ar.bizEd.showAffected);
+  expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/calendar', params: { attention: '1' } });
+});
+
+test('a price override never shows the notice and goes back (Plan 27)', async () => {
+  const { render } = await venueSetup();
+  setMockParams({ id: 'new' });
+  await render(<VenueOverrideEditor />);
+  await screen.findByText(ar.bizVenue.overrideNew);
+  await fillDates('23', '11', '2026');
+  await fireEvent.changeText(screen.getByLabelText(ar.bizVenue.price), '9000');
+  await press(ar.bizVenue.save);
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect(screen.queryByText(ar.bizEd.affected.one)).toBeNull();
+});
+
 test('a dated price of the same session and section scope on an overlapping date is refused in plain words', async () => {
   const { backend, businessId, config, render } = await venueSetup();
   const evening = config.sessions.find((s) => s.nameAr === 'سهرة')!;

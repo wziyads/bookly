@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
 import { BizGate } from '@/features/biz/BizGate';
@@ -123,4 +123,42 @@ test('the visit-hours hint mentions prayer only while the venue closes for praye
   await render(<SiteVisitSettings />);
   expect(await screen.findByText(ar.bizVisit.hoursHintNoPrayer)).toBeTruthy();
   expect(screen.queryByText(ar.bizVisit.hoursHint)).toBeNull();
+});
+
+// Plan 27: a visit overlapped by a venue event or closure shows «تحتاج متابعة»; ?attention=1 lists only those.
+const closeTomorrow = async (backend: Awaited<ReturnType<typeof venueSetup>>['backend'], businessId: string) =>
+  backend.biz.saveVenueOverride(businessId, { startsOn: '2026-11-23', endsOn: '2026-11-23', sessionId: null, sectionId: null, closed: true, price: null });
+
+test('a flagged visit shows the attention flag; an unflagged one does not (Plan 27)', async () => {
+  const { render } = await venueSetup();
+  await render(<Calendar />);
+  const visit = await screen.findByTestId(/^visit-booking-/);
+  expect(within(visit).queryByText(ar.bizCal.attention)).toBeNull();
+});
+
+test('with a closure over tomorrow the visit card is flagged (Plan 27)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  await closeTomorrow(backend, businessId);
+  await render(<Calendar />);
+  const visit = await screen.findByTestId(/^visit-booking-/);
+  expect(within(visit).getByText(ar.bizCal.attention)).toBeTruthy();
+  expect(within(screen.getAllByTestId(/^venue-booking-/)[0]).queryByText(ar.bizCal.attention)).toBeNull();
+});
+
+test('?attention=1 lists only flagged upcoming visits, and the chip turns it off (Plan 27)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  await closeTomorrow(backend, businessId);
+  setMockParams({ attention: '1' });
+  await render(<Calendar />);
+  expect((await screen.findAllByTestId(/^visit-booking-/)).length).toBe(1);
+  expect(screen.queryAllByTestId(/^venue-booking-/)).toEqual([]);
+  await press(ar.bizCal.attention);
+  await waitFor(() => expect(screen.queryAllByTestId(/^venue-booking-/).length).toBeGreaterThan(0));
+});
+
+test('?attention=1 with nothing flagged says so (Plan 27)', async () => {
+  const { render } = await venueSetup();
+  setMockParams({ attention: '1' });
+  await render(<Calendar />);
+  expect(await screen.findByText(ar.bizCal.attentionEmpty)).toBeTruthy();
 });

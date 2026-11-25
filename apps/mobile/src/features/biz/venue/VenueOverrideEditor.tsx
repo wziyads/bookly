@@ -14,12 +14,15 @@ import { localName } from '@/lib/names';
 import { useFormErrors } from '@/lib/useFormErrors';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useVenueConfig } from '@/state/bizQueries';
+import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, CheckAbove, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
+import { countAffected } from '../calendar/attention';
+import { AffectedNotice } from '../editors/AffectedNotice';
 import { parsePrice } from '../editors/numbers';
 import { RadioList } from './parts';
 
@@ -43,6 +46,8 @@ function OverrideForm({ config, existing }: { config: VenueConfig; existing: Ven
   const lang = currentLang();
   const backend = useBackend();
   const { business } = useBiz();
+  const clock = useClock();
+  const [affected, setAffected] = useState<number | null>(null);
   const [from, setFrom] = useState<DateParts>(partsOf(existing?.startsOn ?? null, lang));
   const [to, setTo] = useState<DateParts>(partsOf(existing?.endsOn ?? null, lang));
   const [session, setSession] = useState<string>(existing?.sessionId ?? ALL);
@@ -71,7 +76,10 @@ function OverrideForm({ config, existing }: { config: VenueConfig; existing: Ven
         id: existing?.id, startsOn: a as string, endsOn: b as string, sessionId: session === ALL ? null : session, sectionId: section === ALL ? null : section,
         closed, price: amount, label,
       });
-      back();
+      // A closure can leave visits uncovered: count them afresh and stay to say so; a price never does.
+      const left = closed ? await countAffected(backend, business.id, clock()) : 0;
+      if (left > 0) setAffected(left);
+      else back();
     } catch (e) {
       setErrors({ form: errorText(e) });
     }
@@ -104,6 +112,7 @@ function OverrideForm({ config, existing }: { config: VenueConfig; existing: Ven
       {closed ? null : <Field label={t('bizVenue.price')} value={price} onChangeText={edit(setPrice, 'price')} keyboardType="decimal-pad" error={errors.price} />}
       <Field label={t('bizVenue.label')} value={label} onChangeText={setLabel} noAutocorrect placeholder={t('bizVenue.labelPlaceholder')} maxLength={VENUE_LIMITS.labelMax} />
       {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      <AffectedNotice count={affected} />
       <CheckAbove show={anyFieldError} />
       <Button label={t('bizVenue.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? <Button label={t('bizVenue.delete')} variant="danger" disabled={remove.isPending} onPress={() => setConfirmDelete(true)} /> : null}
