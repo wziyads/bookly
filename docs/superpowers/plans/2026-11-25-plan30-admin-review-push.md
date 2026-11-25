@@ -8,7 +8,7 @@
 - One migration, `0053_admin_review_push.sql`:
   - A new notification kind, `business_pending`.
   - A trigger that queues one push per admin when a business enters `pending`, either on insert or when moving rejected → pending through `resubmit_business`.
-  - A `_notif_text` branch. The title is «نشاط بانتظار المراجعة» / "A business is waiting for review". The body names the business, and a resubmission says so. The tap opens `/admin/business/<id>`.
+  - A `_notif_text` branch. The title is «منشأة بانتظار المراجعة» / "A business is waiting for review". The body names the business, and a resubmission says so. The tap opens `/admin/business/<id>`.
 - The app's push tap must open the admin screen without entering business mode.
 
 **Tech Stack:** Supabase Postgres (PGlite tests), pg_cron dispatch (unchanged), Expo Notifications, Jest.
@@ -25,11 +25,11 @@
   - **Resubmission:** `after update of status` when `old.status is distinct from 'pending' and new.status = 'pending'`.
   - **Implementation:** a new trigger function `_notify_business_pending`, with the same "never undo the write" `exception when others then raise warning … return new` guard as `_notify_business_status` (0027 ~145-159). The existing `notify_business_status` trigger is left alone; it only handles approved, rejected and suspended.
   - Queue through `_queue(...)`, the existing helper. Pass `business_id = new.id` and `data = jsonb_build_object('resubmitted', old.status = 'rejected')`. Insert has no `old`, so `resubmitted` is false there.
-  - **De-dup:** none needed. Each transition is a real event.
+  - **De-dup:** a registration queues nothing when the same owner already had a registration push (`resubmitted` false) in the last 10 minutes, so a burst of sign-ups from one account pushes the admins once. Resubmissions are not throttled (each needs an admin's rejection first) and do not count toward the throttle.
 - **Text.** In the latest `_notif_text` (redefined in `0046_review_window.sql`; grep to confirm nothing later), add a branch for `business_pending`. Copy the function with only that branch added.
-  - Title: ar «نشاط بانتظار المراجعة»; en "A business is waiting for review".
-  - Body, new: ar «سجّل {biz} وينتظر قرارك.»; en "{biz} registered and is waiting for your decision."
-  - Body, resubmitted: ar «أعاد {biz} إرسال بياناته للمراجعة.»; en "{biz} resubmitted its details for review."
+  - Title: ar «منشأة بانتظار المراجعة»; en "A business is waiting for review".
+  - Body, new: ar «سُجّلت منشأة {biz} وتنتظر قرارك.»; en "{biz} registered and is waiting for your decision."
+  - Body, resubmitted: ar «أعادت منشأة {biz} إرسال بياناتها للمراجعة.»; en "{biz} resubmitted its details for review."
   - `{biz}`: use the business's locked Arabic name, the same way the other business messages name it. Read how `biz` is computed there; Plan 18 decided no business-written text goes into SMS, but this is a push to an admin, so the name is fine. Follow the existing `biz` variable.
   - `open`: `/admin/business/<id>`.
 - **No business mode.** The app's tap handler (`apps/mobile/src/state/PushProvider.tsx`) enters business mode whenever the push data carries `business`.

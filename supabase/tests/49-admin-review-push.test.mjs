@@ -154,6 +154,18 @@ test('a resubmission inside the window still notifies', async () => {
   assert.equal((await pendingPushes(a)).filter(r => r.data.resubmitted === true).length, 2);
 });
 
+test("a resubmission never holds back another business's registration", async () => {
+  const a = await signUp();
+  await backdate(a, 11); // the registration push of a is outside the window
+  await decide(a, 'rejected', 'ناقص');
+  await resubmit(a); // its resubmission push is inside it
+  assert.equal((await pendingPushes(a)).filter(r => r.data.resubmitted === true).length, 2);
+  const b = await signUp({ name: 'نشاط ثان' });
+  const rows = await pendingPushes(b);
+  assert.deepEqual(rows.map(r => r.user_id).sort(), [F.ADMIN, ADMIN2].sort());
+  assert.ok(rows.every(r => r.data.resubmitted === false));
+});
+
 test('a failing queue never blocks a registration or a resubmission', async () => {
   const original = (await one(`select pg_get_functiondef('_queue'::regproc) d`)).d;
   await db.exec(`create or replace function _queue(p_kind notification_kind, p_channel text, p_user uuid, p_phone text, p_booking uuid,
@@ -182,13 +194,13 @@ test('_notif_text: Arabic and English, a new registration and a resubmission; op
     return text(nid);
   };
   assert.deepEqual(await textFor(F.ADMIN, false), [{
-    title: 'نشاط بانتظار المراجعة', body: 'سجّل صالون الورد وينتظر قرارك.', open: `/admin/business/${id}` }]);
+    title: 'منشأة بانتظار المراجعة', body: 'سُجّلت منشأة صالون الورد وتنتظر قرارك.', open: `/admin/business/${id}` }]);
   assert.deepEqual(await textFor(ADMIN2, false), [{
     title: 'A business is waiting for review', body: 'Rose Salon registered and is waiting for your decision.', open: `/admin/business/${id}` }]);
   await decide(id, 'rejected', 'ناقص');
   await resubmit(id);
   assert.deepEqual(await textFor(F.ADMIN, true), [{
-    title: 'نشاط بانتظار المراجعة', body: 'أعاد صالون الورد إرسال بياناته للمراجعة.', open: `/admin/business/${id}` }]);
+    title: 'منشأة بانتظار المراجعة', body: 'أعادت منشأة صالون الورد إرسال بياناتها للمراجعة.', open: `/admin/business/${id}` }]);
   assert.deepEqual(await textFor(ADMIN2, true), [{
     title: 'A business is waiting for review', body: 'Rose Salon resubmitted its details for review.', open: `/admin/business/${id}` }]);
 });
@@ -220,8 +232,8 @@ test('the push carries only open: no business key, so the app does not enter bus
   assert.equal(reqs.length, 1);
   const [msg] = reqs[0].body;
   assert.equal(msg.to, TOKEN);
-  assert.equal(msg.title, 'نشاط بانتظار المراجعة');
-  assert.equal(msg.body, 'سجّل نشاط جديد وينتظر قرارك.');
+  assert.equal(msg.title, 'منشأة بانتظار المراجعة');
+  assert.equal(msg.body, 'سُجّلت منشأة نشاط جديد وتنتظر قرارك.');
   assert.deepEqual(msg.data, { open: `/admin/business/${id}` });
   assert.ok(!('business' in msg.data));
   // the other admin has no device: skipped, not failed
