@@ -16,6 +16,8 @@ export const bqk = {
   invites: ['bizInvites'] as const,
   all: (id: string) => ['biz', id] as const,
   settings: (id: string) => ['biz', id, 'settings'] as const,
+  /** Upcoming bookings flagged "needs attention" across the booking window (the Calendar and a venue's calendar share it). */
+  attention: (id: string, today: string, ahead: number, opts: BookingsOptions = {}) => ['biz', id, 'attention', today, ahead, opts] as const,
   services: (id: string) => ['biz', id, 'services'] as const,
   staff: (id: string) => ['biz', id, 'staff'] as const,
   rooms: (id: string) => ['biz', id, 'rooms'] as const,

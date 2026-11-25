@@ -1110,6 +1110,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     prev: 'Previous 30 days',
     next: 'Next 30 days',
     showCancelled: 'Show cancelled bookings',
+    attentionHint: 'Visits a venue booking or closure now overlaps, or that changes to hours, time off or staff left uncovered.',
     noBookings: 'No bookings in this period.',
     cardLine: '{{session}} · {{time}}',
     cardGuests: '{{guests}} · {{sections}}',

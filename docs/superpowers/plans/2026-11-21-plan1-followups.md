@@ -527,9 +527,9 @@ not close for prayer; the demo venue applies the same rule to its visits.
 
 Live (2026-11-25, owner's yes): `0047_visit_conflicts.sql` pushed after PR #31 merged, together with 0048 in order; types regenerated (adds `_venue_unavailable`). A read-only check found no upcoming site visit overlapping an event or closure.
 
-Minors left: overlaps made the other way round are not flagged: an event booked or a closure saved after a visit was booked
+Minors left: ~~overlaps made the other way round are not flagged: an event booked or a closure saved after a visit was booked
 leaves the visit in place (the owner sees both in the Calendar tab and can cancel the visit, which notifies the visitor).
-Candidate plan: warn or notify the owner when a venue booking or closure overlaps an upcoming visit.
+Candidate plan: warn or notify the owner when a venue booking or closure overlaps an upcoming visit.~~ Done in Plan 27.
 
 ## Plan 24 — clinic and admin polish (2026-11-25)
 
@@ -569,6 +569,25 @@ note reads «السبب السابق» (rejected and suspended keep «سبب ا�
 column is read). The demo resubmit keeps the note and stamps the time; its name rules already matched the server. The owner's pending banner still hides the note.
 
 Live (2026-11-25, owner's yes): `0050_resubmit_context.sql` pushed before PR #34 merged; no type changes; live tests pass; smoke ok.
+
+## Plan 27 — a site visit overlapped by a later event or closure needs attention (2026-11-25)
+
+Built (`0051`): `_booking_conflict` gains a fourth alternative, `_venue_unavailable`, so a site visit comes back from
+`business_bookings` with `conflict = true` while a venue booking or a whole-venue closure overlaps it, made before or after the visit.
+At a business that is not a venue nothing changes. A flagged visit stays booked (no cancellation, no push): the owner decides.
+App: the venue calendar's visit card shows «تحتاج متابعة» (red border and badge, as the ordinary booking card); the venue calendar reads
+`?attention=1` and its chip lists only flagged upcoming visits across the booking window; after saving a closure the venue closure
+editor counts every flagged upcoming booking in the window, like the other editors (not only those the closure uncovered), and shows
+the "N upcoming bookings need follow-up" notice (a price override goes back as before).
+The demo mirrors the server through the same `venueUnavailable` check against the venue's bookings and closures.
+Accepted: the check is not limited to site visits, so an ordinary (non-visit) booking at a venue that an event or closure overlaps is flagged the same way.
+Review fixes: the closure editor holds Save while it counts (one save, one back; a failed count goes back without an error), locks its
+fields from Save on, and the venue calendar's attention view has its own hint and hides the range controls.
+
+Minors left: the closure editor's locked fields look editable (no dimming); `DateInput`'s `disabled` does not reach quick-choice
+children (no caller combines them yet); `bookingsAhead` fetches its pages one after another (`Promise.all` would cut the wait).
+
+Live (2026-11-25, owner's yes): `0051_visit_attention.sql` pushed after PR #35 merged; no type changes.
 
 ## Plan 28 — approval pins the details reviewed; no reviews of a business that is not approved (2026-11-25)
 

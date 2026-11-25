@@ -12,7 +12,7 @@ import {
 } from '../bizTypes';
 import { RECORD_LIMITS, recordProblem, SIZE_PRICE_MAX } from '../pets';
 import { HOME_VISIT_CATEGORIES, PET_CLINIC, PET_SIZES, VENUE, type BookingStatus, type Gender, type Session, type SizePrices } from '../types';
-import type { VenueModel } from '../venue';
+import { venueUnavailable, type VenueModel } from '../venue';
 import { buildSample } from './bizSample';
 import { createDemoVenueBiz } from './venueBiz';
 import { venueSample, type StoredBizVenueBooking } from './venueSeed';
@@ -201,6 +201,9 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     const e = Date.parse(k.busyUntil);
     const staff = b.staff.find((m) => m.id === k.staffId);
     if (!staff?.active) return true;
+    // As _booking_conflict (0051): a venue's site visit is also flagged while a venue booking or closure overlaps it, made before or after.
+    const venue = (b.venues ?? []).find((m) => m.businessId === k.businessId);
+    if (venue && venueUnavailable(venue, b.venueBookings ?? [], s, e)) return true;
     if (b.timeOff.some((t) => t.businessId === k.businessId && (t.staffId === null || t.staffId === k.staffId)
       && Date.parse(t.startsAt) < e && Date.parse(t.endsAt) > s)) return true;
     const day = riyadhDay(new Date(s));

@@ -237,18 +237,21 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   );
 }
 
+/** `disabled`: the choice shows but cannot be changed. */
 export function Segmented<T extends string | number>({
   options,
   value,
   onChange,
   label,
   tone = 'default',
+  disabled = false,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
   label?: string;
   tone?: 'default' | 'hero';
+  disabled?: boolean;
 }) {
   const { colors } = useTheme();
   const hero = tone === 'hero';
@@ -269,7 +272,8 @@ export function Segmented<T extends string | number>({
           <Pressable
             key={String(o.value)}
             accessibilityRole="radio"
-            accessibilityState={{ selected }}
+            accessibilityState={{ selected, disabled }}
+            disabled={disabled}
             onPress={() => onChange(o.value)}
             style={{
               flex: 1,

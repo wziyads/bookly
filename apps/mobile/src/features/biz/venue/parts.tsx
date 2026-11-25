@@ -8,9 +8,9 @@ import { Txt } from '@/theme/ui';
 
 import { Badge } from '../calendar/BizStatusBadge';
 
-/** One choice among a few, listed down (session names can be long): each a radio with a 44 pt target. */
-export function RadioList<T extends string>({ label, options, value, onChange }: {
-  label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void;
+/** One choice among a few, listed down (session names can be long): each a radio with a 44 pt target. `disabled`: shown, not changeable. */
+export function RadioList<T extends string>({ label, options, value, onChange, disabled = false }: {
+  label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; disabled?: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -20,7 +20,8 @@ export function RadioList<T extends string>({ label, options, value, onChange }:
         {options.map((o) => {
           const selected = o.value === value;
           return (
-            <Pressable key={o.value} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected }} onPress={() => onChange(o.value)}
+            <Pressable key={o.value} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected, disabled }} disabled={disabled}
+              onPress={() => onChange(o.value)}
               style={{ minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.md,
                 borderWidth: selected ? 2 : 1, borderColor: selected ? colors.primary : colors.border, backgroundColor: colors.surface }}>
               <Icon name={selected ? 'check-circle' : 'time'} size={18} color={selected ? colors.primary : colors.border} />
