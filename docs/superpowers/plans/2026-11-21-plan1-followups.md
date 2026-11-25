@@ -773,4 +773,5 @@ until this build ships (nothing crashes, and notes save). In the detail, each ha
 from the header (the card is the calendar's, reused as is). If neither the business list nor the settings can give the
 category, the detail leaves the hall bookings out rather than show an error.
 
-Not live yet: push 0055 (owner's yes); regenerate types (adds `client_venue_history`).
+Live (2026-11-25, owner's yes): `0055_hall_clients.sql` pushed before PR #41 merged; types regenerated (adds
+`client_venue_history`); `pg_proc` has one each of `business_clients`, `client_venue_history` and `set_client_note`.

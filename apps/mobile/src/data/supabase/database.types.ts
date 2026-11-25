@@ -2290,6 +2290,31 @@ export type Database = {
           travel_fee: number
         }[]
       }
+      client_venue_history: {
+        Args: { p_business_id: string; p_phone: string }
+        Returns: {
+          cancelled_at: string
+          created_at: string
+          ends_at: string
+          event_date: string
+          guests: number
+          id: string
+          late_cancel: boolean
+          notes: string
+          person_first_name: string
+          person_name: string
+          person_phone: string
+          price_lines: Json
+          session_id: string
+          session_name_ar: string
+          session_name_en: string
+          starts_at: string
+          status: Database["public"]["Enums"]["booking_status"]
+          terms_accepted_at: string
+          terms_version: number
+          total: number
+        }[]
+      }
       clinic_pet_records: {
         Args: { p_business_id: string; p_pet_id: string }
         Returns: {
