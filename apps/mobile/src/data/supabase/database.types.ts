@@ -2784,6 +2784,7 @@ export type Database = {
         | "review_request"
         | "pet_due_7d"
         | "pet_due_today"
+        | "business_pending"
       period_kind: "ramadan" | "eid_fitr" | "eid_adha"
       schedule_kind: "regular" | "ramadan"
       serves: "men" | "women" | "both"
@@ -2943,6 +2944,7 @@ export const Constants = {
         "review_request",
         "pet_due_7d",
         "pet_due_today",
+        "business_pending",
       ],
       period_kind: ["ramadan", "eid_fitr", "eid_adha"],
       schedule_kind: ["regular", "ramadan"],

@@ -658,5 +658,5 @@ dispatch minute give two pushes; the business name in the push is its current Ar
 while pending; the throttle's lookup has no index of its own (a partial index on `notifications (business_id, created_at) where kind =
 'business_pending'` needs a later migration, since the enum value is new in 0053).
 
-Not live yet: push 0053 (owner's yes); no function deploy; regenerate types after the push (adds `business_pending` to
-`notification_kind`).
+Live (2026-11-25, owner's yes): `0053_admin_review_push.sql` pushed before PR #38 merged; types regenerated (adds
+`business_pending` to `notification_kind`); no function deploy.
