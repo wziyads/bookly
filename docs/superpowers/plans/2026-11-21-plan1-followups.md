@@ -897,4 +897,5 @@ booking_confirmed, the reminders, cancelled_by_business (incl. the partial-cance
 cancelled_by_customer for both. Guest, review, agenda, business and pet kinds are untouched. Pure refactor: test 58 loads
 0061's function under another name and requires identical `(title, body, open)`, no-row cases included, over every
 notification kind. `_queue_venue` was not merged.
-Not live yet: push 0062 (owner's yes).
+Live (2026-11-26, owner's yes): `0062_notif_text_once.sql` pushed before PR #54 merged; no type changes; live notices
+render as before (cancellations and approvals with text; notices of since-cancelled bookings none).
