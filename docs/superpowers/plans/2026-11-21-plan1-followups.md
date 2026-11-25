@@ -581,5 +581,10 @@ editor counts every flagged upcoming booking in the window, like the other edito
 the "N upcoming bookings need follow-up" notice (a price override goes back as before).
 The demo mirrors the server through the same `venueUnavailable` check against the venue's bookings and closures.
 Accepted: the check is not limited to site visits, so an ordinary (non-visit) booking at a venue that an event or closure overlaps is flagged the same way.
+Review fixes: the closure editor holds Save while it counts (one save, one back; a failed count goes back without an error), locks its
+fields from Save on, and the venue calendar's attention view has its own hint and hides the range controls.
+
+Minors left: the closure editor's locked fields look editable (no dimming); `DateInput`'s `disabled` does not reach quick-choice
+children (no caller combines them yet); `bookingsAhead` fetches its pages one after another (`Promise.all` would cut the wait).
 
 Not live yet: push 0051 (owner's yes).
