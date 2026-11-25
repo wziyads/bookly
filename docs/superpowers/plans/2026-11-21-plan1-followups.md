@@ -568,4 +568,4 @@ App: the admin list row and the detail screen show «أُعيد إرساله ل�
 note reads «السبب السابق» (rejected and suspended keep «سبب القرار»); `AdminBusiness` maps `statusChangedAt` (null before the
 column is read). The demo resubmit keeps the note and stamps the time; its name rules already matched the server. The owner's pending banner still hides the note.
 
-Not live yet: push 0050 (owner's yes).
+Live (2026-11-25, owner's yes): `0050_resubmit_context.sql` pushed before PR #34 merged; no type changes; live tests pass; smoke ok.
