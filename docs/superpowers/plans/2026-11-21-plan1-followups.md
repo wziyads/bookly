@@ -871,4 +871,5 @@ that changes it (old not null) and after delete; `business_photos` queues its pa
 `security definer`, fixed search path, closed to clients. A path the app already removed is handled by the job: Storage
 lists only files it removed now, the rest count as gone and their rows are settled as done. The app's immediate removes
 stay. Test 55. The job itself still needs the owner's secret (`docs/storage-cleanup.md`); queuing is correct either way.
-Not live yet: push 0059 (owner's yes).
+Live (2026-11-26, owner's yes): `0059_photo_cleanup.sql` pushed before PR #51 merged; no type changes; the three
+triggers are present and their functions closed to clients.
