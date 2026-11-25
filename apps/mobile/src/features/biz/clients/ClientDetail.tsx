@@ -34,12 +34,15 @@ export function ClientDetail() {
   // The list row carries the name, counts, note and whether they are a site visitor; the history call carries the bookings.
   const clients = useBizClients(business.id, phone.replace(/\D/g, '').slice(-9), isOwner);
   const history = useClientHistory(business.id, phone);
-  // At a venue (the calendar's check: the business list, else the settings) the hall bookings too (0055); nowhere else.
+  // At a venue (as the calendar decides: the business list's category, else the settings') the hall bookings too (0055);
+  // nowhere else. An unknown category waits for the settings, so the screen never swaps to Loading under a half-typed note.
   const settings = useBizSettings(business.id);
   const venue = (business.categorySlug ?? settings.data?.categorySlug ?? null) === VENUE;
   const venueHistory = useClientVenueHistory(business.id, phone, venue && isOwner);
   if (!isOwner) return <Screen><ErrorState code="forbidden" /></Screen>;
-  if (clients.isPending || history.isPending || (venue && venueHistory.isPending)) return <Loading />;
+  if (clients.isPending || history.isPending || (venue && venueHistory.isPending) || (business.categorySlug === null && settings.isPending)) {
+    return <Loading />;
+  }
   const failed = clients.error ?? history.error ?? (venue ? venueHistory.error : null);
   if (failed) {
     return <ErrorState code={failed.code} onRetry={() => { void clients.refetch(); void history.refetch(); if (venue) void venueHistory.refetch(); }} />;
@@ -48,13 +51,13 @@ export function ClientDetail() {
   if (!client) return <ErrorState code="not_found" />;
   return (
     <Detail key={phone} phone={phone} name={client.name} visits={client.visits} noShows={client.noShows} note={client.note} visitor={client.visitor}
-      history={history.data!} venueHistory={venue ? venueHistory.data ?? [] : []} />
+      history={history.data!} venueHistory={venue ? venueHistory.data ?? [] : []} venue={venue} />
   );
 }
 
-function Detail({ phone, name, visits, noShows, note: initialNote, visitor, history, venueHistory }: {
+function Detail({ phone, name, visits, noShows, note: initialNote, visitor, history, venueHistory, venue }: {
   phone: string; name: string; visits: number; noShows: number; note: string; visitor: boolean;
-  history: NonNullable<ReturnType<typeof useClientHistory>['data']>; venueHistory: BizVenueBooking[];
+  history: NonNullable<ReturnType<typeof useClientHistory>['data']>; venueHistory: BizVenueBooking[]; venue: boolean;
 }) {
   const router = useRouter();
   const { colors } = useTheme();
@@ -89,7 +92,8 @@ function Detail({ phone, name, visits, noShows, note: initialNote, visitor, hist
       {visitor ? <Badge icon="pin" label={t('bizClients.visitor')} color={colors.primary} /> : null}
       <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{phone}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-        <Txt>{countText('bizClients.visitsN', visits)}</Txt>
+        {/* at a venue «زيارة» is the site visit */}
+        <Txt>{countText(venue ? 'bizClients.doneN' : 'bizClients.visitsN', visits)}</Txt>
         {noShows ? <Txt color={noShows >= 2 ? colors.danger : colors.muted}>{countText('bizClients.noShowsN', noShows)}</Txt> : null}
       </View>
       {pets.length > 0 ? (

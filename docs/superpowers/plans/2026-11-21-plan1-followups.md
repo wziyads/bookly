@@ -754,21 +754,23 @@ no hall booking: any hall booking, even a cancelled one, ends the tag. Search, o
 first, with `client_history`'s grants. `set_client_note` (0022) also accepts a number that only has hall bookings there,
 so a hall-only client can be given a note. `client_history` is unchanged.
 App: the business backend has `clientVenueHistory`. Live, it calls the function and maps its rows with `venueBookings`'
-mapper; a server before 0055 (PGRST202 / `42883`, `not_supported`) gives an empty list, so the screen works before the
-push. The client detail, at a venue only (the calendar's check: the business list, else the settings) and for the owner,
-loads the client's hall bookings (`bqk.venueHistory`, `useClientVenueHistory`) and lists them under «حجوزات المكان» /
-"Venue bookings" above the other bookings. It reuses the venue calendar's card (exported as `VenueBookingCard`), and a
-tap opens `/biz/venue-booking/[id]` with its day. The section waits and fails together with the history, and is left out
-when there are no hall bookings. A hall-only client gets no empty «الزيارات والحجوزات» heading. Any other business never
-asks. The demo counts its hall bookings the same way in `clients()`, saves a note for a hall-only client and filters its hall
-bookings by number in `clientVenueHistory`. In a venue registered in demo business mode, last night's hall booking now
-belongs to the site visitor who comes tomorrow (خالد الشمري), so the sample shows one visitor tagged «زائر» and one who lost
-the tag. Plan 32's demo visitor test now expects the hall customers in the list.
+mapper; a server before 0055 (PGRST202 / `42883`, `not_supported`) gives an empty list, so the screen works before the push.
+The client detail, at a venue only and for the owner, loads the client's hall bookings. It reads the category as the
+calendar does: from the business list, else from the settings, waiting for them while the list has none. It loads them
+(`bqk.venueHistory`, `useClientVenueHistory`) and lists them under «حجوزات المكان» / "Venue bookings" above the other
+bookings. It reuses the venue calendar's card (exported as `VenueBookingCard`), and a tap opens `/biz/venue-booking/[id]`
+with its day. The section waits and fails together with the history, and is left out when there are no hall bookings. A
+hall-only client gets no empty «الزيارات والحجوزات» heading. Any other business never asks. At a venue, «زيارة» means the
+site visit (the «زائر» tag), so the Clients rows and the detail header count completed bookings there: «حجز مكتمل واحد» / "1
+completed booking" (`bizClients.doneN`) and «آخر حجز مكتمل» / "Last completed" (`bizClients.lastDone`). Every other business
+keeps «زيارة» / "visit". The demo counts its hall bookings the same way in `clients()`, saves a note for a hall-only client
+and filters its hall bookings by number in `clientVenueHistory`. In a venue registered in demo business mode, last night's
+hall booking now belongs to the site visitor who comes tomorrow (خالد الشمري), so the sample shows one visitor tagged «زائر»
+and one who lost the tag. Plan 32's demo visitor test now expects the hall customers in the list.
 
 Minors left: old app builds show a hall-only client in Clients, and their detail shows the counts above an empty history,
-until this build ships (nothing crashes, and notes save). A completed hall booking is counted under «زيارة» / "visit", the
-list's wording for every completed booking. In the detail, each hall booking card repeats the client's name from the header
-(the card is the calendar's, reused as is). If neither the business list nor the settings can give the category, the
-detail leaves the hall bookings out rather than show an error.
+until this build ships (nothing crashes, and notes save). In the detail, each hall booking card repeats the client's name
+from the header (the card is the calendar's, reused as is). If neither the business list nor the settings can give the
+category, the detail leaves the hall bookings out rather than show an error.
 
 Not live yet: push 0055 (owner's yes); regenerate types (adds `client_venue_history`).

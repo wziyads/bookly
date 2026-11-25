@@ -68,3 +68,19 @@ test('a team member never asks for the client list', async () => {
   await screen.findByText(ar.errors.forbidden);
   expect(spy).not.toHaveBeenCalled();
 });
+
+// Plan 33: at a venue «زيارة» is the site visit, so a client's completed bookings are counted as completed bookings there.
+test('at a venue the counts read completed bookings; elsewhere they read visits', async () => {
+  const venue = await businessSetup({ categorySlug: 'venue', serves: 'both', nameAr: 'قاعة التجربة' });
+  const view = await venue.render(<BizGate><Clients /></BizGate>);
+  // last night's event in the hall
+  const row = await screen.findByTestId('client-+966500000312');
+  expect(within(row).getByText(ar.bizClients.doneN.one)).toBeTruthy();
+  expect(within(row).getByText(new RegExp(`^${ar.bizClients.lastDone.replace('{{date}}', '')}`))).toBeTruthy();
+  expect(screen.queryByText(ar.bizClients.visitsN.one)).toBeNull();
+  await view.unmount();
+  await renderInBusiness(<BizGate><Clients /></BizGate>);
+  const barber = await screen.findByTestId('client-+966500000201');
+  expect(within(barber).getByText(ar.bizClients.visitsN.one)).toBeTruthy();
+  expect(screen.queryByText(ar.bizClients.doneN.one)).toBeNull();
+});

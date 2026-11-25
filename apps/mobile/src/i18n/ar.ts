@@ -625,6 +625,9 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     noShowsN: { one: 'لم يحضر مرة واحدة', two: 'لم يحضر مرتين', few: 'لم يحضر {{n}} مرات', many: 'لم يحضر {{n}} مرة', other: 'لم يحضر {{n}} مرة' },
     upcoming: '{{count}} قادمة',
     lastVisit: 'آخر زيارة: {{date}}',
+    // a venue's: there «زيارة» is the site visit
+    doneN: { one: 'حجز مكتمل واحد', two: 'حجزان مكتملان', few: '{{n}} حجوزات مكتملة', many: '{{n}} حجزًا مكتملًا', other: '{{n}} حجز مكتمل' },
+    lastDone: 'آخر حجز مكتمل: {{date}}',
     more: 'عرض المزيد',
     detailTitle: 'العميل',
     call: 'اتصال',

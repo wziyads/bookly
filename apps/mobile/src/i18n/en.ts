@@ -625,6 +625,9 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     noShowsN: { one: '1 no-show', two: '{{n}} no-shows', few: '{{n}} no-shows', many: '{{n}} no-shows', other: '{{n}} no-shows' },
     upcoming: '{{count}} coming up',
     lastVisit: 'Last visit: {{date}}',
+    // a venue's: there a visit is the site visit
+    doneN: { one: '1 completed booking', two: '{{n}} completed bookings', few: '{{n}} completed bookings', many: '{{n}} completed bookings', other: '{{n}} completed bookings' },
+    lastDone: 'Last completed: {{date}}',
     more: 'Show more',
     detailTitle: 'Client',
     call: 'Call',

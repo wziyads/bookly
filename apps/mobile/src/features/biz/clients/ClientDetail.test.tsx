@@ -79,3 +79,15 @@ test('a client of a business that is not a venue: no hall bookings are asked for
   expect(screen.queryByText(ar.bizClients.venueBookings)).toBeNull();
   expect(spy).not.toHaveBeenCalled();
 });
+
+test('at a venue the header counts completed bookings; elsewhere it counts visits', async () => {
+  const venue = await businessSetup({ categorySlug: 'venue', serves: 'both', nameAr: 'قاعة التجربة' });
+  setMockParams({ phone: '+966500000312' });
+  const view = await venue.render(<BizGate><ClientDetail /></BizGate>);
+  expect(await screen.findByText(ar.bizClients.doneN.one)).toBeTruthy();
+  expect(screen.queryByText(ar.bizClients.visitsN.one)).toBeNull();
+  await view.unmount();
+  await open();
+  expect(screen.getByText(ar.bizClients.visitsN.one)).toBeTruthy();
+  expect(screen.queryByText(ar.bizClients.doneN.one)).toBeNull();
+});
