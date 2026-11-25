@@ -821,4 +821,5 @@ time off, plus a speed check and the grants. No "Repo audit (2026-11-25)" sectio
 unmerged PR), so the slow-earliest-time item is not marked there; mark it done when that PR lands. The previous-day item
 stays open.
 
-Not live yet: push 0057 (owner's yes).
+Live (2026-11-26, owner's yes): `0057_fast_next_free.sql` pushed before PR #49 merged; types regenerated (adds the
+internal `_first_free_slot`, which clients cannot execute). Live timing for its one business: 81 ms before, 70 ms after.
