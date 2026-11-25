@@ -835,9 +835,9 @@ transaction) were fixed in Plan 35. Still open, most important first:
   (2026-11-26, one approved business with one service and one staff member): 81 ms. A realistic business is likely a few
   hundred ms live, so a 20-card Search page nears the 3 s anonymous timeout once a city has real businesses. Fix: check
   candidate times in time order across services and stop at the first free one, instead of `min()` over every slot.~~ Done in Plan 36 (`0057`: stops at the first free slot; local 3.7 s → 24 ms).
-- **Every slot list also builds the previous day** (`slots_on_date`, `0033`): to catch shifts past midnight it builds
+- ~~**Every slot list also builds the previous day** (`slots_on_date`, `0033`): to catch shifts past midnight it builds
   the whole day before, then keeps only the after-midnight slots — about twice the work for the time step and day search.
-  Fix: limit the previous day to the after-midnight window before checking slots.
+  Fix: limit the previous day to the after-midnight window before checking slots.~~ Done in Plan 37 (`0058`: the date window is applied to the candidates before `_slot_check`).
 - ~~Late cancellations are stored (`late_cancel`) but the business booking detail never shows them (the venue screen does);
   `MyBooking.lateCancel` is unused and the demo derives it from the clock.~~ Done (PR #48: the business booking detail shows the late-cancel badge).
 - A staff photo folder can fill up (3 files) after silent failed removals, blocking new photos; queue old paths in
@@ -848,3 +848,15 @@ transaction) were fixed in Plan 35. Still open, most important first:
 - Smaller ones noted by the audit: a no-show frees its time for walk-ins but not app bookings; a pending owner with an
   API-recorded package cannot delete their account; `profiles.full_name` has no length limit; a staff member who cancels a
   group also cancels colleagues' people.
+
+## Plan 37 (2026-11-26): the time step stops building the whole previous day
+
+`slots_on_date` (`0033`) called `available_slots` for the previous day and for the day itself, running `_slot_check`
+(about 15 queries) on every candidate of both and dropping rows afterwards. `0058` inlines available_slots' candidate,
+check, grouping and `_booking_end` text for the two days as two grouped branches joined by `union all`, with the date
+window moved onto the candidates before `_slot_check` (previous day: start at or after the date's 00:00 Riyadh; the day
+itself: before the next 00:00). Same signature, result, grants and order; a start time present in both days' candidates
+still comes out as two rows, ordered previous-day branch first (the old order for such ties was unspecified; it is now
+fixed to what the old plan produced). Test 54 compares the new function with 0033's text row for row over the fixtures
+of test 53 plus home visits, chosen staff and shifts ending or starting at midnight. Local: one date 340 ms → 160 ms.
+**Not live yet:** push `0058` (owner's yes).
