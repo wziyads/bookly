@@ -14,7 +14,7 @@ import { BUSINESSES, CATEGORIES, CITIES, ids } from './seed';
 
 /** Admin edits in demo mode. They outlive sign-out, like the real reference data. */
 export interface AdminState {
-  status: Record<string, { status: BusinessStatus; note: string }>;
+  status: Record<string, { status: BusinessStatus; note: string; changedAt?: string }>;
   periods: AdminPeriod[];
   cities: AdminCity[];
   categories: Category[];
@@ -90,13 +90,13 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
         status: a.status[b.id]?.status ?? 'approved', statusNote: a.status[b.id]?.note ?? '', crNumber: owner.cr, phone: b.phone,
         ownerName: owner.name, ownerPhone: owner.phone, services: b.services.length, staff: b.staff.length, photos: b.photos.length,
         upcoming: st.bookings.filter((k) => k.businessId === b.id && k.status === 'confirmed' && future(k.start)).length,
-        createdAt: '2026-11-01T09:00:00.000Z', vetLicence: owner.licence ?? null, venueType: b.venueType ?? null,
+        createdAt: '2026-11-01T09:00:00.000Z', vetLicence: owner.licence ?? null, venueType: b.venueType ?? null, statusChangedAt: a.status[b.id]?.changedAt ?? null,
       };
     });
     const { id, ...sample } = PENDING_SAMPLE;
     const pending: AdminBusiness = {
       id, ...sample, status: a.status[id]?.status ?? 'pending', statusNote: a.status[id]?.note ?? '', upcoming: 0,
-      createdAt: new Date(nowMs() - DAY_MS).toISOString(), vetLicence: null, venueType: null,
+      createdAt: new Date(nowMs() - DAY_MS).toISOString(), vetLicence: null, venueType: null, statusChangedAt: a.status[id]?.changedAt ?? null,
     };
     const biz = st.biz;
     const registered = (biz?.businesses ?? []).map((x): AdminBusiness => ({
@@ -109,7 +109,7 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
       // As admin_businesses (0041): a venue's upcoming venue bookings count too.
       upcoming: biz!.bookings.filter((k) => k.businessId === x.id && k.status === 'confirmed' && future(k.start)).length
         + (biz!.venueBookings ?? []).filter((k) => k.businessId === x.id && k.status === 'confirmed' && future(k.start)).length,
-      createdAt: new Date(nowMs()).toISOString(), vetLicence: x.vetLicence ?? null,
+      createdAt: new Date(nowMs()).toISOString(), vetLicence: x.vetLicence ?? null, statusChangedAt: x.statusChangedAt ?? null,
       venueType: (biz!.venues ?? []).find((m) => m.businessId === x.id)?.venueType ?? null,
     }));
     return [...seed, pending, ...registered];
@@ -139,8 +139,9 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
       if (own) {
         own.status = status;
         own.statusNote = text;
+        own.statusChangedAt = ctx.now().toISOString();
       } else {
-        a.status[id] = { status, note: text };
+        a.status[id] = { status, note: text, changedAt: ctx.now().toISOString() };
       }
       await ctx.save(st);
     },

@@ -19,3 +19,9 @@ test('an admin review row names its service, and reads as empty before 0049', ()
   expect(toAdminReview({ ...row, service_name_ar: null })).toMatchObject({ serviceNameAr: '', serviceNameEn: '' });
   expect(toAdminReview(row)).toMatchObject({ serviceNameAr: '', serviceNameEn: '' });
 });
+
+test('status_changed_at is mapped, and a row without it reads as null', () => {
+  expect(toAdminBusiness({ ...ROW, status_changed_at: '2026-11-24T08:00:00+00:00' }).statusChangedAt).toBe('2026-11-24T08:00:00.000Z');
+  expect(toAdminBusiness({ ...ROW, status_changed_at: null }).statusChangedAt).toBeNull();
+  expect(toAdminBusiness(ROW).statusChangedAt).toBeNull();
+});

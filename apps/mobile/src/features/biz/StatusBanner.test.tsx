@@ -40,6 +40,7 @@ describe('resubmitting a rejected business', () => {
     await fireEvent.press(screen.getByRole('button', { name: ar.biz.resubmit }));
     await waitFor(() => expect(resubmit).toHaveBeenCalledWith(businessId));
     expect(await screen.findByText(ar.biz.pending)).toBeTruthy();
+    expect(screen.queryByText(ar.biz.reason.replace('{{note}}', 'x'))).toBeNull();
     expect(screen.queryByRole('button', { name: ar.biz.resubmit })).toBeNull();
     expect((await backend.biz.myBusinesses())[0].status).toBe('pending');
   });
@@ -63,6 +64,13 @@ describe('resubmitting a rejected business', () => {
     const { backend, businessId } = await ownerWithStatus('pending');
     await renderWithProviders(<StatusBanner status="pending" businessId={businessId} isOwner />, { backend });
     expect(screen.queryByRole('button', { name: ar.biz.resubmit })).toBeNull();
+  });
+
+  test('a pending business with a kept note shows no reason', async () => {
+    const { backend, businessId } = await ownerWithStatus('pending');
+    await renderWithProviders(<StatusBanner status="pending" note="x" businessId={businessId} isOwner />, { backend });
+    expect(screen.getByText(ar.biz.pending)).toBeTruthy();
+    expect(screen.queryByText(ar.biz.reason.replace('{{note}}', 'x'))).toBeNull();
   });
 
   test('after a resubmission, a later rejection shows the headline, the reason and the button again', async () => {

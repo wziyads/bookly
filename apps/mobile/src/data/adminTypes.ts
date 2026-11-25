@@ -9,11 +9,15 @@ export interface AdminBusiness {
   id: string; nameAr: string; nameEn: string; categorySlug: string; cityId: string; district: string; serves: Serves;
   status: BusinessStatus; statusNote: string; crNumber: string; phone: string | null; ownerName: string; ownerPhone: string | null;
   services: number; staff: number; photos: number; upcoming: number; createdAt: string;
+  /** When the status last changed; set on a resubmission, so a pending business with it is a resubmitted one (null at first sign-up). */
+  statusChangedAt: string | null;
   /** A pet clinic's veterinary licence, shown next to the CR (null elsewhere). */
   vetLicence: string | null;
   /** A venue's type (null elsewhere, and until the venue says). */
   venueType: VenueType | null;
 }
+/** A pending business with a status stamp was sent back for review after a rejection (a first sign-up has none). */
+export const isResubmitted = (b: Pick<AdminBusiness, 'status' | 'statusChangedAt'>): boolean => b.status === 'pending' && b.statusChangedAt !== null;
 export interface AdminReview { id: string; businessId: string; businessNameAr: string; businessNameEn: string; rating: number; body: string; author: string; createdAt: string; reply: string | null; hidden: boolean;
   /** The reviewed visit's service; '' when unknown. */
   serviceNameAr: string; serviceNameEn: string }

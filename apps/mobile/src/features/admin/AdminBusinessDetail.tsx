@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { AdminStatus } from '@/data/adminTypes';
-import { ADMIN_LIMITS } from '@/data/adminTypes';
+import { ADMIN_LIMITS, isResubmitted } from '@/data/adminTypes';
 import { currentLang, t } from '@/i18n';
 import { joinList } from '@/lib/separator';
 import { countText } from '@/i18n/count';
@@ -54,6 +54,7 @@ export function AdminBusinessDetail() {
 
   const category = categories?.find((c) => c.slug === b.categorySlug);
   const city = cities?.find((c) => c.id === b.cityId);
+  const resubmitted = isResubmitted(b);
   const n = (v: number) => localDigits(String(v), lang);
   // Booking-worded codes read wrong here; say what happened to the business.
   const message = (e: unknown) => {
@@ -102,7 +103,8 @@ export function AdminBusinessDetail() {
         <Txt>{joinList([countText('admin.servicesN', b.services), countText('admin.staffN', b.staff), countText('admin.photosN', b.photos)], lang)}</Txt>
         <Txt>{t('admin.upcoming', { count: n(b.upcoming) })}</Txt>
         <Txt variant="small" muted>{t('admin.registered', { date: dualDate(riyadhDay(new Date(b.createdAt)), lang, hijriFirst) })}</Txt>
-        {b.statusNote ? <Fact label={t('admin.noteLabel')} value={b.statusNote} /> : null}
+        {resubmitted ? <Txt variant="small" color={colors.accent}>{t('admin.resubmitted')}</Txt> : null}
+        {b.statusNote ? <Fact label={t(resubmitted ? 'admin.earlierReason' : 'admin.noteLabel')} value={b.statusNote} /> : null}
       </Card>
 
       {b.status === 'pending' || b.status === 'rejected' ? (

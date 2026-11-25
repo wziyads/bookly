@@ -26,13 +26,13 @@ test('only the owner of a rejected business resubmits it', async () => {
   assert.equal((await row()).status, 'rejected');
 });
 
-test('the owner resubmits: pending, empty note, change time set, no notification of an unknown kind', async () => {
+test('the owner resubmits: pending, earlier note kept, change time set, no notification of an unknown kind', async () => {
   await setStatus('rejected', 'ناقص');
   const before = await kinds();
   await resubmit(F.OWNER2);
   const r = await row();
   assert.equal(r.status, 'pending');
-  assert.equal(r.status_note, '');
+  assert.equal(r.status_note, 'ناقص'); // Plan 26: the admin keeps the earlier reason
   assert.ok(r.status_changed_at);
   assert.ok(!(await kinds()).slice(before.length).some(k => k === 'business_pending'));
   await expectCode(resubmit(F.OWNER2), 'invalid');

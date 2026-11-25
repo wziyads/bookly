@@ -6,6 +6,7 @@ import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
 import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
+import { adminWithBusiness, NOTE } from '@/test/resubmitted';
 
 import { AdminBusinessDetail } from './AdminBusinessDetail';
 
@@ -75,4 +76,49 @@ test('a business that is gone, or whose status just changed, gets an admin messa
   await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
   await fireEvent.press(await screen.findByRole('button', { name: ar.admin.approve }));
   expect(await screen.findByText(ar.admin.staleStatus)).toBeTruthy();
+});
+
+describe('Plan 26: resubmissions on the detail screen', () => {
+  const open = async (state: Parameters<typeof adminWithBusiness>[0]) => {
+    const { backend, id } = await adminWithBusiness(state);
+    setMockParams({ id });
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    await screen.findByText('صالون التجربة');
+  };
+
+  test('a resubmitted business shows the tag and labels its note as the earlier reason', async () => {
+    await open('resubmitted');
+    expect(screen.getByText(ar.admin.resubmitted)).toBeTruthy();
+    expect(screen.getByText(ar.admin.earlierReason)).toBeTruthy();
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(screen.queryByText(ar.admin.noteLabel)).toBeNull();
+  });
+
+  test('a rejected business keeps today\'s label and no tag', async () => {
+    await open('rejected');
+    expect(screen.getByText(ar.admin.noteLabel)).toBeTruthy();
+    expect(screen.queryByText(ar.admin.resubmitted)).toBeNull();
+  });
+
+  test('a first sign-up shows no note and no tag', async () => {
+    setMockParams({ id: PENDING_SAMPLE.id });
+    await renderWithProviders(<AdminBusinessDetail />, { signedIn: true });
+    await screen.findByText(PENDING_SAMPLE.ownerName);
+    expect(screen.queryByText(ar.admin.resubmitted)).toBeNull();
+    expect(screen.queryByText(ar.admin.earlierReason)).toBeNull();
+  });
+
+  test('an approved business with a note shows no tag', async () => {
+    const { backend, id } = await adminWithBusiness('resubmitted');
+    await backend.admin.setBusinessStatus(id, 'approved');
+    const real = backend.admin.listBusinesses.bind(backend.admin);
+    jest.spyOn(backend.admin, 'listBusinesses').mockImplementation(async (s) =>
+      (await real(s)).map((b) => (b.id === id ? { ...b, statusNote: NOTE } : b)));
+    setMockParams({ id });
+    await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+    expect(await screen.findByText(NOTE)).toBeTruthy();
+    expect(screen.queryByText(ar.admin.resubmitted)).toBeNull();
+    expect(screen.queryByText(ar.admin.earlierReason)).toBeNull();
+    expect(screen.getByText(ar.admin.noteLabel)).toBeTruthy();
+  });
 });
