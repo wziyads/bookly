@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -7,17 +8,20 @@ import { bookedSections } from '@/features/venue/VenueBookingDetail';
 import { guestsText, isoRange, sar, sectionText } from '@/features/venue/venueText';
 import { currentLang, t } from '@/i18n';
 import { addDays, dualDate, formatTime, riyadhDay } from '@/lib/dates';
+import { toAppError } from '@/lib/errors';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
-import { useBizBookings, useBizVenueBookings } from '@/state/bizQueries';
+import { useBackend } from '@/state/BackendProvider';
+import { bqk, useBizBookings, useBizSettings, useBizVenueBookings } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { Toggle } from '@/theme/Toggle';
 import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
-import { Button, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Chip, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
-import { BizStatusBadge } from '../calendar/BizStatusBadge';
+import { bookingsAhead } from '../calendar/attention';
+import { Badge, BizStatusBadge } from '../calendar/BizStatusBadge';
 import { StatusBanner } from '../StatusBanner';
 
 const SPAN = 30;
@@ -60,16 +64,19 @@ function VisitCard({ b, onPress }: { b: BizBooking; onPress: () => void }) {
   const date = dualDate(riyadhDay(new Date(b.start)), lang, hijriFirst);
   return (
     <Pressable testID={`visit-booking-${b.id}`} accessibilityRole="button"
-      accessibilityLabel={[date, title, time, who, b.staffName, t(`bizCal.status.${b.status}`)].filter(Boolean).join('، ')}
+      accessibilityLabel={[date, title, time, who, b.staffName, t(`bizCal.status.${b.status}`), b.conflict ? t('bizCal.attention') : ''].filter(Boolean).join('، ')}
       onPress={onPress}
       style={({ pressed }) => ({ minHeight: minTouch, padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface,
-        opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
+        opacity: pressed ? 0.85 : 1, ...raised(colors), ...(b.conflict ? { borderWidth: 1.5, borderColor: colors.danger } : null) })}>
       <Txt variant="small" color={colors.primary}>{date}</Txt>
       <Txt variant="heading">{title}</Txt>
       <Txt>{time}</Txt>
       {who ? <Txt>{who}</Txt> : null}
       <Txt variant="small" muted>{b.staffName}</Txt>
-      <View style={{ flexDirection: 'row' }}><BizStatusBadge status={b.status} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <BizStatusBadge status={b.status} />
+        {b.conflict ? <Badge icon="alert" label={t('bizCal.attention')} color={colors.danger} /> : null}
+      </View>
     </Pressable>
   );
 }
@@ -88,31 +95,56 @@ export function VenueCalendar() {
   const today = riyadhDay(useClock()());
   const [from, setFrom] = useState(today);
   const [cancelled, setCancelled] = useState(false);
-  const range = { from: dayStart(from), to: dayStart(addDays(from, SPAN)) };
+  // Editors link here with ?attention=1 after a change leaves visits uncovered; a tap on the chip takes over.
+  const params = useLocalSearchParams<{ attention?: string }>();
+  const [attentionChoice, setAttention] = useState<boolean | null>(null);
+  const attention = attentionChoice ?? params.attention === '1';
+  const backend = useBackend();
+  const now = useClock()();
+  const settings = useBizSettings(business.id);
+  const ahead = Math.min(settings.data?.maxDaysAhead ?? 60, 365);
+  // While the filter is on the 30 days are put away and not read.
+  const range = attention ? null : { from: dayStart(from), to: dayStart(addDays(from, SPAN)) };
   const list = useBizVenueBookings(business.id, range, cancelled);
   // Site visits are ordinary bookings (a venue has no others): the same days, from the business's bookings.
-  const visits = useBizBookings(business.id, range, { includeCancelled: cancelled });
+  const dayVisits = useBizBookings(business.id, range, { includeCancelled: cancelled });
+  // "Needs attention" looks across the whole booking window, in pieces the server accepts (venue bookings are never flagged).
+  const flagged = useQuery({
+    queryKey: bqk.attention(business.id, today, ahead, {}),
+    queryFn: () => bookingsAhead(backend, business.id, now, ahead),
+    enabled: attention && settings.isSuccess,
+  });
+  const visits = attention ? flagged : dayVisits;
   const open = (b: BizVenueBooking) => router.push({ pathname: '/biz/venue-booking/[id]', params: { id: b.id, day: b.day } });
   const openVisit = (b: BizBooking) => router.push({ pathname: '/biz/booking/[id]', params: { id: b.id, day: riyadhDay(new Date(b.start)) } });
-  const items: Item[] = [...(list.data ?? []).map((b) => ({ kind: 'venue' as const, b })), ...(visits.data ?? []).map((b) => ({ kind: 'visit' as const, b }))]
+  const items: Item[] = [...(attention ? [] : list.data ?? []).map((b) => ({ kind: 'venue' as const, b })),
+    ...(visits.data ?? []).filter((b) => !attention || b.conflict).map((b) => ({ kind: 'visit' as const, b }))]
     .sort((x, y) => Date.parse(x.b.start) - Date.parse(y.b.start) || x.b.id.localeCompare(y.b.id));
-  const failed = list.error ?? visits.error;
+  const failed = (attention ? null : list.error) ?? visits.error;
 
   return (
     <Screen scroll>
       <Banner title={t('bizVenue.bookings')} subtitle={localName(business.nameAr, business.nameEn, lang)} />
       <StatusBanner status={business.status} note={business.statusNote} businessId={business.id} isOwner={isOwner} />
-      <Txt variant="heading" heading>
-        {t('bizVenue.range', { from: dualDate(from, lang, hijriFirst), to: dualDate(addDays(from, SPAN - 1), lang, hijriFirst) })}
-      </Txt>
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <View style={{ flex: 1 }}><Button label={t('bizVenue.prev')} variant="secondary" onPress={() => setFrom(addDays(from, -SPAN))} /></View>
-        <View style={{ flex: 1 }}><Button label={t('bizVenue.next')} variant="secondary" onPress={() => setFrom(addDays(from, SPAN))} /></View>
+      {!attention ? (
+        <>
+          <Txt variant="heading" heading>
+            {t('bizVenue.range', { from: dualDate(from, lang, hijriFirst), to: dualDate(addDays(from, SPAN - 1), lang, hijriFirst) })}
+          </Txt>
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <View style={{ flex: 1 }}><Button label={t('bizVenue.prev')} variant="secondary" onPress={() => setFrom(addDays(from, -SPAN))} /></View>
+            <View style={{ flex: 1 }}><Button label={t('bizVenue.next')} variant="secondary" onPress={() => setFrom(addDays(from, SPAN))} /></View>
+          </View>
+          <Toggle label={t('bizVenue.showCancelled')} value={cancelled} onChange={setCancelled} />
+        </>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <Chip label={t('bizCal.attention')} selected={attention} onPress={() => setAttention(!attention)} />
       </View>
-      <Toggle label={t('bizVenue.showCancelled')} value={cancelled} onChange={setCancelled} />
-      {list.isPending || visits.isPending ? <Loading />
-        : failed ? <ErrorState code={failed.code} onRetry={() => { void list.refetch(); void visits.refetch(); }} />
-          : items.length === 0 ? <EmptyState title={t('bizVenue.noBookings')} />
+      {attention ? <Txt variant="small" muted>{t('bizVenue.attentionHint')}</Txt> : null}
+      {(attention ? false : list.isPending) || visits.isPending ? <Loading />
+        : failed ? <ErrorState code={toAppError(failed).code} onRetry={() => { if (!attention) void list.refetch(); void visits.refetch(); }} />
+          : items.length === 0 ? <EmptyState title={t(attention ? 'bizCal.attentionEmpty' : 'bizVenue.noBookings')} />
             : items.map((i) => (i.kind === 'venue' ? <Card key={`venue-${i.b.id}`} b={i.b} owner={isOwner} onPress={() => open(i.b)} />
               : <VisitCard key={`visit-${i.b.id}`} b={i.b} onPress={() => openVisit(i.b)} />))}
     </Screen>

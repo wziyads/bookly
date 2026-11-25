@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
 import { BizGate } from '@/features/biz/BizGate';
@@ -10,6 +10,7 @@ import { DEMO_USER, demoOwner } from '@/test/biz';
 import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
 
 import { SiteVisitSettings } from './SiteVisitSettings';
+import { dayStart } from './VenueCalendar';
 import { VenueSettings } from './VenueSettings';
 import { separateNumbers } from '@/lib/separator';
 
@@ -123,4 +124,74 @@ test('the visit-hours hint mentions prayer only while the venue closes for praye
   await render(<SiteVisitSettings />);
   expect(await screen.findByText(ar.bizVisit.hoursHintNoPrayer)).toBeTruthy();
   expect(screen.queryByText(ar.bizVisit.hoursHint)).toBeNull();
+});
+
+// Plan 27: a visit overlapped by a venue event or closure shows «تحتاج متابعة»; ?attention=1 lists only those.
+const closeTomorrow = async (backend: Awaited<ReturnType<typeof venueSetup>>['backend'], businessId: string) =>
+  backend.biz.saveVenueOverride(businessId, { startsOn: '2026-11-23', endsOn: '2026-11-23', sessionId: null, sectionId: null, closed: true, price: null });
+
+test('a flagged visit shows the attention flag; an unflagged one does not (Plan 27)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const { queryClient } = await render(<Calendar />);
+  const visit = await screen.findByTestId(/^visit-booking-/);
+  expect(within(visit).queryByText(ar.bizCal.attention)).toBeNull();
+  // the same visit once a closure overlaps it
+  await closeTomorrow(backend, businessId);
+  await act(() => queryClient.invalidateQueries());
+  await waitFor(() => expect(within(screen.getByTestId(/^visit-booking-/)).getByText(ar.bizCal.attention)).toBeTruthy());
+});
+
+test('with a closure over tomorrow the visit card is flagged (Plan 27)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  await closeTomorrow(backend, businessId);
+  await render(<Calendar />);
+  const visit = await screen.findByTestId(/^visit-booking-/);
+  expect(within(visit).getByText(ar.bizCal.attention)).toBeTruthy();
+  expect(within(screen.getAllByTestId(/^venue-booking-/)[0]).queryByText(ar.bizCal.attention)).toBeNull();
+});
+
+test('?attention=1 lists only flagged upcoming visits, and the chip turns it off (Plan 27)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  await closeTomorrow(backend, businessId);
+  setMockParams({ attention: '1' });
+  await render(<Calendar />);
+  expect((await screen.findAllByTestId(/^visit-booking-/)).length).toBe(1);
+  expect(screen.queryAllByTestId(/^venue-booking-/)).toEqual([]);
+  await press(ar.bizCal.attention);
+  await waitFor(() => expect(screen.queryAllByTestId(/^venue-booking-/).length).toBeGreaterThan(0));
+});
+
+test('?attention=1 with nothing flagged says so (Plan 27)', async () => {
+  const { render } = await venueSetup();
+  setMockParams({ attention: '1' });
+  await render(<Calendar />);
+  expect(await screen.findByText(ar.bizCal.attentionEmpty)).toBeTruthy();
+});
+
+test('with the attention filter on, the hint names venue bookings and closures, and the 30-day page is put away (Plan 27)', async () => {
+  const { backend, businessId, render } = await venueSetup();
+  const venueBookings = jest.spyOn(backend.biz, 'venueBookings');
+  const bookings = jest.spyOn(backend.biz, 'bookings');
+  const page = [businessId, dayStart('2026-11-22'), dayStart('2026-12-22'), expect.anything()] as const;
+  const range = new RegExp(`^${ar.bizVenue.range.replace('{{from}}', '.+').replace('{{to}}', '.+')}$`);
+  setMockParams({ attention: '1' });
+  await render(<Calendar />);
+  expect(await screen.findByText(ar.bizCal.attentionEmpty)).toBeTruthy();
+  expect(screen.getByText(ar.bizVenue.attentionHint)).toBeTruthy();
+  expect(screen.queryByText(ar.bizCal.attentionHint)).toBeNull();
+  expect(screen.queryByRole('header', { name: range })).toBeNull();
+  expect(screen.queryByRole('button', { name: ar.bizVenue.prev })).toBeNull();
+  expect(screen.queryByRole('button', { name: ar.bizVenue.next })).toBeNull();
+  expect(screen.queryByRole('switch', { name: ar.bizVenue.showCancelled })).toBeNull();
+  expect(venueBookings).not.toHaveBeenCalled();
+  expect(bookings).not.toHaveBeenCalledWith(...page);
+  // off again: the 30 days, their controls and their bookings are back
+  await press(ar.bizCal.attention);
+  expect(await screen.findByRole('button', { name: ar.bizVenue.prev })).toBeTruthy();
+  expect(screen.getByRole('button', { name: ar.bizVenue.next })).toBeTruthy();
+  expect(screen.getByRole('header', { name: range })).toBeTruthy();
+  expect(screen.getByRole('switch', { name: ar.bizVenue.showCancelled })).toBeTruthy();
+  expect(screen.queryByText(ar.bizVenue.attentionHint)).toBeNull();
+  await waitFor(() => expect(venueBookings).toHaveBeenCalled());
+  expect(bookings).toHaveBeenCalledWith(...page);
 });
