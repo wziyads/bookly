@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { useBackend } from '@/state/BackendProvider';
+import { clearAllDrafts } from '@/state/draft';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { useTheme } from '@/theme/tokens';
 import { Button, Txt } from '@/theme/ui';
@@ -19,6 +20,7 @@ export function DeleteAccount() {
     setError(null);
     try {
       await backend.deleteAccount();
+      clearAllDrafts(); // the account is gone: its saved booking drafts must not outlive it
     } catch (e) {
       setError(errorText(e));
       setOpen(false);

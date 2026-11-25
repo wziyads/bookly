@@ -30,7 +30,8 @@ function parse(raw: string | null): Saved {
 
 /** City and men/women choice, shared by every discovery screen and saved on the device. */
 export function BrowseProvider({ children }: { children: ReactNode }) {
-  const { profile } = useAuth();
+  const { profile, session } = useAuth();
+  const userId = session?.userId ?? null;
   const [saved, setSaved] = useState<Saved>({ cityId: null, gender: null });
   const [ready, setReady] = useState(false);
   const readyRef = useRef(false);
@@ -57,6 +58,19 @@ export function BrowseProvider({ children }: { children: ReactNode }) {
       });
     return () => { live = false; };
   }, []);
+
+  // A signed-in person leaving (sign-out or deletion) hands the phone on: the next person starts from the default.
+  const lastUser = useRef<string | null>(null);
+  useEffect(() => {
+    const left = lastUser.current !== null && userId === null;
+    lastUser.current = userId;
+    if (!left) return;
+    chosen.current = {};
+    const empty = { cityId: null, gender: null };
+    latest.current = empty;
+    setSaved(empty);
+    if (readyRef.current) persist(empty);
+  }, [userId]);
 
   const update = useCallback((patch: Partial<Saved>) => {
     chosen.current = { ...chosen.current, ...patch };
