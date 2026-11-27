@@ -99,6 +99,47 @@ test('deleting the account: one database call, then a local sign-out whose failu
   expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
 });
 
+describe('a stored session the server no longer accepts', () => {
+  const stale = { name: 'AuthApiError', status: 400, code: 'refresh_token_not_found', message: 'Invalid Refresh Token: Refresh Token Not Found' };
+
+  test('asks the customer to sign in again (auth_required), as getSession treats it as signed out', async () => {
+    const { client } = fakeClient({ getSession: jest.fn(async () => ({ data: { session: null }, error: stale })) });
+    expect(await codeOf(make(client).getProfile())).toBe('auth_required');
+    expect(await make(client).getSession()).toBeNull();
+  });
+
+  test('a network failure while reading the session is still network', async () => {
+    const offline = { name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 };
+    const { client } = fakeClient({ getSession: jest.fn(async () => ({ data: { session: null }, error: offline })) });
+    expect(await codeOf(make(client).getProfile())).toBe('network');
+  });
+
+  test('being rate limited or a server error never reads as signed out (auth_required signs the customer out)', async () => {
+    const reply = (error: object) => fakeClient({ getSession: jest.fn(async () => ({ data: { session: null }, error })) }).client;
+    expect(await codeOf(make(reply({ name: 'AuthApiError', status: 429, code: 'over_request_rate_limit', message: 'Too many requests' })).getProfile())).toBe('rate_limited');
+    expect(await codeOf(make(reply({ name: 'AuthUnknownError', status: 500, message: 'Internal Server Error' })).getProfile())).not.toBe('auth_required');
+  });
+});
+
+describe('signing out', () => {
+  const offline = { name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 };
+
+  test('offline, the device is still signed out: the session left before the revoke request failed', async () => {
+    const getSession = jest.fn(async () => ({ data: { session: null }, error: null }));
+    const signOut = jest.fn(async () => ({ error: offline }));
+    const { client } = fakeClient({ getSession, signOut });
+    await expect(make(client).signOut()).resolves.toBeUndefined();
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  test('a failure that leaves the session on the device is still reported', async () => {
+    const getSession = jest.fn(async () => ({ data: { session: sess('u1') }, error: null }));
+    const signOut = jest.fn(async () => ({ error: offline }));
+    const { client } = fakeClient({ getSession, signOut });
+    expect(await codeOf(make(client).signOut())).toBe('network');
+  });
+});
+
 describe('home visits', () => {
   const signedIn = () => {
     const f = fakeClient({ getSession: async () => ({ data: { session: sess('u1') }, error: null }) });

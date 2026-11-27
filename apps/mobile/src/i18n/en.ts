@@ -7,6 +7,7 @@ export const en = {
     pickGender: 'Choose men or women and we will show what is available today.',
     noneToday: 'Nothing is available today.',
     morning: 'Good morning',
+    afternoon: 'Good afternoon',
     evening: 'Good evening',
     greetName: '{{greeting}}, {{name}}',
     headline: 'Book your appointment in one tap',

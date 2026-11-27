@@ -96,7 +96,13 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
   const userId = async (): Promise<string> => {
     const { data, error } = await db.auth.getSession();
-    if (error) throw authError(error);
+    if (error) {
+      // A stored session the server refused (a 4xx such as refresh_token_not_found) means signed out. Being offline,
+      // rate limited or a server error is reported as itself: auth_required would sign the customer out.
+      const status = (error as { status?: unknown }).status;
+      const refused = error.name === 'AuthSessionMissingError' || (typeof status === 'number' && status >= 400 && status < 500 && status !== 429);
+      throw refused ? new AppError('auth_required') : authError(error);
+    }
     if (!data.session) throw new AppError('auth_required');
     return data.session.user.id;
   };
@@ -149,7 +155,11 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         sessionToken = null;
       }
       const { error } = await db.auth.signOut({ scope: 'local' });
-      if (error) throw error;
+      if (!error) return;
+      // A local sign-out removes the session from this device before it asks the server to revoke the refresh token,
+      // so a failed request (offline) has still signed this device out. Only a session still stored is a failure.
+      const { data } = await db.auth.getSession();
+      if (data.session) throw error;
     }),
 
     getProfile: () => guard(async (): Promise<Profile> => {

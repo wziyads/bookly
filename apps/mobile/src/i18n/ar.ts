@@ -7,6 +7,7 @@ export const ar = {
     pickGender: 'اختر رجال أو نساء لنعرض لك المتاح اليوم.',
     noneToday: 'لا توجد منشآت متاحة اليوم.',
     morning: 'صباح الخير',
+    afternoon: 'مساء الخير',
     evening: 'مساء الخير',
     greetName: '{{greeting}}، {{name}}',
     headline: 'احجز موعدك بلمسة واحدة',

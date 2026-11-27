@@ -1,6 +1,8 @@
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 
+import type { Backend } from '@/data/backend';
 import { createDemoBackend } from '@/data/demo/demoBackend';
+import type { Profile, Session } from '@/data/types';
 import { setLanguage } from '@/i18n';
 import { memoryStorage, renderWithProviders, TEST_NOW } from '@/test/render';
 
@@ -32,4 +34,30 @@ test('sends nothing when signed out', async () => {
   await renderWithProviders(<Probe />, { backend });
   await new Promise((r) => setTimeout(r, 20));
   expect(update).not.toHaveBeenCalled();
+});
+
+test('a different customer signing in on the same app start is synced too', async () => {
+  const base = newBackend();
+  let session: Session | null = null;
+  const listeners = new Set<(s: Session | null) => void>();
+  const emit = (s: Session | null) => act(async () => { session = s; listeners.forEach((l) => l(s)); });
+  const profile = (): Profile => ({
+    id: session?.userId ?? '', fullName: 'عميل', phone: session?.phone ?? null, gender: 'male', locale: 'ar', hijriFirst: true,
+    consentedAt: '2026-11-01T00:00:00Z', isAdmin: false,
+  });
+  const update = jest.fn(async (_patch: object) => profile());
+  const backend: Backend = {
+    ...base,
+    getSession: async () => session,
+    onAuthChange: (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
+    getProfile: async () => profile(),
+    updateProfile: update,
+  };
+  await renderWithProviders(<Probe />, { backend, lang: 'en' });
+  await emit({ userId: 'user-a', phone: '+966500000001' });
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  await emit(null);
+  await emit({ userId: 'user-b', phone: '+966500000002' });
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+  expect(update).toHaveBeenLastCalledWith({ locale: 'en' });
 });

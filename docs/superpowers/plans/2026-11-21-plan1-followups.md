@@ -90,11 +90,15 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - A native Saudi reader must review the Arabic wording before release (spec §12), especially `errors.*` and
   the late-cancellation text. Known weak spots: `too_far` is awkward;
   `person_busy` says "you" but may be about a guest.
-- Offline sign-out fails: supabase-js keeps the local session on a network error (partly: auth-js now clears the
-  local session first, but `supabaseBackend.ts:151-152` still throws).
-- Auth edge cases: `getSession` returns null for any non-network error including 5xx and 429; a stale session
-  in `userId()` maps to `unknown` instead of `auth_required`; the AppState listener is never removed;
-  `AuthGate` unmounts the stack while the profile is in error, so navigation restarts after a retry.
+- ~~Offline sign-out fails: supabase-js keeps the local session on a network error (partly: auth-js now clears the
+  local session first, but `supabaseBackend.ts:151-152` still throws).~~ Done (2026-11-27): a failed revoke request is
+  only an error while a session is still stored.
+- Auth edge cases: `getSession` returns null for any non-network error including 5xx and 429; ~~a stale session
+  in `userId()` maps to `unknown` instead of `auth_required`~~ Done (2026-11-27: a refused stored session, a 4xx other
+  than 429, is `auth_required`; offline, rate limited and server errors keep their own code); ~~the AppState listener is
+  never removed~~ Checked (2026-11-27): one client per app run (`BackendProvider`'s `useState`), so the listener lives
+  exactly as long as the app; `AuthGate` unmounts the stack while the profile is in error, so navigation restarts after
+  a retry.
 - Phone input: ~~"+966 05…" (trunk 0 after the country code) is rejected by `normalizeSaPhone`~~ Done in Plan 5;
   ~~weekly hours with start equal to end read as 24 hours~~ Done (`0003` refuses start = end, and so does the hours
   editor).
@@ -103,8 +107,8 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   `person_busy`); a failed sign-out after `auth_required` leaves the customer on Confirm with a message only; "today"
   does not roll over at midnight while a screen stays open.
 - Demo backend: it changes memory before the save succeeds; stored state is only shallowly validated.
-- Profile: the locale-sync flag is not reset on
-  account switch; ~~no test that a changed gender writes the browse gender~~ Done (`Profile.test.tsx`).
+- Profile: ~~the locale-sync flag is not reset on
+  account switch~~ Done (2026-11-27: `useSyncLocale` remembers the customer it synced, not just that it did); ~~no test that a changed gender writes the browse gender~~ Done (`Profile.test.tsx`).
 - Home: the reference-data gate also blocks "available today"; ~~the browse choice is not cleared on sign-out.~~ Done (privacy-signout-cleanup).
 - Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; ~~the danger
   button uses the background colour as its text colour~~ Done in Plan 5 (checked: the contrast passes); field errors
@@ -899,3 +903,29 @@ cancelled_by_customer for both. Guest, review, agenda, business and pet kinds ar
 notification kind. `_queue_venue` was not merged.
 Live (2026-11-26, owner's yes): `0062_notif_text_once.sql` pushed before PR #54 merged; no type changes; live notices
 render as before (cancellations and approvals with text; notices of since-cancelled bookings none).
+
+## Keep-going (2026-11-27): simulator walk-through and four small fixes
+
+Walked through on the iPhone 18 Pro simulator (iOS 27.2, Expo Go, demo mode, `origin/main` at `f3422fb`), with screen
+control through Device Hub for the first time: Home in English and Arabic, a city and gender choice, a barber's page, the
+who / staff / time / confirm steps, the done screen and the booking detail. All 607 database, 34 core, 8 functions and
+1251 app tests pass.
+
+Fixed (app only, no migration):
+- English Home said "Good evening" from noon; it now says "Good afternoon" until 17:00 Riyadh (the time step's day parts).
+  Arabic keeps «مساء الخير» from noon.
+- `useSyncLocale` synced once per app start, so a second customer signing in after a sign-out kept a wrong saved locale.
+- Offline sign-out reported a network error although auth-js had already removed the session from the device.
+- A refused stored session in `userId()` read as `unknown`; it is now `auth_required` (rate limits and server errors are not).
+
+Seen on the device, left for the owner or later:
+- The done screen's «عرض حجوزاتي» opens the booking itself (back then leads to the business page), while the group and
+  venue done screens open the My Bookings tab. Either the label («عرض الحجز») or the target should change; owner's call.
+- After an "any staff" booking, the done screen still says «أي موظف متاح» although a staff member is assigned (the
+  booking detail shows the name). Showing it needs a read after booking.
+- In Expo Go the layout stays left to right in Arabic (known: Expo Go overrides the forced direction), and the Expo gear
+  covers the step counter «١ من ٤» in the booking steps' top corner (known, see the UI refresh section).
+- Device Hub (Xcode 27's simulator app) needs a held press (about 0.1 s) for a tap; its scroll wheel does not scroll the
+  app, and a slow drag does. One early scroll and drag sent stray taps (the language toggle among them), so later walk-
+  throughs should tap only and check each step with a screenshot.
+
