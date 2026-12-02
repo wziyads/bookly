@@ -19,6 +19,9 @@ import { cleanDigits, dayNeedsGender, dayOffered, homeVisitOffered, RATING_CHOIC
 import { GenderPicker } from './GenderPicker';
 import { useReferenceData } from './useReferenceData';
 
+/** A district's name without a leading «حي» / «حى», so «حي الصفراء» sorts among the S's. */
+export const districtSortKey = (name: string): string => name.replace(/^ح[يى]\s+/, '').trim();
+
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
@@ -42,7 +45,9 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const { cityId, gender } = useBrowse();
   // A failed call (for example a database without the function yet) leaves no data, so the group is hidden.
-  const districts = useDistricts(cityId).data ?? [];
+  const districts = [...(useDistricts(cityId).data ?? [])].sort(
+    (a, b) => districtSortKey(a).localeCompare(districtSortKey(b), 'ar') || a.localeCompare(b, 'ar'),
+  );
   const ref = useReferenceData();
   const categories = ref.categories;
 

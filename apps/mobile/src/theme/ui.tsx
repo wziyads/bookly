@@ -135,6 +135,7 @@ export function Field({
         placeholderTextColor={colors.muted}
         {...(noAutocorrect ? { autoCorrect: false, spellCheck: false } : null)}
         {...rest}
+        accessibilityHint={error || rest.accessibilityHint}
         editable={editable}
         value={value}
         onChangeText={onChangeText}
@@ -176,7 +177,7 @@ export function Field({
         </View>
       ) : input}
       {error ? (
-        <Txt variant="small" color={colors.danger}>
+        <Txt variant="small" color={colors.danger} accessibilityLiveRegion="polite">
           {error}
         </Txt>
       ) : null}
