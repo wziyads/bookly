@@ -35,7 +35,7 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 
 ## Items for later plans (from the Plan 2 final review)
 - `search_businesses` with a day is expensive: add an early-exit helper and a cache for "available today".
-- `my_bookings` is capped at 50 rows and the app has no paging.
+- ~~`my_bookings` is capped at 50 rows and the app has no paging.~~ Done in Plan 41.
 - ~~A customer can change gender in Profile while upcoming bookings keep the old gender.~~ Decided (owner,
   2026-11-21): allowed, with a warning first when the customer has upcoming bookings for themself. Done.
 - ~~Migration `0018_person_lock.sql` must be pushed to the live project.~~ Done: pushed 2026-11-21, 18/18 in sync.
@@ -364,8 +364,8 @@ Still open: ~~deleted photos are only queued (`storage_cleanup`) until the clean
 Plan 16 (0040; removal waits on the owner's secrets); ~~vaccination records and reminders (Plan 14)~~ Done in Plan 14
 (0039); minors from the review — ~~a walk-in on a size-priced service records the lowest price~~ Done in Plan 24 (new builds; older builds still record the lowest price); a
 clinic changed to another category keeps size prices; the clinic reads pet details through cancelled bookings; the
-owner's chosen size sets the price; ~~«اختر الموظف» at a clinic~~ Done in Plan 24; the signed-out pet editor shows a bare error; photo path
-always `.jpg`. Approve the first real clinic only with this app build or later.
+owner's chosen size sets the price; ~~«اختر الموظف» at a clinic~~ Done in Plan 24; ~~the signed-out pet editor shows a bare error~~ Done in Plan 41; ~~photo path
+always `.jpg`~~ Not a bug: every picked photo is re-encoded as JPEG (`features/biz/photos/pickImage.ts`, `SaveFormat.JPEG`). Approve the first real clinic only with this app build or later.
 
 ## Plan 15 — database hardening (2026-11-22)
 
@@ -899,3 +899,19 @@ cancelled_by_customer for both. Guest, review, agenda, business and pet kinds ar
 notification kind. `_queue_venue` was not merged.
 Live (2026-11-26, owner's yes): `0062_notif_text_once.sql` pushed before PR #54 merged; no type changes; live notices
 render as before (cancellations and approvals with text; notices of since-cancelled bookings none).
+
+## Plan 41 (2026-12-02): older bookings in Past; the signed-out pet screen
+
+Built:
+- `myBookings` and `myVenueBookings` take an `offset`; pages are `MY_BOOKINGS_PAGE = 50` rows (`p_limit`, `p_offset`).
+- The Past tab reads both lists as infinite queries with a "show older bookings" button (and an error with a retry for a failed page).
+- `holdPast` (`features/bookings/pastPages.ts`) shows a loaded row only when no unloaded page could belong in front of it,
+  de-duplicates by id, and keeps a group back until all its people are loaded; a failed venue list never hides the others.
+- `BookingDetail` and `VenueBookingDetail` look a booking up in every loaded past page.
+- The signed-out pet screen shows the sign-in prompt (returning to the pet) instead of a bare error.
+
+Minors left:
+- Upcoming bookings still read one page of 50; the per-business limit of 3 keeps that far off.
+- A booking older than the loaded pages, opened from a notification, still reads "not found".
+
+App only; no migration.
