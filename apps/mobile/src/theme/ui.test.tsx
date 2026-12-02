@@ -79,3 +79,19 @@ test('a disabled Button dims by the same amount as a locked field (Plan 29)', as
   expect(shownOpacity(screen.getByRole('button', { name: 'off' }))).toBe(0.5);
   expect(shownOpacity(screen.getByRole('button', { name: 'on' }))).toBe(1);
 });
+
+test("a field's error is its input's accessibility hint", async () => {
+  await render(<><Field label="name" value="" onChangeText={() => {}} error="أدخل الاسم" /><Field label="note" value="" onChangeText={() => {}} /></>);
+  expect(screen.getByLabelText('name').props.accessibilityHint).toBe('أدخل الاسم');
+  expect(screen.getByLabelText('note').props.accessibilityHint).toBeUndefined();
+});
+
+test('the error line is a polite live region', async () => {
+  await render(<Field label="name" value="" onChangeText={() => {}} error="أدخل الاسم" />);
+  expect(screen.getByText('أدخل الاسم').props.accessibilityLiveRegion).toBe('polite');
+});
+
+test("a caller's own accessibilityHint wins when there is no error", async () => {
+  await render(<Field label="name" value="" onChangeText={() => {}} accessibilityHint="x" />);
+  expect(screen.getByLabelText('name').props.accessibilityHint).toBe('x');
+});

@@ -102,15 +102,15 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   editor).
 - Booking flow: the in-flight guard is per screen instance (the server's `person_busy` covers it); ~~two
   same-named guests at one start match the first row~~ Moot (`0016` refuses one name twice at overlapping times:
-  `person_busy`); a failed sign-out after `auth_required` leaves the customer on Confirm with a message only (partly: Plan 42 — an offline sign-out now succeeds); "today"
-  does not roll over at midnight while a screen stays open.
+  `person_busy`); a failed sign-out after `auth_required` leaves the customer on Confirm with a message only (partly: Plan 42 — an offline sign-out now succeeds); ~~"today"
+  does not roll over at midnight while a screen stays open~~ Done in Plan 43.
 - Demo backend: it changes memory before the save succeeds; stored state is only shallowly validated.
 - Profile: the locale-sync flag is not reset on
   account switch; ~~no test that a changed gender writes the browse gender~~ Done (`Profile.test.tsx`).
 - Home: the reference-data gate also blocks "available today"; ~~the browse choice is not cleared on sign-out.~~ Done (privacy-signout-cleanup).
 - Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; ~~the danger
-  button uses the background colour as its text colour~~ Done in Plan 5 (checked: the contrast passes); field errors
-  are not linked to inputs for screen readers.
+  button uses the background colour as its text colour~~ Done in Plan 5 (checked: the contrast passes); ~~field errors
+  are not linked to inputs for screen readers~~ Done in Plan 43.
 - The Plan 2 document (`docs/superpowers/plans/2026-11-21-bookly-wave1a-plan2-customer-app.md`) contains the
   project's publishable key in its state note. The key is public by design, but rotate it or remove the line
   if the repo is ever made public.
@@ -511,7 +511,7 @@ Live (2026-11-25, owner's yes): `0045_search_filters.sql` pushed after PR #27 me
 Minors from the review: the demo's day + home-visit check is stricter than the SQL when rooms block in-shop slots only;
 the demo checks the rating range after `gender_required`; a shared decimal helper (`localDecimal` in
 `features/pets/petText.ts` could move to `lib`; `ratingText` uses `toFixed(1)`); ~~a city change sends one search with the
-old district (hidden by placeholderData)~~ Done in Plan 29; district chips sort by label, so a label without «حي» sorts first; demo
+old district (hidden by placeholderData)~~ Done in Plan 29; ~~district chips sort by label, so a label without «حي» sorts first~~ Done in Plan 43; demo
 `priceOf` computed twice.
 
 ## Plan 21 — category colors on bookings and venue screens (2026-11-25)
@@ -931,5 +931,22 @@ Built:
 Minors left:
 - A sign-out that fails while a session is still stored (a storage error) still shows an error on Profile.
 - The retry view covers the app with the theme background; the app's own header and tabs sit hidden underneath.
+
+App only; no migration.
+
+## Plan 43 (2026-12-02): midnight rollover, form errors for screen readers, district order
+
+Built:
+- The real clock hands out a new `now` once per Riyadh day: a timer set for just past Riyadh midnight, and a check when the
+  app returns to the foreground (timers pause in the background). Open screens re-render, so a time step left open over
+  midnight stops offering yesterday as «اليوم». A fixed test clock sets no timer and no listener.
+- `Field` gives its input the error as the accessibility hint (a caller's own hint shows while there is no error) and the
+  error line is a polite live region, so VoiceOver and TalkBack read the error.
+- The filter sheet sorts districts by name with a leading «حي» / «حى» ignored (`districtSortKey`); the value sent is still
+  the chip's full label.
+
+Minors left:
+- Fields on other screens that show an error outside `Field` (a bare `Txt`) are still not linked to their input.
+- Districts still compare as Arabic text only; a name written in Latin letters sorts by the `ar` collation rules.
 
 App only; no migration.
