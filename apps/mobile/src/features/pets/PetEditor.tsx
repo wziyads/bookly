@@ -2,11 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { SignInPrompt } from '@/features/bookings/SignInPrompt';
 import { PET_LIMITS } from '@/data/pets';
 import { PET_SEXES, PET_SIZES, PET_SPECIES, type Pet, type PetSex, type PetSize, type PetSpecies } from '@/data/types';
 import { parsePrice, parseWhole } from '@/features/biz/editors/numbers';
 import { pickImage } from '@/features/biz/photos/pickImage';
+import { SignInPrompt } from '@/features/bookings/SignInPrompt';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { riyadhDay } from '@/lib/dates';

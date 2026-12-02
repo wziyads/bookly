@@ -91,8 +91,8 @@ export interface Backend {
   venueTerms(id: string): Promise<VenueTerms | null>;
 }
 
-/** What an Expo push token looks like; the database checks the same. */
 /** Rows per page of the customer's booking lists (the server caps a page at 100). */
 export const MY_BOOKINGS_PAGE = 50;
 
+/** What an Expo push token looks like; the database checks the same. */
 export const PUSH_TOKEN = /^Expo(nent)?PushToken\[[^\]]{8,}\]$/;
