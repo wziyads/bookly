@@ -90,17 +90,19 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - A native Saudi reader must review the Arabic wording before release (spec §12), especially `errors.*` and
   the late-cancellation text. Known weak spots: `too_far` is awkward;
   `person_busy` says "you" but may be about a guest.
-- Offline sign-out fails: supabase-js keeps the local session on a network error (partly: auth-js now clears the
-  local session first, but `supabaseBackend.ts:151-152` still throws).
-- Auth edge cases: `getSession` returns null for any non-network error including 5xx and 429; a stale session
-  in `userId()` maps to `unknown` instead of `auth_required`; the AppState listener is never removed;
-  `AuthGate` unmounts the stack while the profile is in error, so navigation restarts after a retry.
+- ~~Offline sign-out fails: supabase-js keeps the local session on a network error (partly: auth-js now clears the
+  local session first, but `supabaseBackend.ts:151-152` still throws).~~ Done in Plan 42.
+- Auth edge cases: ~~`getSession` returns null for any non-network error including 5xx and 429~~ Settled: auth-js 2.119
+  treats 5xx as retryable (the session is kept, `network`) and itself drops the session on a 429 once the access token has
+  expired; ~~a stale session in `userId()` maps to `unknown` instead of `auth_required`~~ Done in Plan 42; ~~the AppState
+  listener is never removed~~ By design: one client per app run (`data/supabase/client.ts`); ~~`AuthGate` unmounts the
+  stack while the profile is in error, so navigation restarts after a retry~~ Done in Plan 42.
 - Phone input: ~~"+966 05…" (trunk 0 after the country code) is rejected by `normalizeSaPhone`~~ Done in Plan 5;
   ~~weekly hours with start equal to end read as 24 hours~~ Done (`0003` refuses start = end, and so does the hours
   editor).
 - Booking flow: the in-flight guard is per screen instance (the server's `person_busy` covers it); ~~two
   same-named guests at one start match the first row~~ Moot (`0016` refuses one name twice at overlapping times:
-  `person_busy`); a failed sign-out after `auth_required` leaves the customer on Confirm with a message only; "today"
+  `person_busy`); a failed sign-out after `auth_required` leaves the customer on Confirm with a message only (partly: Plan 42 — an offline sign-out now succeeds); "today"
   does not roll over at midnight while a screen stays open.
 - Demo backend: it changes memory before the save succeeds; stored state is only shallowly validated.
 - Profile: the locale-sync flag is not reset on
@@ -913,5 +915,21 @@ Built:
 Minors left:
 - Upcoming bookings still read one page of 50; the per-business limit of 3 keeps that far off.
 - A booking older than the loaded pages, opened from a notification, still reads "not found".
+
+App only; no migration.
+
+## Plan 42 (2026-12-02): signing out and staying signed in on a bad network
+
+Built:
+- `signOut` resolves when the server call fails but no session is stored any more (auth-js removes the local session
+  first); it still throws while a session is stored.
+- `userId()` maps a network failure to `network` and any other auth error (a dead stored session) to `auth_required`, so the
+  app drops to signed out instead of showing `unknown`.
+- `AuthGate` keeps the app mounted under the profile retry view (hidden from screen readers and touch), so a retry that works
+  returns the customer to the screen they were on, for example the booking Confirm step.
+
+Minors left:
+- A sign-out that fails while a session is still stored (a storage error) still shows an error on Profile.
+- The retry view covers the app with the theme background; the app's own header and tabs sit hidden underneath.
 
 App only; no migration.

@@ -96,7 +96,10 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
   const userId = async (): Promise<string> => {
     const { data, error } = await db.auth.getSession();
-    if (error) throw authError(error);
+    if (error) {
+      const e = authError(error);
+      throw e.code === 'network' ? e : new AppError('auth_required'); // a dead stored session is signed out
+    }
     if (!data.session) throw new AppError('auth_required');
     return data.session.user.id;
   };
@@ -149,7 +152,12 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
         sessionToken = null;
       }
       const { error } = await db.auth.signOut({ scope: 'local' });
-      if (error) throw error;
+      if (!error) return;
+      // auth-js removes the local session before it calls the server, so a failed server call (offline) can leave this
+      // device already signed out: that is a success. It is a failure only while a session is still stored.
+      const { data, error: readError } = await db.auth.getSession();
+      if (!data.session && (!readError || /session.?missing/i.test(`${(readError as { name?: string }).name} ${readError.message}`))) return;
+      throw error;
     }),
 
     getProfile: () => guard(async (): Promise<Profile> => {

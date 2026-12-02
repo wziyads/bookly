@@ -70,6 +70,26 @@ describe('getSession', () => {
   });
 });
 
+describe('signing out and dead sessions', () => {
+  const offline = { name: 'AuthRetryableFetchError', status: 0, message: 'Network request failed' };
+  test('signOut resolves when the server call fails but the local session is gone', async () => {
+    const f = fakeClient({ signOut: jest.fn(async () => ({ error: offline })), getSession: jest.fn(async () => ({ data: { session: null }, error: null })) });
+    await expect(make(f.client).signOut()).resolves.toBeUndefined();
+  });
+  test('signOut still fails while a session is stored', async () => {
+    const f = fakeClient({ signOut: jest.fn(async () => ({ error: offline })), getSession: jest.fn(async () => ({ data: { session: sess('u1') }, error: null })) });
+    expect(await codeOf(make(f.client).signOut())).toBe('network');
+  });
+  test('a dead stored session is auth_required', async () => {
+    const f = fakeClient({ getSession: async () => ({ data: { session: null }, error: { name: 'AuthApiError', status: 400, code: 'refresh_token_not_found', message: 'Invalid Refresh Token' } }) });
+    expect(await codeOf(make(f.client).getProfile())).toBe('auth_required');
+  });
+  test('a network failure reading the session stays network', async () => {
+    const f = fakeClient({ getSession: async () => ({ data: { session: null }, error: offline }) });
+    expect(await codeOf(make(f.client).getProfile())).toBe('network');
+  });
+});
+
 describe('database replies', () => {
   const rpcReply = (reply: unknown) => {
     const f = fakeClient({ getSession: async () => ({ data: { session: sess('u1') }, error: null }) });
