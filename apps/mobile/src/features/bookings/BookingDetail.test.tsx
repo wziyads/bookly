@@ -5,6 +5,7 @@ import { createDemoBackend } from '@/data/demo/demoBackend';
 import type { MyBooking } from '@/data/types';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
+import { qk } from '@/state/queries';
 import { makeBooking, riyadhAt, stubBookings } from '@/test/bookings';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
@@ -368,4 +369,17 @@ test('a home visit already on its way shows no departure line', async () => {
   await open([makeBooking({ atHome: true, busyFrom: riyadhAt(8), start: riyadhAt(10) })]);
   await screen.findByText(ar.bookings.homeOnTheWay);
   expect(screen.queryByText(/يخرج الموظف إليك (اليوم|غدًا)/)).toBeNull();
+});
+
+test('a booking that is only on the second past page opens once that page is loaded (Plan 41)', async () => {
+  const list = Array.from({ length: 60 }, (_, i) => {
+    const start = new Date(Date.parse(TEST_NOW) - (i + 2) * 86_400_000).toISOString();
+    return makeBooking({ id: `old-${i}`, start, end: start, businessNameAr: `مكان ${i}` });
+  });
+  const { queryClient } = await open(list, { id: 'old-55' });
+  expect(await screen.findByText(ar.bookings.notFoundTitle)).toBeTruthy();
+  const first = list.slice(0, 50);
+  const second = list.slice(50);
+  await act(async () => { queryClient.setQueryData(qk.myPastBookings, { pages: [first, second], pageParams: [0, 50] }); });
+  expect(await screen.findByText('مكان 55')).toBeTruthy();
 });

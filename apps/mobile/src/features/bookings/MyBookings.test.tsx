@@ -166,3 +166,63 @@ test('pull to refresh fetches both lists again', async () => {
   await act(async () => { screen.getByTestId('bookings-list').props.refreshControl.props.onRefresh(); });
   await waitFor(() => expect(myBookings.mock.calls.map((c) => c[0]).sort()).toEqual([false, true]));
 });
+
+describe('older bookings (Plan 41)', () => {
+  const past = (n: number) => Array.from({ length: n }, (_, i) => {
+    const start = new Date(Date.parse(TEST_NOW) - (i + 2) * 86_400_000).toISOString();
+    return makeBooking({ id: `old-${i}`, start, end: start, businessNameAr: `مكان ${i}` });
+  });
+  const more = () => screen.queryByRole('button', { name: ar.bookings.more });
+  const rows = () => screen.getByTestId('bookings-list').props.data as unknown[];
+  const showPast = async () => fireEvent.press(await screen.findByRole('radio', { name: ar.bookings.past }));
+
+  test('past offers older bookings; pressing the button loads the next page', async () => {
+    const backend = newBackend();
+    const { myBookings } = stubBookings(backend, past(60));
+    await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+    await showPast();
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.more }));
+    await waitFor(() => expect(rows()).toHaveLength(60));
+    expect(myBookings).toHaveBeenCalledWith(false, 50);
+    expect(more()).toBeNull();
+  });
+
+  test('with exactly 50 past bookings the button shows until the empty next page answers, then goes', async () => {
+    const backend = newBackend();
+    const { myBookings } = stubBookings(backend, past(50));
+    await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+    await showPast();
+    await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.more }));
+    await waitFor(() => expect(myBookings).toHaveBeenCalledWith(false, 50));
+    await waitFor(() => expect(more()).toBeNull());
+    expect(rows()).toHaveLength(50);
+  });
+
+  test('a failed venue list never hides the ordinary past bookings or their button', async () => {
+    const backend = newBackend();
+    stubBookings(backend, past(60));
+    jest.spyOn(backend, 'myVenueBookings').mockRejectedValue(new AppError('unknown'));
+    await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+    await showPast();
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    await fireEvent.press(await screen.findByRole('button', { name: ar.bookings.more }));
+    await waitFor(() => expect(rows()).toHaveLength(60));
+  });
+
+  test('a failed next page shows an error with a retry instead of the button', async () => {
+    const backend = newBackend();
+    const { myBookings } = stubBookings(backend, past(60));
+    await renderWithProviders(<MyBookings />, { backend, signedIn: true });
+    await showPast();
+    await screen.findByRole('button', { name: ar.bookings.more });
+    const impl = myBookings.getMockImplementation()!;
+    myBookings.mockRejectedValueOnce(new AppError('network'));
+    await fireEvent.press(screen.getByRole('button', { name: ar.bookings.more }));
+    const retry = await screen.findByRole('button', { name: ar.common.retry });
+    expect(more()).toBeNull();
+    myBookings.mockImplementation(impl);
+    await fireEvent.press(retry);
+    await waitFor(() => expect(rows()).toHaveLength(60));
+  });
+});

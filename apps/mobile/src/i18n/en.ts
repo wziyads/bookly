@@ -54,6 +54,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     title: 'My bookings',
     signInPrompt: 'Sign in to see and manage your bookings.',
     signIn: 'Sign in',
+    more: 'Show older bookings',
     upcoming: 'Upcoming',
     past: 'Past',
     emptyUpcomingTitle: 'No upcoming bookings',
@@ -794,6 +795,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
   },
   pets: {
     mine: 'My pets',
+    signInPrompt: 'Sign in to see your pets and their health records.',
     count: { one: '1 pet', two: '2 pets', few: '{{n}} pets', many: '{{n}} pets', other: '{{n}} pets' },
     none: 'You have not added a pet yet.',
     add: 'Add a pet',

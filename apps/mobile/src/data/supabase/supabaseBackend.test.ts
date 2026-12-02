@@ -295,6 +295,14 @@ describe('myBookings categories', () => {
     f.inFn.mockRejectedValue(new Error('offline'));
     expect((await make(f.client).myBookings(true)).map((b) => b.categorySlug)).toEqual([null]);
   });
+  test('each read asks for one page of 50 at the given offset (Plan 41)', async () => {
+    const f = fakeClient();
+    rpcOf(f).mockResolvedValue({ data: [], error: null });
+    await make(f.client).myBookings(false, 100);
+    expect(rpcOf(f)).toHaveBeenLastCalledWith('my_bookings', { p_upcoming: false, p_limit: 50, p_offset: 100 });
+    await make(f.client).myBookings(true);
+    expect(rpcOf(f)).toHaveBeenLastCalledWith('my_bookings', { p_upcoming: true, p_limit: 50, p_offset: 0 });
+  });
   test('an empty list makes no category read', async () => {
     const f = fakeClient();
     rpcOf(f).mockResolvedValue({ data: [], error: null });

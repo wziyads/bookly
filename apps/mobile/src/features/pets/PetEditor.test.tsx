@@ -188,3 +188,12 @@ test('a refused save says right above the button to check the fields above, unti
   await radio(ar.pets.sizeOf.small);
   expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });
+
+test('signed out, the screen asks to sign in instead of showing a bare error (Plan 41)', async () => {
+  setMockParams({ id: 'new' });
+  await renderWithProviders(<PetEditor />, { backend: newBackend() });
+  expect(await screen.findByText(ar.pets.signInPrompt)).toBeTruthy();
+  await press(ar.bookings.signIn);
+  expect(mockRouter.push).toHaveBeenCalledWith('/(auth)/sign-in?returnTo=%2Fpet%2Fnew');
+  expect(screen.queryByText(ar.errors.auth_required)).toBeNull();
+});

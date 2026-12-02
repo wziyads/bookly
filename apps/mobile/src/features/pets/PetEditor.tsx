@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { SignInPrompt } from '@/features/bookings/SignInPrompt';
 import { PET_LIMITS } from '@/data/pets';
 import { PET_SEXES, PET_SIZES, PET_SPECIES, type Pet, type PetSex, type PetSize, type PetSpecies } from '@/data/types';
 import { parsePrice, parseWhole } from '@/features/biz/editors/numbers';
@@ -54,7 +55,12 @@ export function PetEditor() {
   const { status } = useAuth();
   const pets = useMyPets(status === 'ready');
   if (status === 'loading' || (status === 'ready' && pets.isPending)) return <Loading />;
-  if (status !== 'ready') return <ErrorState code="auth_required" />;
+  if (status !== 'ready') {
+    // Back to this very screen after signing in, with its service if it had one.
+    const service = one(params.forService);
+    const returnTo = `/pet/${encodeURIComponent(id || 'new')}${service ? `?forService=${encodeURIComponent(service)}` : ''}`;
+    return <SignInPrompt returnTo={returnTo} title={t('pets.mine')} prompt={t('pets.signInPrompt')} />;
+  }
   if (pets.isError) return <ErrorState code={pets.error.code} onRetry={() => void pets.refetch()} />;
   const existing = id === 'new' ? null : pets.data?.find((p) => p.id === id) ?? null;
   if (id !== 'new' && !existing) return <ErrorState code="not_found" />;

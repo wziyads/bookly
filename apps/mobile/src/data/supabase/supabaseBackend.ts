@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { riyadhDay } from '@/lib/dates';
 import { AppError, toAppError } from '@/lib/errors';
 
-import { PUSH_TOKEN, type Backend } from '../backend';
+import { MY_BOOKINGS_PAGE, PUSH_TOKEN, type Backend } from '../backend';
 import { cleanPet, cleanRecord, petProblem, recordProblem } from '../pets';
 import { isPetClinic, isVenue, type Profile, type Session } from '../types';
 import { isVenueDay } from '../venue';
@@ -290,8 +290,8 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       return id;
     }),
 
-    myBookings: (upcoming) => guard(async () => {
-      const rows = ok(await db.rpc('my_bookings', { p_upcoming: upcoming }));
+    myBookings: (upcoming, offset = 0) => guard(async () => {
+      const rows = ok(await db.rpc('my_bookings', { p_upcoming: upcoming, p_limit: MY_BOOKINGS_PAGE, p_offset: offset }));
       const list = (rows as MyBookingRow[]).map(toMyBooking);
       if (list.length === 0) return list;
       // The color is cosmetic: a failed read (or a business the customer can no longer read) gives null, never an error.
@@ -463,9 +463,9 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
       return id;
     }, pgError),
 
-    myVenueBookings: (upcoming) => guard(async () => {
+    myVenueBookings: (upcoming, offset = 0) => guard(async () => {
       await userId();
-      return okPg<MyVenueBookingRow[]>(await raw.rpc('my_venue_bookings', { p_upcoming: upcoming })).map(toVenueBooking);
+      return okPg<MyVenueBookingRow[]>(await raw.rpc('my_venue_bookings', { p_upcoming: upcoming, p_limit: MY_BOOKINGS_PAGE, p_offset: offset })).map(toVenueBooking);
     }, pgError),
 
     cancelVenueBooking: (id) => guard(async () => {
