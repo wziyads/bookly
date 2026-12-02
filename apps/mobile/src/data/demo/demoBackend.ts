@@ -8,7 +8,7 @@ import { distanceKm, isLatLng } from '@/lib/geo';
 import { firstName } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 
-import { PUSH_TOKEN, type Backend } from '../backend';
+import { MY_BOOKINGS_PAGE, PUSH_TOKEN, type Backend } from '../backend';
 import { cleanPet, PET_LIMITS, petProblem, priceFor, RECORD_LIMITS, recordProblem } from '../pets';
 import {
   isPetClinic, isVenue, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type Profile, type SearchFilters,
@@ -385,13 +385,13 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       await save(st);
       return id;
     },
-    async myBookings(upcoming) {
+    async myBookings(upcoming, offset = 0) {
       const { st, session: { userId } } = await need();
       const t = now().getTime();
       const rows = st.bookings.filter((b) => b.userId === userId
         && (upcoming === (b.status === 'confirmed' && Date.parse(b.start) >= t)));
       rows.sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
-      return rows.map((b) => toMine(b, st.bookings));
+      return rows.slice(offset, offset + MY_BOOKINGS_PAGE).map((b) => toMine(b, st.bookings));
     },
     async groupSlots(q) {
       validDay(q.day);
@@ -650,13 +650,13 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       await save(st);
       return id;
     },
-    async myVenueBookings(upcoming) {
+    async myVenueBookings(upcoming, offset = 0) {
       const { st, session: { userId } } = await need();
       const t = now().getTime();
       const rows = (st.venueBookings ?? []).filter((b) => b.userId === userId
         && upcoming === ((b.status === 'confirmed' || b.status === 'pending_payment') && Date.parse(b.end) > t));
       rows.sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)) || a.id.localeCompare(b.id));
-      return rows.map(toVenueBooking);
+      return rows.slice(offset, offset + MY_BOOKINGS_PAGE).map(toVenueBooking);
     },
     async venueTerms(id) {
       // Every version of the demo venue's terms (as the venue_terms read: visible while the venue is).

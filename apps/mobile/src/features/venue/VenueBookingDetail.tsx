@@ -12,7 +12,7 @@ import { localName } from '@/lib/names';
 import { useOpenLink } from '@/lib/useOpenLink';
 import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
-import { useCancelVenueBooking, useMyVenueBookings, useVenueTermsVersion } from '@/state/queries';
+import { useCancelVenueBooking, useMyPastVenueBookings, useMyVenueBookings, useVenueTermsVersion } from '@/state/queries';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
@@ -120,8 +120,8 @@ function Body({ booking: b }: { booking: VenueBooking }) {
 
 function Lookup({ id }: { id: string }) {
   const upcoming = useMyVenueBookings(true);
-  const past = useMyVenueBookings(false);
-  const found = upcoming.data?.find((b) => b.id === id) ?? past.data?.find((b) => b.id === id);
+  const past = useMyPastVenueBookings();
+  const found = upcoming.data?.find((b) => b.id === id) ?? (past.data?.pages ?? []).flat().find((b) => b.id === id);
   if (found) return <Body booking={found} />;
   if (upcoming.isPending || past.isPending) return <Loading />;
   const failed = upcoming.isError ? upcoming : past.isError ? past : null;

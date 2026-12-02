@@ -1,6 +1,6 @@
 import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { Backend } from '@/data/backend';
+import { MY_BOOKINGS_PAGE, type Backend } from '@/data/backend';
 import type {
   BookingInput, BusinessSummary, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Pet, PetRecord, Review, ReviewSummary, SearchFilters, SlotQuery,
   VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
@@ -25,6 +25,8 @@ export const qk = {
   /** Prefix of every my-bookings query. */
   myBookings: ['myBookings'] as const,
   myBookingsList: (upcoming: boolean) => ['myBookings', upcoming] as const,
+  /** The past list, paged; under the my-bookings prefix like the rest. */
+  myPastBookings: ['myBookings', 'pastPages'] as const,
   photoUrls: (paths: string[]) => ['photoUrls', paths] as const,
   nextFreeAll: ['nextFree'] as const,
   reviewsAll: ['reviews'] as const,
@@ -39,6 +41,7 @@ export const qk = {
   venueAvailability: (id: string, day: string) => ['slots', 'venue', id, day] as const,
   /** Under the my-bookings prefix, so every booking change refreshes it too. */
   myVenueBookings: (upcoming: boolean) => ['myBookings', 'venue', upcoming] as const,
+  myPastVenueBookings: ['myBookings', 'venue', 'pastPages'] as const,
   venueTerms: (id: string) => ['venueTerms', id] as const,
 };
 
@@ -135,6 +138,17 @@ export const myBookingsQuery = (b: Backend, upcoming: boolean) => ({
 export function useMyBookings(upcoming: boolean) {
   const b = useBackend();
   return useQuery<MyBooking[], AppError>(myBookingsQuery(b, upcoming));
+}
+
+/** Past bookings, `MY_BOOKINGS_PAGE` at a time (the page param is the offset). */
+export function useMyPastBookings() {
+  const b = useBackend();
+  return useInfiniteQuery<MyBooking[], AppError, InfiniteData<MyBooking[], number>, readonly unknown[], number>({
+    queryKey: qk.myPastBookings,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => run(() => b.myBookings(false, pageParam)),
+    getNextPageParam: (last, pages) => (last.length < MY_BOOKINGS_PAGE ? undefined : pages.length * MY_BOOKINGS_PAGE),
+  });
 }
 
 function useBookingMutation<V, R>(fn: (v: V) => Promise<R>) {
@@ -304,6 +318,17 @@ export const myVenueBookingsQuery = (b: Backend, upcoming: boolean) => ({
 export function useMyVenueBookings(upcoming: boolean, enabled = true) {
   const b = useBackend();
   return useQuery<VenueBooking[], AppError>({ ...myVenueBookingsQuery(b, upcoming), enabled });
+}
+
+export function useMyPastVenueBookings(enabled = true) {
+  const b = useBackend();
+  return useInfiniteQuery<VenueBooking[], AppError, InfiniteData<VenueBooking[], number>, readonly unknown[], number>({
+    queryKey: qk.myPastVenueBookings,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => run(() => b.myVenueBookings(false, pageParam)),
+    getNextPageParam: (last, pages) => (last.length < MY_BOOKINGS_PAGE ? undefined : pages.length * MY_BOOKINGS_PAGE),
+    enabled,
+  });
 }
 
 /** Resolves to the new venue booking's id. */

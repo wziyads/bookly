@@ -80,7 +80,7 @@ test('each list waits for the other, so a group never shows in one and then jump
     return real(upcoming);
   });
   await renderWithProviders(<MyBookings />, { backend, signedIn: true });
-  await waitFor(() => expect(myBookings).toHaveBeenCalledWith(false));
+  await waitFor(() => expect(myBookings).toHaveBeenCalledWith(false, 0));
   expect(screen.queryByTestId('bookings-list')).toBeNull();
   await act(async () => { release(); });
   const list = await screen.findByTestId('bookings-list');

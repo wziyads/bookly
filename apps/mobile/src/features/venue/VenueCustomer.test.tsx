@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { SEED } from '@/data/demo/seed';
@@ -7,6 +7,7 @@ import { BusinessPage } from '@/features/business/BusinessPage';
 import { MyBookings } from '@/features/bookings/MyBookings';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
+import { qk } from '@/state/queries';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { VenueBookingDetail } from './VenueBookingDetail';
@@ -186,4 +187,18 @@ test("the venue booking's page says when free cancellation ends, while it still 
   await renderWithProviders(<VenueBookingDetail />, { backend, now: () => new Date('2026-11-19T06:00:00Z') });
   // beyond tomorrow the day carries its full date: a venue booking can be months away
   expect(await screen.findByText(/^الإلغاء المجاني حتى .*٢١ نوفمبر ٢٠٢٦ ٧:٠٠ م$/)).toBeTruthy();
+});
+
+test('a venue booking that is only on the second past page opens once that page is loaded (Plan 41)', async () => {
+  const backend = backendAt();
+  await backend.verifyCode('+966500000001', '123456');
+  await backend.updateProfile({ fullName: 'سارة', gender: 'female', consentedAt: '2026-11-01T00:00:00Z' });
+  const id = await backend.createVenueBooking({ ...MON, expectedTotal: 7500 });
+  await backend.cancelVenueBooking(id);
+  const [row] = await backend.myVenueBookings(false);
+  setMockParams({ id: 'v-old' });
+  const { queryClient } = await renderWithProviders(<VenueBookingDetail />, { backend });
+  expect(await screen.findByText(ar.venue.notFoundTitle)).toBeTruthy();
+  await act(async () => { queryClient.setQueryData(qk.myPastVenueBookings, { pages: [[row], [{ ...row, id: 'v-old' }]], pageParams: [0, 50] }); });
+  expect(await screen.findByText(fill(ar.venue.detailTitle, { place: 'القاعة' }))).toBeTruthy();
 });

@@ -1,4 +1,4 @@
-import type { Backend } from '@/data/backend';
+import { MY_BOOKINGS_PAGE, type Backend } from '@/data/backend';
 import type { MyBooking } from '@/data/types';
 
 import { TEST_NOW } from './render';
@@ -39,12 +39,13 @@ export const makeBooking = (o: Partial<MyBooking> = {}): MyBooking => ({
   ...o,
 });
 
-/** Makes the backend's my-bookings and cancel work over this list, split into upcoming and past like the real one. */
+/** Makes the backend's my-bookings and cancel work over this list, split into upcoming and past and paged like the real one. */
 export function stubBookings(backend: Backend, list: MyBooking[]) {
   const now = () => Date.parse(TEST_NOW);
   const isUpcoming = (b: MyBooking) => b.status === 'confirmed' && Date.parse(b.start) >= now();
-  const myBookings = jest.spyOn(backend, 'myBookings').mockImplementation(async (upcoming) =>
-    list.filter((b) => isUpcoming(b) === upcoming).sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start))).map((b) => ({ ...b })),
+  const myBookings = jest.spyOn(backend, 'myBookings').mockImplementation(async (upcoming, offset = 0) =>
+    list.filter((b) => isUpcoming(b) === upcoming).sort((a, b) => (upcoming ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)))
+      .slice(offset, offset + MY_BOOKINGS_PAGE).map((b) => ({ ...b })),
   );
   const cancelBooking = jest.spyOn(backend, 'cancelBooking').mockImplementation(async (id) => {
     const b = list.find((x) => x.id === id);

@@ -32,7 +32,8 @@ export interface Backend {
   groupSlots(q: GroupQuery): Promise<string[]>;
   /** Books every person or none; resolves to the group id. Cancelling any person cancels the upcoming group. */
   createGroupBooking(input: GroupBookingInput): Promise<string>;
-  myBookings(upcoming: boolean): Promise<MyBooking[]>;
+  /** One page (at most `MY_BOOKINGS_PAGE` rows) of the signed-in person's bookings, `offset` rows in; upcoming soonest first, past latest first. */
+  myBookings(upcoming: boolean, offset?: number): Promise<MyBooking[]>;
   cancelBooking(id: string): Promise<void>;
   /** Viewable URLs for photo paths (signed, short-lived in live mode); a path that cannot be read is left out. */
   photoUrls(paths: string[]): Promise<Record<string, string>>;
@@ -80,7 +81,7 @@ export interface Backend {
   /** Books a session for the signed-in customer, confirmed at once; resolves to its id. Refusals in create_venue_booking's order. */
   createVenueBooking(input: VenueBookingInput): Promise<string>;
   /** The signed-in person's venue bookings: upcoming soonest first, or the rest latest first. */
-  myVenueBookings(upcoming: boolean): Promise<VenueBooking[]>;
+  myVenueBookings(upcoming: boolean, offset?: number): Promise<VenueBooking[]>;
   /** The customer cancels before the start ('too_late' after); late inside the venue's free-cancel hours. */
   cancelVenueBooking(id: string): Promise<void>;
   /**
@@ -89,6 +90,9 @@ export interface Backend {
    */
   venueTerms(id: string): Promise<VenueTerms | null>;
 }
+
+/** Rows per page of the customer's booking lists (the server caps a page at 100). */
+export const MY_BOOKINGS_PAGE = 50;
 
 /** What an Expo push token looks like; the database checks the same. */
 export const PUSH_TOKEN = /^Expo(nent)?PushToken\[[^\]]{8,}\]$/;

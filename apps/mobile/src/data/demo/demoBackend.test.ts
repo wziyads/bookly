@@ -41,6 +41,31 @@ describe('demo backend', () => {
     await expect(b.createBooking({ serviceId: MALE, start: slots[6].start })).rejects.toMatchObject({ code: 'booking_limit' });
   });
 
+  test('past bookings come 50 at a time, newest first, offset rows in (Plan 41)', async () => {
+    const storage = memoryStorage();
+    const a = fresh(storage);
+    await a.verifyCode(PHONE, '123456');
+    await a.updateProfile({ fullName: 'Test', gender: 'male' });
+    const [first] = await a.slotsOnDate({ serviceId: MALE, day: DAY, gender: 'male' });
+    await a.createBooking({ serviceId: MALE, start: first.start });
+    const raw = JSON.parse((await storage.getItem('demo-state'))!);
+    const mine = raw.bookings[0];
+    const DAYMS = 86_400_000;
+    for (let i = 0; i < 120; i++) {
+      const start = NOW.getTime() - (i + 2) * DAYMS;
+      raw.bookings.push({ ...mine, id: `old-${i}`, status: 'completed', start: new Date(start).toISOString(), end: new Date(start + 1_800_000).toISOString(), busyFrom: undefined, busyUntil: undefined });
+    }
+    await storage.setItem('demo-state', JSON.stringify(raw));
+    const b = fresh(storage);
+    const p0 = await b.myBookings(false, 0);
+    const p1 = await b.myBookings(false, 50);
+    const p2 = await b.myBookings(false, 100);
+    expect([p0.length, p1.length, p2.length]).toEqual([50, 50, 20]);
+    expect(p0[0].id).toBe('old-0');
+    expect(new Set([...p0, ...p1, ...p2].map((x) => x.id)).size).toBe(120);
+    expect((await b.myBookings(true)).length).toBe(1);
+  });
+
   test('session, profile and bookings survive a second backend over the same storage', async () => {
     const storage = memoryStorage();
     const a = fresh(storage);

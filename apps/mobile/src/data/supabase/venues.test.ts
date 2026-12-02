@@ -95,7 +95,11 @@ describe('live venues', () => {
       p_terms_id: TERMS, p_notes: 'زفاف', p_expected_total: 8500,
     });
     expect((await f.b.myVenueBookings(false))[0]).toMatchObject({ id: 'k1', total: 8500 });
-    expect(f.rpc).toHaveBeenLastCalledWith('my_venue_bookings', { p_upcoming: false });
+    expect(f.rpc).toHaveBeenLastCalledWith('my_venue_bookings', { p_upcoming: false, p_limit: 50, p_offset: 0 });
+    await f.b.myVenueBookings(false, 100);
+    expect(f.rpc).toHaveBeenLastCalledWith('my_venue_bookings', { p_upcoming: false, p_limit: 50, p_offset: 100 });
+    await f.b.myVenueBookings(true);
+    expect(f.rpc).toHaveBeenLastCalledWith('my_venue_bookings', { p_upcoming: true, p_limit: 50, p_offset: 0 });
     await f.b.cancelVenueBooking('k1');
     expect(f.rpc).toHaveBeenLastCalledWith('set_venue_booking_status', { p_id: 'k1', p_status: 'cancelled_by_customer' });
   });
