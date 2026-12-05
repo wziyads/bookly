@@ -109,12 +109,23 @@ export function useBusiness(id: string) {
   return useQuery<Awaited<ReturnType<typeof b.getBusiness>>, AppError>({ queryKey: qk.business(id), queryFn: () => run(() => b.getBusiness(id)) });
 }
 
+/** The slots query for a day, shared by the hook and by callers that fetch it imperatively. */
+export const slotsQuery = (b: Backend, q: SlotQuery) => ({
+  queryKey: qk.slotsFor(q),
+  queryFn: () => run(() => b.slotsOnDate(q)),
+});
+
+/** The group start times query for a day, shared the same way. */
+export const groupSlotsQuery = (b: Backend, q: GroupQuery) => ({
+  queryKey: qk.groupSlotsFor(q),
+  queryFn: () => run(() => b.groupSlots(q)),
+});
+
 /** Pass null until the customer has chosen a service and a day. */
 export function useSlots(query: SlotQuery | null) {
   const b = useBackend();
   return useQuery<Awaited<ReturnType<typeof b.slotsOnDate>>, AppError>({
-    queryKey: query ? qk.slotsFor(query) : qk.slots,
-    queryFn: () => run(() => b.slotsOnDate(query as SlotQuery)),
+    ...(query ? slotsQuery(b, query) : { queryKey: qk.slots, queryFn: () => run(() => b.slotsOnDate(query as unknown as SlotQuery)) }),
     enabled: query !== null,
   });
 }
@@ -123,8 +134,7 @@ export function useSlots(query: SlotQuery | null) {
 export function useGroupSlots(query: GroupQuery | null) {
   const b = useBackend();
   return useQuery<string[], AppError>({
-    queryKey: query ? qk.groupSlotsFor(query) : qk.slots,
-    queryFn: () => run(() => b.groupSlots(query as GroupQuery)),
+    ...(query ? groupSlotsQuery(b, query) : { queryKey: qk.slots, queryFn: () => run(() => b.groupSlots(query as unknown as GroupQuery)) }),
     enabled: query !== null,
   });
 }

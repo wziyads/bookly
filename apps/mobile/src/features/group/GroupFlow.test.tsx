@@ -9,6 +9,7 @@ import { getGroupDraft } from '@/state/draft';
 import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { GroupFlow } from './GroupFlow';
+import { GroupTimeStep } from './GroupTimeStep';
 
 const { ids } = SEED;
 const BUSINESS = ids.events; // women only; two artists do both services
@@ -64,6 +65,33 @@ async function toConfirm() {
 }
 
 beforeEach(() => { jest.restoreAllMocks(); });
+
+test('the group time step opens on the first day where everyone fits', async () => {
+  const { slots } = await renderFlow();
+  await people();
+  await screen.findByText(ar.group.steps.arrangement);
+  await cont();
+  await screen.findByText(ar.group.steps.time);
+  // No day was tapped; the first day with starts is chosen and its times show.
+  expect(await screen.findByText(ar.booking.part.afternoon)).toBeTruthy();
+  expect(screen.queryByText(ar.booking.pickDay)).toBeNull();
+  expect(getGroupDraft(BUSINESS).day).toBe('2026-11-22');
+  // Probing stopped at the first day with starts.
+  expect(slots.mock.calls.map((c) => c[0].day)).not.toContain(TOMORROW);
+});
+
+test('no probing while the people are not ready', async () => {
+  const backend = newBackend();
+  const slots = jest.spyOn(backend, 'groupSlots');
+  const business = await backend.getBusiness(BUSINESS);
+  await renderWithProviders(
+    <GroupTimeStep business={business} query={null} day={null} start={null} notice={null} onDay={jest.fn()} onStart={jest.fn()} onStale={jest.fn()} onContinue={jest.fn()} />,
+    { backend, signedIn: true, profile: FEMALE },
+  );
+  await new Promise((r) => setImmediate(r));
+  expect(slots).not.toHaveBeenCalled();
+  expect(screen.getByText(ar.booking.pickDay)).toBeTruthy();
+});
 
 test('a group together: each person and service, a time where everyone fits, the total, then booked as one', async () => {
   const { create, slots } = await renderFlow();

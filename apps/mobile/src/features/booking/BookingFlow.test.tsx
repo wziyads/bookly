@@ -433,13 +433,48 @@ describe('staff step', () => {
 });
 
 describe('time step', () => {
+  test('the time step opens on today when today has a free time', async () => {
+    await renderFlow();
+    await whoAsMe();
+    await staffAny();
+    await screen.findByText(ar.booking.steps.time);
+    expect(await screen.findByText(ar.booking.part.morning)).toBeTruthy();
+    expect(screen.getByRole('button', { name: FIRST_TIME })).toBeTruthy();
+    expect(screen.queryByText(ar.booking.pickDay)).toBeNull();
+  });
+
+  test('the time step opens on tomorrow when today has none left', async () => {
+    const { backend } = await renderFlow();
+    const real = newBackend(); // the same seed and clock, answering for the other days
+    jest.spyOn(backend, 'slotsOnDate').mockImplementation(async (q) => (q.day === '2026-11-22' ? [] : real.slotsOnDate(q)));
+    await whoAsMe();
+    await staffAny();
+    await screen.findByText(ar.booking.steps.time);
+    expect(await screen.findByText(ar.booking.part.morning)).toBeTruthy();
+    expect(getDraft(SERVICE).day).toBe('2026-11-23');
+  });
+
+  test('coming back from Confirm keeps the chosen day and does not probe again', async () => {
+    const { slots } = await renderFlow();
+    await whoAsMe();
+    await staffAny();
+    await screen.findByText(ar.booking.steps.time);
+    await press(ar.booking.tomorrow);
+    await fireEvent.press(await screen.findByRole('button', { name: FIRST_TIME }));
+    await cont();
+    await screen.findByText(ar.booking.steps.confirm);
+    const before = slots.mock.calls.length;
+    await press(ar.booking.back);
+    await screen.findByText(ar.booking.steps.time);
+    expect(getDraft(SERVICE).day).toBe('2026-11-23');
+    expect(slots.mock.calls.slice(before).some((c) => c[0].day === '2026-11-22')).toBe(false);
+  });
+
   test('slots are grouped under day-part headings and the selected day shows its dual date', async () => {
     await renderFlow();
     await whoAsMe();
     await staffAny();
     await screen.findByText(ar.booking.steps.time);
-    expect(screen.getByText(ar.booking.pickDay)).toBeTruthy();
-    await press(ar.booking.today);
     expect(await screen.findByText(ar.booking.part.morning)).toBeTruthy();
     expect(screen.getByText(ar.booking.part.afternoon)).toBeTruthy();
     expect(screen.getByText(ar.booking.part.evening)).toBeTruthy();
@@ -568,7 +603,9 @@ describe('never an empty step', () => {
     await toConfirm();
     await act(async () => { clearDraft(SERVICE); });
     expect(screen.getByText(ar.booking.steps.time)).toBeTruthy();
-    expect(screen.getByText(ar.booking.pickDay)).toBeTruthy();
+    // With no day left, the step opens on the first day with a free time again.
+    expect(await screen.findByText(ar.booking.part.morning)).toBeTruthy();
+    expect(getDraft(SERVICE)).toMatchObject({ day: '2026-11-22', slot: null });
   });
 });
 
@@ -665,8 +702,9 @@ describe('stale drafts', () => {
     setDraft(SERVICE, { day: '2026-11-20', slot: { start: '2026-11-20T06:30:00.000Z', end: '2026-11-20T07:00:00.000Z', staffIds: [] } });
     await renderFlow({ params: { serviceId: SERVICE, businessId: BUSINESS, step: 'confirm' } });
     expect(await screen.findByText(ar.booking.steps.time)).toBeTruthy();
-    expect(screen.getByText(ar.booking.pickDay)).toBeTruthy();
-    expect(getDraft(SERVICE)).toMatchObject({ day: null, slot: null });
+    // The dropped day is replaced by the first day with a free time, never the old one.
+    expect(await screen.findByText(ar.booking.part.morning)).toBeTruthy();
+    expect(getDraft(SERVICE)).toMatchObject({ day: '2026-11-22', slot: null });
   });
 
   test('a saved slot missing from the loaded list is dropped and Continue waits for a listed one', async () => {
