@@ -16,9 +16,9 @@ export function useFirstFreeDay({ days, day, enabled, key, probe, onFound }: {
   // The inputs whose probing has ended (found, ran out, or failed); `probing` is derived, so no state is set while an effect starts.
   const [settled, setSettled] = useState<string | null>(null);
   // The latest callbacks, so a new function identity never restarts the probing.
-  const latest = useRef({ probe, onFound });
+  const latest = useRef({ probe, onFound, day });
   useEffect(() => {
-    latest.current = { probe, onFound };
+    latest.current = { probe, onFound, day };
   });
   const active = enabled && day === null;
   const daysKey = days.join(',');
@@ -33,7 +33,8 @@ export function useFirstFreeDay({ days, day, enabled, key, probe, onFound }: {
           const count = await latest.current.probe(d);
           if (cancelled) return;
           if (count > 0) {
-            latest.current.onFound(d);
+            // A day the customer picked always wins, even before this effect's cleanup has run.
+            if (latest.current.day === null) latest.current.onFound(d);
             break;
           }
         }

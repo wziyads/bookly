@@ -1049,5 +1049,11 @@ Minors left:
 - The venue flow has its own calendar and is unchanged.
 - The day chip row does not scroll to a selected chip that is off screen; the date heading under it names the day.
 - A fully booked business costs up to 14 requests per opening.
+- The found day is requested twice: once by the probe, then again by `useSlots` on mount, because the default
+  `staleTime` is 0. No visible effect; a longer `staleTime` on the probe would risk a stale "has slots" answer.
+- If the day resets to null with the same inputs after a probe found one, «اختر يومًا» shows instead of `Loading` until
+  the new probe ends. No current flow does this: the midnight reset also changes the day chips, which starts a fresh run.
+- Checked on the iPhone simulator in demo mode at 22:29 Riyadh: today had no free time left, so the step opened on «غدًا»
+  with its times; tapping «اليوم» then kept today and showed its empty state.
 
 App only; no migration.
