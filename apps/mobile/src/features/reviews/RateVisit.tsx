@@ -7,7 +7,7 @@ import { localDigits } from '@/lib/digits';
 import { useAuth } from '@/state/AuthProvider';
 import { useReviewableBookings, useSubmitReview } from '@/state/queries';
 import { minTouch, space, useTheme } from '@/theme/tokens';
-import { Button, Card, Field, Txt } from '@/theme/ui';
+import { Button, Card, ErrorText, Field, Txt } from '@/theme/ui';
 
 import { STAR } from './format';
 
@@ -56,7 +56,7 @@ export function RateVisit({ bookingId }: { bookingId: string }) {
         ))}
       </View>
       <Field label={t('reviews.comment')} value={body} onChangeText={setBody} maxLength={500} multiline />
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={t('reviews.send')} loading={submit.isPending} onPress={() => void send()} />
     </Card>
   );

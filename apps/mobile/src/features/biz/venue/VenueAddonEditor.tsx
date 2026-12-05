@@ -11,8 +11,7 @@ import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useVenueConfig } from '@/state/bizQueries';
 import { Banner } from '@/theme/Banner';
 import { Toggle } from '@/theme/Toggle';
-import { useTheme } from '@/theme/tokens';
-import { Button, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, ErrorState, ErrorText, Field, Loading, Screen } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { parsePrice } from '../editors/numbers';
@@ -31,7 +30,6 @@ export function VenueAddonEditor() {
 
 function AddonForm({ existing }: { existing: VenueAddon | null }) {
   const router = useRouter();
-  const { colors } = useTheme();
   const lang = currentLang();
   const backend = useBackend();
   const { business } = useBiz();
@@ -67,7 +65,7 @@ function AddonForm({ existing }: { existing: VenueAddon | null }) {
       <Field label={t('bizVenue.addonPrice')} value={price} onChangeText={edit(setPrice, 'price')} keyboardType="decimal-pad" error={errors.price} />
       <Toggle label={t('bizVenue.perGuest')} value={perGuest} onChange={setPerGuest} hint={t('bizVenue.perGuestHint')} />
       <Toggle label={t('bizVenue.active')} value={active} onChange={setActive} />
-      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      {errors.form ? <ErrorText text={errors.form} /> : null}
       <Button label={t('bizVenue.save')} loading={save.isPending} onPress={() => void submit()} />
     </Screen>
   );

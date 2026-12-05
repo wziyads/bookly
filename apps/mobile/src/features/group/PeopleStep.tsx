@@ -11,7 +11,7 @@ import { newGroupPerson, type GroupDraft, type GroupDraftPerson } from '@/state/
 import { Icon } from '@/theme/Icon';
 import { minTouch, space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Card, Chip, Field, Segmented, Txt } from '@/theme/ui';
+import { Button, Card, Chip, ErrorText, Field, Segmented, Txt } from '@/theme/ui';
 
 import { Counter, Notice } from '@/features/booking/parts';
 
@@ -66,7 +66,7 @@ function PersonCard({ n, person, errors, show, business, me, canRemove, onChange
         {person.self ? (
           <>
             {me ? <Txt muted>{t('booking.meName', { name: me.name })}</Txt> : status === 'signedOut' ? <Txt muted>{t('booking.meSignedOut')}</Txt> : null}
-            {show && errors.name ? <Txt variant="small" color={colors.danger}>{nameError(errors.name)}</Txt> : null}
+            {show && errors.name ? <ErrorText text={nameError(errors.name)} variant="small" /> : null}
           </>
         ) : (
           <>
@@ -87,7 +87,7 @@ function PersonCard({ n, person, errors, show, business, me, canRemove, onChange
               value={person.gender ?? ''}
               onChange={(g) => g !== '' && setGender(g)}
             />
-            {show && errors.gender ? <Txt variant="small" color={colors.danger}>{t('booking.pickGender')}</Txt> : null}
+            {show && errors.gender ? <ErrorText text={t('booking.pickGender')} variant="small" /> : null}
           </>
         )}
 
@@ -101,8 +101,8 @@ function PersonCard({ n, person, errors, show, business, me, canRemove, onChange
         ) : (
           <Txt muted>{gender === null ? t('group.pickGenderFirst') : t('group.noServices')}</Txt>
         )}
-        {show && errors.service && services.length > 0 ? <Txt variant="small" color={colors.danger}>{t('group.pickService')}</Txt> : null}
-        {show && errors.section ? <Txt variant="small" color={colors.danger}>{t(`errors.${errors.section}`)}</Txt> : null}
+        {show && errors.service && services.length > 0 ? <ErrorText text={t('group.pickService')} variant="small" /> : null}
+        {show && errors.section ? <ErrorText text={t(`errors.${errors.section}`)} variant="small" /> : null}
       </Card>
     </View>
   );

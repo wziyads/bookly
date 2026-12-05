@@ -10,12 +10,11 @@ import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizReviews } from '@/state/bizQueries';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, EmptyState, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, EmptyState, ErrorState, ErrorText, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { ReviewItem } from './ReviewsSection';
 
 function Reply({ review, businessId }: { review: OwnerReview; businessId: string }) {
-  const { colors } = useTheme();
   const backend = useBackend();
   const [text, setText] = useState(review.reply ?? '');
   const [dirty, setDirty] = useState(false);
@@ -41,7 +40,7 @@ function Reply({ review, businessId }: { review: OwnerReview; businessId: string
   return (
     <View style={{ gap: space.xs }}>
       <Field label={t('reviews.replyPlaceholder')} value={text} onChangeText={(v) => { setDirty(true); setText(v); }} maxLength={500} multiline editable={!post.isPending} />
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={t(review.reply ? 'reviews.replyUpdate' : 'reviews.replySend')} variant="secondary" disabled={!changed} loading={post.isPending} onPress={() => void send()} />
     </View>
   );
@@ -49,8 +48,8 @@ function Reply({ review, businessId }: { review: OwnerReview; businessId: string
 
 /** Business mode: every review of the business (hidden ones marked); the owner replies publicly. */
 export function BizReviews() {
-  const router = useRouter();
   const { colors } = useTheme();
+  const router = useRouter();
   const { business, isOwner } = useBiz();
   const reviews = useBizReviews(business.id);
   const body = () => {

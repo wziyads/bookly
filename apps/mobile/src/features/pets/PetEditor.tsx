@@ -19,8 +19,8 @@ import { setDraft } from '@/state/draft';
 import { useMyPets, usePetAction } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
-import { space, useTheme } from '@/theme/tokens';
-import { Button, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { space } from '@/theme/tokens';
+import { Button, CheckAbove, Chip, ErrorState, ErrorText, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { PetAvatar } from './MyPets';
 import { localDecimal, sexText, sizeText, speciesText } from './petText';
@@ -68,7 +68,6 @@ export function PetEditor() {
 }
 
 function PetForm({ existing, forService }: { existing: Pet | null; forService: string | null }) {
-  const { colors } = useTheme();
   const lang = currentLang();
   const backend = useBackend();
   const today = riyadhDay(useClock()());
@@ -147,7 +146,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
             <Button label={existing.photoPath ? t('pets.photoReplace') : t('pets.photoAdd')} variant="secondary" loading={setPhoto.isPending} onPress={() => void changePhoto(false)} />
             {existing.photoPath ? <Button label={t('pets.photoRemove')} variant="secondary" disabled={setPhoto.isPending} onPress={() => void changePhoto(true)} /> : null}
           </View>
-          {photoError ? <Txt color={colors.danger}>{photoError}</Txt> : null}
+          {photoError ? <ErrorText text={photoError} /> : null}
         </View>
       ) : null}
       <Field label={t('pets.name')} value={name} onChangeText={edit(setName, 'name')} noAutocorrect maxLength={PET_LIMITS.nameMax} error={errors.name} />
@@ -166,7 +165,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
           onChange={(v) => v !== '' && edit(setSize, 'size')(v)}
         />
         <Txt variant="small" muted>{t('pets.sizeHint')}</Txt>
-        {errors.size ? <Txt variant="small" color={colors.danger}>{errors.size}</Txt> : null}
+        {errors.size ? <ErrorText text={errors.size} variant="small" /> : null}
       </View>
       <View style={{ gap: space.xs }}>
         <Txt variant="small" muted>{t('pets.sex')}</Txt>
@@ -183,12 +182,12 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
             <Field label={t('pets.birthMonth')} value={month} onChangeText={edit(setMonth, 'birth')} keyboardType="number-pad" maxLength={2} />
           </View>
         </View>
-        {errors.birth ? <Txt variant="small" color={colors.danger}>{errors.birth}</Txt> : null}
+        {errors.birth ? <ErrorText text={errors.birth} variant="small" /> : null}
       </View>
       <Field label={t('pets.weight')} value={weight} onChangeText={edit(setWeight, 'weight')} keyboardType="decimal-pad" maxLength={6} error={errors.weight} />
       {existing ? null : <Txt variant="small" muted>{t('pets.photoLater')}</Txt>}
       <Txt variant="small" muted>{t('pets.privacy')}</Txt>
-      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      {errors.form ? <ErrorText text={errors.form} /> : null}
       <CheckAbove show={anyFieldError} />
       <Button label={t('pets.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? (
@@ -205,7 +204,7 @@ function PetForm({ existing, forService }: { existing: Pet | null; forService: s
             onConfirm={() => void doDelete()}
             onCancel={() => setConfirmDelete(false)}>
             <Txt>{t('pets.deleteBody')}</Txt>
-            {deleteError ? <Txt color={colors.danger}>{deleteError}</Txt> : null}
+            {deleteError ? <ErrorText text={deleteError} /> : null}
           </ConfirmDialog>
         </>
       ) : null}

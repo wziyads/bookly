@@ -12,9 +12,9 @@ import { useBizAction, useBizOverrides, useBizStaff, useBizTimeOff } from '@/sta
 import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
-import { space, useTheme } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 import { TimeField } from '@/theme/TimeField';
-import { Button, Card, Chip, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, Chip, ErrorText, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { countAffected } from '../calendar/attention';
@@ -29,7 +29,6 @@ const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+03:00`).to
 /** Business closures, staff time off and special hours on a day (Eid), with the upcoming ones listed. */
 export function Closures() {
   const router = useRouter();
-  const { colors } = useTheme();
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const backend = useBackend();
@@ -170,7 +169,7 @@ export function Closures() {
         </View>
       ) : null}
       {kind !== 'special' ? <Field label={t('bizClose.reason')} value={reason} onChangeText={setReason} maxLength={200} /> : null}
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={t('bizClose.add')} loading={add.isPending} onPress={() => void submit()} />
       <AffectedNotice count={affected} />
       <ConfirmDialog

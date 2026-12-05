@@ -9,8 +9,8 @@ import { t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useClinicRecords } from '@/state/bizQueries';
-import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Txt } from '@/theme/ui';
+import { space } from '@/theme/tokens';
+import { Button, Card, ErrorText, Txt } from '@/theme/ui';
 
 /**
  * A pet booking's records panel for the clinic: the pet's records as the server lets the clinic see them (the owner's
@@ -20,7 +20,6 @@ import { Button, Card, Txt } from '@/theme/ui';
  * functions are missing (a project without them yet) the panel is left out; any other failure shows it with a retry.
  */
 export function ClinicRecords({ businessId, petId, canAdd, beforeVisit }: { businessId: string; petId: string; canAdd: boolean; beforeVisit: boolean }) {
-  const { colors } = useTheme();
   const backend = useBackend();
   const records = useClinicRecords(businessId, petId);
   const save = useBizAction(businessId, (input: PetRecordInput) => backend.biz.saveClinicRecord(businessId, petId, input));
@@ -40,7 +39,7 @@ export function ClinicRecords({ businessId, petId, canAdd, beforeVisit }: { busi
         <Txt variant="small" muted>{t('records.clinicHint')}</Txt>
         {records.isError ? (
           <>
-            <Txt color={colors.danger}>{errorText(records.error)}</Txt>
+            <ErrorText text={errorText(records.error)} />
             <Button label={t('common.retry')} variant="secondary" onPress={() => void records.refetch()} />
           </>
         ) : null}

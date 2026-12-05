@@ -9,7 +9,7 @@ import { formatSar } from '@/lib/money';
 import type { Draft } from '@/state/draft';
 import { Icon } from '@/theme/Icon';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Field, Segmented, Txt } from '@/theme/ui';
+import { Button, Card, ErrorText, Field, Segmented, Txt } from '@/theme/ui';
 
 import { Counter, Notice } from './parts';
 import { ADDRESS_MAX, homeErrors } from './rules';
@@ -112,7 +112,7 @@ export function WhereStep({ business, where, home, notice, onWhere, onAddress, o
               <Button label={t('common.retry')} variant="secondary" onPress={() => void locate()} />
             </Notice>
           ) : null}
-          {tried && errors.location ? <Txt variant="small" color={colors.danger}>{t('booking.locationNeeded')}</Txt> : null}
+          {tried && errors.location ? <ErrorText text={t('booking.locationNeeded')} variant="small" /> : null}
           <Field
             label={t('booking.homeAddress')}
             value={home.address}

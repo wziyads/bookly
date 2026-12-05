@@ -17,7 +17,7 @@ import { useCategories, useCities } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Card, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, CheckAbove, Chip, ErrorState, ErrorText, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { parsePrice, parseWhole } from '../editors/numbers';
@@ -241,7 +241,7 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
         </>
       ) : null}
 
-      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      {errors.form ? <ErrorText text={errors.form} /> : null}
       {saved ? <Txt color={colors.primary}>{t('bizSet.saved')}</Txt> : null}
       <CheckAbove show={anyFieldError} />
       <Button label={t('bizSet.save')} loading={save.isPending} onPress={() => void submit()} />

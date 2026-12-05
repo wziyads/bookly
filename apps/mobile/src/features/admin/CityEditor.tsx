@@ -9,8 +9,8 @@ import { toLatinDigits } from '@/lib/digits';
 import { useAdminAction, useAdminCities } from '@/state/adminQueries';
 import { useBackend } from '@/state/BackendProvider';
 import { Banner } from '@/theme/Banner';
-import { space, useTheme } from '@/theme/tokens';
-import { Button, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { space } from '@/theme/tokens';
+import { Button, ErrorState, ErrorText, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 /** "٢٦٫١٤", "26,14" or "26.14" → 26.14; anything else is NaN. */
 export function parseCoordinate(s: string): number {
@@ -20,7 +20,6 @@ export function parseCoordinate(s: string): number {
 
 function Form({ existing }: { existing: AdminCity | null }) {
   const router = useRouter();
-  const { colors } = useTheme();
   const backend = useBackend();
   const [nameAr, setNameAr] = useState(existing?.nameAr ?? '');
   const [nameEn, setNameEn] = useState(existing?.nameEn ?? '');
@@ -67,7 +66,7 @@ function Form({ existing }: { existing: AdminCity | null }) {
       <Field label={t('admin.city.lat')} value={lat} onChangeText={setLat} keyboardType="decimal-pad" style={{ writingDirection: 'ltr' }} />
       <Field label={t('admin.city.lng')} value={lng} onChangeText={setLng} keyboardType="decimal-pad" style={{ writingDirection: 'ltr' }} />
       <Txt variant="small" muted>{t('admin.city.coordsHint')}</Txt>
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       {save.isPending ? <Txt muted>{t('admin.city.saving')}</Txt> : null}
       <Button label={t('admin.city.save')} loading={save.isPending} onPress={() => void submit()} />
     </Screen>

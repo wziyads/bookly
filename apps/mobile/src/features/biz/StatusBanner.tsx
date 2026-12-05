@@ -6,7 +6,7 @@ import { errorText } from '@/i18n/errorText';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction } from '@/state/bizQueries';
 import { useTheme } from '@/theme/tokens';
-import { Button, Card, Txt } from '@/theme/ui';
+import { Button, Card, ErrorText, Txt } from '@/theme/ui';
 
 /**
  * Why customers cannot see the business yet, with the admin's reason for the owner when there is one; nothing once
@@ -40,7 +40,6 @@ export function StatusBanner({ status, note = '', businessId, isOwner = false }:
 
 /** Its own component, so the banner needs no backend until a rejected owner can press the button. */
 function Resubmit({ businessId, onSent }: { businessId: string; onSent: () => void }) {
-  const { colors } = useTheme();
   const backend = useBackend();
   const [error, setError] = useState<string | null>(null);
   const resubmit = useBizAction(businessId, (id: string) => backend.biz.resubmit(id));
@@ -56,7 +55,7 @@ function Resubmit({ businessId, onSent }: { businessId: string; onSent: () => vo
   return (
     <>
       <Txt>{t('biz.resubmitHint')}</Txt>
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={t('biz.resubmit')} loading={resubmit.isPending} onPress={() => void send()} />
     </>
   );

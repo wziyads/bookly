@@ -10,7 +10,7 @@ import { useBackend } from '@/state/BackendProvider';
 import { Banner } from '@/theme/Banner';
 import { safeReturnTo } from '@/state/useRequireAuth';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
-import { Button, Field, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, ErrorText, Field, Screen, Segmented, Txt } from '@/theme/ui';
 
 const CHECK = '\u2713';
 
@@ -98,7 +98,7 @@ export function Onboarding() {
           <Txt color={colors.primary}>{t('auth.privacyLink')}</Txt>
         </Pressable>
       </Link>
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={t('auth.continue')} onPress={() => void save()} disabled={!canContinue} loading={busy} />
     </Screen>
   );

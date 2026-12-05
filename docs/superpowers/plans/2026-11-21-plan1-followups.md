@@ -946,7 +946,7 @@ Built:
   the chip's full label.
 
 Minors left:
-- Fields on other screens that show an error outside `Field` (a bare `Txt`) are still not linked to their input.
+- ~~Fields on other screens that show an error outside `Field` (a bare `Txt`) are still not linked to their input~~ Done in Plan 45 (announced as they appear; see ALLOWED in theme/errorText.guard.test.ts for the few left as plain text).
 - Districts still compare as Arabic text only; a name written in Latin letters sorts by the `ar` collation rules.
 
 App only; no migration.
@@ -967,5 +967,23 @@ Minors left:
 - Cities and categories share one error and one retry, so a cities failure also hides categories that did load (and
   the other way round for the city chips).
 - A `q` that arrives while Search is already open (a link opened on the same screen) is not applied; only the first value is.
+
+App only; no migration.
+
+## Plan 45 (2026-12-05): error messages screen readers announce
+
+Built:
+- `ErrorText` in `theme/ui.tsx`: the danger-coloured text in an alert live region (Android reads it), plus an
+  `announceForAccessibility` call on iOS when it appears or its text changes. Same colour, variant and place as before.
+- 63 error lines in 43 screens switched from a bare danger `Txt` to `ErrorText` (failed saves and loads, refused actions,
+  validation messages, the venue "nothing free" lines, the affected-bookings notice).
+- `theme/errorText.guard.test.ts` fails when a `<Txt … color={colors.danger}>` appears in a screen outside a short
+  allowlist, so new bare danger lines do not come back.
+
+Minors left:
+- Four files stay plain `Txt` in the allowlist: the home-visit "needs a location" hint in Settings and the Search
+  "gender required" state (both standing states shown from the first render), the "remove" button label in the group
+  PeopleStep (not an error), and the admin business "not found" state.
+- The same error repeated (a second failed save with the same text) is not announced again; the text does not change.
 
 App only; no migration.

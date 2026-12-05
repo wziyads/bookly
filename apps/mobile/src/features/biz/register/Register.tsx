@@ -20,9 +20,9 @@ import { bqk } from '@/state/bizQueries';
 import { useMode } from '@/state/mode';
 import { useCategories, useCities } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
-import { space, useTheme } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, CheckAbove, Chip, Field, Screen, Txt } from '@/theme/ui';
+import { Button, CheckAbove, Chip, ErrorText, Field, Screen, Txt } from '@/theme/ui';
 
 type FieldKey = 'name' | 'category' | 'city' | 'serves' | 'cr' | 'licence' | 'phone' | 'form';
 
@@ -30,18 +30,16 @@ const localPhone = (p: string | null) => (p && /^\+9665\d{8}$/.test(p) ? `0${p.s
 const cleanCr = (s: string) => toLatinDigits(s).replace(/\s/g, '');
 
 function Choice({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
-  const { colors } = useTheme();
   return (
     <View style={{ gap: space.xs }}>
       <Txt variant="small" muted>{label}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{children}</View>
-      {error ? <Txt variant="small" color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} variant="small" /> : null}
     </View>
   );
 }
 
 export function Register() {
-  const { colors } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
   const backend = useBackend();
@@ -170,7 +168,7 @@ export function Register() {
       {category === 'barber' ? (
         <Toggle label={t('biz.reg.presets')} hint={t('biz.reg.presetsHint')} value={presets} onChange={setPresets} />
       ) : null}
-      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      {errors.form ? <ErrorText text={errors.form} /> : null}
       <CheckAbove show={anyFieldError} />
       <Button label={t('biz.reg.submit')} onPress={() => void submit()} loading={busy} />
     </Screen>

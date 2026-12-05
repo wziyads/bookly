@@ -13,7 +13,7 @@ import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { Banner } from '@/theme/Banner';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
-import { Button, Card, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, EmptyState, ErrorState, ErrorText, Loading, Screen, Txt } from '@/theme/ui';
 
 const MAX_MOVE = 3; // the database refuses bigger corrections
 
@@ -77,7 +77,7 @@ function PeriodCard({ p }: { p: AdminPeriod }) {
       {p.adjusted ? <Txt variant="small" color={colors.accent}>{t('admin.cal.adjusted')}</Txt> : null}
       {row('start', startsOn, 's')}
       {row('end', endsOn, 'e')}
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button
         label={t('admin.cal.saveNamed', { kind, year })}
         disabled={delta.s === 0 && delta.e === 0}

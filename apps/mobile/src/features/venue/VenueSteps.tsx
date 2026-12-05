@@ -7,7 +7,7 @@ import { localName } from '@/lib/names';
 import { Icon } from '@/theme/Icon';
 import { Toggle } from '@/theme/Toggle';
 import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
-import { EmptyState, Field, Txt } from '@/theme/ui';
+import { EmptyState, ErrorText, Field, Txt } from '@/theme/ui';
 
 import { TermsText } from './parts';
 import { capacityOf, parseGuests } from './flowRules';
@@ -67,8 +67,8 @@ export function SessionStep({ rows, sessionId, venueType, onSession }: {
   const window = rows.find((r) => r.reason === 'too_soon' || r.reason === 'too_far')?.reason;
   return (
     <View style={{ gap: space.md }}>
-      {window ? <Txt color={colors.danger}>{t(window === 'too_soon' ? 'venue.tooSoon' : 'venue.tooFar', placeVars(venueType))}</Txt> : null}
-      {!window && !rows.some((r) => r.free) ? <Txt color={colors.danger}>{t('venue.nothingFree')}</Txt> : null}
+      {window ? <ErrorText text={t(window === 'too_soon' ? 'venue.tooSoon' : 'venue.tooFar', placeVars(venueType))} /> : null}
+      {!window && !rows.some((r) => r.free) ? <ErrorText text={t('venue.nothingFree')} /> : null}
       {sessions.map((s, i) => {
         const time = wallRange(s.startTime, s.endTime);
         const open = s.rows.some((r) => r.free);

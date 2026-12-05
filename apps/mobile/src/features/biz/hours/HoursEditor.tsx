@@ -12,10 +12,10 @@ import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizShifts, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
-import { space, useTheme } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 import { TimeField } from '@/theme/TimeField';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Card, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, Card, ErrorState, ErrorText, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { countAffected } from '../calendar/attention';
@@ -47,7 +47,6 @@ export function HoursEditor() {
 
 function HoursForm({ member, staff, shifts }: { member: BizStaff; staff: BizStaff[]; shifts: ShiftRow[] }) {
   const router = useRouter();
-  const { colors } = useTheme();
   const lang = currentLang();
   const backend = useBackend();
   const clock = useClock();
@@ -132,7 +131,7 @@ function HoursForm({ member, staff, shifts }: { member: BizStaff; staff: BizStaf
               </View>
             );
           })}
-          {dayErrors[day] ? <Txt color={colors.danger}>{dayErrors[day]}</Txt> : null}
+          {dayErrors[day] ? <ErrorText text={dayErrors[day]} /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             <Button label={t('bizHours.addShift')} variant="secondary" onPress={() => setDay(day, [...current[day], { start: '09:00', end: '17:00' }])} />
             {current[day].length ? (

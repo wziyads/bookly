@@ -12,7 +12,7 @@ import { useBrowse } from '@/state/browse';
 import { useClock } from '@/state/clock';
 import { useDistricts } from '@/state/queries';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
-import { Button, Chip, ErrorState, Field, Loading, Txt } from '@/theme/ui';
+import { Button, Chip, ErrorState, ErrorText, Field, Loading, Txt } from '@/theme/ui';
 
 import { CityPicker } from './CityPicker';
 import { cleanDigits, dayNeedsGender, dayOffered, homeVisitOffered, RATING_CHOICES, searchDayChips, VENUE_SEARCH_DAYS, type FilterState } from './filterState';
@@ -105,7 +105,7 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
 
             <Group label={t('search.forWhom')}>
               <GenderPicker />
-              {value.day && !gender && dayNeedsGender(value.category) ? <Txt variant="small" color={colors.danger}>{t('search.genderRequired')}</Txt> : null}
+              {value.day && !gender && dayNeedsGender(value.category) ? <ErrorText text={t('search.genderRequired')} variant="small" /> : null}
             </Group>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTouch }}>
