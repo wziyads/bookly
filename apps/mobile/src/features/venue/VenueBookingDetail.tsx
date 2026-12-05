@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import type { Gender, VenueBooking } from '@/data/types';
@@ -122,10 +122,25 @@ function Lookup({ id }: { id: string }) {
   const upcoming = useMyVenueBookings(true);
   const past = useMyPastVenueBookings();
   const found = upcoming.data?.find((b) => b.id === id) ?? (past.data?.pages ?? []).flat().find((b) => b.id === id);
+  const needMore = !found && past.hasNextPage && !past.isError;
+  const { fetchNextPage, isFetchingNextPage } = past;
+  const pageCount = past.data?.pages.length ?? 0;
+  useEffect(() => {
+    // Older pages, one at a time, until it is found. A failed page sets isError, so it is not asked again until retry.
+    if (needMore && !isFetchingNextPage) void fetchNextPage({ cancelRefetch: false });
+    // pageCount: a page that lands ends the fetch, and the next one follows even if no render saw it in flight.
+  }, [needMore, isFetchingNextPage, pageCount, fetchNextPage]);
   if (found) return <Body booking={found} />;
-  if (upcoming.isPending || past.isPending) return <Loading />;
+  if (upcoming.isPending || past.isPending || needMore || isFetchingNextPage) return <Loading />;
   const failed = upcoming.isError ? upcoming : past.isError ? past : null;
-  if (failed?.isError) return <ErrorState code={failed.error.code} onRetry={() => void Promise.all([upcoming.refetch(), past.refetch()])} />;
+  if (failed?.isError) {
+    return (
+      <ErrorState
+        code={failed.error.code}
+        onRetry={() => void (failed === past && past.isFetchNextPageError ? past.fetchNextPage() : Promise.all([upcoming.refetch(), past.refetch()]))}
+      />
+    );
+  }
   return (
     <Screen>
       <EmptyState title={t('venue.notFoundTitle')} hint={t('venue.notFoundHint')} />
@@ -134,7 +149,7 @@ function Lookup({ id }: { id: string }) {
   );
 }
 
-/** Route /venue-booking/[id] (notifications open it): one of the customer's venue bookings. */
+/** Route /venue-booking/[id] (notifications open it): one of the customer's venue bookings, looked for in older past pages until found. */
 export function VenueBookingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { status } = useAuth();

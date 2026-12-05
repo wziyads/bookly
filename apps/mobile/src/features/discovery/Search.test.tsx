@@ -1,4 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+
+import { useState } from 'react';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ids } from '@/data/demo/seed';
@@ -405,4 +407,44 @@ test('clear filters also clears a name from the link', async () => {
   await screen.findByText(ar.search.emptyTitle);
   await fireEvent.press(screen.getByText(ar.search.clear));
   await waitFor(() => expect(screen.getByLabelText(ar.search.byName).props.value).toBe(''));
+});
+
+// Plan 48: a link that arrives while Search is already open is applied; the customer's own typing is not overwritten.
+describe('a q link while Search is open', () => {
+  let bump = () => {};
+  function Harness() {
+    const [, set] = useState(0);
+    bump = () => set((n) => n + 1);
+    return <Search />;
+  }
+  const relink = async (q: unknown) => { await act(async () => { setMockParams({ q } as never); bump(); }); };
+
+  test('a new q searches it', async () => {
+    setMockParams({ q: 'قص' });
+    const backend = createDemoBackend();
+    const spy = jest.spyOn(backend, 'searchBusinesses');
+    await renderWithProviders(<Harness />, { backend });
+    expect((await screen.findByLabelText(ar.search.byName)).props.value).toBe('قص');
+    await relink('صبغة');
+    expect(screen.getByLabelText(ar.search.byName).props.value).toBe('صبغة');
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(expect.objectContaining({ query: 'صبغة' })));
+  });
+
+  test('the same q again keeps the customers typing', async () => {
+    setMockParams({ q: 'قص' });
+    await renderWithProviders(<Harness />);
+    await fireEvent.changeText(await screen.findByLabelText(ar.search.byName), 'قصة');
+    await relink('قص');
+    expect(screen.getByLabelText(ar.search.byName).props.value).toBe('قصة');
+  });
+
+  test('a blank or non-text q changes nothing', async () => {
+    setMockParams({ q: 'قص' });
+    await renderWithProviders(<Harness />);
+    await fireEvent.changeText(await screen.findByLabelText(ar.search.byName), 'قصة');
+    await relink(' ');
+    expect(screen.getByLabelText(ar.search.byName).props.value).toBe('قصة');
+    await relink(['a', 'b']);
+    expect(screen.getByLabelText(ar.search.byName).props.value).toBe('قصة');
+  });
 });

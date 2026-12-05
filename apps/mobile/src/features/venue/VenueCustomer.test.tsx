@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { SEED } from '@/data/demo/seed';
@@ -7,7 +7,6 @@ import { BusinessPage } from '@/features/business/BusinessPage';
 import { MyBookings } from '@/features/bookings/MyBookings';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
-import { qk } from '@/state/queries';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { VenueBookingDetail } from './VenueBookingDetail';
@@ -189,16 +188,47 @@ test("the venue booking's page says when free cancellation ends, while it still 
   expect(await screen.findByText(/^الإلغاء المجاني حتى .*٢١ نوفمبر ٢٠٢٦ ٧:٠٠ م$/)).toBeTruthy();
 });
 
-test('a venue booking that is only on the second past page opens once that page is loaded (Plan 41)', async () => {
+// Plan 48: the detail keeps fetching older past pages until the booking is found, the pages run out, or a page fails.
+async function oldVenue(total: number, failOffset?: number) {
   const backend = backendAt();
   await backend.verifyCode('+966500000001', '123456');
   await backend.updateProfile({ fullName: 'سارة', gender: 'female', consentedAt: '2026-11-01T00:00:00Z' });
-  const id = await backend.createVenueBooking({ ...MON, expectedTotal: 7500 });
-  await backend.cancelVenueBooking(id);
-  const [row] = await backend.myVenueBookings(false);
-  setMockParams({ id: 'v-old' });
-  const { queryClient } = await renderWithProviders(<VenueBookingDetail />, { backend });
-  expect(await screen.findByText(ar.venue.notFoundTitle)).toBeTruthy();
-  await act(async () => { queryClient.setQueryData(qk.myPastVenueBookings, { pages: [[row], [{ ...row, id: 'v-old' }]], pageParams: [0, 50] }); });
+  await backend.createVenueBooking({ ...MON, expectedTotal: 7500 });
+  const [row] = await backend.myVenueBookings(true);
+  const all = Array.from({ length: total }, (_, i) => ({ ...row, id: `v-${i}`, status: 'completed' as const }));
+  let fail = failOffset !== undefined;
+  const spy = jest.spyOn(backend, 'myVenueBookings').mockImplementation(async (up, off = 0) => {
+    if (up) return [];
+    if (off === failOffset && fail) { fail = false; throw new AppError('network'); }
+    return all.slice(off, off + 50);
+  });
+  const offsets = () => spy.mock.calls.filter((c) => c[0] === false).map((c) => c[1] ?? 0);
+  return { backend, offsets };
+}
+
+test('a venue booking on the third past page opens, each page fetched once', async () => {
+  const { backend, offsets } = await oldVenue(120);
+  setMockParams({ id: 'v-110' });
+  await renderWithProviders(<VenueBookingDetail />, { backend });
   expect(await screen.findByText(fill(ar.venue.detailTitle, { place: 'القاعة' }))).toBeTruthy();
+  expect(offsets()).toEqual([0, 50, 100]);
+});
+
+test('a venue booking on no page reads not found, and nothing goes past the last page', async () => {
+  const { backend, offsets } = await oldVenue(70);
+  setMockParams({ id: 'nope' });
+  await renderWithProviders(<VenueBookingDetail />, { backend });
+  expect(await screen.findByText(ar.venue.notFoundTitle)).toBeTruthy();
+  expect(offsets()).toEqual([0, 50]);
+});
+
+test('a failed older page shows the error with a retry, not a loop (venue)', async () => {
+  const { backend, offsets } = await oldVenue(70, 50);
+  setMockParams({ id: 'v-55' });
+  await renderWithProviders(<VenueBookingDetail />, { backend });
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  expect(offsets()).toEqual([0, 50]);
+  await fireEvent.press(screen.getByRole('button', { name: ar.common.retry }));
+  expect(await screen.findByText(fill(ar.venue.detailTitle, { place: 'القاعة' }))).toBeTruthy();
+  expect(offsets()).toEqual([0, 50, 50]);
 });
