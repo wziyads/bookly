@@ -26,7 +26,7 @@ function Lookup({ id }: { id: string }) {
   const pageCount = past.data?.pages.length ?? 0;
   useEffect(() => {
     // Older pages, one at a time, until it is found. A failed page sets isError, so it is not asked again until retry.
-    if (needMore && !isFetchingNextPage) void fetchNextPage();
+    if (needMore && !isFetchingNextPage) void fetchNextPage({ cancelRefetch: false });
     // pageCount: a page that lands ends the fetch, and the next one follows even if no render saw it in flight.
   }, [needMore, isFetchingNextPage, pageCount, fetchNextPage]);
   if (found && complete) return found.groupId ? <GroupBookingBody rows={people} /> : <BookingBody booking={found} />;

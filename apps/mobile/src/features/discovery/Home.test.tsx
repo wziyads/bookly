@@ -148,10 +148,21 @@ test('a categories failure keeps the city chips, and its retry refetches only ca
   expect((backend.listCategories as jest.Mock).mock.calls.length).toBe(2);
 });
 
-test('a cities failure keeps the categories, and hides the city chips', async () => {
+test('a cities failure keeps the categories; the hero shows the error and a retry that brings the chips', async () => {
   const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
-  backend.listCities = async () => { throw new AppError('network'); };
+  const orig = backend.listCities.bind(backend);
+  let fail = true;
+  backend.listCities = jest.fn(async () => { if (fail) throw new AppError('network'); return orig(); });
+  const categories = jest.spyOn(backend, 'listCategories');
   await renderWithProviders(<Home />, { backend });
   expect((await screen.findAllByText('سبا')).length).toBeGreaterThan(0);
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
   expect(screen.queryByText(ar.city.all)).toBeNull();
+  const categoriesCalls = categories.mock.calls.length;
+  fail = false;
+  await fireEvent.press(screen.getByText(ar.common.retry));
+  expect((await screen.findAllByText(ar.city.all)).length).toBeGreaterThan(0);
+  expect(screen.queryByText(ar.errors.network)).toBeNull();
+  expect((backend.listCities as jest.Mock).mock.calls.length).toBe(2);
+  expect(categories.mock.calls.length).toBe(categoriesCalls);
 });

@@ -1019,13 +1019,16 @@ Built:
   one or a non-text one changes nothing, so the customer's typing is kept.
 - `useReferenceData` adds `citiesLoading`/`citiesError`/`retryCities` and `categoriesLoading`/`categoriesError`/
   `retryCategories`, and keeps the combined fields, so `Filters` is untouched. Home hides the city chips only for a cities
-  problem, and the categories section shows loading, error and retry for categories only. The categories retry refetches
-  only categories.
+  problem, and the categories section shows loading, error and retry for categories only. A failed cities list shows the
+  error and a retry chip in the hero in place of the chips (found in review: React Query has no focus refetch wired in
+  this app, so without it the chips could stay missing all session). Each retry refetches only its own list.
 
 Minors left:
-- Home has no error or retry for a failed cities list: the chips stay hidden until the list loads on a later refetch
-  (screen focus or reopening the app). `retryCities` exists but Home does not use it yet.
-- A group in which the pages run out with people still missing (data the server should not produce) shows the people
-  loaded.
+- React Query's focus manager is not wired to `AppState`, so no query refetches when the app returns to the foreground.
+  Wiring it would refetch every stale query on each return, so it needs its own look.
+- A group in which the pages run out with people still missing shows the people loaded. The server cannot produce
+  this: `group_size` counts every row of the group, and every row is in exactly one of the upcoming and past lists.
+- A link that repeats the `q` already applied (after the customer changed the box) is not applied again; params alone
+  cannot tell it from a re-render.
 
 App only; no migration.
