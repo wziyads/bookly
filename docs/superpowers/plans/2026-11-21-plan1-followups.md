@@ -108,7 +108,8 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - Profile: ~~the locale-sync flag is not reset on
   account switch~~ Done in Plan 44; ~~no test that a changed gender writes the browse gender~~ Done (`Profile.test.tsx`).
 - Home: ~~the reference-data gate also blocks "available today"~~ Done in Plan 44; ~~the browse choice is not cleared on sign-out.~~ Done (privacy-signout-cleanup).
-- Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; ~~the danger
+- Accessibility and theme: ~~the template splash and adaptive-icon colours clash with the theme~~ Done (2026-12-05: a plain
+  «بوكلي» wordmark icon and splash in the app's green, cream and gold; swap in the owner's logo when there is one); ~~the danger
   button uses the background colour as its text colour~~ Done in Plan 5 (checked: the contrast passes); ~~field errors
   are not linked to inputs for screen readers~~ Done in Plan 43.
 - The Plan 2 document (`docs/superpowers/plans/2026-11-21-bookly-wave1a-plan2-customer-app.md`) contains the
