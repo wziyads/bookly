@@ -10,26 +10,28 @@ import { hoursPhrase } from '@/lib/hoursPhrase';
 import { AppError, type AppErrorCode } from '@/lib/errors';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
+import { useClock } from '@/state/clock';
 import { Icon } from '@/theme/Icon';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, Field, Txt } from '@/theme/ui';
 
 import { Counter, Notice } from '@/features/booking/parts';
+import { freeCancelUntil } from '@/features/bookings/CancelBooking';
 
 import { Fact, PriceLines } from './parts';
 import { bookedSections } from './VenueBookingDetail';
 import { endsNextDay, guestsText, placeVars, sectionText, termsVersionText, wallRange } from './venueText';
 
-/** What the customer commits to: the venue, the date in both calendars, the session, the sections, the guests and the price. */
+/** What the customer commits to: the venue, the date in both calendars, the session (`start`: its ISO start), the sections, the guests and the price. */
 export interface VenueSummaryData {
-  business: BusinessDetail; day: string; sessionName: string; startTime: string; endTime: string; sections: Gender[]; guests: number;
+  business: BusinessDetail; day: string; sessionName: string; startTime: string; endTime: string; start: string; sections: Gender[]; guests: number;
   lines: VenuePriceLine[]; total: number; termsVersion: number | null;
 }
 
 /** The summary of a booking that exists (a lost request found in My Bookings), from its own fields: never the draft. */
 export const bookedSummary = (business: BusinessDetail, b: VenueBooking, lang: Lang): VenueSummaryData => ({
   business, day: b.day, sessionName: localName(b.sessionNameAr, b.sessionNameEn, lang), startTime: riyadhWallTime(b.start),
-  endTime: riyadhWallTime(b.end), sections: bookedSections(b), guests: b.guests, lines: b.priceLines, total: b.total,
+  start: b.start, endTime: riyadhWallTime(b.end), sections: bookedSections(b), guests: b.guests, lines: b.priceLines, total: b.total,
   termsVersion: b.termsVersion,
 });
 
@@ -37,6 +39,9 @@ export function VenueSummaryCard({ data }: { data: VenueSummaryData }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
+  const hours = data.business.cancelFreeHours;
+  const now = useClock()();
+  const late = hours > 0 && now.getTime() >= freeCancelUntil(data.start, hours);
   return (
     <Card style={{ gap: space.md }}>
       <View style={{ gap: space.xs, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -54,7 +59,11 @@ export function VenueSummaryCard({ data }: { data: VenueSummaryData }) {
       <View style={{ gap: space.xs }}>
         <Txt variant="heading" color={colors.accent}>{t('venue.payAtVenue', placeVars(data.business.venueType))}</Txt>
         <Txt variant="small" muted>{t('venue.payAtVenueHint', placeVars(data.business.venueType))}</Txt>
-        <Txt variant="small" muted>{t('venue.cancelRule', { hours: hoursPhrase(data.business.cancelFreeHours, lang) })}</Txt>
+        {late ? (
+          <Txt variant="small" color={colors.accent}>{t('venue.lateOnBooking', { hours: hoursPhrase(hours, lang), ...placeVars(data.business.venueType) })}</Txt>
+        ) : (
+          <Txt variant="small" muted>{t('venue.cancelRule', { hours: hoursPhrase(hours, lang) })}</Txt>
+        )}
       </View>
     </Card>
   );

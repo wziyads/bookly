@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 
+import { freeCancelUntil } from '@/features/bookings/CancelBooking';
 import type { BusinessDetail, GroupArrangement, Service } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
@@ -8,6 +9,7 @@ import { hoursPhrase } from '@/lib/hoursPhrase';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
+import { useClock } from '@/state/clock';
 import { space, useTheme } from '@/theme/tokens';
 import { Card, Txt } from '@/theme/ui';
 
@@ -22,6 +24,8 @@ export function GroupSummary({ data }: { data: GroupSummaryData }) {
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const { business, start, arrangement, people } = data;
+  const now = useClock()();
+  const late = business.cancelFreeHours > 0 && now.getTime() >= freeCancelUntil(start, business.cancelFreeHours);
   const total = people.reduce((sum, p) => sum + p.service.price, 0);
   return (
     <Card style={{ gap: space.md }}>
@@ -59,7 +63,11 @@ export function GroupSummary({ data }: { data: GroupSummaryData }) {
           <Txt variant="small" muted>{t('booking.vat')}</Txt>
         </View>
         <Txt color={colors.accent}>{t('booking.payAtBusiness')}</Txt>
-        <Txt variant="small" muted>{t('booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
+        {late ? (
+          <Txt variant="small" color={colors.accent}>{t('booking.lateOnBooking', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
+        ) : (
+          <Txt variant="small" muted>{t('booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
+        )}
       </View>
     </Card>
   );

@@ -436,7 +436,8 @@ describe('confirm step', () => {
     expect(screen.getByText('٣٠ ر.س')).toBeTruthy();
     expect(screen.getByText(ar.booking.vat)).toBeTruthy();
     expect(screen.getByText(ar.booking.payAtBusiness)).toBeTruthy();
-    expect(screen.getByText('إلغاء مجاني حتى ساعتين قبل الموعد')).toBeTruthy();
+    // 09:30 with the clock at 09:00 and 2 free hours: the free window is already over.
+    expect(screen.getByText(ar.booking.lateOnBooking.replace('{{hours}}', 'ساعتين'))).toBeTruthy();
   });
 
   test('notes are limited to 500, counted, and sent trimmed', async () => {

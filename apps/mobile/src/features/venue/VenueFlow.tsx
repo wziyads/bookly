@@ -78,7 +78,7 @@ function Flow({ business, venue, openOnSummary }: { business: BusinessDetail; ve
   const session = rows?.find((r) => r.sessionId === current.sessionId);
   const summary: VenueSummaryData | null = price && session && input ? {
     business, day: input.day, sessionName: localName(session.sessionNameAr, session.sessionNameEn, lang), startTime: session.startTime,
-    endTime: session.endTime, sections: chosenRows(rows ?? [], current).map((r) => r.sectionGender).sort((a) => (a === 'male' ? -1 : 1)),
+    start: session.start, endTime: session.endTime, sections: chosenRows(rows ?? [], current).map((r) => r.sectionGender).sort((a) => (a === 'male' ? -1 : 1)),
     guests: input.guests, lines: price.lines, total: price.total, termsVersion: venue.terms && input.termsId ? venue.terms.version : null,
   } : null;
 
