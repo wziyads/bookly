@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   I18nManager,
   Platform,
@@ -49,6 +50,22 @@ export function Txt({ variant = 'body', muted, color, heading, style, ...rest }:
   const { colors } = useTheme();
   const base: TextStyle = { ...type[variant], color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto' };
   return <Text {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]} />;
+}
+
+/**
+ * An error line that screen readers announce when it appears or changes: Android through the live region,
+ * iOS (no live regions) through an explicit announcement. The same text shown again is not re-announced.
+ */
+export function ErrorText({ text, variant = 'body', style }: { text: string; variant?: TypeName; style?: StyleProp<TextStyle> }) {
+  const { colors } = useTheme();
+  useEffect(() => {
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
+  return (
+    <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Txt variant={variant} color={colors.danger} style={style}>{text}</Txt>
+    </View>
+  );
 }
 
 /** How a control that cannot be used right now shows: a disabled button, a locked field or choice. */

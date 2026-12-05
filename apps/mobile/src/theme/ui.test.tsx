@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { I18nManager, StyleSheet } from 'react-native';
+import { AccessibilityInfo, I18nManager, StyleSheet } from 'react-native';
 
 import { ar } from '@/i18n/ar';
 import type { AppErrorCode } from '@/lib/errors';
 import { shownOpacity } from '@/test/render';
 
-import { Button, ErrorState, Field, Segmented } from './ui';
+import { Button, ErrorState, ErrorText, Field, Segmented, Txt } from './ui';
 
 // The app's own direction (Arabic sets it right-to-left), which can differ from the phone's language.
 let appIsRTL = false;
@@ -94,4 +94,30 @@ test('the error line is a polite live region', async () => {
 test("a caller's own accessibilityHint wins when there is no error", async () => {
   await render(<Field label="name" value="" onChangeText={() => {}} accessibilityHint="x" />);
   expect(screen.getByLabelText('name').props.accessibilityHint).toBe('x');
+});
+
+test('ErrorText shows the text as an alert with a polite live region', async () => {
+  await render(<ErrorText text="تعذّر الحفظ" />);
+  expect(screen.getByText('تعذّر الحفظ')).toBeTruthy();
+  expect(screen.getByRole('alert').props.accessibilityLiveRegion).toBe('polite');
+});
+
+test('ErrorText announces on iOS when it appears and when the text changes', async () => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  announce.mockClear(); // the preset already mocks this function, so earlier tests' calls are still on it
+  const view = await render(<ErrorText text="أ" />);
+  expect(announce).toHaveBeenCalledTimes(1);
+  expect(announce).toHaveBeenLastCalledWith('أ');
+  await view.rerender(<ErrorText text="أ" />);
+  expect(announce).toHaveBeenCalledTimes(1);
+  await view.rerender(<ErrorText text="ب" />);
+  expect(announce).toHaveBeenCalledTimes(2);
+  expect(announce).toHaveBeenLastCalledWith('ب');
+  announce.mockRestore();
+});
+
+test('ErrorText keeps the small variant', async () => {
+  await render(<><ErrorText text="خطأ" variant="small" /><Txt variant="small">عادي</Txt></>);
+  const size = (name: string) => StyleSheet.flatten(screen.getByText(name).props.style).fontSize;
+  expect(size('خطأ')).toBe(size('عادي'));
 });
