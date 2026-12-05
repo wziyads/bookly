@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { setLanguage } from '@/i18n';
@@ -32,4 +32,22 @@ test('sends nothing when signed out', async () => {
   await renderWithProviders(<Probe />, { backend });
   await new Promise((r) => setTimeout(r, 20));
   expect(update).not.toHaveBeenCalled();
+});
+
+test('a second account on the same run gets its language sent too', async () => {
+  const backend = newBackend();
+  const update = jest.spyOn(backend, 'updateProfile');
+  const sent = () => update.mock.calls.filter((c) => c[0].locale === 'en');
+  await renderWithProviders(<Probe />, { backend, signedIn: true, lang: 'en' });
+  await waitFor(() => expect(sent()).toHaveLength(1));
+  // Account B: another id, its saved language also differs from the device's.
+  const real = backend.getProfile.bind(backend);
+  jest.spyOn(backend, 'getProfile').mockImplementation(async () => ({ ...(await real()), id: 'account-b', locale: 'ar' }));
+  await act(async () => {
+    await backend.signOut();
+    await backend.verifyCode('+966500000002', '123456');
+  });
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(sent()).toHaveLength(2);
 });

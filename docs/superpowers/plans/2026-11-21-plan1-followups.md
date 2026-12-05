@@ -105,9 +105,9 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   `person_busy`); a failed sign-out after `auth_required` leaves the customer on Confirm with a message only (partly: Plan 42 — an offline sign-out now succeeds); ~~"today"
   does not roll over at midnight while a screen stays open~~ Done in Plan 43.
 - Demo backend: it changes memory before the save succeeds; stored state is only shallowly validated.
-- Profile: the locale-sync flag is not reset on
-  account switch; ~~no test that a changed gender writes the browse gender~~ Done (`Profile.test.tsx`).
-- Home: the reference-data gate also blocks "available today"; ~~the browse choice is not cleared on sign-out.~~ Done (privacy-signout-cleanup).
+- Profile: ~~the locale-sync flag is not reset on
+  account switch~~ Done in Plan 44; ~~no test that a changed gender writes the browse gender~~ Done (`Profile.test.tsx`).
+- Home: ~~the reference-data gate also blocks "available today"~~ Done in Plan 44; ~~the browse choice is not cleared on sign-out.~~ Done (privacy-signout-cleanup).
 - Accessibility and theme: the template splash and adaptive-icon colours clash with the theme; ~~the danger
   button uses the background colour as its text colour~~ Done in Plan 5 (checked: the contrast passes); ~~field errors
   are not linked to inputs for screen readers~~ Done in Plan 43.
@@ -142,7 +142,7 @@ Still open:
 - Not seen on the simulator: a booking card in my bookings (the demo customer has none, and tapping through a
   booking needs screen control), and typing in the name field (the screenshots used a link; the tests cover typing).
 - Idea: the time step opens with no day chosen; it could open on the day of the earliest free time the card showed.
-- Search has no link parameter for a typed name (`/search?q=`); handy for sharing or a widget later.
+- ~~Search has no link parameter for a typed name (`/search?q=`)~~ Done in Plan 44.
 
 ## Plan 4a — admin mode inside the app (2026-11-22)
 
@@ -948,5 +948,22 @@ Built:
 Minors left:
 - Fields on other screens that show an error outside `Field` (a bare `Txt`) are still not linked to their input.
 - Districts still compare as Arabic text only; a name written in Latin letters sorts by the `ar` collation rules.
+
+App only; no migration.
+
+## Plan 44 (2026-12-05): Home keeps «متاح اليوم», search by link, language sync per account
+
+Built:
+- Home renders as soon as the browse choice is ready. A failed or loading cities or categories list stays inside the parts
+  that need it: the city chips are hidden until cities load, and the categories section shows the loading or the error with
+  a retry. «متاح اليوم» shows whatever happens to them.
+- `/search?q=` opens Search with that name typed and searched from the first render (trimmed, at most 100 characters; a
+  blank or non-text value counts as absent). Clear filters clears it too.
+- `useSyncLocale` remembers the profile id it last sent for, so a second account signed in on the same run gets its saved
+  language fixed once, and an account already sent for gets nothing more.
+
+Minors left:
+- `Loading` inside the categories section keeps its large padding; it is not restyled for the section.
+- A `q` that arrives while Search is already open (a link opened on the same screen) is not applied; only the first value is.
 
 App only; no migration.

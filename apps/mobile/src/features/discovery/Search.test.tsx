@@ -372,3 +372,37 @@ test('clear resets the new filters', async () => {
     expect(f.homeVisit).toBeUndefined();
   });
 });
+
+test('a q link opens with the name typed and searched', async () => {
+  setMockParams({ q: '  صالون  ' });
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  expect((await screen.findByLabelText(ar.search.byName)).props.value).toBe('صالون');
+  await waitFor(() => expect(spy).toHaveBeenCalled());
+  expect(spy.mock.calls[0][0]).toEqual(expect.objectContaining({ query: 'صالون' }));
+});
+
+test('a blank q is ignored', async () => {
+  setMockParams({ q: '   ' });
+  const backend = createDemoBackend();
+  const spy = jest.spyOn(backend, 'searchBusinesses');
+  await renderWithProviders(<Search />, { backend });
+  expect((await screen.findByLabelText(ar.search.byName)).props.value).toBe('');
+  await waitFor(() => expect(spy).toHaveBeenCalled());
+  expect(spy.mock.calls[0][0].query).toBeUndefined();
+});
+
+test('a long q is cut to 100 characters', async () => {
+  setMockParams({ q: 'ب'.repeat(300) });
+  await renderWithProviders(<Search />);
+  expect((await screen.findByLabelText(ar.search.byName)).props.value).toHaveLength(100);
+});
+
+test('clear filters also clears a name from the link', async () => {
+  setMockParams({ q: 'ءءءءء' });
+  await renderWithProviders(<Search />);
+  await screen.findByText(ar.search.emptyTitle);
+  await fireEvent.press(screen.getByText(ar.search.clear));
+  await waitFor(() => expect(screen.getByLabelText(ar.search.byName).props.value).toBe(''));
+});
