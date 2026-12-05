@@ -61,10 +61,26 @@ test('a failure loading cities and categories shows the error, and retry recover
   backend.listCategories = async () => { if (fail) throw new AppError('network'); return orig(); };
   await renderWithProviders(<Home />, { backend });
   expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  expect(screen.getByText(ar.home.availableToday)).toBeTruthy();
+  expect(screen.getByText(ar.home.pickGender)).toBeTruthy();
   fail = false;
   await fireEvent.press(screen.getByText(ar.common.retry));
   expect((await screen.findAllByText('سبا')).length).toBeGreaterThan(0);
   expect(screen.queryByText(ar.errors.network)).toBeNull();
+});
+
+test('the city chips wait for the cities list', async () => {
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+  const orig = backend.listCities.bind(backend);
+  let fail = true;
+  backend.listCities = async () => { if (fail) throw new AppError('network'); return orig(); };
+  await renderWithProviders(<Home />, { backend });
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  expect(screen.queryByText(ar.city.all)).toBeNull();
+  expect(screen.getByText(ar.home.availableToday)).toBeTruthy();
+  fail = false;
+  await fireEvent.press(screen.getByText(ar.common.retry));
+  expect((await screen.findAllByText(ar.city.all)).length).toBeGreaterThan(0);
 });
 
 test('the search bar opens search, ready to type', async () => {

@@ -16,7 +16,7 @@ import { IconTile } from '@/theme/IconTile';
 import { Appear } from '@/theme/motion';
 import { SearchBar } from '@/theme/SearchBar';
 import { minTouch, space, useTheme } from '@/theme/tokens';
-import { ErrorState, Loading, Screen, Txt } from '@/theme/ui';
+import { ErrorState, Loading, Txt } from '@/theme/ui';
 
 import { BusinessList } from './BusinessList';
 import { CityPicker } from './CityPicker';
@@ -92,21 +92,14 @@ export function Home() {
   const { ready } = useBrowse();
   const ref = useReferenceData();
   const greeting = useGreeting();
-  if (!ready || ref.loading) return <Loading />;
-  if (ref.error) {
-    return (
-      <Screen>
-        <ErrorState code={ref.error} onRetry={ref.retry} />
-      </Screen>
-    );
-  }
+  if (!ready) return <Loading />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         <HeroHeader overlap={OVERLAP}>
           <Txt variant="small" color={colors.onHero} style={{ opacity: 0.85 }}>{greeting}</Txt>
           <Txt variant="title" heading color={colors.onHero}>{t('home.headline')}</Txt>
-          <CityPicker cities={ref.cities} tone="hero" />
+          {!ref.loading && !ref.error ? <CityPicker cities={ref.cities} tone="hero" /> : null}
           <GenderPicker tone="hero" />
         </HeroHeader>
         <View style={{ marginTop: -OVERLAP, paddingHorizontal: space.lg }}>
@@ -114,7 +107,7 @@ export function Home() {
         </View>
         <View style={{ padding: space.lg, gap: space.xl }}>
           <Section title={t('home.categories')}>
-            <CategoryTiles categories={ref.categories} />
+            {ref.loading ? <Loading /> : ref.error ? <ErrorState code={ref.error} onRetry={ref.retry} /> : <CategoryTiles categories={ref.categories} />}
           </Section>
           <Section title={t('home.availableToday')} action={{ label: t('home.seeAll'), onPress: () => router.push('/search?today=1') }}>
             <AvailableToday />
