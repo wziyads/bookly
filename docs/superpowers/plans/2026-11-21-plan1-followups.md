@@ -1032,3 +1032,22 @@ Minors left:
   cannot tell it from a re-render.
 
 App only; no migration.
+
+## Plan 49 (2026-12-05): the time step opens on the first day with a free time
+
+Built:
+- `useFirstFreeDay` (booking) probes the day chips in order while no day is chosen, through React Query `fetchQuery` with
+  the same keys and functions as `useSlots` / `useGroupSlots` (shared `slotsQuery` / `groupSlotsQuery` in `state/queries.ts`),
+  and selects the first day with at least one start through the step's own `onDay`. `TimeStep` and `GroupTimeStep` use it
+  and show `Loading` in place of «اختر يومًا» while it runs. The group step waits for its query (people ready).
+- A day the customer picks, or one already set (coming back from Confirm), is never probed or replaced. Unmount, a change
+  of the query inputs (service, staff, home visit; the group's people) and a failed probe stop the probing, with no
+  retry. Each day is probed once per run; probing stops at the first free day. If no day is free, or a probe fails, the
+  step stays as before: no day and «اختر يومًا».
+
+Minors left:
+- The venue flow has its own calendar and is unchanged.
+- The day chip row does not scroll to a selected chip that is off screen; the date heading under it names the day.
+- A fully booked business costs up to 14 requests per opening.
+
+App only; no migration.
