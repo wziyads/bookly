@@ -964,6 +964,8 @@ Built:
 
 Minors left:
 - `Loading` inside the categories section keeps its large padding; it is not restyled for the section.
+- Cities and categories share one error and one retry, so a cities failure also hides categories that did load (and
+  the other way round for the city chips).
 - A `q` that arrives while Search is already open (a link opened on the same screen) is not applied; only the first value is.
 
 App only; no migration.
