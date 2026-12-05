@@ -39,6 +39,17 @@ export function Search() {
   const [linkName] = useState(() => (typeof params.q === 'string' ? params.q.trim().slice(0, 100) : ''));
   const [typed, setTyped] = useState(linkName);
   const [name, setName] = useState(linkName);
+  // A new link while Search stays open (a later /search?q=) is applied the same way. Depending on the link, not on `typed`,
+  // keeps the customer's own typing: the same link on a re-render changes nothing.
+  const routeQ = typeof params.q === 'string' ? params.q.trim().slice(0, 100) : '';
+  const appliedLink = useRef(linkName);
+  useEffect(() => {
+    if (routeQ && routeQ !== appliedLink.current) {
+      appliedLink.current = routeQ;
+      setTyped(routeQ);
+      setName(routeQ);
+    }
+  }, [routeQ]);
   useEffect(() => {
     const id = setTimeout(() => setName(typed.trim()), PRICE_DEBOUNCE_MS);
     return () => clearTimeout(id);

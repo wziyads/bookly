@@ -914,7 +914,7 @@ Built:
 
 Minors left:
 - Upcoming bookings still read one page of 50; the per-business limit of 3 keeps that far off.
-- A booking older than the loaded pages, opened from a notification, still reads "not found".
+- ~~A booking older than the loaded pages, opened from a notification, still reads "not found".~~ Done in Plan 48.
 
 App only; no migration.
 
@@ -964,9 +964,9 @@ Built:
 
 Minors left:
 - `Loading` inside the categories section keeps its large padding; it is not restyled for the section.
-- Cities and categories share one error and one retry, so a cities failure also hides categories that did load (and
-  the other way round for the city chips).
-- A `q` that arrives while Search is already open (a link opened on the same screen) is not applied; only the first value is.
+- ~~Cities and categories share one error and one retry, so a cities failure also hides categories that did load (and
+  the other way round for the city chips).~~ Done in Plan 48.
+- ~~A `q` that arrives while Search is already open (a link opened on the same screen) is not applied; only the first value is.~~ Done in Plan 48.
 
 App only; no migration.
 
@@ -1004,5 +1004,28 @@ Minors left:
 - A home visit is checked against the slot's start, not the departure, which the client does not know before booking.
   It can only miss a late case near the edge; it never warns wrongly.
 - The note reflects the time the screen renders, so a done screen left open can change its line as the clock moves on.
+
+App only; no migration.
+
+## Plan 48 (2026-12-05): an old booking opens from a notification; a search link while Search is open; Home's two lists apart
+
+Built:
+- `BookingDetail` and `VenueBookingDetail` fetch older past pages, one at a time, until the booking is found. An ordinary
+  group also keeps going until all `groupSize` people are loaded (a null `groupSize` counts as complete). `Loading` shows
+  meanwhile. A failed page sets `isError`, which stops the fetching: the screen shows the error, and its retry asks for
+  that same page again (`isFetchNextPageError`). When the pages run out, the screen reads "not found" (or shows the people
+  there are). A booking in upcoming or on the first page fetches nothing more.
+- `Search` applies a new `q` while mounted: the typed box and the searched name both take it. The same link again, a blank
+  one or a non-text one changes nothing, so the customer's typing is kept.
+- `useReferenceData` adds `citiesLoading`/`citiesError`/`retryCities` and `categoriesLoading`/`categoriesError`/
+  `retryCategories`, and keeps the combined fields, so `Filters` is untouched. Home hides the city chips only for a cities
+  problem, and the categories section shows loading, error and retry for categories only. The categories retry refetches
+  only categories.
+
+Minors left:
+- Home has no error or retry for a failed cities list: the chips stay hidden until the list loads on a later refetch
+  (screen focus or reopening the app). `retryCities` exists but Home does not use it yet.
+- A group in which the pages run out with people still missing (data the server should not produce) shows the people
+  loaded.
 
 App only; no migration.

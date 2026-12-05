@@ -69,17 +69,16 @@ test('a failure loading cities and categories shows the error, and retry recover
   expect(screen.queryByText(ar.errors.network)).toBeNull();
 });
 
-test('the city chips wait for the cities list', async () => {
+test('the city chips wait for the cities list, and come once it loads', async () => {
   const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
   const orig = backend.listCities.bind(backend);
-  let fail = true;
-  backend.listCities = async () => { if (fail) throw new AppError('network'); return orig(); };
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  backend.listCities = async () => { await held; return orig(); };
   await renderWithProviders(<Home />, { backend });
-  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  expect(await screen.findByText(ar.home.availableToday)).toBeTruthy();
   expect(screen.queryByText(ar.city.all)).toBeNull();
-  expect(screen.getByText(ar.home.availableToday)).toBeTruthy();
-  fail = false;
-  await fireEvent.press(screen.getByText(ar.common.retry));
+  await act(async () => { release(); });
   expect((await screen.findAllByText(ar.city.all)).length).toBeGreaterThan(0);
 });
 
@@ -129,4 +128,30 @@ test('"see all" is at least 44 points tall and opens today\'s search', async () 
   expect((StyleSheet.flatten(link.props.style).minHeight ?? 0)).toBeGreaterThanOrEqual(44);
   await fireEvent.press(link);
   expect(mockRouter.push).toHaveBeenCalledWith('/search?today=1');
+});
+
+// Plan 48: cities and categories fail and retry on their own.
+test('a categories failure keeps the city chips, and its retry refetches only categories', async () => {
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+  const orig = backend.listCategories.bind(backend);
+  let fail = true;
+  backend.listCategories = jest.fn(async () => { if (fail) throw new AppError('network'); return orig(); });
+  const cities = jest.spyOn(backend, 'listCities');
+  await renderWithProviders(<Home />, { backend });
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  expect((await screen.findAllByText(ar.city.all)).length).toBeGreaterThan(0);
+  const citiesCalls = cities.mock.calls.length;
+  fail = false;
+  await fireEvent.press(screen.getByText(ar.common.retry));
+  expect((await screen.findAllByText('سبا')).length).toBeGreaterThan(0);
+  expect(cities.mock.calls.length).toBe(citiesCalls);
+  expect((backend.listCategories as jest.Mock).mock.calls.length).toBe(2);
+});
+
+test('a cities failure keeps the categories, and hides the city chips', async () => {
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+  backend.listCities = async () => { throw new AppError('network'); };
+  await renderWithProviders(<Home />, { backend });
+  expect((await screen.findAllByText('سبا')).length).toBeGreaterThan(0);
+  expect(screen.queryByText(ar.city.all)).toBeNull();
 });

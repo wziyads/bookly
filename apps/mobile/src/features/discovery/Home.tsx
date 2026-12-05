@@ -99,7 +99,7 @@ export function Home() {
         <HeroHeader overlap={OVERLAP}>
           <Txt variant="small" color={colors.onHero} style={{ opacity: 0.85 }}>{greeting}</Txt>
           <Txt variant="title" heading color={colors.onHero}>{t('home.headline')}</Txt>
-          {!ref.loading && !ref.error ? <CityPicker cities={ref.cities} tone="hero" /> : null}
+          {!ref.citiesLoading && !ref.citiesError ? <CityPicker cities={ref.cities} tone="hero" /> : null}
           <GenderPicker tone="hero" />
         </HeroHeader>
         <View style={{ marginTop: -OVERLAP, paddingHorizontal: space.lg }}>
@@ -107,7 +107,7 @@ export function Home() {
         </View>
         <View style={{ padding: space.lg, gap: space.xl }}>
           <Section title={t('home.categories')}>
-            {ref.loading ? <Loading /> : ref.error ? <ErrorState code={ref.error} onRetry={ref.retry} /> : <CategoryTiles categories={ref.categories} />}
+            {ref.categoriesLoading ? <Loading /> : ref.categoriesError ? <ErrorState code={ref.categoriesError} onRetry={ref.retryCategories} /> : <CategoryTiles categories={ref.categories} />}
           </Section>
           <Section title={t('home.availableToday')} action={{ label: t('home.seeAll'), onPress: () => router.push('/search?today=1') }}>
             <AvailableToday />
