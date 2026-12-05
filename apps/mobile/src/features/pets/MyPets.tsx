@@ -61,7 +61,7 @@ export function MyPets() {
   const pets = useMyPets(ready);
   const today = riyadhDay(useClock()());
   // Only a dropped connection is offered a retry; any other failure (a project without pets yet) shows nothing.
-  if (!ready || (pets.isError && pets.error.code !== 'network')) return null;
+  if (!ready || (pets.isLoadingError && pets.error.code !== 'network')) return null;
   const list = pets.data ?? [];
   return (
     <Card>

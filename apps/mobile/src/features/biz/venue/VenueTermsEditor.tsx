@@ -33,7 +33,7 @@ export function VenueTermsEditor() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/biz/venue'));
 
   if (config.isPending) return <Loading />;
-  if (config.isError) return <ErrorState code={config.error.code} onRetry={() => void config.refetch()} />;
+  if (config.isLoadingError) return <ErrorState code={config.error.code} onRetry={() => void config.refetch()} />;
   const current = config.data.terms;
   const text = body ?? current?.body ?? '';
 

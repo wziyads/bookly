@@ -41,7 +41,7 @@ export function Settings() {
   const { business } = useBiz();
   const settings = useBizSettings(business.id);
   if (settings.isPending) return <Loading />;
-  if (settings.isError) return <ErrorState code={settings.error.code} onRetry={() => void settings.refetch()} />;
+  if (settings.isLoadingError) return <ErrorState code={settings.error.code} onRetry={() => void settings.refetch()} />;
   return <SettingsForm key={business.id} initial={settings.data} />;
 }
 

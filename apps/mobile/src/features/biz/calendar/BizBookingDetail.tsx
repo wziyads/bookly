@@ -60,7 +60,7 @@ export function BizBookingDetail() {
   const backButton = <Button label={t('bizCal.back')} variant="secondary" onPress={back} />;
 
   if (list.isPending) return <Loading />;
-  if (list.isError) return <Screen>{backButton}<ErrorState code={list.error.code} onRetry={() => void list.refetch()} /></Screen>;
+  if (list.isLoadingError) return <Screen>{backButton}<ErrorState code={list.error.code} onRetry={() => void list.refetch()} /></Screen>;
   const b = list.data.find((x) => x.id === id);
   if (!b) return <Screen>{backButton}<EmptyState title={t('bizCal.notFound')} /></Screen>;
 

@@ -168,7 +168,7 @@ export function BusinessPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useBusiness(String(id ?? ''));
   if (query.isPending) return <Loading />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     if (query.error.code === 'not_found') {
       return (
         <Screen>

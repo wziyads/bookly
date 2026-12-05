@@ -34,7 +34,7 @@ export function VenueOverrideEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const config = useVenueConfig(business.id);
   if (config.isPending) return <Loading />;
-  if (config.isError) return <ErrorState code={config.error.code} onRetry={() => void config.refetch()} />;
+  if (config.isLoadingError) return <ErrorState code={config.error.code} onRetry={() => void config.refetch()} />;
   const existing = id === 'new' ? null : config.data.overrides.find((o) => o.id === id) ?? null;
   if (id !== 'new' && !existing) return <ErrorState code="not_found" />;
   return <OverrideForm key={existing?.id ?? 'new'} config={config.data} existing={existing} />;

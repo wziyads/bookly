@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
+import { AppError } from '@/lib/errors';
 import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
 import { AdminCities } from './AdminCities';
@@ -101,4 +102,16 @@ test('a refetch that brings a changed city does not wipe what is being typed', a
   await backend.admin.saveCity({ id: city.id, slug: city.slug, nameAr: city.nameAr, nameEn: 'Changed elsewhere', lat: 26.33, lng: 43.97 });
   await view.queryClient.refetchQueries();
   expect(screen.getByLabelText(ar.admin.city.nameEn).props.value).toBe('Typed by the admin');
+});
+
+test('a failed refetch keeps the form and what is being typed', async () => {
+  const backend = newBackend();
+  const city = (await backend.listCities())[0];
+  setMockParams({ id: city.id });
+  const view = await renderWithProviders(<CityEditor />, { backend, signedIn: true });
+  await fireEvent.changeText(await screen.findByLabelText(ar.admin.city.nameEn), 'Typed by the admin');
+  jest.spyOn(backend.admin, 'listCities').mockRejectedValue(new AppError('network'));
+  await act(async () => { await view.queryClient.refetchQueries(); await new Promise((r) => setTimeout(r, 10)); });
+  expect(screen.getByLabelText(ar.admin.city.nameEn).props.value).toBe('Typed by the admin');
+  expect(screen.queryByText(ar.errors.network)).toBeNull();
 });

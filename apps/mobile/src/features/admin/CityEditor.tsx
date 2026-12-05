@@ -79,7 +79,7 @@ export function CityEditor() {
   const cities = useAdminCities();
   if (id === 'new') return <Form existing={null} />;
   if (cities.isPending) return <Loading />;
-  if (cities.isError) return <ErrorState code={cities.error.code} onRetry={() => void cities.refetch()} />;
+  if (cities.isLoadingError) return <ErrorState code={cities.error.code} onRetry={() => void cities.refetch()} />;
   const existing = cities.data.find((c) => c.id === id);
   if (!existing) return <Screen><Txt>{t('admin.city.notFound')}</Txt></Screen>;
   return <Form key={existing.id} existing={existing} />;

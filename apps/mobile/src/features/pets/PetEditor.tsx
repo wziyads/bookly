@@ -61,7 +61,7 @@ export function PetEditor() {
     const returnTo = `/pet/${encodeURIComponent(id || 'new')}${service ? `?forService=${encodeURIComponent(service)}` : ''}`;
     return <SignInPrompt returnTo={returnTo} title={t('pets.mine')} prompt={t('pets.signInPrompt')} />;
   }
-  if (pets.isError) return <ErrorState code={pets.error.code} onRetry={() => void pets.refetch()} />;
+  if (pets.isLoadingError) return <ErrorState code={pets.error.code} onRetry={() => void pets.refetch()} />;
   const existing = id === 'new' ? null : pets.data?.find((p) => p.id === id) ?? null;
   if (id !== 'new' && !existing) return <ErrorState code="not_found" />;
   return <PetForm key={existing?.id ?? 'new'} existing={existing} forService={one(params.forService) || null} />;

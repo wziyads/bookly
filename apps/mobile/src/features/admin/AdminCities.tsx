@@ -16,7 +16,7 @@ export function AdminCities() {
   const cities = useAdminCities();
   const body = () => {
     if (cities.isPending) return <Loading />;
-    if (cities.isError) return <ErrorState code={cities.error.code} onRetry={() => void cities.refetch()} />;
+    if (cities.isLoadingError) return <ErrorState code={cities.error.code} onRetry={() => void cities.refetch()} />;
     return (
       <View style={{ gap: space.sm }}>
         {cities.data.map((c) => (

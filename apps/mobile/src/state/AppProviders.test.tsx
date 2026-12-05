@@ -54,7 +54,10 @@ describe('AppProviders and the app coming back to the foreground', () => {
     handlers.forEach((h, i) => { focusManager.setFocused(true); h('background'); if (!focusManager.isFocused()) removes.push(subs[i]); });
     expect(removes).toHaveLength(1);
     expect(removes[0]).not.toHaveBeenCalled();
+    focusManager.setFocused(false);
     await view.unmount();
     expect(removes[0]).toHaveBeenCalledTimes(1);
+    // Control goes back to React Query's own check (a manual false would stay for good).
+    expect(focusManager.isFocused()).toBe(true);
   });
 });

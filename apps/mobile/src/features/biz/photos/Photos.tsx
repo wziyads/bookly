@@ -34,7 +34,7 @@ export function Photos() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/manage'));
 
   if (photos.isPending) return <Loading />;
-  if (photos.isError) return <ErrorState code="unknown" onRetry={() => void photos.refetch()} />;
+  if (photos.isLoadingError) return <ErrorState code="unknown" onRetry={() => void photos.refetch()} />;
   const list = photos.data;
 
   const addOne = async () => {

@@ -53,7 +53,7 @@ export function AdminBusinessDetail() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 
   if (list.isPending) return <Loading />;
-  if (list.isError) return <ErrorState code={list.error.code} onRetry={() => void list.refetch()} />;
+  if (list.isLoadingError) return <ErrorState code={list.error.code} onRetry={() => void list.refetch()} />;
   const b = list.data.find((x) => x.id === id);
   if (!b) return <Screen><Txt color={colors.danger}>{t('admin.notFound')}</Txt><Button label={t('admin.back')} variant="secondary" onPress={back} /></Screen>;
 

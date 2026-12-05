@@ -1082,4 +1082,14 @@ Minors left:
 - A form whose record is deleted elsewhere shows the not-found state on return, taking its unsaved text with it.
 - Checked on iOS (native Release build, simulator, demo mode): icons and Hijri dates, see above.
 
+- iOS reports `inactive` for system alerts, permission prompts and Control Center, so each inactive-to-active pair
+  refetches the stale queries that are on screen.
+- Retries and `refetchInterval` now pause while the app is in the background (React Query treats it as unfocused).
+- A failed background refetch now leaves the old data on screen with no error shown. Screens show `ErrorState` only
+  when nothing has loaded yet (`isLoadingError`), so typing and the booking steps survive a failed refetch on return.
+  Inline errors next to data (retry buttons on pets and records, a failed next page) already kept their content.
+- `BookingDetail` and `VenueBookingDetail` no longer get stuck on Loading when a refetch is in flight while they ask for
+  an older page (`fetchNextPage({ cancelRefetch: false })` joins the refetch); the effect now waits on `isFetching`.
+  No test for this one: it needs a controlled in-flight refetch.
+
 App only; no migration.

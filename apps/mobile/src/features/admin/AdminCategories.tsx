@@ -43,7 +43,7 @@ export function AdminCategories() {
   const categories = useCategories();
   const body = () => {
     if (categories.isPending) return <Loading />;
-    if (categories.isError) return <ErrorState code={categories.error.code} onRetry={() => void categories.refetch()} />;
+    if (categories.isLoadingError) return <ErrorState code={categories.error.code} onRetry={() => void categories.refetch()} />;
     return categories.data.map((c) => <CategoryCard key={c.slug} c={c} />);
   };
   return (

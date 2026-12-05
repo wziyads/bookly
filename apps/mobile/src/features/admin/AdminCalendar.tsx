@@ -94,7 +94,7 @@ export function AdminCalendar() {
   const periods = useAdminPeriods();
   const body = () => {
     if (periods.isPending) return <Loading />;
-    if (periods.isError) return <ErrorState code={periods.error.code} onRetry={() => void periods.refetch()} />;
+    if (periods.isLoadingError) return <ErrorState code={periods.error.code} onRetry={() => void periods.refetch()} />;
     if (periods.data.length === 0) return <EmptyState title={t('admin.calendar')} />;
     return periods.data.map((p) => <PeriodCard key={`${p.id}-${p.startsOn}-${p.endsOn}`} p={p} />);
   };
