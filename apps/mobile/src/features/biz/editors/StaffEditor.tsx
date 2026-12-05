@@ -17,7 +17,7 @@ import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, CheckAbove, Chip, ErrorState, ErrorText, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { countAffected } from '../calendar/attention';
@@ -122,7 +122,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
             value={chosenGender ?? ''}
             onChange={(g) => g !== '' && edit(setChosenGender, 'gender')(g)}
           />
-          {errors.gender ? <Txt variant="small" color={colors.danger}>{errors.gender}</Txt> : null}
+          {errors.gender ? <ErrorText text={errors.gender} variant="small" /> : null}
         </View>
       ) : (
         <Txt muted>{t('bizEd.staffGender', { gender: gender === 'male' ? t('bizEd.male') : t('bizEd.female') })}</Txt>
@@ -147,7 +147,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
             {existing.photoPath ? <Button label={t('bizPhotos.staffRemove')} variant="secondary" disabled={setPhoto.isPending} onPress={() => void changePhoto(true)} /> : null}
           </View>
           <Txt variant="small" muted>{t('bizPhotos.staffHint')}</Txt>
-          {photoError ? <Txt color={colors.danger}>{photoError}</Txt> : null}
+          {photoError ? <ErrorText text={photoError} /> : null}
         </View>
       ) : null}
       <Toggle
@@ -157,7 +157,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
         disabled={photoLocked}
         hint={existing?.linked ? t('bizEd.photoOnlyThem', { name: existing.name }) : undefined}
       />
-      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      {errors.form ? <ErrorText text={errors.form} /> : null}
       <CheckAbove show={anyFieldError} />
       <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
       <AffectedNotice count={affected} />

@@ -10,7 +10,7 @@ import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useMyInvites } from '@/state/bizQueries';
 import { useMode } from '@/state/mode';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Txt } from '@/theme/ui';
+import { Button, Card, ErrorText, Txt } from '@/theme/ui';
 
 /** Staff invitations for the signed-in user (a business added their verified phone); accept or decline each. */
 export function Invites() {
@@ -59,7 +59,7 @@ export function Invites() {
           <Button label={t('bizInvite.openBusiness')} onPress={() => void open(accepted.businessId)} />
         </View>
       ) : null}
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
     </Card>
   );
 }

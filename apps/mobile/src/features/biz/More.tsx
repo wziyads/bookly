@@ -13,9 +13,8 @@ import { useClock } from '@/state/clock';
 import { useMode } from '@/state/mode';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
-import { useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, Card, Screen, Txt } from '@/theme/ui';
+import { Button, Card, ErrorText, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from './BizGate';
 import { income } from './calendar/income';
@@ -23,7 +22,6 @@ import { riyadhMidnight } from './calendar/range';
 import { StatusBanner } from './StatusBanner';
 
 export function More() {
-  const { colors } = useTheme();
   const router = useRouter();
   const backend = useBackend();
   const { business, isOwner } = useBiz();
@@ -80,7 +78,7 @@ export function More() {
           hint={settings.data?.hideStaffPhotos ? t('bizInvite.myPhotoHidden') : undefined}
         />
       ) : null}
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={t('reviews.title')} variant="secondary" onPress={() => router.push('/biz/reviews')} />
       <Button label={t('biz.toCustomer')} variant="secondary" onPress={() => void toCustomer()} />
       {!isOwner && business.staffId ? (

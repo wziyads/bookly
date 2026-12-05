@@ -8,8 +8,8 @@ import { errorText } from '@/i18n/errorText';
 import { useBackend } from '@/state/BackendProvider';
 import { usePetRecordAction, usePetRecords } from '@/state/queries';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
-import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Txt } from '@/theme/ui';
+import { space } from '@/theme/tokens';
+import { Button, Card, ErrorText, Txt } from '@/theme/ui';
 
 import { RecordForm } from './RecordForm';
 import { RecordItem } from './RecordItem';
@@ -21,7 +21,6 @@ import { clinicText, recordErrorText } from './recordText';
  * the section is left out; any other failure shows it with the error and a retry.
  */
 export function PetHealthRecords({ pet }: { pet: Pick<Pet, 'id'> }) {
-  const { colors } = useTheme();
   const lang = currentLang();
   const backend = useBackend();
   const records = usePetRecords(pet.id, true);
@@ -53,7 +52,7 @@ export function PetHealthRecords({ pet }: { pet: Pick<Pet, 'id'> }) {
         <Txt variant="small" muted>{t('records.hint')}</Txt>
         {records.isError ? (
           <>
-            <Txt color={colors.danger}>{errorText(records.error)}</Txt>
+            <ErrorText text={errorText(records.error)} />
             <Button label={t('common.retry')} variant="secondary" onPress={() => void records.refetch()} />
           </>
         ) : null}
@@ -82,7 +81,7 @@ export function PetHealthRecords({ pet }: { pet: Pick<Pet, 'id'> }) {
         onConfirm={() => void doDelete()}
         onCancel={() => setDeleting(null)}>
         <Txt>{deleting && !deleting.addedByOwner ? t('records.deleteClinicBody', { clinic: clinicText(deleting, lang) }) : t('records.deleteBody')}</Txt>
-        {deleteError ? <Txt color={colors.danger}>{deleteError}</Txt> : null}
+        {deleteError ? <ErrorText text={deleteError} /> : null}
       </ConfirmDialog>
     </Card>
   );

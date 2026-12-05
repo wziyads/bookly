@@ -5,7 +5,7 @@ import { currentLang, t } from '@/i18n';
 import { dualDate } from '@/lib/dates';
 import { useAuth } from '@/state/AuthProvider';
 import { space, useTheme } from '@/theme/tokens';
-import { DISABLED_OPACITY, Field, Txt } from '@/theme/ui';
+import { DISABLED_OPACITY, ErrorText, Field, Txt } from '@/theme/ui';
 
 import { dayFrom, type DateParts } from './recordText';
 
@@ -51,7 +51,7 @@ export function DateInput({ label, value, onChange, error, children, disabled = 
           {children}
         </View>
       ) : null}
-      {error ? <Txt variant="small" color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} variant="small" /> : null}
     </View>
   );
 }

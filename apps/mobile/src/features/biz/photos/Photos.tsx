@@ -10,7 +10,7 @@ import { bqk, useBizAction } from '@/state/bizQueries';
 import { usePhotoUrls } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { radius, space, useTheme } from '@/theme/tokens';
-import { Button, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, ErrorState, ErrorText, Loading, Screen, Txt } from '@/theme/ui';
 import { useQuery } from '@tanstack/react-query';
 
 import { useBiz } from '../BizGate';
@@ -68,7 +68,7 @@ export function Photos() {
           </View>
         ))}
       </View>
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={t('bizPhotos.add')} loading={picking || add.isPending} disabled={list.length >= MAX} onPress={() => void addOne()} />
     </Screen>
   );

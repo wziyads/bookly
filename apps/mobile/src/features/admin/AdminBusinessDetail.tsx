@@ -20,7 +20,7 @@ import { useCategories, useCities } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { useTheme } from '@/theme/tokens';
-import { Button, Card, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, ErrorState, ErrorText, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 function Fact({ label, value, ltr }: { label: string; value: string; ltr?: boolean }) {
   return (
@@ -131,7 +131,7 @@ export function AdminBusinessDetail() {
       {b.status === 'pending' || b.status === 'suspended' ? (
         <Button label={t('admin.reject')} variant="secondary" onPress={() => open('rejected')} />
       ) : null}
-      {error && dialog === null ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error && dialog === null ? <ErrorText text={error} /> : null}
 
       <ConfirmDialog
         visible={dialog !== null}
@@ -146,7 +146,7 @@ export function AdminBusinessDetail() {
         {dialog === 'suspended' && b.upcoming > 0 ? <Txt>{countText('admin.suspendBookings', b.upcoming)}</Txt> : null}
         <Field label={t('admin.reason')} value={note} onChangeText={setNote} maxLength={ADMIN_LIMITS.noteMax} multiline
           submitBehavior="blurAndSubmit" returnKeyType="done" />
-        {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+        {error ? <ErrorText text={error} /> : null}
       </ConfirmDialog>
     </Screen>
   );

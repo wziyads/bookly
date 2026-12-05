@@ -12,7 +12,7 @@ import { useBackend } from '@/state/BackendProvider';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, ErrorText, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { MyPackages } from '@/features/packages/MyPackages';
 import { MyPets } from '@/features/pets/MyPets';
@@ -113,7 +113,7 @@ export function Profile() {
       <NotificationsCard />
       <AdminEntry />
       <BusinessEntry />
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={t('profile.signOut')} variant="secondary" onPress={() => setConfirmOut(true)} />
       <DeleteAccount />
       <ConfirmDialog

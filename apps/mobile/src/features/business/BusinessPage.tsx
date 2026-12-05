@@ -17,7 +17,7 @@ import { useBusiness, useCategories, useCities, usePhotoUrls } from '@/state/que
 import { Cover } from '@/theme/Cover';
 import { Icon } from '@/theme/Icon';
 import { minTouch, space, useTheme } from '@/theme/tokens';
-import { Button, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, EmptyState, ErrorState, ErrorText, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { ReviewsSection } from '@/features/reviews/ReviewsSection';
 import { VenueInfo } from '@/features/venue/VenueInfo';
@@ -156,7 +156,7 @@ function Details({ business }: { business: BusinessDetail }) {
         {business.phone ? (
           <Button label={t('business.call')} onPress={() => open(`tel:${business.phone}`)} />
         ) : null}
-        {linkFailed ? <Txt color={colors.danger}>{t('business.linkFailed')}</Txt> : null}
+        {linkFailed ? <ErrorText text={t('business.linkFailed')} /> : null}
       </Section>
       </View>
     </ScrollView>

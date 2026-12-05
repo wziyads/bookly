@@ -12,7 +12,7 @@ import { useClock } from '@/state/clock';
 import { useMyPets } from '@/state/queries';
 import { petLine } from '@/features/pets/petText';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Screen, Txt } from '@/theme/ui';
+import { Button, Card, ErrorText, Screen, Txt } from '@/theme/ui';
 
 import { HomePrice, Notice } from '@/features/booking/parts';
 
@@ -109,7 +109,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
       {canCancel ? <CancelBooking booking={b} onCancelled={() => { setNotice(null); setCancelled(true); }} onNotice={setNotice} /> : null}
       {onTheWay ? <Txt muted>{t('bookings.homeOnTheWay')}</Txt> : null}
       {b.businessPhone ? <Button label={t('bookings.call')} variant="secondary" onPress={call} /> : null}
-      {callFailed ? <Txt color={colors.danger}>{t('bookings.callFailed')}</Txt> : null}
+      {callFailed ? <ErrorText text={t('bookings.callFailed')} /> : null}
       <Button label={t('bookings.bookAgain')} variant={canCancel ? 'secondary' : 'primary'} onPress={() => router.push(`/business/${b.businessId}`)} />
     </Screen>
   );

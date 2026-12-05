@@ -12,7 +12,7 @@ import { useClock } from '@/state/clock';
 import { useCancelBooking } from '@/state/queries';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { useTheme } from '@/theme/tokens';
-import { Button, Txt } from '@/theme/ui';
+import { Button, ErrorText, Txt } from '@/theme/ui';
 
 /**
  * Until when the customer may cancel, and what the free window counts from: when the staff member leaves for a home
@@ -111,7 +111,7 @@ export function CancelBooking({ booking, group, onCancelled, onNotice }: {
               { hours: hoursPhrase(booking.cancelFreeHours, currentLang()) })}
           </Txt>
         ) : null}
-        {retryNote ? <Txt color={colors.danger}>{retryNote}</Txt> : null}
+        {retryNote ? <ErrorText text={retryNote} /> : null}
       </ConfirmDialog>
     </>
   );

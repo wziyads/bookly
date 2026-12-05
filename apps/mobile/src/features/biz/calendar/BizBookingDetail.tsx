@@ -21,7 +21,7 @@ import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, EmptyState, ErrorState, ErrorText, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { leaveText } from './BizBookingCard';
@@ -141,8 +141,8 @@ export function BizBookingDetail() {
           onPress={() => open(mapsUrl(b.homeLat as number, b.homeLng as number, t('bizCal.homeVisit')))}
         />
       ) : null}
-      {failed ? <Txt color={colors.danger}>{t('errors.unknown')}</Txt> : null}
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {failed ? <ErrorText text={t('errors.unknown')} /> : null}
+      {error ? <ErrorText text={error} /> : null}
       {b.status === 'confirmed' && started ? (
         <>
           <Button label={t('bizCal.markCompleted')} loading={action.isPending} onPress={() => void run('completed')} />

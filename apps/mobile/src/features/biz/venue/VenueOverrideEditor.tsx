@@ -17,8 +17,8 @@ import { useBizAction, useVenueConfig } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
-import { space, useTheme } from '@/theme/tokens';
-import { Button, CheckAbove, ErrorState, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { space } from '@/theme/tokens';
+import { Button, CheckAbove, ErrorState, ErrorText, Field, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { countAffected } from '../calendar/attention';
@@ -42,7 +42,6 @@ export function VenueOverrideEditor() {
 
 function OverrideForm({ config, existing }: { config: VenueConfig; existing: VenueOverride | null }) {
   const router = useRouter();
-  const { colors } = useTheme();
   const lang = currentLang();
   const backend = useBackend();
   const { business } = useBiz();
@@ -140,7 +139,7 @@ function OverrideForm({ config, existing }: { config: VenueConfig; existing: Ven
       {closed ? null : <Field label={t('bizVenue.price')} value={price} onChangeText={edit(setPrice, 'price')} keyboardType="decimal-pad" error={errors.price} editable={!locked} />}
       <Field label={t('bizVenue.label')} value={label} onChangeText={setLabel} noAutocorrect placeholder={t('bizVenue.labelPlaceholder')} maxLength={VENUE_LIMITS.labelMax}
         editable={!locked} />
-      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      {errors.form ? <ErrorText text={errors.form} /> : null}
       <AffectedNotice count={affected} />
       <CheckAbove show={anyFieldError} />
       {affected ? <Button label={t('search.done')} onPress={back} />

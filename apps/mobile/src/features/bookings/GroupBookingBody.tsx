@@ -13,7 +13,7 @@ import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
 import { useReviewableBookings } from '@/state/queries';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Screen, Txt } from '@/theme/ui';
+import { Button, Card, ErrorText, Screen, Txt } from '@/theme/ui';
 
 import { Notice } from '@/features/booking/parts';
 import { RateVisit } from '@/features/reviews/RateVisit';
@@ -100,7 +100,7 @@ export function GroupBookingBody({ rows }: { rows: MyBooking[] }) {
         />
       ) : null}
       {first.businessPhone ? <Button label={t('bookings.call')} variant="secondary" onPress={() => openLink(`tel:${first.businessPhone}`)} /> : null}
-      {callFailed ? <Txt color={colors.danger}>{t('bookings.callFailed')}</Txt> : null}
+      {callFailed ? <ErrorText text={t('bookings.callFailed')} /> : null}
       <Button label={t('bookings.bookAgain')} variant={toCancel ? 'secondary' : 'primary'} onPress={() => router.push(`/business/${first.businessId}`)} />
     </Screen>
   );

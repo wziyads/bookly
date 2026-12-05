@@ -15,8 +15,8 @@ import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
-import { space, useTheme } from '@/theme/tokens';
-import { Button, Chip, EmptyState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { space } from '@/theme/tokens';
+import { Button, Chip, EmptyState, ErrorText, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { sizeText } from '@/features/pets/petText';
 import { useBiz } from '../BizGate';
@@ -27,7 +27,6 @@ const lastKey = (businessId: string) => `walkin-last:${businessId}`;
 /** A walk-in in two taps: open, add. The last service and team member used are chosen again. */
 export function WalkIn() {
   const router = useRouter();
-  const { colors } = useTheme();
   const lang = currentLang();
   const backend = useBackend();
   const clock = useClock();
@@ -126,7 +125,7 @@ export function WalkIn() {
           </View>
           <Field label={t('bizCal.walkInName')} value={name} onChangeText={setName} noAutocorrect maxLength={NAME_MAX} />
           <Field label={t('bizCal.walkInPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} />
-          {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+          {error ? <ErrorText text={error} /> : null}
           <Button label={t('bizCal.addWalkIn')} loading={add.isPending} disabled={!chosenStaff || (sizePrices !== null && !size)} onPress={() => void submit()} />
         </>
       )}

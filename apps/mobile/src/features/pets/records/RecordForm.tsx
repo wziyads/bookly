@@ -7,8 +7,8 @@ import { currentLang, t } from '@/i18n';
 import { addMonths, riyadhDay } from '@/lib/dates';
 import { useFormErrors } from '@/lib/useFormErrors';
 import { useClock } from '@/state/clock';
-import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, CheckAbove, Chip, Field, Segmented, Txt } from '@/theme/ui';
+import { space } from '@/theme/tokens';
+import { Button, Card, CheckAbove, Chip, ErrorText, Field, Segmented, Txt } from '@/theme/ui';
 
 import { DateInput } from './DateInput';
 import { dayFrom, kindText, NO_DATE, partsOf, recordErrorText, type DateParts } from './recordText';
@@ -23,7 +23,6 @@ const DUE_CHOICES = [['inOneMonth', 1], ['inThreeMonths', 3], ['inOneYear', 12]]
 export function RecordForm({ existing, startToday = false, save, onDone }: {
   existing: PetRecord | null; startToday?: boolean; save: (input: PetRecordInput) => Promise<unknown>; onDone: () => void;
 }) {
-  const { colors } = useTheme();
   const lang = currentLang();
   const today = riyadhDay(useClock()());
   const [kind, setKind] = useState<PetRecordKind>(existing?.kind ?? 'vaccine');
@@ -88,7 +87,7 @@ export function RecordForm({ existing, startToday = false, save, onDone }: {
           <Chip label={t('records.noDue')} selected={dueDay === null} onPress={() => changeDue(NO_DATE)} />
         </DateInput>
         <Field label={t('records.note')} value={note} onChangeText={setNote} maxLength={RECORD_LIMITS.noteMax} multiline />
-        {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+        {errors.form ? <ErrorText text={errors.form} /> : null}
         <CheckAbove show={anyFieldError} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           <Button label={t('records.save')} loading={busy} onPress={() => void submit()} />

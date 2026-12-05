@@ -15,7 +15,7 @@ import { useBizAction, useBizPackages, useBizServices } from '@/state/bizQueries
 import { useClock } from '@/state/clock';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Chip, Field, Txt } from '@/theme/ui';
+import { Button, Card, Chip, ErrorText, Field, Txt } from '@/theme/ui';
 
 /** Calendar months from today in Riyadh (31 January + 1 month is the last day of February). */
 const EXPIRY: { key: 'expiryNone' | 'expiry1' | 'expiry3' | 'expiry6'; months: number | null }[] = [
@@ -71,14 +71,13 @@ function PackageCard({ p, canClose }: { p: ClientPackage; canClose: boolean }) {
         onConfirm={() => void end()}
         onCancel={() => { setConfirm(false); setError(null); }}>
         <Txt>{t('packages.closeBody')}</Txt>
-        {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+        {error ? <ErrorText text={error} /> : null}
       </ConfirmDialog>
     </Card>
   );
 }
 
 function AddPackage({ phone, name, onDone }: { phone: string; name: string; onDone: () => void }) {
-  const { colors } = useTheme();
   const lang = currentLang();
   const backend = useBackend();
   const { business } = useBiz();
@@ -115,7 +114,7 @@ function AddPackage({ phone, name, onDone }: { phone: string; name: string; onDo
         {EXPIRY.map((e) => <Chip key={e.key} label={t(`packages.${e.key}`)} selected={months === e.months} onPress={() => setMonths(e.months)} />)}
       </View>
       <Field label={t('packages.note')} value={note} onChangeText={setNote} maxLength={200} />
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={t('packages.save')} loading={save.isPending} onPress={() => void submit()} />
     </Card>
   );

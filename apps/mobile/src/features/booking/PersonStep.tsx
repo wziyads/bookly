@@ -6,8 +6,8 @@ import { t } from '@/i18n';
 import { NAME_MAX } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
 import type { Draft } from '@/state/draft';
-import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, Field, Segmented, Txt } from '@/theme/ui';
+import { space } from '@/theme/tokens';
+import { Button, Card, ErrorText, Field, Segmented, Txt } from '@/theme/ui';
 
 import { Counter, Notice } from './parts';
 import { guestErrors, sectionProblem } from './rules';
@@ -20,7 +20,6 @@ export function PersonStep({ draft, update, service, personGender, onContinue }:
   personGender: Gender | null;
   onContinue: () => void;
 }) {
-  const { colors } = useTheme();
   const { status, profile } = useAuth();
   const [tried, setTried] = useState(false);
   const [phoneTouched, setPhoneTouched] = useState(false);
@@ -67,7 +66,7 @@ export function PersonStep({ draft, update, service, personGender, onContinue }:
             value={draft.guest.gender ?? ''}
             onChange={(g) => g !== '' && g !== draft.guest.gender && update({ guest: { ...draft.guest, gender: g }, slot: null })}
           />
-          {tried && errors.gender ? <Txt variant="small" color={colors.danger}>{t('booking.pickGender')}</Txt> : null}
+          {tried && errors.gender ? <ErrorText text={t('booking.pickGender')} variant="small" /> : null}
           <Field
             label={t('booking.guestPhone')}
             value={draft.guest.phone}

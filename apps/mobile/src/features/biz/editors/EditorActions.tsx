@@ -4,8 +4,7 @@ import { t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { toAppError } from '@/lib/errors';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
-import { useTheme } from '@/theme/tokens';
-import { Button, Txt } from '@/theme/ui';
+import { Button, ErrorText, Txt } from '@/theme/ui';
 
 /**
  * Deactivate / activate and delete for an existing row. A row with bookings cannot be deleted ('in_use'):
@@ -18,7 +17,6 @@ export function EditorActions({ active, remove, setActive, onRemoved, onDeactiva
   onRemoved: () => void;
   onDeactivated?: () => Promise<void>;
 }) {
-  const { colors } = useTheme();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [inUse, setInUse] = useState(false);
@@ -56,8 +54,8 @@ export function EditorActions({ active, remove, setActive, onRemoved, onDeactiva
 
   return (
     <>
-      {inUse ? <Txt color={colors.danger}>{t('bizEd.inUse')}</Txt> : null}
-      {error ? <Txt color={colors.danger}>{error}</Txt> : null}
+      {inUse ? <ErrorText text={t('bizEd.inUse')} /> : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={active ? t('bizEd.deactivate') : t('bizEd.activate')} variant="secondary" disabled={busy} onPress={() => void toggle()} />
       <Button label={t('bizEd.delete')} variant="danger" disabled={busy} onPress={() => setConfirm(true)} />
       <ConfirmDialog

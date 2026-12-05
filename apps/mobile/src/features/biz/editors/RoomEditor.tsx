@@ -9,8 +9,7 @@ import { useFormErrors } from '@/lib/useFormErrors';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizRooms, useBizSettings } from '@/state/bizQueries';
 import { Banner } from '@/theme/Banner';
-import { useTheme } from '@/theme/tokens';
-import { Button, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, ErrorState, ErrorText, Field, Loading, Screen } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { EditorActions } from './EditorActions';
@@ -31,7 +30,6 @@ export function RoomEditor() {
 
 function RoomForm({ settings, existing }: { settings: BizSettings; existing: BizRoom | null }) {
   const router = useRouter();
-  const { colors } = useTheme();
   const backend = useBackend();
   const { business } = useBiz();
   const [sectionId, setSectionId] = useState(existing?.sectionId ?? defaultSectionId(settings));
@@ -62,7 +60,7 @@ function RoomForm({ settings, existing }: { settings: BizSettings; existing: Biz
       <Banner title={existing ? t('bizEd.editRoom') : t('bizEd.newRoom')} />
       <SectionPicker sections={editorSections(settings)} value={sectionId} onChange={setSectionId} fixed={existing !== null} />
       <Field label={t('bizEd.roomName')} value={name} onChangeText={edit(setName, 'name')} noAutocorrect maxLength={NAME_MAX} error={errors.name} />
-      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      {errors.form ? <ErrorText text={errors.form} /> : null}
       <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? (
         <EditorActions

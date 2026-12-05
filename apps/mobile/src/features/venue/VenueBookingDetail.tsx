@@ -15,7 +15,7 @@ import { useClock } from '@/state/clock';
 import { useCancelVenueBooking, useMyPastVenueBookings, useMyVenueBookings, useVenueTermsVersion } from '@/state/queries';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { space, useTheme } from '@/theme/tokens';
-import { Button, Card, EmptyState, ErrorState, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, Card, EmptyState, ErrorState, ErrorText, Loading, Screen, Txt } from '@/theme/ui';
 
 import { Notice } from '@/features/booking/parts';
 import { SignInPrompt } from '@/features/bookings/SignInPrompt';
@@ -109,10 +109,10 @@ function Body({ booking: b }: { booking: VenueBooking }) {
         <Txt>{t('venue.cancelBody', place)}</Txt>
         <Txt>{t('venue.cancelFree', { hours })}</Txt>
         {late ? <Txt color={colors.accent}>{t('venue.lateCancel', { hours, ...place })}</Txt> : null}
-        {retryNote ? <Txt color={colors.danger}>{retryNote}</Txt> : null}
+        {retryNote ? <ErrorText text={retryNote} /> : null}
       </ConfirmDialog>
       {b.businessPhone ? <Button label={t('venue.call', place)} variant="secondary" onPress={() => openLink(`tel:${b.businessPhone}`)} /> : null}
-      {callFailed ? <Txt color={colors.danger}>{t('bookings.callFailed')}</Txt> : null}
+      {callFailed ? <ErrorText text={t('bookings.callFailed')} /> : null}
       <Button label={t('venue.viewVenue', place)} variant="secondary" onPress={() => router.push(`/business/${b.businessId}`)} />
     </Screen>
   );

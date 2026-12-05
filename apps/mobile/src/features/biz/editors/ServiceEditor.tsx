@@ -13,9 +13,9 @@ import { useFormErrors } from '@/lib/useFormErrors';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizServices, useBizSettings, useBizStaff } from '@/state/bizQueries';
 import { Banner } from '@/theme/Banner';
-import { space, useTheme } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
-import { Button, CheckAbove, Chip, ErrorState, Field, Loading, Screen, Txt } from '@/theme/ui';
+import { Button, CheckAbove, Chip, ErrorState, ErrorText, Field, Loading, Screen, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { EditorActions } from './EditorActions';
@@ -38,7 +38,6 @@ export function ServiceEditor() {
 
 function ServiceForm({ settings, staff, existing }: { settings: BizSettings; staff: BizStaff[]; existing: BizService | null }) {
   const router = useRouter();
-  const { colors } = useTheme();
   const backend = useBackend();
   const { business } = useBiz();
   const spa = settings.categorySlug === 'spa';
@@ -126,7 +125,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
           <Field label={t('bizEd.priceSmall')} value={sizes.small} onChangeText={(v) => { clear('sizes'); setSizes({ ...sizes, small: v }); }} keyboardType="decimal-pad" />
           <Field label={t('bizEd.priceMedium')} value={sizes.medium} onChangeText={(v) => { clear('sizes'); setSizes({ ...sizes, medium: v }); }} keyboardType="decimal-pad" />
           <Field label={t('bizEd.priceLarge')} value={sizes.large} onChangeText={(v) => { clear('sizes'); setSizes({ ...sizes, large: v }); }} keyboardType="decimal-pad" />
-          {errors.sizes ? <Txt variant="small" color={colors.danger}>{errors.sizes}</Txt> : null}
+          {errors.sizes ? <ErrorText text={errors.sizes} variant="small" /> : null}
         </View>
       ) : (
         <Field label={t('bizEd.price')} value={price} onChangeText={edit(setPrice, 'price')} keyboardType="decimal-pad" error={errors.price} />
@@ -146,7 +145,7 @@ function ServiceForm({ settings, staff, existing }: { settings: BizSettings; sta
           ))}
         </View>
       )}
-      {errors.form ? <Txt color={colors.danger}>{errors.form}</Txt> : null}
+      {errors.form ? <ErrorText text={errors.form} /> : null}
       <CheckAbove show={anyFieldError} />
       <Button label={t('bizEd.save')} loading={save.isPending} onPress={() => void submit()} />
       {existing ? (
