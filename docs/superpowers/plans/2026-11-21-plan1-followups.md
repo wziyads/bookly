@@ -1093,3 +1093,30 @@ Minors left:
   No test for this one: it needs a controlled in-flight refetch.
 
 App only; no migration.
+
+## Plan 51 (2026-12-05): switching language restarts the app instead of crashing it
+
+Built:
+- Switching between Arabic and English in a native build (not Expo Go) sometimes crashed in `jsi::Value::~Value`
+  on Hermes' background queue while `reloadAppAsync()` tore the JS runtime down. Cause: in react-native-worklets 0.13.0
+  the main runtime leaves `WorkletRuntimeRegistry` only when Hermes finalizes its `WorkletRuntimeCollector`, on the same
+  queue as the finalizers that ask whether it is still alive (upstream software-mansion/react-native-reanimated#11018,
+  fixed in worklets 0.14).
+- `patches/react-native-worklets+0.13.0.patch`, applied by `patch-package` from the root `postinstall`:
+  `WorkletRuntimeRegistry::markRuntimeDead`, called from `WorkletsModule.invalidate`
+  on iOS and `invalidateCpp` on Android. React Native invalidates every TurboModule, and waits for all of them, before it
+  destroys the runtime, so cached values are freed without running their destructor, as in 0.14.
+- No JavaScript change. Expo Go uses its own native worklets, so the demo is unaffected.
+
+Minors left:
+- Remove the patch (and `patch-package`, and the `postinstall` script) when Expo's SDK moves to worklets 0.14 or later;
+  `patch-package` fails the install if the patch no longer applies, and its file name carries the version.
+- Android is patched the same way but has not been run on a device.
+- EAS Build should apply the patch too (`npm ci` at the workspace root runs the root `postinstall` before prebuild and
+  `pod install`), but the repo has no `eas.json` yet: on the first EAS build, check that its install log shows
+  `react-native-worklets@0.13.0 ✔`.
+- The race cannot be shown absent, only not reproduced. Checked 2026-12-05 in a Release demo build on the iOS simulator:
+  8 switches, alternating Arabic and English with browsing (Home → a category → a business → back) between each; every
+  switch reloaded into the new language in the same process, and no new crash report appeared.
+
+App only; no migration.
