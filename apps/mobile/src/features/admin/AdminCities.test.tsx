@@ -89,3 +89,16 @@ test("a new city's short English name is a field with its typing hint", async ()
   expect((await screen.findByLabelText(ar.admin.city.slug)).props.editable).not.toBe(false);
   expect(screen.getByText(ar.admin.city.slugHint)).toBeTruthy();
 });
+
+// Plan 50: the app coming back refetches the list; what the admin is typing must survive changed data.
+test('a refetch that brings a changed city does not wipe what is being typed', async () => {
+  const backend = newBackend();
+  const city = (await backend.listCities())[0];
+  setMockParams({ id: city.id });
+  const view = await renderWithProviders(<CityEditor />, { backend, signedIn: true });
+  const field = await screen.findByLabelText(ar.admin.city.nameEn);
+  await fireEvent.changeText(field, 'Typed by the admin');
+  await backend.admin.saveCity({ id: city.id, slug: city.slug, nameAr: city.nameAr, nameEn: 'Changed elsewhere', lat: 26.33, lng: 43.97 });
+  await view.queryClient.refetchQueries();
+  expect(screen.getByLabelText(ar.admin.city.nameEn).props.value).toBe('Typed by the admin');
+});

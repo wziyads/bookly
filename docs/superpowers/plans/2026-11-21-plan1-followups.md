@@ -85,8 +85,10 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
 - On-device checks not yet run (list in `apps/mobile/README.md`): Hermes Intl and Hijri formatting on iOS and
   Android; right-to-left switch and reload in Expo Go; maps and call links; screenshots of every screen in
   both languages; live walk-through including a New York simulator time zone.
+  (iOS, 2026-12-05: Hijri and Arabic dates format correctly in a native Release build on the simulator.)
 - Verify the Ionicons font in a native (non-Expo-Go) build. The icon package's config plugin was removed from
   `app.json`, so check this before any store build.
+  Checked 2026-12-05: a native iOS Release build (simulator, demo mode) shows the tab and category icons; Android still unchecked.
 - A native Saudi reader must review the Arabic wording before release (spec §12), especially `errors.*` and
   the late-cancellation text. Known weak spots: `too_far` is awkward;
   `person_busy` says "you" but may be about a guest.
@@ -1024,7 +1026,7 @@ Built:
   this app, so without it the chips could stay missing all session). Each retry refetches only its own list.
 
 Minors left:
-- React Query's focus manager is not wired to `AppState`, so no query refetches when the app returns to the foreground.
+- ~~React Query's focus manager is not wired to `AppState`, so no query refetches when the app returns to the foreground.~~ Done in Plan 50
   Wiring it would refetch every stale query on each return, so it needs its own look.
 - A group in which the pages run out with people still missing shows the people loaded. The server cannot produce
   this: `group_size` counts every row of the group, and every row is in exactly one of the upcoming and past lists.
@@ -1055,5 +1057,29 @@ Minors left:
   the new probe ends. No current flow does this: the midnight reset also changes the day chips, which starts a fresh run.
 - Checked on the iPhone simulator in demo mode at 22:29 Riyadh: today had no free time left, so the step opened on «غدًا»
   with its times; tapping «اليوم» then kept today and showed its empty state.
+
+App only; no migration.
+
+## Plan 50 (2026-12-05): data refreshes when the app comes back
+
+Built:
+- `AppProviders` subscribes to `AppState` and tells React Query's `focusManager` when the app is active
+  (`setFocused(state === 'active')`). Stale queries that are on screen refetch on return: a booking the business
+  confirmed meanwhile, a time that was taken, a business's list of bookings. The listener is removed on unmount,
+  and `focusManager.setFocused(undefined)` hands control back to React Query's default check. Web is not subscribed
+  (React Query uses `visibilitychange` there).
+- Audit of screens that copy query data into local state: every form seeds its fields once with `useState(existing?.x)`
+  and is keyed by a stable id (`existing?.id`, `business.id`, `member.id`, `phone`, category slug) and gated on
+  `isPending` (true only before the first data), so a refetch with changed data never resets typing. A test on
+  the city editor covers this. The `Onboarding` prefill is a one-time ref. The booking flows drop an unavailable
+  slot through the existing stale path.
+
+Minors left:
+- Every query that is on screen refetches on return, so a long absence costs one request per active query. The infinite
+  Past list refetches every loaded page in order, so a customer who has loaded many pages pays for all of them.
+- There is no refetch on reconnect (no NetInfo): a phone that comes back online while the app stays open keeps its old data
+  until the next foreground or pull.
+- A form whose record is deleted elsewhere shows the not-found state on return, taking its unsaved text with it.
+- Checked on iOS (native Release build, simulator, demo mode): icons and Hijri dates, see above.
 
 App only; no migration.
