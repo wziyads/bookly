@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -9,11 +10,13 @@ import { localDigits } from '@/lib/digits';
 import { groupSlots } from '@/lib/slots';
 import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
-import { useSlots } from '@/state/queries';
+import { useBackend } from '@/state/BackendProvider';
+import { slotsQuery, useSlots } from '@/state/queries';
 import { space } from '@/theme/tokens';
 import { Button, Chip, EmptyState, ErrorState, Loading, Txt } from '@/theme/ui';
 
 import { Notice } from './parts';
+import { useFirstFreeDay } from './useFirstFreeDay';
 
 /** The bookable days (today first) as chips. */
 export function DayChips({ maxDaysAhead, day, onDay }: { maxDaysAhead: number; day: string | null; onDay: (day: string) => void }) {
@@ -71,9 +74,21 @@ export function TimeStep({ business, service, gender, staffId, atHome, day, slot
 }) {
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
-  const slots = useSlots(day
-    ? { serviceId: service.id, day, gender, ...(staffId === 'any' ? null : { staffId }), ...(atHome ? { atHome: true } : null) }
-    : null);
+  const rest = { serviceId: service.id, gender, ...(staffId === 'any' ? null : { staffId }), ...(atHome ? { atHome: true } : null) };
+  const slots = useSlots(day ? { ...rest, day } : null);
+
+  // With no day chosen, open on the first day that has a free time (the results stay cached for the day's own query).
+  const backend = useBackend();
+  const queryClient = useQueryClient();
+  const now = useClock()();
+  const { probing } = useFirstFreeDay({
+    days: dayChips(now, business.maxDaysAhead),
+    day,
+    enabled: true,
+    key: JSON.stringify(rest),
+    probe: async (d) => (await queryClient.fetchQuery(slotsQuery(backend, { ...rest, day: d }))).length,
+    onFound: onDay,
+  });
 
   // Only a slot from the list as loaded now can be kept or continued with.
   const listed = slot !== null && slots.data !== undefined && slots.data.some((s) => s.start === slot.start);
@@ -89,7 +104,7 @@ export function TimeStep({ business, service, gender, staffId, atHome, day, slot
       <DayChips maxDaysAhead={business.maxDaysAhead} day={day} onDay={onDay} />
 
       {day === null ? (
-        <Txt muted>{t('booking.pickDay')}</Txt>
+        probing ? <Loading /> : <Txt muted>{t('booking.pickDay')}</Txt>
       ) : (
         <>
           <Txt variant="heading">{dualDate(day, lang, hijriFirst)}</Txt>
