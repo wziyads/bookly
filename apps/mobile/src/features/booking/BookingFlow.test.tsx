@@ -240,6 +240,42 @@ test('day chips stop at the business limit', async () => {
 
 // ---- Rulings ----
 
+describe('scroll position', () => {
+  // A kept ScrollView keeps its offset; a fresh one starts at the top. The host scroll view's element is the same object while mounted and a new one after a remount.
+  type Host = NonNullable<typeof screen.root>;
+  const find = (el: Host | string): Host | null => {
+    if (typeof el === 'string') return null;
+    if (el.type === 'RCTScrollView') return el;
+    for (const child of el.children) { const hit = find(child as Host | string); if (hit) return hit; }
+    return null;
+  };
+  const scroller = () => find(screen.root as Host);
+
+  test('the done view mounts a fresh scroll view', async () => {
+    await renderFlow();
+    await toConfirm();
+    const onConfirm = scroller();
+    await press(ar.booking.confirm);
+    await screen.findByText(ar.booking.doneTitle);
+    expect(scroller()).not.toBe(onConfirm);
+  });
+
+  test('each step mounts a fresh scroll view', async () => {
+    await renderFlow();
+    await screen.findByText(ar.booking.steps.who);
+    const onWho = scroller();
+    await fireEvent.press(screen.getByRole('radio', { name: ar.booking.me }));
+    await cont();
+    await screen.findByText(ar.booking.steps.staff);
+    const onStaff = scroller();
+    expect(onStaff).not.toBe(onWho);
+    // Back lands on a fresh one too, not the old offset.
+    await press(ar.booking.back);
+    await screen.findByText(ar.booking.steps.who);
+    expect(scroller()).not.toBe(onStaff);
+  });
+});
+
 describe('opening the flow', () => {
   test('step=confirm with a complete draft opens on Confirm', async () => {
     completeDraft();

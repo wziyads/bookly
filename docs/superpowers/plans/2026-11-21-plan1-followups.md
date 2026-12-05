@@ -987,3 +987,22 @@ Minors left:
 - The same error repeated (a second failed save with the same text) is not announced again; the text does not change.
 
 App only; no migration.
+
+## Plan 46 (2026-12-05): Confirm says when free cancellation is already over; the done screen starts at the top
+
+Built (both found on the iPhone simulator in demo mode):
+- Booking a slot that starts inside the business's free-cancel hours no longer promises free cancellation. The ordinary,
+  group and venue summaries (Confirm and done) show a late note in the accent colour in place of the rule line
+  (`booking.lateOnBooking`, `booking.lateOnBookingHome`, `venue.lateOnBooking`). The moment is `freeCancelUntil`
+  (exported from `CancelBooking.tsx`, not duplicated) against `useClock()`; at exactly that moment it counts as late, and
+  with 0 free hours there is no note. `VenueSummaryData` gained `start` (the session's ISO start), filled by `VenueFlow`
+  and `bookedSummary`.
+- The done view and each step of the booking, group and venue flows now key their `<Screen scroll>`, so each mounts a
+  fresh `ScrollView` at the top (the check mark was cut off under the status bar, and a step opened at the last one's offset).
+
+Minors left:
+- A home visit is checked against the slot's start, not the departure, which the client does not know before booking.
+  It can only miss a late case near the edge; it never warns wrongly.
+- The note reflects the time the screen renders, so a done screen left open can change its line as the clock moves on.
+
+App only; no migration.

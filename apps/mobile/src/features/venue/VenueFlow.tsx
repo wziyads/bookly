@@ -114,7 +114,7 @@ function Flow({ business, venue, openOnSummary }: { business: BusinessDetail; ve
 
   if (done) {
     return (
-      <Screen scroll>
+      <Screen key="done" scroll>
         <VenueDone data={done.data} earlier={done.earlier} />
       </Screen>
     );
@@ -186,8 +186,9 @@ function Flow({ business, venue, openOnSummary }: { business: BusinessDetail; ve
     }
   };
 
+  // A new key per step: each opens at the top, not at the offset the last one was left at.
   return (
-    <Screen scroll>
+    <Screen key={`step-${view}`} scroll>
       <StepHeader title={t(`venue.steps.${view}`, placeVars(business.venueType))} n={steps.indexOf(view) + 1} total={steps.length} onBack={back} />
       <View style={{ gap: space.lg }}>
         {shownNotice}
