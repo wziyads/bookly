@@ -108,14 +108,15 @@ function Flow({ business, openOnConfirm }: { business: BusinessDetail; openOnCon
 
   if (done) {
     return (
-      <Screen scroll>
+      <Screen key="done" scroll>
         <GroupDone summary={done.summary} earlier={done.earlier} />
       </Screen>
     );
   }
 
+  // A new key per step: each opens at the top, not at the offset the last one was left at.
   return (
-    <Screen scroll>
+    <Screen key={`step-${view}`} scroll>
       <StepHeader title={t(`group.steps.${view}`)} n={GROUP_STEPS.indexOf(view) + 1} total={GROUP_STEPS.length} onBack={back} />
       {view === 'people' ? (
         <PeopleStep

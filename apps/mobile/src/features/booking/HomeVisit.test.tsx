@@ -119,7 +119,7 @@ test('a home-visit service asks where after the staff step; at the business is t
   await cont();
   await screen.findByText(ar.booking.steps.confirm);
   expect(screen.queryByText(ar.booking.summary.travelFee)).toBeNull();
-  expect(screen.getByText(ar.booking.cancelRule.replace('{{hours}}', 'ساعتين'))).toBeTruthy();
+  expect(screen.getByText(ar.booking.lateOnBooking.replace('{{hours}}', 'ساعتين'))).toBeTruthy();
   await press(ar.booking.confirm);
   await screen.findByText(ar.booking.doneTitle);
   expect(create).toHaveBeenCalledWith({ serviceId: HOME_SERVICE, start: '2026-11-22T06:30:00.000Z' });
@@ -155,8 +155,8 @@ test('at home: location only on tap, an address, slots with travel time, the fee
   expect(screen.getByText(ar.booking.payAtVisit)).toBeTruthy();
   expect(screen.queryByText(ar.booking.payAtBusiness)).toBeNull();
   // the free window counts from when the staff member leaves
-  expect(screen.getByText(ar.booking.cancelRuleHome.replace('{{hours}}', 'ساعتين'))).toBeTruthy();
-  expect(screen.queryByText(ar.booking.cancelRule.replace('{{hours}}', 'ساعتين'))).toBeNull();
+  expect(screen.getByText(ar.booking.lateOnBookingHome.replace('{{hours}}', 'ساعتين'))).toBeTruthy();
+  expect(screen.queryByText(ar.booking.lateOnBooking.replace('{{hours}}', 'ساعتين'))).toBeNull();
 
   await press(ar.booking.confirm);
   expect(await screen.findByText(ar.booking.doneTitle)).toBeTruthy();

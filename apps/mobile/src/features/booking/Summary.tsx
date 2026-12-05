@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
 import type { BusinessDetail, PetSize, Service, Slot } from '@/data/types';
+import { freeCancelUntil } from '@/features/bookings/CancelBooking';
 import { sizeText } from '@/features/pets/petText';
 import { currentLang, t } from '@/i18n';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
@@ -8,6 +9,7 @@ import { hoursPhrase } from '@/lib/hoursPhrase';
 import { formatSar } from '@/lib/money';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
+import { useClock } from '@/state/clock';
 import { space, useTheme } from '@/theme/tokens';
 import { Card, Txt } from '@/theme/ui';
 
@@ -38,6 +40,10 @@ export function Summary({ data }: { data: SummaryData }) {
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const { business, service, slot, home } = data;
+  const hours = business.cancelFreeHours;
+  const now = useClock()();
+  // The free window has already ended (counted from the start; a home visit's departure is not known before booking).
+  const late = hours > 0 && now.getTime() >= freeCancelUntil(slot.start, hours);
   const price = data.price ?? service.price;
   // Which size the price is for, when the service is priced by size.
   const sizeNote = data.forPet && data.petSize && service.sizePrices ? t('booking.sizePrice', { size: sizeText(data.petSize) }) : null;
@@ -83,8 +89,10 @@ export function Summary({ data }: { data: SummaryData }) {
         {data.visit ? null : <Txt color={colors.accent}>{t(home ? 'booking.payAtVisit' : 'booking.payAtBusiness')}</Txt>}
         {/* A home visit's free window counts from when the staff member leaves. */}
         {/* A free visit is not held to the venue's free-cancel hours (they are for its sessions). */}
-        {data.visit ? null : (
-          <Txt variant="small" muted>{t(home ? 'booking.cancelRuleHome' : 'booking.cancelRule', { hours: hoursPhrase(business.cancelFreeHours, lang) })}</Txt>
+        {data.visit ? null : late ? (
+          <Txt variant="small" color={colors.accent}>{t(home ? 'booking.lateOnBookingHome' : 'booking.lateOnBooking', { hours: hoursPhrase(hours, lang) })}</Txt>
+        ) : (
+          <Txt variant="small" muted>{t(home ? 'booking.cancelRuleHome' : 'booking.cancelRule', { hours: hoursPhrase(hours, lang) })}</Txt>
         )}
       </View>
     </Card>

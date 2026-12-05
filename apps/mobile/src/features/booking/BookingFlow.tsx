@@ -132,14 +132,15 @@ function Flow({ business, service, openOnConfirm, visit }: { business: BusinessD
 
   if (done) {
     return (
-      <Screen scroll>
+      <Screen key="done" scroll>
         <Done bookingId={done.id} summary={done.summary} earlier={done.earlier} />
       </Screen>
     );
   }
 
+  // A new key per step: each opens at the top, not at the offset the last one was left at.
   return (
-    <Screen scroll>
+    <Screen key={`step-${view}`} scroll>
       <Header step={view} steps={steps} forPet={forPet} onBack={back} />
       {view === 'pet' ? (
         <PetStep
