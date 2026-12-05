@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 
 import { t } from '@/i18n';
 import { useAuth } from '@/state/AuthProvider';
@@ -14,25 +15,32 @@ function Lookup({ id }: { id: string }) {
   const past = useMyPastBookings();
   const pastRows = (past.data?.pages ?? []).flat();
   const found = upcoming.data?.find((b) => b.id === id) ?? pastRows.find((b) => b.id === id);
-  if (found?.groupId) {
-    // A group: every person, from both lists (one may have ended while another is still to come).
-    if (upcoming.isPending || past.isPending) return <Loading />;
-    const all = [...(upcoming.data ?? []), ...pastRows].filter((b) => b.groupId === found.groupId);
-    const rows = all.filter((b, i) => all.findIndex((x) => x.id === b.id) === i)
-      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.id.localeCompare(b.id));
-    return <GroupBookingBody rows={rows} />;
-  }
-  if (found) return <BookingBody booking={found} />;
-  if (upcoming.isPending || past.isPending) return <Loading />;
+  // A group: every person, from both lists (one may have ended while another is still to come).
+  const all = found?.groupId ? [...(upcoming.data ?? []), ...pastRows].filter((b) => b.groupId === found.groupId) : [];
+  const people = all.filter((b, i) => all.findIndex((x) => x.id === b.id) === i)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.id.localeCompare(b.id));
+  // Done looking: the booking is found and, for a group, so is everyone in it (a null size counts as complete).
+  const complete = !!found && (!found.groupId || found.groupSize == null || people.length >= found.groupSize);
+  const needMore = !complete && past.hasNextPage && !past.isError;
+  const { fetchNextPage, isFetchingNextPage } = past;
+  const pageCount = past.data?.pages.length ?? 0;
+  useEffect(() => {
+    // Older pages, one at a time, until it is found. A failed page sets isError, so it is not asked again until retry.
+    if (needMore && !isFetchingNextPage) void fetchNextPage();
+    // pageCount: a page that lands ends the fetch, and the next one follows even if no render saw it in flight.
+  }, [needMore, isFetchingNextPage, pageCount, fetchNextPage]);
+  if (found && complete) return found.groupId ? <GroupBookingBody rows={people} /> : <BookingBody booking={found} />;
+  if (upcoming.isPending || past.isPending || needMore || isFetchingNextPage) return <Loading />;
   const failed = upcoming.isError ? upcoming : past.isError ? past : null;
   if (failed?.isError) {
     return (
       <ErrorState
         code={failed.error.code}
-        onRetry={() => void Promise.all([upcoming.refetch(), past.refetch()])}
+        onRetry={() => void (failed === past && past.isFetchNextPageError ? past.fetchNextPage() : Promise.all([upcoming.refetch(), past.refetch()]))}
       />
     );
   }
+  if (found) return <GroupBookingBody rows={people} />; // pages ran out with people missing: show who there is
   return (
     <Screen>
       <EmptyState title={t('bookings.notFoundTitle')} hint={t('bookings.notFoundHint')} />
@@ -41,7 +49,10 @@ function Lookup({ id }: { id: string }) {
   );
 }
 
-/** One booking, found by id among the customer's upcoming and past bookings. */
+/**
+ * One booking, found by id among the customer's upcoming and past bookings. A booking older than the loaded past pages
+ * (a notification can open any) is looked for page by page, and a group until all its people are loaded.
+ */
 export function BookingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { status } = useAuth();

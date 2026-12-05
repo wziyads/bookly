@@ -5,7 +5,6 @@ import { createDemoBackend } from '@/data/demo/demoBackend';
 import type { MyBooking } from '@/data/types';
 import { ar } from '@/i18n/ar';
 import { AppError } from '@/lib/errors';
-import { qk } from '@/state/queries';
 import { makeBooking, riyadhAt, stubBookings } from '@/test/bookings';
 import { memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 
@@ -371,15 +370,59 @@ test('a home visit already on its way shows no departure line', async () => {
   expect(screen.queryByText(/يخرج الموظف إليك (اليوم|غدًا)/)).toBeNull();
 });
 
-test('a booking that is only on the second past page opens once that page is loaded (Plan 41)', async () => {
-  const list = Array.from({ length: 60 }, (_, i) => {
-    const start = new Date(Date.parse(TEST_NOW) - (i + 2) * 86_400_000).toISOString();
-    return makeBooking({ id: `old-${i}`, start, end: start, businessNameAr: `مكان ${i}` });
+// Plan 48: the detail keeps fetching older past pages until the booking is found, the pages run out, or a page fails.
+const oldRows = (n: number, extra: (i: number) => Partial<MyBooking> = () => ({})) => Array.from({ length: n }, (_, i) => {
+  const start = new Date(Date.parse(TEST_NOW) - (i + 2) * 86_400_000).toISOString();
+  return makeBooking({ id: `old-${i}`, start, end: start, businessNameAr: `مكان ${i}`, ...extra(i) });
+});
+const pastOffsets = (spy: jest.SpyInstance) => spy.mock.calls.filter((c) => c[0] === false).map((c) => c[1] ?? 0);
+
+describe('an old booking (Plan 48)', () => {
+  test('an ordinary booking on the third past page opens, each page fetched once', async () => {
+    const { myBookings } = await open(oldRows(120), { id: 'old-110' });
+    expect(await screen.findByText('مكان 110')).toBeTruthy();
+    expect(pastOffsets(myBookings)).toEqual([0, 50, 100]);
   });
-  const { queryClient } = await open(list, { id: 'old-55' });
-  expect(await screen.findByText(ar.bookings.notFoundTitle)).toBeTruthy();
-  const first = list.slice(0, 50);
-  const second = list.slice(50);
-  await act(async () => { queryClient.setQueryData(qk.myPastBookings, { pages: [first, second], pageParams: [0, 50] }); });
-  expect(await screen.findByText('مكان 55')).toBeTruthy();
+
+  test('a booking on no page reads not found, and nothing goes past the last page', async () => {
+    const { myBookings } = await open(oldRows(70), { id: 'nope' });
+    expect(await screen.findByText(ar.bookings.notFoundTitle)).toBeTruthy();
+    expect(pastOffsets(myBookings)).toEqual([0, 50]);
+  });
+
+  test('a failed older page shows the error with a retry, not a loop', async () => {
+    const backend = newBackend();
+    const { myBookings } = stubBookings(backend, oldRows(70));
+    const real = myBookings.getMockImplementation()!;
+    let fail = true;
+    myBookings.mockImplementation(async (up, off = 0) => {
+      if (!up && off === 50 && fail) { fail = false; throw new AppError('network'); }
+      return real(up, off);
+    });
+    setMockParams({ id: 'old-55' });
+    await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+    expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+    expect(pastOffsets(myBookings)).toEqual([0, 50]);
+    await press(ar.common.retry);
+    expect(await screen.findByText('مكان 55')).toBeTruthy();
+    expect(pastOffsets(myBookings)).toEqual([0, 50, 50]);
+  });
+
+  test('a group across a page boundary shows every person', async () => {
+    const list = oldRows(60, (i) => (i >= 48 && i <= 50 ? { groupId: 'gx', groupSize: 3, forSelf: false, personName: `شخص ${i}` } : {}));
+    await open(list, { id: 'old-48' });
+    expect(await screen.findByTestId('person-old-48')).toBeTruthy();
+    expect(screen.getByTestId('person-old-49')).toBeTruthy();
+    expect(screen.getByTestId('person-old-50')).toBeTruthy();
+  });
+
+  test('a booking in upcoming or on the first page fetches nothing more', async () => {
+    const first = await open([...oldRows(120), makeBooking({ id: 'soon' })], { id: 'soon' });
+    expect(await screen.findByText('صالون الأناقة')).toBeTruthy();
+    expect(pastOffsets(first.myBookings)).toEqual([0]);
+    first.unmount();
+    const second = await open(oldRows(120), { id: 'old-3' });
+    expect(await screen.findByText('مكان 3')).toBeTruthy();
+    expect(pastOffsets(second.myBookings)).toEqual([0]);
+  });
 });
