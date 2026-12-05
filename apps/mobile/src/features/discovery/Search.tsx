@@ -23,7 +23,7 @@ const PRICE_DEBOUNCE_MS = 400;
 
 export function Search() {
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ category?: string; focus?: string; today?: string }>();
+  const params = useLocalSearchParams<{ category?: string; focus?: string; today?: string; q?: string | string[] }>();
   const clock = useClock();
   const { cityId, gender, ready, setCity } = useBrowse();
   // «Available today» holds today only where the filter offers it: venues are booked from tomorrow, so they are searched
@@ -35,8 +35,10 @@ export function Search() {
     return { ...emptyFilters(routeCategory), ...(params.today === '1' && dayOffered(today, routeCategory, now) ? { day: today } : null) };
   });
   // The name search waits a moment after the last keystroke, like the price field.
-  const [typed, setTyped] = useState('');
-  const [name, setName] = useState('');
+  // A name from the link (/search?q=) is typed and searched from the first render, without the pause.
+  const [linkName] = useState(() => (typeof params.q === 'string' ? params.q.trim().slice(0, 100) : ''));
+  const [typed, setTyped] = useState(linkName);
+  const [name, setName] = useState(linkName);
   useEffect(() => {
     const id = setTimeout(() => setName(typed.trim()), PRICE_DEBOUNCE_MS);
     return () => clearTimeout(id);
