@@ -1138,6 +1138,14 @@ Built:
   for the phone's bottom bar, which the tab bar already does. It was counted twice, so Profile, Management and the other tab
   screens stopped 34 points above the tabs and their content was cut off there. Screens without tabs are as before.
 
+## Changing the number on the code screen; level switches (2026-12-06)
+
+Built:
+- The code screen has «تغيير رقم الجوال» ("Change the mobile number"). A mistyped number had no way back except the phone's own gesture.
+  The number screen keeps what was typed.
+- `Toggle` centres its switch beside the label (React Native puts every switch at the top of its row). The search filters use `Toggle`
+  too, instead of their own copy of it.
+
 ## Plan 52 (2026-12-05): a business's district and description in English too
 
 Built:

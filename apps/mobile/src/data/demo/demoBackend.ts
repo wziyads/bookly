@@ -582,7 +582,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       st.profile = null;
       st.biz = undefined;
       st.pushTokens = (st.pushTokens ?? []).filter((x) => x.userId !== session.userId);
-      st.reviews = (st.reviews ?? []).filter((r) => r.authorId !== session.userId);
+      st.reviews = ensureReviews(st).filter((r) => r.authorId !== session.userId);
       // A report stays without its reporter, unless its review went with its author; a block goes with the person.
       st.reviewReports = reportsOf(st).filter((q) => st.reviews?.some((r) => r.id === q.reviewId)).map((q) => (q.reporterId === session.userId ? { ...q, reporterId: null } : q));
       st.reviewBlocks = (st.reviewBlocks ?? []).filter((k) => k !== session.userId);

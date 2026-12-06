@@ -91,3 +91,15 @@ test('a profile that fails to load after a good code shows no error here', async
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   expect(screen.queryByText(ar.errors.network)).toBeNull();
 });
+
+test('a mistyped number can be changed: back to the number screen, or to a new one when there is nothing behind', async () => {
+  setMockParams({ phone: '+966501234567', returnTo: '/business/1' });
+  await renderWithProviders(<Verify />);
+  mockRouter.canGoBack.mockReturnValue(true);
+  await fireEvent.press(screen.getByText(ar.auth.changePhone));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  mockRouter.canGoBack.mockReturnValue(false);
+  await fireEvent.press(screen.getByText(ar.auth.changePhone));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/(auth)/sign-in', params: { returnTo: '/business/1' } });
+});

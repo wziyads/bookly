@@ -20,6 +20,8 @@ export function Toggle({ label, value, onChange, disabled = false, hint, a11yLab
           disabled={disabled}
           onValueChange={onChange}
           trackColor={{ true: colors.primary, false: colors.border }}
+          // React Native sets flex-start on every switch, which beats the row's own centring.
+          style={{ alignSelf: 'center' }}
         />
       </View>
       {hint ? <Txt variant="small" muted>{hint}</Txt> : null}
