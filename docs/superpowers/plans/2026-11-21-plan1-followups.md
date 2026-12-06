@@ -1314,5 +1314,6 @@ Minors left:
 - The report dialog has no copy for "choose a reason", so the send button stays off until one is chosen.
 - The word list is data (`review_words`); changing it is one SQL statement, and the demo list in `reviewWords.ts` is a copy to keep in step.
 - The live contract cases for reports and the admin tools only read and try what the server refuses; they run once the gate is on.
+- Seen on the simulator with the largest text sizes: Home's category names are cut («خدما / ت ال…») and «عرض الكل» touches its section's title.
 
 Needs the 0067 live push, then `REVIEW_REPORTS_LIVE = true`; the owner decides which contact to publish (`CONTACT` in `src/lib/contact.ts`).
