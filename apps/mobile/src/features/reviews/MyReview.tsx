@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { radius, space, useTheme } from '@/theme/tokens';
 import { Button, Card, ErrorText, Txt } from '@/theme/ui';
 
-import { stars } from './format';
+import { Stars } from './Stars';
 
 /**
  * The customer's own review of a visit, where the rating form would be: the stars, the text, the business's reply, and a
@@ -45,7 +45,7 @@ export function MyReview({ bookingId, endsAt }: { bookingId: string; endsAt: str
   return (
     <Card>
       <Txt variant="heading">{t('reviews.mineTitle')}</Txt>
-      <Txt color={colors.gold} accessibilityLabel={t('reviews.starOf', { n: String(r.rating) })}>{stars(r.rating)}</Txt>
+      <Stars rating={r.rating} />
       {r.body ? <Txt>{r.body}</Txt> : null}
       {r.reply ? (
         <View style={{ gap: 2, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.bg }}>

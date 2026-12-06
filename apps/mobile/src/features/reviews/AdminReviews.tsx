@@ -16,7 +16,7 @@ import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { radius, space, useTheme } from '@/theme/tokens';
 import { Button, Card, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
-import { stars } from './format';
+import { Stars } from './Stars';
 
 function Row({ r }: { r: AdminReview }) {
   const { colors } = useTheme();
@@ -34,7 +34,7 @@ function Row({ r }: { r: AdminReview }) {
       <Txt variant="heading">{localName(r.businessNameAr, r.businessNameEn, lang)}</Txt>
       {localName(r.serviceNameAr, r.serviceNameEn, lang) ? <Txt muted testID="review-service">{localName(r.serviceNameAr, r.serviceNameEn, lang)}</Txt> : null}
       {r.hidden ? <Txt variant="small" color={colors.accent}>{t('reviews.hiddenTag')}</Txt> : null}
-      <Txt color={colors.gold}>{stars(r.rating)}</Txt>
+      <Stars rating={r.rating} />
       <Txt variant="small" muted>{dualDate(riyadhDay(new Date(r.createdAt)), lang, hijriFirst)}</Txt>
       {r.author ? <Txt variant="small" muted>{r.author}</Txt> : null}
       {r.body ? <Txt>{r.body}</Txt> : null}

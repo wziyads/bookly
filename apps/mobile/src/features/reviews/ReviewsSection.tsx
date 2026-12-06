@@ -11,8 +11,9 @@ import { useBusinessReviews, useReviewSummaries } from '@/state/queries';
 import { radius, space, useTheme } from '@/theme/tokens';
 import { Button, Txt } from '@/theme/ui';
 
-import { ratingText, stars } from './format';
+import { ratingText } from './format';
 import { ReportReview } from './ReportReview';
+import { Stars } from './Stars';
 
 /** `returnTo`: where a signed-out customer comes back to after signing in to report it. */
 export function ReviewItem({ r, returnTo }: { r: Review; returnTo: string }) {
@@ -22,7 +23,7 @@ export function ReviewItem({ r, returnTo }: { r: Review; returnTo: string }) {
   const service = localName(r.serviceNameAr, r.serviceNameEn, lang);
   return (
     <View style={{ gap: space.xs, paddingVertical: space.sm, borderBottomWidth: 1, borderColor: colors.border }}>
-      <Txt color={colors.gold} accessibilityLabel={t('reviews.starOf', { n: String(r.rating) })}>{stars(r.rating)}</Txt>
+      <Stars rating={r.rating} />
       <Txt variant="small" muted>
         {joinList([r.author, service, dualDate(riyadhDay(new Date(r.createdAt)), lang, hijriFirst)].filter((x): x is string => Boolean(x)), lang)}
       </Txt>
