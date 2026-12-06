@@ -13,11 +13,14 @@ import { AuthGate } from '@/features/auth/AuthGate';
 import { initI18n, useLang } from '@/i18n';
 import '@/data/supabase/register';
 import { AppProviders } from '@/state/AppProviders';
+import { useStatusBarOptions } from '@/theme/LightStatusBar';
 
 // Without this the router's fallback start screen is the first route by name, which is the code screen.
 export const unstable_settings = { anchor: '(tabs)' };
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+const RootStack = () => <Stack screenOptions={{ headerShown: false, ...useStatusBarOptions() }} />;
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -46,7 +49,7 @@ export default function RootLayout() {
     <AppProviders>
       <StatusBar style="auto" />
       <AuthGate>
-        <Stack key={lang} screenOptions={{ headerShown: false }} />
+        <RootStack key={lang} />
       </AuthGate>
     </AppProviders>
   );

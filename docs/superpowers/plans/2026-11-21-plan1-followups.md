@@ -1166,9 +1166,14 @@ Built:
   around for right to left scrolled to the row's far end, so it was taken out.
 - `Loading compact` (a smaller vertical padding, no stretching) for a spinner inside a section; Home's categories and
   «متاح اليوم» use it. Screens keep the full-screen one.
+- The clock and battery are light again over Home's header and a business's cover on iPhone (they were black on green). On iOS
+  react-native-screens answers for the status bar and does not ask `StatusBar`, so `LightStatusBar` also sets the root stack's
+  `statusBarStyle`. Checked on the iPhone simulator (Release demo build).
+- A card's rating number is in the ordinary text colour (gold on white was 2:1), with the gold star before it in Arabic too.
 
 Minors left:
 - Android right to left is not run on a device (no emulator).
+- In Expo Go on iPhone the status bar stays black on the green headers: Expo Go's own settings do not let an app change it.
 
 ## Plan 53 (2026-12-06): signed-in-only functions closed to visitors
 

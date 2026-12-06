@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 
 import { isPetClinic, isVenue, type BusinessSummary, type ReviewSummary } from '@/data/types';
-import { ratingText } from '@/features/reviews/format';
+import { ratingText, STAR } from '@/features/reviews/format';
 import { countText } from '@/i18n/count';
 import { categoryPalette } from '@/lib/categoryLook';
 import { localDigits } from '@/lib/digits';
@@ -52,7 +52,13 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: 
       <Cover url={coverUrl} categorySlug={business.categorySlug} height={COVER} badge={nextSlot} />
       <View style={{ padding: space.md, gap: space.xs }}>
         <Txt variant="heading">{name}</Txt>
-        {rating ? <Txt variant="small" color={colors.gold}>{`★ ${ratingText(rating.average)} (${localDigits(String(rating.reviews), lang)})`}</Txt> : null}
+        {rating ? (
+          // Apart from the number: gold is too pale for small text, and a star in the same text lands after the number in Arabic.
+          <View style={{ flexDirection: 'row', gap: space.xs }}>
+            <Txt variant="small" color={colors.gold}>{STAR}</Txt>
+            <Txt variant="small">{`${ratingText(rating.average)} (${localDigits(String(rating.reviews), lang)})`}</Txt>
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {category ? <Txt variant="small" color={palette.fg} style={{ fontFamily: 'IBMPlexSansArabic_600SemiBold' }}>{localName(category.nameAr, category.nameEn, lang)}</Txt> : null}
           {category && district ? <Txt variant="small" muted>{t('card.separator')}</Txt> : null}
