@@ -13,7 +13,7 @@ export const REVIEW_WORDS = [
 
 const WORDS = new Set(REVIEW_WORDS.map(normalizeArabic));
 const PREFIXES = ['', 'و', 'ال', 'يا', 'وال'];
-const INVISIBLE = /[​-‏‪-‮⁠﻿]/g;
+const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g;
 
 /** As the database's _review_text_ok: whole words only, also with و, ال, يا or وال in front; a word inside another never matches. */
 export function reviewTextOk(text: string | null | undefined): boolean {

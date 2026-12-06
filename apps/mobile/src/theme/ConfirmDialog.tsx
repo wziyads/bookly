@@ -18,6 +18,7 @@ export function ConfirmDialog({
   onCancel,
   loading = false,
   destructive = false,
+  confirmDisabled = false,
 }: {
   visible: boolean;
   title: string;
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   onCancel: () => void;
   loading?: boolean;
   destructive?: boolean;
+  confirmDisabled?: boolean;
 }) {
   const { colors } = useTheme();
   useEffect(() => {
@@ -53,7 +55,7 @@ export function ConfirmDialog({
           <Txt variant="heading" heading>{title}</Txt>
           {children}
           <View style={{ gap: space.md }}>
-            <Button label={confirmLabel} variant={destructive ? 'danger' : 'primary'} onPress={onConfirm} loading={loading} />
+            <Button label={confirmLabel} variant={destructive ? 'danger' : 'primary'} onPress={onConfirm} loading={loading} disabled={confirmDisabled} />
             <Button label={cancelLabel} variant="secondary" onPress={onCancel} disabled={loading} />
           </View>
         </View>

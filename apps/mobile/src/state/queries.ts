@@ -2,7 +2,7 @@ import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryCli
 
 import { MY_BOOKINGS_PAGE, type Backend } from '@/data/backend';
 import type {
-  BookingInput, BusinessSummary, DistrictOption, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Pet, PetRecord, Review, ReviewSummary, SearchFilters, SlotQuery,
+  BookingInput, BusinessSummary, DistrictOption, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, MyReview, Pet, PetRecord, Review, ReviewReportReason, ReviewSummary, SearchFilters, SlotQuery,
   VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
 } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
@@ -33,6 +33,7 @@ export const qk = {
   businessReviews: (id: string) => ['reviews', 'business', id] as const,
   reviewSummaries: (ids: string[]) => ['reviews', 'summaries', ids] as const,
   reviewable: ['reviews', 'reviewable'] as const,
+  myReview: (bookingId: string) => ['reviews', 'mine', bookingId] as const,
   nextFree: (gender: string, ids: string[]) => ['nextFree', gender, ids] as const,
   pets: ['pets'] as const,
   petRecords: (petId: string) => ['petRecords', petId] as const,
@@ -252,6 +253,27 @@ export function useSubmitReview() {
   const qc = useQueryClient();
   return useMutation<void, AppError, { bookingId: string; rating: number; body: string }>({
     mutationFn: (v) => run(() => b.submitReview(v.bookingId, v.rating, v.body)),
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: qk.reviewsAll }); },
+  });
+}
+
+/** The signed-in person's own review of a booking, or null. */
+export function useMyReview(bookingId: string, enabled: boolean) {
+  const b = useBackend();
+  return useQuery<MyReview | null, AppError>({ queryKey: qk.myReview(bookingId), queryFn: () => run(() => b.myReview(bookingId)), enabled });
+}
+
+export function useReportReview() {
+  const b = useBackend();
+  return useMutation<void, AppError, { reviewId: string; reason: ReviewReportReason }>({ mutationFn: (v) => run(() => b.reportReview(v.reviewId, v.reason)) });
+}
+
+/** Deleting refreshes everything about reviews: the business's list, its summaries, the bookings that can be rated. */
+export function useDeleteMyReview() {
+  const b = useBackend();
+  const qc = useQueryClient();
+  return useMutation<void, AppError, string>({
+    mutationFn: (reviewId) => run(() => b.deleteMyReview(reviewId)),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: qk.reviewsAll }); },
   });
 }

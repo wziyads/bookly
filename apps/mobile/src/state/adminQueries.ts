@@ -54,13 +54,13 @@ export function useAdminAction<A, R>(fn: (args: A) => Promise<R>) {
   });
 }
 
-/** Newest reviews, 50 at a time. */
-export function useAdminReviews(hidden?: boolean) {
+/** Newest reviews, 50 at a time; `reported`: only those with an open report, the oldest report first. */
+export function useAdminReviews(hidden?: boolean, reported?: boolean) {
   const b = useBackend();
   return useInfiniteQuery<AdminReview[], AppError, InfiniteData<AdminReview[], number>, readonly unknown[], number>({
-    queryKey: ['admin', 'reviews', hidden ?? 'all'],
+    queryKey: ['admin', 'reviews', hidden ?? 'all', reported ?? false],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => run(() => b.admin.listReviews(hidden, pageParam)),
+    queryFn: ({ pageParam }) => run(() => b.admin.listReviews(hidden, pageParam, reported)),
     getNextPageParam: (last, pages) => (last.length < 50 ? undefined : pages.length * 50),
   });
 }

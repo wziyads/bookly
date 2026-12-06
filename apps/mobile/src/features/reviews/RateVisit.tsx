@@ -5,6 +5,7 @@ import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { localDigits } from '@/lib/digits';
 import { useAuth } from '@/state/AuthProvider';
+import { useBackend } from '@/state/BackendProvider';
 import { useReviewableBookings, useSubmitReview } from '@/state/queries';
 import { minTouch, space, useTheme } from '@/theme/tokens';
 import { Button, Card, ErrorText, Field, Txt } from '@/theme/ui';
@@ -16,6 +17,7 @@ export function RateVisit({ bookingId }: { bookingId: string }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const { status } = useAuth();
+  const { capabilities } = useBackend();
   const reviewable = useReviewableBookings(status === 'ready');
   const submit = useSubmitReview();
   const [rating, setRating] = useState(0);
@@ -56,6 +58,7 @@ export function RateVisit({ bookingId }: { bookingId: string }) {
         ))}
       </View>
       <Field label={t('reviews.comment')} value={body} onChangeText={setBody} maxLength={500} multiline />
+      {capabilities.reviewReports ? <Txt variant="small" muted>{t('reviews.rule')}</Txt> : null}
       {error ? <ErrorText text={error} /> : null}
       <Button label={t('reviews.send')} loading={submit.isPending} onPress={() => void send()} />
     </Card>

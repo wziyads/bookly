@@ -12,8 +12,10 @@ import { radius, space, useTheme } from '@/theme/tokens';
 import { Button, Txt } from '@/theme/ui';
 
 import { ratingText, stars } from './format';
+import { ReportReview } from './ReportReview';
 
-export function ReviewItem({ r }: { r: Review }) {
+/** `returnTo`: where a signed-out customer comes back to after signing in to report it. */
+export function ReviewItem({ r, returnTo }: { r: Review; returnTo: string }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
@@ -31,6 +33,7 @@ export function ReviewItem({ r }: { r: Review }) {
           <Txt variant="small">{r.reply}</Txt>
         </View>
       ) : null}
+      <ReportReview review={r} returnTo={returnTo} />
     </View>
   );
 }
@@ -50,7 +53,7 @@ export function ReviewsSection({ businessId }: { businessId: string }) {
           {joinList([`★ ${ratingText(summary.average)}`, countText('reviews.count', summary.reviews)], currentLang())}
         </Txt>
       ) : null}
-      {rows.map((r) => <ReviewItem key={r.id} r={r} />)}
+      {rows.map((r) => <ReviewItem key={r.id} r={r} returnTo={`/business/${businessId}`} />)}
       {reviews.hasNextPage ? (
         <Button label={t('reviews.more')} variant="secondary" loading={reviews.isFetchingNextPage} onPress={() => void reviews.fetchNextPage()} />
       ) : null}

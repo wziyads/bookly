@@ -17,6 +17,7 @@ import { Button, Card, ErrorText, Screen, Txt } from '@/theme/ui';
 import { HomePrice, Notice } from '@/features/booking/parts';
 
 import { usePassed, useBookingWhen } from './BookingRow';
+import { MyReview } from '@/features/reviews/MyReview';
 import { RateVisit } from '@/features/reviews/RateVisit';
 
 import { CancelBooking, cancelFrom, FreeCancelLine, useWhenText } from './CancelBooking';
@@ -103,6 +104,7 @@ export function BookingBody({ booking: b }: { booking: MyBooking }) {
         </View>
       </Card>
       {notice ? <Notice text={notice} /> : null}
+      <MyReview bookingId={b.id} endsAt={b.end} />
       <RateVisit bookingId={b.id} />
       {canCancel && !b.siteVisit ? <FreeCancelLine from={cancelFrom(b)} hours={b.cancelFreeHours} ns="bookings" /> : null}
       {canCancel && b.atHome ? <Txt variant="small" muted>{t('bookings.homeLeaves', { when: whenText(b.busyFrom, now()) })}</Txt> : null}

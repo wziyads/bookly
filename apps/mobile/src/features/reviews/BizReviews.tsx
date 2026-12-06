@@ -62,7 +62,7 @@ export function BizReviews() {
         {rows.map((r) => (
           <Card key={r.id}>
             {r.hidden ? <Txt variant="small" color={colors.accent}>{t('reviews.hiddenTag')}</Txt> : null}
-            <ReviewItem r={r} />
+            <ReviewItem r={r} returnTo="/biz/reviews" />
             {isOwner ? <Reply review={r} businessId={business.id} /> : null}
           </Card>
         ))}
