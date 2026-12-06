@@ -3,7 +3,7 @@ import type { Lang } from '@/i18n';
 // A number at the join, looking past spaces and bidi marks/isolates (phone numbers are wrapped in isolates). No
 // lookbehind: older Safari (the web build) cannot parse one, and this runs when the translations load.
 const DIGIT = '[0-9٠-٩۰-۹]';
-const SKIP = '[\\s؜‎‏⁦-⁩]*';
+const SKIP = '[\\s\u061c\u200e\u200f\u2066-\u2069]*';
 const ENDS_WITH_NUMBER = new RegExp(`${DIGIT}${SKIP}$`);
 const STARTS_WITH_NUMBER = new RegExp(`^${SKIP}\\+?${DIGIT}`);
 const SEP = ' · ';
