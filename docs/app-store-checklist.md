@@ -31,7 +31,7 @@ In the order they hold things up:
 | A way to report reviews, filter words and block people (1.2) | Built. It needs the 0067 live step. |
 | A way to report a business's page (1.2) | Built: a button at the end of every business page; the admins see the reported businesses and decide. It needs the 0068 live step, after 0067. |
 | A clear reason for each permission (5.1.1) | Yes, in Arabic and English. Corrected on 7 December: photos are for pets too, and the visiting team uses the location to find the customer. |
-| Location only for a feature that needs it (5.1.5) | Yes: only for a home visit, never in the background. |
+| Location only for a feature that needs it (5.1.5) | Yes: for a home visit, and when an owner sets their business's location. Never in the background. |
 | The privacy policy inside the app (5.1.1) | The link is in Profile and while signing up. The text is still the placeholder. |
 | Paying outside Apple's system (3.1) | Allowed: these are services in the real world, and customers pay at the business. |
 | "Sign in with Apple" (4.8) | Not needed: there is no Google or Facebook sign-in. |
@@ -55,7 +55,7 @@ All of it is linked to the person, used only to make the app work, and never use
 | Name | Account, bookings |
 | Phone number | Sign-in, bookings |
 | Physical address | Home visits; a business's address |
-| Precise location | Home visits. Saved with the booking |
+| Precise location | Home visits, saved with the booking. An owner's phone, if they use it to set the business's location |
 | Photos or videos | Pets, businesses, team members |
 | Other user content | Reviews, booking notes, owners' notes about customers |
 | User ID | The account |
@@ -89,7 +89,7 @@ only into App Store Connect, never into this file.** The test account needs one 
 >
 > Account deletion: Profile, then "Delete account". The owner of a business closes it first: business mode, More, "Close business permanently".
 >
-> Location is asked for only when the customer chooses a home visit.
+> Location is asked for only when a customer taps for it in a home visit, or an owner taps for it to set the business's location.
 
 ## 6. Store listing (draft)
 

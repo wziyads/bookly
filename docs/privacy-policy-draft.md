@@ -40,7 +40,7 @@
 
 **عند الحجز:** المنشأة والخدمة والموظف والوقت والسعر، وأي ملاحظة تكتبها.
 
-**عند طلب زيارة منزلية فقط:** موقعك والعنوان الذي تكتبه. لا نقرأ موقعك في أي وقت آخر، ولا في الخلفية.
+**عند طلب زيارة منزلية:** موقعك والعنوان الذي تكتبه. لا نقرأ موقعك إلا حين تضغط زر تحديده، ولا نقرؤه في الخلفية.
 
 **إن أضفت حيوانًا أليفًا:** اسمه ونوعه وسلالته وجنسه وتاريخ ميلاده ووزنه وحجمه وصورته، وسجل التطعيمات والفحوصات والعلاجات.
 
@@ -50,7 +50,7 @@
 
 **إن فعّلت الإشعارات:** رمز جهازك الذي تصل إليه الإشعارات، ونوع نظامه.
 
-**إن كنت صاحب منشأة أو موظفًا فيها:** بيانات المنشأة (الاسم والسجل التجاري والترخيص البيطري إن وُجد والجوال والعنوان والموقع والصور)، وأسماء الفريق ومسمياتهم وأرقامهم وصورهم وساعات عملهم. لا تظهر صورة الموظف للعملاء إلا إذا اختار هو ذلك.
+**إن كنت صاحب منشأة أو موظفًا فيها:** بيانات المنشأة (الاسم والسجل التجاري والترخيص البيطري إن وُجد والجوال والعنوان والموقع والصور)، وأسماء الفريق ومسمياتهم وأرقامهم وصورهم وساعات عملهم. لا تظهر صورة الموظف للعملاء إلا إذا اختار هو ذلك. إذا ضغط صاحب المنشأة زر «أنا في المنشأة: استخدم موقعي»، حفظنا موقع جواله في تلك اللحظة موقعًا للمنشأة يراه العملاء.
 
 ### 2. ما لا نجمعه
 
@@ -133,7 +133,7 @@ This policy says what data Bookly collects, why, who sees it, and how you delete
 
 **When you book:** the business, service, team member, time and price, and any note you write.
 
-**Only when you ask for a home visit:** your location and the address you write. We do not read your location at any other time, or in the background.
+**When you ask for a home visit:** your location and the address you write. We read your location only when you tap the button for it, never in the background.
 
 **If you add a pet:** its name, kind, breed, sex, date of birth, weight, size and photo, and its record of vaccines, check-ups and treatments.
 
@@ -143,7 +143,7 @@ This policy says what data Bookly collects, why, who sees it, and how you delete
 
 **If you turn on notifications:** the code your device receives notifications on, and whether it is an iPhone or an Android phone.
 
-**If you own a business or work in one:** the business's details (name, commercial registration, veterinary licence if it has one, phone, address, location and photos), and the team's names, job titles, numbers, photos and working hours. Customers see a team member's photo only if that person chooses so.
+**If you own a business or work in one:** the business's details (name, commercial registration, veterinary licence if it has one, phone, address, location and photos), and the team's names, job titles, numbers, photos and working hours. Customers see a team member's photo only if that person chooses so. If the owner taps "I'm at the business: use my location", their phone's location at that moment is saved as the business's location, which customers see.
 
 ### 2. What we do not collect
 

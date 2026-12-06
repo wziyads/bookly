@@ -85,6 +85,8 @@ const EMPTY_GROUP: GroupDraft = emptyGroupDraft();
 const groupDrafts = new Map<string, GroupDraft>();
 
 export const getGroupDraft = (businessId: string): GroupDraft => groupDrafts.get(businessId) ?? EMPTY_GROUP;
+/** Has anything been chosen yet for a group at this business? */
+export const hasGroupDraft = (businessId: string): boolean => groupDrafts.has(businessId);
 
 export function setGroupDraft(businessId: string, patch: Partial<GroupDraft>): void {
   groupDrafts.set(businessId, { ...getGroupDraft(businessId), ...patch });

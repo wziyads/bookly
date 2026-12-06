@@ -1376,6 +1376,26 @@ Minors left:
 - A push is written by the database and starts with the client's name for a new booking. In English with an Arabic name iOS may draw it in the wrong order
   (`_notif_text`, `new_booking`). Not looked at on a real phone.
 
+## A business's location (2026-12-07)
+
+Built:
+- Business settings: «أنا في المنشأة: استخدم موقعي» fills the latitude and longitude from the owner's phone (`src/state/useDeviceLocation.ts`, taken out of the
+  home-visit step), and a button shows the place in the maps app. Before, an owner had to copy two numbers from a maps app (Plan 3 left it out because
+  Expo Go had no permission for it). A reading 200 metres off or more is refused, for example when the phone shares only an approximate location. It is saved
+  with the rest of the page.
+- Both numbers pasted into one field fill both, here and in the admin's city editor (`src/lib/coords.ts`; "26.335, 43.98", and "26.335° N, 43.98° E" as Apple Maps has it).
+- The permission text, the privacy draft and both store checklists say that an owner's phone can be asked too. The text is part of the app's build, so it
+  changes with the next build.
+- Working hours: the fields say «من» and «إلى»; before, each repeated the day and the number of the shift. A screen reader still hears all of it.
+- Group booking: for a customer whose gender has no services there (a man at a women's salon), nobody starts as «أنا». Before, person 1 did, with
+  "no services for this gender" under it. The customer can still turn it on (`forOthers` in `GroupFlow.tsx`).
+- Admin, categories: the card names the category once, and the fields say only which language they are for. Before, each field repeated it, in Arabic also in English.
+
+Tried in the simulator in Arabic: the button, the phone's question, the filled numbers and the pin in Apple Maps. Not tried on a real phone.
+
+Minors left:
+- A short link from Google Maps (maps.app.goo.gl) cannot be pasted; it holds no numbers.
+
 ## Plan 56 — reporting a business (2026-12-07)
 
 Built:

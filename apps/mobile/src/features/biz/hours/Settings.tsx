@@ -1,19 +1,22 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { cleanLicence, identityLocked as isIdentityLocked, VET_LICENCE, type BizSettings, type SettingsPatch } from '@/data/bizTypes';
 import { HOME_VISIT_CATEGORIES, PET_CLINIC } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { pastedPair } from '@/lib/coords';
 import { localDigits, toLatinDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
+import { mapsUrl } from '@/lib/maps';
 import { localName, NAME_MAX } from '@/lib/names';
 import { normalizeSaPhone } from '@/lib/phone';
 import { useFormErrors } from '@/lib/useFormErrors';
 import { useBackend } from '@/state/BackendProvider';
 import { useBizAction, useBizSettings } from '@/state/bizQueries';
 import { useCategories, useCities } from '@/state/queries';
+import { useDeviceLocation } from '@/state/useDeviceLocation';
 import { Banner } from '@/theme/Banner';
 import { space, useTheme } from '@/theme/tokens';
 import { Toggle } from '@/theme/Toggle';
@@ -27,6 +30,8 @@ const INTERVALS = [5, 10, 15, 20, 30, 60];
 const GROUP_CATEGORY = 'event_service';
 /** The error a typed setting shows under its field, where it is not named like the field. */
 const ERROR_OF: Record<string, string> = { prayerMinutes: 'prayer', jumuahMinutes: 'jumuah', minNotice: 'notice', maxDays: 'days', cancelHours: 'hours' };
+/** A reading this many metres off or more (the phone gives only an approximate place) is no address for a business. */
+const ROUGH_M = 200;
 const localPhone = (p: string | null) => (p && /^\+9665\d{8}$/.test(p) ? `0${p.slice(4)}` : p ?? '');
 /** A typed coordinate ("26.33", "٢٦٫٣٣", "-1") inside ±limit; '' means none; undefined means not a number. */
 function parseCoord(s: string, limit: number): number | null | undefined {
@@ -91,6 +96,22 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   const save = useBizAction(business.id, (patch: SettingsPatch) => backend.biz.updateSettings(business.id, patch));
   const set = (k: keyof typeof f) => (v: string) => { setSaved(false); clear(ERROR_OF[k] ?? k); setF({ ...f, [k]: v }); };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/manage'));
+
+  // The location: from the phone when the owner stands in the business, or typed or pasted. Saved with the rest of the page.
+  const [here, setHere] = useState<'set' | 'rough' | null>(null);
+  const setCoords = (lat: string, lng: string) => { setSaved(false); clear('lat'); clear('lng'); setF((cur) => ({ ...cur, lat, lng })); };
+  const { state: locating, locate } = useDeviceLocation((lat, lng, accuracy) => {
+    const rough = accuracy === null || accuracy >= ROUGH_M;
+    setHere(rough ? 'rough' : 'set');
+    if (!rough) setCoords(String(Number(lat.toFixed(6))), String(Number(lng.toFixed(6))));
+  }, { exact: true });
+  const typeCoord = (k: 'lat' | 'lng') => (v: string) => {
+    setHere(null);
+    const pair = pastedPair(f[k], v);
+    if (pair) setCoords(...pair); else set(k)(v);
+  };
+  const [shownLat, shownLng] = [parseCoord(f.lat, 90), parseCoord(f.lng, 180)];
+  const onMap = typeof shownLat === 'number' && typeof shownLng === 'number' ? mapsUrl(shownLat, shownLng, initial.nameAr) : null;
 
   const submit = async () => {
     if (saving.current) return;
@@ -213,10 +234,22 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
       ) : null}
       <Field label={t('bizSet.address')} value={f.address} onChangeText={set('address')} />
       <Field label={t('bizSet.phone')} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} error={errors.phone} />
+
+      <Txt variant="heading">{t('bizSet.location')}</Txt>
+      <Button label={t('bizSet.useHere')} variant="secondary" loading={locating === 'busy'} onPress={() => { setHere(null); void locate(); }} />
+      {locating === 'denied' ? (
+        <>
+          <ErrorText text={t('bizSet.hereDenied')} />
+          <Button label={t('booking.openSettings')} variant="secondary" onPress={() => void Linking.openSettings().catch(() => {})} />
+        </>
+      ) : locating === 'failed' ? <ErrorText text={t('booking.locationFailed')} />
+        : here === 'rough' ? <ErrorText text={t('bizSet.hereRough')} />
+          : here === 'set' ? <Txt color={colors.primary}>{t('bizSet.hereSet')}</Txt> : null}
       <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <View style={{ flex: 1 }}><Field label={t('bizSet.lat')} value={f.lat} onChangeText={set('lat')} keyboardType="numbers-and-punctuation" style={{ writingDirection: 'ltr' }} error={errors.lat} /></View>
-        <View style={{ flex: 1 }}><Field label={t('bizSet.lng')} value={f.lng} onChangeText={set('lng')} keyboardType="numbers-and-punctuation" style={{ writingDirection: 'ltr' }} error={errors.lng} /></View>
+        <View style={{ flex: 1 }}><Field label={t('bizSet.lat')} value={f.lat} onChangeText={typeCoord('lat')} keyboardType="numbers-and-punctuation" style={{ writingDirection: 'ltr' }} error={errors.lat} /></View>
+        <View style={{ flex: 1 }}><Field label={t('bizSet.lng')} value={f.lng} onChangeText={typeCoord('lng')} keyboardType="numbers-and-punctuation" style={{ writingDirection: 'ltr' }} error={errors.lng} /></View>
       </View>
+      {onMap ? <Button label={t('bizSet.showMap')} variant="secondary" onPress={() => void Linking.openURL(onMap).catch(() => {})} /> : null}
       <Txt variant="small" muted>{t('bizSet.locationHint')}</Txt>
 
       <Txt variant="heading">{t('bizSet.prayer')}</Txt>

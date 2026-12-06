@@ -7,7 +7,7 @@ import { dayChips } from '@/lib/dates';
 import type { AppErrorCode } from '@/lib/errors';
 import { useAuth } from '@/state/AuthProvider';
 import { useClock } from '@/state/clock';
-import { clearGroupDraft, useGroupDraft, type GroupDraft } from '@/state/draft';
+import { clearGroupDraft, hasGroupDraft, useGroupDraft, type GroupDraft } from '@/state/draft';
 import { useBusiness } from '@/state/queries';
 import { Button, EmptyState, ErrorState, Loading, Screen } from '@/theme/ui';
 
@@ -18,7 +18,7 @@ import { GroupConfirm, GroupDone } from './GroupConfirm';
 import type { GroupSummaryData } from './GroupSummary';
 import { GroupTimeStep } from './GroupTimeStep';
 import { PeopleStep } from './PeopleStep';
-import { firstIncomplete, GROUP_STEPS, groupQuery, noErrors, peopleErrors, type GroupStep, type Me } from './rules';
+import { firstIncomplete, GROUP_STEPS, groupQuery, noErrors, peopleErrors, servicesFor, type GroupStep, type Me } from './rules';
 import { useSubmitGroup } from './useSubmitGroup';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -46,9 +46,11 @@ function Flow({ business, openOnConfirm }: { business: BusinessDetail; openOnCon
   useEffect(() => {
     if (stale) update({ day: null, start: null });
   }, [stale, update]);
-  const current: GroupDraft = stale ? { ...draft, day: null, start: null } : draft;
-
   const me: Me | null = status === 'ready' && profile ? { name: profile.fullName, gender: profile.gender } : null;
+  // A man at a women's salon books for others: until something is chosen, nobody in the group is "me".
+  const forOthers = !hasGroupDraft(business.id) && me !== null && servicesFor(business, me.gender, true).length === 0;
+  const current: GroupDraft = stale ? { ...draft, day: null, start: null }
+    : forOthers ? { ...draft, people: draft.people.map((p) => ({ ...p, self: false })) } : draft;
   const errors = peopleErrors(current, business, me);
   const reach = firstIncomplete(current, noErrors(errors));
   const [step, setStep] = useState<GroupStep>(() => (openOnConfirm ? reach : 'people'));

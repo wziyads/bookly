@@ -24,6 +24,9 @@ test('each permission says everything it is for, and the same thing in app.json 
   // Photos are for a customer's pet too, not only for a business.
   expect(en.NSPhotoLibraryUsageDescription).toMatch(/pet/);
   expect(read('locales/ar.json').NSPhotoLibraryUsageDescription).toMatch(/حيوانك/);
+  // The location is for an owner setting their business's place too, not only for a home visit.
+  expect(en.NSLocationWhenInUseUsageDescription).toMatch(/your own business/);
+  expect(read('locales/ar.json').NSLocationWhenInUseUsageDescription).toMatch(/موقع منشأتك/);
   // The app never asks for the exact-location upgrade; the plugin would add a text for it in English only.
   expect(options('expo-location').locationFullAccuracyPermission).toBe(false);
 });

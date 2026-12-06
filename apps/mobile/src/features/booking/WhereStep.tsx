@@ -1,5 +1,4 @@
-import * as Location from 'expo-location';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import type { BusinessDetail } from '@/data/types';
@@ -8,25 +7,13 @@ import { localName } from '@/lib/names';
 import type { AppErrorCode } from '@/lib/errors';
 import { formatSar } from '@/lib/money';
 import type { Draft } from '@/state/draft';
+import { useDeviceLocation } from '@/state/useDeviceLocation';
 import { Icon } from '@/theme/Icon';
 import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, ErrorText, Field, Segmented, Txt } from '@/theme/ui';
 
 import { Counter, Notice } from './parts';
 import { ADDRESS_MAX, homeErrors } from './rules';
-
-type Locating = 'idle' | 'busy' | 'denied' | 'failed';
-
-/** How long the device may take to find the location before the customer is told and offered a retry. */
-const LOCATION_TIMEOUT_MS = 15_000;
-
-/** The device's position, or a rejection once `ms` have passed without one. */
-function positionWithin(ms: number): Promise<Location.LocationObject> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('location timeout')), ms); });
-  return Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), timeout])
-    .finally(() => clearTimeout(timer));
-}
 
 /**
  * The "where" step, only when the business and the service offer home visits: at the business (the default) or at
@@ -48,31 +35,11 @@ export function WhereStep({ business, where, home, notice, onWhere, onAddress, o
   const lang = currentLang();
   const district = localName(business.district, business.districtEn, lang);
   const [tried, setTried] = useState(false);
-  const [locating, setLocating] = useState<Locating>('idle');
-  const attempt = useRef(0); // a late answer from an attempt given up (or replaced) is ignored
+  const { state: locating, locate } = useDeviceLocation(onLocation);
   const errors = where === 'home' ? homeErrors(home, business) : {};
   const located = home.lat !== null && home.lng !== null;
   // Said here when the location is known, so the server's same refusal is not shown twice.
   const shownNotice = notice === 'out_of_area' && errors.area ? null : notice;
-
-  const locate = async () => {
-    const mine = ++attempt.current;
-    setLocating('busy');
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (mine !== attempt.current) return;
-      if (!permission.granted) {
-        setLocating('denied');
-        return;
-      }
-      const { coords } = await positionWithin(LOCATION_TIMEOUT_MS);
-      if (mine !== attempt.current) return;
-      onLocation(coords.latitude, coords.longitude);
-      setLocating('idle');
-    } catch {
-      if (mine === attempt.current) setLocating('failed');
-    }
-  };
 
   const next = () => {
     setTried(true);
