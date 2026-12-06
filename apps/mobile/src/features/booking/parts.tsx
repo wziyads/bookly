@@ -1,5 +1,6 @@
+import { useIsFocused } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, Pressable, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, Pressable, View } from 'react-native';
 
 import { currentLang, t } from '@/i18n';
 import { localDigits } from '@/lib/digits';
@@ -8,10 +9,22 @@ import { Icon } from '@/theme/Icon';
 import { minTouch, space, useTheme } from '@/theme/tokens';
 import { Card, Txt } from '@/theme/ui';
 
-/** A booking flow's header: back, "step n of total", the progress bar and the step's title. */
+/**
+ * A booking flow's header: back, "step n of total", the progress bar and the step's title. The steps are one page to the
+ * router, so Android's back button would leave the whole booking; here it does the same as the link.
+ */
 export function StepHeader({ title, n, total, onBack }: { title: string; n: number; total: number; onBack: () => void }) {
   const { colors } = useTheme();
   const lang = currentLang();
+  const focused = useIsFocused(); // a page above the booking keeps its own back
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !focused) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => listener.remove();
+  }, [focused, onBack]);
   return (
     <View style={{ gap: space.sm }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md }}>
