@@ -1141,5 +1141,6 @@ Minors left:
 - The admin cannot edit a business's English text, and `admin_businesses` returns no description, so the admin detail shows
   the English district only.
 - The booking detail screens show no district today, so only the booking flow's "where" step changed there.
+- In English the district chips sort by the label shown, so districts with no English text (shown in Arabic) come last.
 
 Needs the 0063 live push, then `EN_TEXT_LIVE = true` and regenerated types.

@@ -46,9 +46,9 @@ function one<T>(rows: T[]): T {
 
 /**
  * The live business backend. It uses the untyped client: rows are described by the interfaces in bizMappers
- * (checked by bizMappers.test.ts) rather than by generated types.
+ * (checked by bizMappers.test.ts) rather than by generated types. `enText`: the database has a business's district and
+ * description in English (0063).
  */
-/** `enText`: the database has a business's district and description in English (0063). */
 export function createSupabaseBusinessBackend(client: Client, userId: () => Promise<string>, enText = false): BusinessBackend {
   const db = client as unknown as SupabaseClient;
   const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
