@@ -75,11 +75,11 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
     <Modal visible={visible && focused} animationType="slide" transparent onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         {/* The dim layer runs on behind the sheet's rounded corners. */}
-        <Pressable accessibilityRole="button" accessibilityLabel={t('search.done')} onPress={onClose} style={{ flex: 1, marginBottom: -radius.lg, backgroundColor: colors.text, opacity: 0.4 }} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t('search.done')} onPress={onClose} style={{ flex: 1, marginBottom: -radius.lg, backgroundColor: colors.scrim }} />
         <View
           accessibilityViewIsModal
           accessibilityLabel={t('search.filtersTitle')}
-          style={{ maxHeight: '85%', backgroundColor: colors.bg, borderTopStartRadius: radius.lg, borderTopEndRadius: radius.lg }}>
+          style={{ maxHeight: '85%', backgroundColor: colors.bg, borderTopStartRadius: radius.lg, borderTopEndRadius: radius.lg, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border }}>
           <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
             <Txt variant="title">{t('search.filtersTitle')}</Txt>
 

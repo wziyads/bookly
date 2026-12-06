@@ -97,7 +97,8 @@ function Details({ business }: { business: BusinessDetail }) {
           hitSlop={8}
           style={{ position: 'absolute', top: top + space.sm, start: space.lg, width: minTouch, height: minTouch, borderRadius: minTouch / 2,
             backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="chevron-back" color={colors.primary} />
+          {/* The light theme's green in both themes: the circle is white in both. */}
+          <Icon name="chevron-back" color="#0F6B5C" />
         </Pressable>
       </Cover>
       <View style={{ padding: space.lg, gap: space.xl }}>
