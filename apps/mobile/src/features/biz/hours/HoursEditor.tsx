@@ -68,6 +68,7 @@ function HoursForm({ member, staff, shifts }: { member: BizStaff; staff: BizStaf
     setRows({ ...rows, [schedule]: { ...current, [day]: next } });
   };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/manage'));
+  // The card names the day and the row the shift, so the fields show only «من» and «إلى»; a screen reader hears all of it.
   const label = (day: number, part: 'from' | 'to', n: number) =>
     t('bizHours.field', { day: t(`business.weekday.${day}`), part: t(`bizHours.${part}`), n: localDigits(String(n), lang) });
 
@@ -120,10 +121,10 @@ function HoursForm({ member, staff, shifts }: { member: BizStaff; staff: BizStaf
               <View key={i} style={{ gap: space.xs }}>
                 <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
                   <View style={{ flex: 1 }}>
-                    <TimeField label={label(day, 'from', i + 1)} value={r.start} onChangeText={(v) => setDay(day, current[day].map((x, j) => (j === i ? { ...x, start: v } : x)))} />
+                    <TimeField label={t('bizHours.from')} a11y={label(day, 'from', i + 1)} value={r.start} onChangeText={(v) => setDay(day, current[day].map((x, j) => (j === i ? { ...x, start: v } : x)))} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <TimeField label={label(day, 'to', i + 1)} value={r.end} onChangeText={(v) => setDay(day, current[day].map((x, j) => (j === i ? { ...x, end: v } : x)))} />
+                    <TimeField label={t('bizHours.to')} a11y={label(day, 'to', i + 1)} value={r.end} onChangeText={(v) => setDay(day, current[day].map((x, j) => (j === i ? { ...x, end: v } : x)))} />
                   </View>
                 </View>
                 {s && e && e < s ? <Txt variant="small" muted>{t('bizHours.nextDay', { end: formatWallTime(e, lang) })}</Txt> : null}

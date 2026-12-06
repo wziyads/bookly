@@ -76,3 +76,10 @@ test('shortening hours over a booking says how many need attention', async () =>
   await press(ar.bizEd.save);
   expect(await screen.findByText(ar.bizEd.affected.one)).toBeTruthy();
 });
+
+test("inside a day's card the fields say only from and to; a screen reader also hears the day and which shift", async () => {
+  await open();
+  expect(screen.getAllByText(ar.bizHours.from).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(ar.bizHours.to).length).toBe(screen.getAllByText(ar.bizHours.from).length);
+  expect(field(0, 'from', 1)).toBeTruthy();
+});
