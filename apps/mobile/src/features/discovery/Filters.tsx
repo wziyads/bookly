@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 
@@ -13,7 +14,7 @@ import { useClock } from '@/state/clock';
 import { useDistricts } from '@/state/queries';
 import { Toggle } from '@/theme/Toggle';
 import { radius, space, useTheme } from '@/theme/tokens';
-import { Button, Chip, ErrorState, ErrorText, Field, Loading, Txt } from '@/theme/ui';
+import { Button, Chip, ChipRow, ErrorState, ErrorText, Field, Loading, Txt } from '@/theme/ui';
 
 import { CityPicker } from './CityPicker';
 import { cleanDigits, dayNeedsGender, dayOffered, homeVisitOffered, RATING_CHOICES, searchDayChips, VENUE_SEARCH_DAYS, type FilterState } from './filterState';
@@ -68,16 +69,17 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
     });
   const ratingLabel = (r: number) => t('search.ratingAtLeast', { rating: localDigits(String(r), lang).replace('.', lang === 'ar' ? '٫' : '.') });
   const venue = value.category === VENUE;
+  const focused = useIsFocused(); // a page a notification opens must not lie under the sheet
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible && focused} animationType="slide" transparent onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         {/* The dim layer runs on behind the sheet's rounded corners. */}
-        <Pressable accessibilityRole="button" accessibilityLabel={t('search.done')} onPress={onClose} style={{ flex: 1, marginBottom: -radius.lg, backgroundColor: colors.text, opacity: 0.4 }} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t('search.done')} onPress={onClose} style={{ flex: 1, marginBottom: -radius.lg, backgroundColor: colors.scrim }} />
         <View
           accessibilityViewIsModal
           accessibilityLabel={t('search.filtersTitle')}
-          style={{ maxHeight: '85%', backgroundColor: colors.bg, borderTopStartRadius: radius.lg, borderTopEndRadius: radius.lg }}>
+          style={{ maxHeight: '85%', backgroundColor: colors.bg, borderTopStartRadius: radius.lg, borderTopEndRadius: radius.lg, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border }}>
           <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
             <Txt variant="title">{t('search.filtersTitle')}</Txt>
 
@@ -85,12 +87,12 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
             {ref.error ? <ErrorState code={ref.error} onRetry={ref.retry} /> : null}
 
             <Group label={t('search.category')}>
-              <ScrollView horizontal accessibilityLabel={t('search.category')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+              <ChipRow accessibilityLabel={t('search.category')}>
                 <Chip label={t('search.allCategories')} selected={value.category === null} onPress={() => setCategory(null)} />
                 {categories.map((c) => (
                   <Chip key={c.slug} label={localName(c.nameAr, c.nameEn, lang)} selected={value.category === c.slug} onPress={() => setCategory(c.slug)} />
                 ))}
-              </ScrollView>
+              </ChipRow>
             </Group>
 
             <Group label={t('city.label')}>
@@ -99,12 +101,12 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
 
             {cityId !== null && districts.length > 0 ? (
               <Group label={t('search.district')}>
-                <ScrollView horizontal accessibilityLabel={t('search.district')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                <ChipRow accessibilityLabel={t('search.district')}>
                   <Chip label={t('search.allDistricts')} selected={value.district === null} onPress={() => onChange({ district: null, districtCity: null })} />
                   {districts.map((d) => (
                     <Chip key={d.district} label={shown(d)} selected={value.district === d.district} onPress={() => onChange({ district: d.district, districtCity: cityId })} />
                   ))}
-                </ScrollView>
+                </ChipRow>
               </Group>
             ) : null}
 
@@ -120,12 +122,12 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
             ) : null}
 
             <Group label={t('search.rating')}>
-              <ScrollView horizontal accessibilityLabel={t('search.rating')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+              <ChipRow accessibilityLabel={t('search.rating')}>
                 <Chip label={t('search.anyRating')} selected={value.minRating === null} onPress={() => onChange({ minRating: null })} />
                 {RATING_CHOICES.map((r) => (
                   <Chip key={r} label={ratingLabel(r)} selected={value.minRating === r} onPress={() => onChange({ minRating: r })} />
                 ))}
-              </ScrollView>
+              </ChipRow>
             </Group>
 
             <Field
@@ -145,12 +147,12 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
                   <VenueDatePicker maxDaysAhead={VENUE_SEARCH_DAYS} day={value.day} onDay={(d) => onChange({ day: d })} />
                 </>
               ) : (
-                <ScrollView horizontal accessibilityLabel={t('search.day')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                <ChipRow accessibilityLabel={t('search.day')}>
                   <Chip label={t('search.anyDay')} selected={value.day === null} onPress={() => onChange({ day: null })} />
                   {searchDayChips(now).map((d) => (
                     <Chip key={d} label={dayLabel(d)} selected={value.day === d} onPress={() => onChange({ day: d })} />
                   ))}
-                </ScrollView>
+                </ChipRow>
               )}
             </Group>
 

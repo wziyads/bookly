@@ -5,6 +5,7 @@ import type { BusinessDetail, Gender, VenueBooking, VenuePriceLine } from '@/dat
 import { VENUE_LIMITS } from '@/data/venue';
 import { currentLang, t, type Lang } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { listText } from '@/i18n/listText';
 import { dualDate, riyadhWallTime } from '@/lib/dates';
 import { hoursPhrase } from '@/lib/hoursPhrase';
 import { AppError, type AppErrorCode } from '@/lib/errors';
@@ -52,7 +53,7 @@ export function VenueSummaryCard({ data }: { data: VenueSummaryData }) {
       </View>
       <Fact label={t('venue.summary.venue', placeVars(data.business.venueType))} value={localName(data.business.nameAr, data.business.nameEn, lang)} />
       <Fact label={t('venue.summary.session')} value={data.sessionName} />
-      <Fact label={t('venue.summary.sections')} value={data.sections.map(sectionText).join('، ')} />
+      <Fact label={t('venue.summary.sections')} value={listText(data.sections.map(sectionText))} />
       <Fact label={t('venue.summary.guests')} value={guestsText(data.guests)} />
       {data.termsVersion !== null ? <Fact label={t('venue.summary.terms')} value={termsVersionText(data.termsVersion)} /> : null}
       <PriceLines lines={data.lines} total={data.total} />

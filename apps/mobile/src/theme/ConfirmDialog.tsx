@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { useContext, useEffect, type ReactNode } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -8,10 +9,10 @@ import { Button, Txt } from './ui';
 /**
  * An in-app confirmation. The confirm button is the destructive one when `destructive`; keeping things as
  * they are is always the plain secondary button. While `loading` neither button can be pressed. Content too tall for the screen
- * (large text, a small phone) scrolls above the buttons.
+ * (large text, a small phone) scrolls above the buttons. It steps aside while another page is in front (a notification opened it).
  */
 export function ConfirmDialog({
-  visible,
+  visible: wanted,
   title,
   children,
   confirmLabel,
@@ -35,6 +36,7 @@ export function ConfirmDialog({
 }) {
   const { colors } = useTheme();
   const insets = useContext(SafeAreaInsetsContext);
+  const visible = useIsFocused() && wanted;
   useEffect(() => {
     // Android moves focus into a Modal by itself; iOS needs the title announced.
     if (visible && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(title);

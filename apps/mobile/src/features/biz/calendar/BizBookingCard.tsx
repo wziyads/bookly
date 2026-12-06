@@ -2,6 +2,7 @@ import { Pressable, View } from 'react-native';
 
 import type { BizBooking } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
+import { listText } from '@/i18n/listText';
 import { formatTime } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
@@ -33,7 +34,7 @@ export function BizBookingCard({ booking: b, showStaff, onPress }: { booking: Bi
     <Pressable
       testID={`booking-${b.id}`}
       accessibilityRole="button"
-      accessibilityLabel={[time, leave, service, person, pet, b.atHome ? t('bizCal.homeVisit') : '', group].filter(Boolean).join('، ')}
+      accessibilityLabel={listText([time, leave, service, person, pet, b.atHome ? t('bizCal.homeVisit') : '', group])}
       onPress={onPress}
       style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, borderWidth: b.conflict ? 1.5 : 0, borderColor: colors.danger, backgroundColor: colors.surface, ...raised(colors) }}>
       <Txt variant="heading">{time}</Txt>

@@ -8,6 +8,7 @@ import { VENUE_LIMITS, type VenueOverride } from '@/data/venue';
 import { amenityText, endsNextDay, sar, sectionText, termsVersionText, venueTypeText, wallRange, addonPriceText } from '@/features/venue/venueText';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { listText } from '@/i18n/listText';
 import { dualDate } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
@@ -111,7 +112,7 @@ function SiteVisitsBlock({ businessId }: { businessId: string }) {
   const staff = useBizStaff(businessId);
   if (!visits.data?.supported) return null;
   const { on, minutes, staffIds } = visits.data;
-  const names = (staff.data ?? []).filter((m) => staffIds.includes(m.id)).map((m) => m.name).join('، ');
+  const names = listText((staff.data ?? []).filter((m) => staffIds.includes(m.id)).map((m) => m.name));
   return (
     <Block title={t('bizVisit.title')} hint={t('bizVisit.hint')}>
       <SettingsRow title={siteVisitsLine(on, minutes)} details={[on ? names || null : null]} onPress={() => router.push('/biz/site-visits')} />

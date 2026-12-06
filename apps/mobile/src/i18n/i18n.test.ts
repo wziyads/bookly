@@ -5,7 +5,7 @@ import { I18nManager, Platform, Settings } from 'react-native';
 
 import { ar } from './ar';
 import { en } from './en';
-import { initI18n, setLanguage } from './index';
+import { initI18n, setLanguage, t } from './index';
 
 
 const keys = (o: object, p = ''): string[] =>
@@ -29,6 +29,14 @@ test('default language is Arabic', async () => expect(await initI18n()).toBe('ar
 test('the choice is remembered', async () => {
   await setLanguage('en');
   expect(await initI18n()).toBe('en');
+});
+
+test('a name in the other direction put into a string keeps to itself; the words and numbers around it stay in order', async () => {
+  await setLanguage('en');
+  expect(t('venue.cardSession', { session: 'مسائي', time: '7:00 PM – 2:00 AM' })).toBe('\u2068مسائي\u2069 · 7:00 PM – 2:00 AM');
+  await setLanguage('ar');
+  expect(t('venue.cardSession', { session: 'Evening', time: '٧:٠٠ م' })).toBe('\u2068Evening\u2069، ٧:٠٠ م');
+  expect(t('venue.cardSession', { session: 'مسائي', time: '٧:٠٠ م' })).toBe('مسائي، ٧:٠٠ م');
 });
 
 test('a direction mismatch on first start reloads once and records it', async () => {

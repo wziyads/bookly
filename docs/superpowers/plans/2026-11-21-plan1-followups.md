@@ -1357,6 +1357,25 @@ Minors left:
 - The live database is in Mumbai (`ap-south-1`): the lawyer decides whether it may stay. Moving means a new Supabase project in another region.
 - ~~Google Play's rules are not checked yet.~~ Done the same night: `docs/google-play-checklist.md`.
 
+## Small fixes: links, pop-ups, names (2026-12-07)
+
+Built:
+- An unknown link opens a page in the app's own words (`src/app/+not-found.tsx`), not the router's English "Unmatched Route".
+- A pop-up (`ConfirmDialog`, the search filters) shows only while its page is in front, so a page opened by a notification is not covered.
+- Initials of an Arabic name have a space between them: «م ح», where the two letters joined before. Chip rows no longer cut their shadows (`ChipRow`).
+- Dark mode: the filters have a border and dim the page behind; the back arrow on a business's cover is dark green in both themes.
+- A name in the other direction no longer moves the numbers beside it (`src/lib/bidi.ts`, used by `t()` for the values put into a string and by `joinList`):
+  in English «ريم · 26 Jumada al-Akhirah» was drawn as "Jumada al-Akhirah 26 · ريم". Seen on the reviews in the simulator, and checked there.
+- Lists take the comma of the app's language (`listText`): a hall's sections were "Men's section، Women's section" in English.
+- Booking a hall: an unbooked section says "Available" in English (it said "Free" beside its price), each section has two fixed lines in the session step,
+  and the calendar's title has a line for each calendar (one line broke inside a month's name). Walked through in the simulator up to the summary in English, and to the session step in Arabic.
+- A date in both calendars breaks between them, not inside one (`dualDate`): it was "… 1448 AH · 7 / December 2026" on the English time step, and the year stood
+  alone on booking cards. Only up to 1.5 times the normal text size: in larger text a whole date can be wider than its card.
+
+Minors left:
+- A push is written by the database and starts with the client's name for a new booking. In English with an Arabic name iOS may draw it in the wrong order
+  (`_notif_text`, `new_booking`). Not looked at on a real phone.
+
 ## Plan 56 — reporting a business (2026-12-07)
 
 Built:

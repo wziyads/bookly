@@ -4,6 +4,7 @@ import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ids } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
 import { en } from '@/i18n/en';
+import { isolateOther } from '@/lib/bidi';
 import { AppError } from '@/lib/errors';
 import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
 
@@ -68,7 +69,7 @@ test('a signed-out customer goes to sign-in and comes back to the business', asy
 test('in English', async () => {
   const backend = fresh();
   await renderWithProviders(<ReviewsSection businessId={ids.barber} />, { backend, signedIn: true, lang: 'en' });
-  await fireEvent.press(await screen.findByRole('button', { name: en.reviews.reportOf.replace('{{author}}', 'خالد') }));
+  await fireEvent.press(await screen.findByRole('button', { name: en.reviews.reportOf.replace('{{author}}', isolateOther('خالد', 'en')) }));
   expect(await screen.findByText(en.reviews.reportTitle)).toBeTruthy();
   await fireEvent.press(screen.getByRole('radio', { name: new RegExp(en.reviews.reason.private_info) }));
   await fireEvent.press(screen.getByRole('button', { name: en.reviews.reportSend }));

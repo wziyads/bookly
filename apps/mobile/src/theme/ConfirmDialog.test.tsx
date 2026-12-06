@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+
+import { setMockFocused } from '@/test/render';
 
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -60,4 +62,12 @@ test('a tall dialog stays clear of the clock and the home bar; a label on two li
   expect(around.paddingTop).toBeGreaterThanOrEqual(62);
   expect(around.paddingBottom).toBeGreaterThanOrEqual(34);
   expect(StyleSheet.flatten(screen.getByText('ok').props.style).textAlign).toBe('center');
+});
+
+test('steps aside while another page is in front (a notification opened it), and is back on return', async () => {
+  await show();
+  await act(async () => setMockFocused(false));
+  expect(screen.queryByText('العنوان')).toBeNull();
+  await act(async () => setMockFocused(true));
+  expect(screen.getByText('العنوان')).toBeTruthy();
 });

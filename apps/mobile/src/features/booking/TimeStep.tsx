@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 
 import type { AppErrorCode } from '@/lib/errors';
 import type { BusinessDetail, Gender, Service, Slot } from '@/data/types';
@@ -13,7 +13,7 @@ import { useClock } from '@/state/clock';
 import { useBackend } from '@/state/BackendProvider';
 import { slotsQuery, useSlots } from '@/state/queries';
 import { space } from '@/theme/tokens';
-import { Button, Chip, EmptyState, ErrorState, Loading, Txt } from '@/theme/ui';
+import { Button, Chip, ChipRow, EmptyState, ErrorState, Loading, Txt } from '@/theme/ui';
 
 import { Notice } from './parts';
 import { useFirstFreeDay } from './useFirstFreeDay';
@@ -62,12 +62,9 @@ export function DayChips({ maxDaysAhead, day, onDay }: { maxDaysAhead: number; d
     return t('booking.dayChip', { weekday, day: localDigits(String(Number(d.slice(8))), lang) });
   };
   return (
-    <ScrollView
+    <ChipRow
       ref={scroll}
-      horizontal
       accessibilityLabel={t('booking.days')}
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: space.sm }}
       onLayout={(e) => { size.current.viewport = e.nativeEvent.layout.width; reveal(); }}
       onContentSizeChange={(width) => { size.current.content = width; reveal(); }}
     >
@@ -84,7 +81,7 @@ export function DayChips({ maxDaysAhead, day, onDay }: { maxDaysAhead: number; d
           <Chip label={label(d)} selected={day === d} onPress={() => { tapped.current = d; onDay(d); }} />
         </View>
       ))}
-    </ScrollView>
+    </ChipRow>
   );
 }
 

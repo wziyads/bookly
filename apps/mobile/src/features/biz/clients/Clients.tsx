@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { VENUE } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { countText } from '@/i18n/count';
+import { listText } from '@/i18n/listText';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { useAuth } from '@/state/AuthProvider';
@@ -54,7 +55,7 @@ export function Clients() {
               key={c.phone}
               testID={`client-${c.phone}`}
               accessibilityRole="button"
-              accessibilityLabel={[c.name, c.visitor ? t('bizClients.visitor') : null].filter(Boolean).join('، ')}
+              accessibilityLabel={listText([c.name, c.visitor ? t('bizClients.visitor') : null])}
               onPress={() => router.push({ pathname: '/biz/client/[phone]', params: { phone: c.phone } })}
               style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, ...raised(colors) }}>
               <Txt variant="heading">{c.name}</Txt>

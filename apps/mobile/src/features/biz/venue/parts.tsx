@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { t } from '@/i18n';
+import { listText } from '@/i18n/listText';
 import { Icon } from '@/theme/Icon';
 import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
 import { DISABLED_OPACITY, Txt } from '@/theme/ui';
@@ -41,7 +42,7 @@ export function SettingsRow({ title, details = [], inactive = false, onPress, a1
   const { colors } = useTheme();
   const lines = details.filter((d): d is string => Boolean(d));
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? [title, ...lines].join('، ')} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? listText([title, ...lines])} onPress={onPress}
       style={({ pressed }) => ({ minHeight: minTouch, padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface,
         opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
       <Txt>{title}</Txt>
