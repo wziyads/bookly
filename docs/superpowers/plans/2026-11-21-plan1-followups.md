@@ -1341,6 +1341,16 @@ Minors left:
 - A field's hint text is shrunk by iOS to fit one line, so it is smaller than the text typed into it.
 - Not looked at on Android, whose largest setting is 2 times.
 
+## Android, before the first run (2026-12-07)
+
+Read through without an Android tool on the Mac:
+- The steps of a booking, a group booking and a hall booking are one page to the router, so Android's back button would have left the whole booking. It now goes one
+  step back, like the link on the page (`StepHeader` in `src/features/booking/parts.tsx`). Covered by tests only.
+- Already handled: the notification channel, `geo:` links, live regions, dialogs that close with back, dates without the Hijri calendar.
+
+To look at on the first run: the keyboard over the fields at the end of a form and in a dialog (Android 15 and later draw the app under the system bars, so the
+window may no longer shrink for it), and the back button inside a booking.
+
 ## App Store check (2026-12-07)
 
 Built:
@@ -1356,16 +1366,6 @@ Minors left:
 - The app has no notice for a changed privacy policy; `profiles.consented_at` records when someone agreed, not to which version.
 - The live database is in Mumbai (`ap-south-1`): the lawyer decides whether it may stay. Moving means a new Supabase project in another region.
 - ~~Google Play's rules are not checked yet.~~ Done the same night: `docs/google-play-checklist.md`.
-
-## Android, before the first run (2026-12-07)
-
-Read through without an Android tool on the Mac:
-- The steps of a booking, a group booking and a hall booking are one page to the router, so Android's back button would have left the whole booking. It now goes one
-  step back, like the link on the page (`StepHeader` in `src/features/booking/parts.tsx`). Covered by tests only.
-- Already handled: the notification channel, `geo:` links, live regions, dialogs that close with back, dates without the Hijri calendar.
-
-To look at on the first run: the keyboard over the fields at the end of a form and in a dialog (Android 15 and later draw the app under the system bars, so the
-window may no longer shrink for it), and the back button inside a booking.
 
 ## Plan 56 — reporting a business (2026-12-07)
 
