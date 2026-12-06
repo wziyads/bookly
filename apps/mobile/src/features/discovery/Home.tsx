@@ -77,12 +77,15 @@ function AvailableToday() {
   return <BusinessList businesses={search.data} />;
 }
 
-/** "صباح الخير" before noon in Riyadh, else "مساء الخير"; with the first name when signed in. */
+/**
+ * By the Riyadh hour: morning before noon, afternoon until 17:00 (the time step's day parts), then evening. Arabic says
+ * «مساء الخير» for both afternoon and evening; English says "Good afternoon". With the first name when signed in.
+ */
 function useGreeting(): string {
   const { profile } = useAuth();
   const now = useClock()();
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', hour12: false }).format(now)) % 24;
-  const greeting = hour < 12 ? t('home.morning') : t('home.evening');
+  const greeting = t(hour < 12 ? 'home.morning' : hour < 17 ? 'home.afternoon' : 'home.evening');
   const first = profile?.fullName.trim().split(/\s+/)[0];
   return first ? t('home.greetName', { greeting, name: first }) : greeting;
 }

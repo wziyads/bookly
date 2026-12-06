@@ -108,6 +108,16 @@ test('the greeting uses the customer\'s first name', async () => {
   expect(await screen.findByText(ar.home.greetName.replace('{{greeting}}', ar.home.morning).replace('{{name}}', 'خالد'))).toBeTruthy();
 });
 
+test('in English the afternoon is "Good afternoon", not "Good evening"; Arabic keeps «مساء الخير» from noon', async () => {
+  const at = (iso: string) => () => new Date(iso);
+  await renderWithProviders(<Home />, { lang: 'en', now: at('2026-11-22T10:00:00Z') }); // 13:00 Riyadh
+  expect(await screen.findByText('Good afternoon')).toBeTruthy();
+  await renderWithProviders(<Home />, { lang: 'en', now: at('2026-11-22T15:00:00Z') }); // 18:00 Riyadh
+  expect(await screen.findByText('Good evening')).toBeTruthy();
+  await renderWithProviders(<Home />, { lang: 'ar', now: at('2026-11-22T10:00:00Z') });
+  expect(await screen.findByText(ar.home.evening)).toBeTruthy();
+});
+
 test('the earliest free times refresh every minute while Home stays open', async () => {
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
   try {
