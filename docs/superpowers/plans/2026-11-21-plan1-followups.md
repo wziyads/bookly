@@ -262,7 +262,7 @@ Still open:
 
 - Migration `0031_reviews.sql` is live (pushed 2026-11-22, owner's yes; live tests 20/20, smoke ok).
 - ~~The rating filter in search (spec §8.6) — needs another change to `search_businesses`.~~ Done in Plan 20.
-- Editing or deleting one's own review; a business reporting a review to the admins.
+- ~~Editing or deleting one's own review; a business reporting a review to the admins.~~ Done in Plan 55.
 - Not seen on a device: the reviews section and the rating form (no screen control in this session).
 - From the Plan 7 review (minor): ~~two simultaneous submits give "unknown"~~ Done in Plan 22; ~~the reviews section
   shows "no reviews yet" while loading~~ Done in Plan 22; ~~a review request still goes out when a visit is marked
@@ -1280,3 +1280,31 @@ Minors left:
   at 70pt against about 68pt a tab on a 390pt-wide phone, so the labels shrink (down to 75%).
 
 Needs the 0065 and 0066 live push, then `CLOSE_BUSINESS_LIVE = true` and regenerated types.
+
+## Plan 55 — reporting reviews, and a say over one's own (2026-12-06)
+
+Built:
+- Database (`0067_review_reports.sql`, tests in `61-review-reports.test.mjs`): `report_review` (customers, the business's owner and staff; not
+  one's own review; the same report twice does nothing; 20 a day, then `too_many_reports`), one `review_reported` push per admin when a review
+  gets its first open report (`_notif_text` renders it only while a report is open and the recipient is an admin), `my_review`,
+  `delete_my_review` (not a hidden one, so an author cannot undo an admin's decision), the word filter `_review_text_ok` on `submit_review`
+  and `reply_to_review` (`bad_words`; 31 seeded words in `review_words`, whole words after `_ar_norm`, with و، ال، يا، وال in front), and for the
+  admins `admin_reviews(.., p_reported)` with `reports`, `reasons`, `author_blocked`, `admin_keep_review`, `admin_remove_reply`,
+  `admin_set_reviewer_blocked`; hiding or showing also handles the open reports. A blocked author has no reviewable bookings, gets
+  `not_reviewable` and no review request.
+- App: `capabilities.reviewReports` from `REVIEW_REPORTS_LIVE = false` (`src/data/supabase/reviewReports.ts`). A quiet report button on
+  every review (business page and the owner's reviews) with a reason dialog; «تقييمك» on the booking (and the group's booking) with
+  delete behind a confirmation; the rule under the rating form; the admin's reviews screen with the reported and all tabs, the report
+  count and reasons on a row, and keep, hide or show, remove the reply, block or allow the author; `src/lib/contact.ts` and Profile's contact
+  buttons. The demo backend has the same rules and codes (one open report is seeded), covered by the shared contract tests.
+
+Minors left:
+- Nobody can tell which review is one's own on the client (no function returns an author's id), so the report button also shows on
+  one's own review; the server refuses it (`forbidden`) and the dialog shows the generic error.
+- The delete dialog's "you can write a new one" line goes by the visit's age (30 days), as the server does; it does not know a
+  visit to a business that is no longer approved can no longer be rated.
+- The report dialog has no copy for "choose a reason", so the send button stays off until one is chosen.
+- The word list is data (`review_words`); changing it is one SQL statement, and the demo list in `reviewWords.ts` is a copy to keep in step.
+- The live contract cases for reports and the admin tools only read and try what the server refuses; they run once the gate is on.
+
+Needs the 0067 live push, then `REVIEW_REPORTS_LIVE = true`; the owner decides which contact to publish (`CONTACT` in `src/lib/contact.ts`).
