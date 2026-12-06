@@ -1,12 +1,13 @@
 import { useEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, View } from 'react-native';
+import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
 
 import { radius, space, useTheme } from './tokens';
 import { Button, Txt } from './ui';
 
 /**
  * An in-app confirmation. The confirm button is the destructive one when `destructive`; keeping things as
- * they are is always the plain secondary button. While `loading` neither button can be pressed.
+ * they are is always the plain secondary button. While `loading` neither button can be pressed. Content too tall for the screen
+ * (large text, a small phone) scrolls above the buttons.
  */
 export function ConfirmDialog({
   visible,
@@ -45,6 +46,7 @@ export function ConfirmDialog({
         style={{ flex: 1, justifyContent: 'center', padding: space.xl, backgroundColor: colors.scrim }}>
         <View
           style={{
+            flexShrink: 1,
             gap: space.lg,
             padding: space.xl,
             borderRadius: radius.lg,
@@ -52,8 +54,11 @@ export function ConfirmDialog({
             borderColor: colors.border,
             backgroundColor: colors.surface,
           }}>
-          <Txt variant="heading" heading>{title}</Txt>
-          {children}
+          <ScrollView testID="confirm-dialog-body" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: space.lg }}>
+            <Txt variant="heading" heading>{title}</Txt>
+            {children}
+          </ScrollView>
           <View style={{ gap: space.md }}>
             <Button label={confirmLabel} variant={destructive ? 'danger' : 'primary'} onPress={onConfirm} loading={loading} disabled={confirmDisabled} />
             <Button label={cancelLabel} variant="secondary" onPress={onCancel} disabled={loading} />

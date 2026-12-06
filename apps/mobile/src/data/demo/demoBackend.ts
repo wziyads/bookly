@@ -536,7 +536,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       if (!(REVIEW_REPORT_REASONS as readonly string[]).includes(reason)) throw new AppError('invalid');
       const r = ensureReviews(st).find((x) => x.id === reviewId);
       if (!r || !canSeeReview(st, session.userId, r)) throw new AppError('not_found');
-      if (r.authorId === session.userId) throw new AppError('forbidden');
+      if (r.authorId === session.userId && r.reply === null) throw new AppError('forbidden'); // the business's reply may be the insult
       const reports = ensureReports(st);
       if (reports.some((q) => q.reviewId === reviewId && q.reporterId === session.userId)) return; // again: nothing, also once handled
       const since = now().getTime() - 24 * 3_600_000;

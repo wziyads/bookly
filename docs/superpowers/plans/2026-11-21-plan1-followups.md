@@ -1292,13 +1292,13 @@ Needs the 0065 and 0066 live push, then `CLOSE_BUSINESS_LIVE = true` and regener
 ## Plan 55 — reporting reviews, and a say over one's own (2026-12-06)
 
 Built:
-- Database (`0067_review_reports.sql`, tests in `61-review-reports.test.mjs`): `report_review` (customers, the business's owner and staff; not
-  one's own review; the same report twice does nothing; 20 a day, then `too_many_reports`), one `review_reported` push per admin when a review
+- Database (`0067_review_reports.sql`, tests in `61-review-reports.test.mjs`): `report_review` (customers, the business's owner and staff; on
+  one's own review only the business's reply; the same report twice does nothing; 20 a day, then `too_many_reports`), one `review_reported` push per admin when a review
   gets its first open report (`_notif_text` renders it only while a report is open and the recipient is an admin), `my_review`,
   `delete_my_review` (not a hidden one, so an author cannot undo an admin's decision), the word filter `_review_text_ok` on `submit_review`
-  and `reply_to_review` (`bad_words`; 31 seeded words in `review_words`, whole words after `_ar_norm`, with و، ال، يا، وال in front), and for the
-  admins `admin_reviews(.., p_reported)` with `reports`, `reasons`, `author_blocked`, `admin_keep_review`, `admin_remove_reply`,
-  `admin_set_reviewer_blocked`; hiding or showing also handles the open reports. A blocked author has no reviewable bookings, gets
+  and `reply_to_review` (`bad_words`; the seeded words in `review_words`, whole words or a pair after `_ar_norm`, with و، ال، يا، وال in front), and for the
+  admins `admin_reviews(.., p_reported)` with `reports`, `reasons`, `author_blocked`, `admin_keep_review`, `admin_remove_reply` (the business cannot
+  reply to that review again: `reply_locked`), `admin_set_reviewer_blocked`; hiding or showing also handles the open reports. A blocked author has no reviewable bookings, gets
   `not_reviewable` and no review request.
 - App: `capabilities.reviewReports` from `REVIEW_REPORTS_LIVE = false` (`src/data/supabase/reviewReports.ts`). A quiet report button on
   every review (business page and the owner's reviews) with a reason dialog; «تقييمك» on the booking (and the group's booking) with

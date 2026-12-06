@@ -65,6 +65,12 @@
 - **Contact.** `src/lib/contact.ts` holds `CONTACT = { email: '', whatsapp: '' }`, empty until the owner decides. Profile shows a «تواصل معنا» button for each value that is set, signed in or not; with both empty it shows nothing. Do not invent an address.
 - **Demo backend:** the same rules and error codes, covered by the shared contract tests. Seed one open report, so that the admin's tab has something to show.
 
+**Added after the review** (no critical findings)
+- A reply the admins removed cannot be written again: `reviews.reply_locked`, and `reply_to_review` raises `reply_locked`. Before this the owner could post another insult at once, with no open report left to tell anyone.
+- The author can report their own review once the business has replied to it, because the reply may be the insult. «تقييمك» shows «الإبلاغ عن رد المنشأة».
+- The word list gains plurals, feminine forms and pairs of words («كس امك»), and the filter reads the Persian ی and ک as ي and ك.
+- An admin's action that the server refuses says so on the row. `ConfirmDialog` scrolls when its content is taller than the screen, with the buttons always in reach. The contact buttons say when nothing can open the link.
+
 ## Copy
 
 | Use | Arabic | English |
@@ -91,7 +97,7 @@
 | reports line | البلاغات: {{count}} | Reports: {{count}} |
 | keep | إبقاء التقييم | Keep the review |
 | remove reply | حذف رد المنشأة | Remove the business's reply |
-| remove reply, confirm | حذف رد المنشأة؟ يبقى تقييم العميل ظاهرًا. | Remove the business's reply? The customer's review stays. |
+| remove reply, confirm | يبقى تقييم العميل ظاهرًا، ولا تستطيع المنشأة الرد عليه مرة أخرى. | The customer's review stays, and the business cannot reply to it again. |
 | block | إيقاف صاحبه عن التقييم | Stop this person from reviewing |
 | block, confirm | لن يستطيع كتابة تقييمات جديدة، وتُخفى كل تقييماته السابقة. | They can write no new reviews, and all their earlier ones are hidden. |
 | allow | السماح له بالتقييم | Let this person review again |

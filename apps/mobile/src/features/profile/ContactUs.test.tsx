@@ -34,3 +34,11 @@ test('signed out, only the one that is set shows', async () => {
   expect(await screen.findByRole('button', { name: ar.profile.contactEmail })).toBeTruthy();
   expect(screen.queryByRole('button', { name: ar.profile.contactWhatsapp })).toBeNull();
 });
+
+test('when nothing can open the link, it says so', async () => {
+  jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no mail app'));
+  CONTACT.email = 'hello@example.test';
+  await renderWithProviders(<Profile />, { signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.profile.contactEmail }));
+  expect(await screen.findByText(ar.business.linkFailed)).toBeTruthy();
+});

@@ -6,6 +6,8 @@ import { BUSINESSES, ids } from './seed';
 export interface StoredReview {
   id: string; bookingId: string | null; businessId: string; authorId: string | null; author: string; rating: number; body: string;
   serviceNameAr: string; serviceNameEn: string; reply: string | null; repliedAt: string | null; hidden: boolean; createdAt: string;
+  /** An admin removed the reply: it cannot be written again. */
+  replyLocked?: boolean;
 }
 /** A report on a review; `reporterId` is null for the sample one and once the reporter's account is deleted. */
 export interface StoredReport { reviewId: string; reporterId: string | null; reason: ReviewReportReason; createdAt: string; handledAt: string | null }

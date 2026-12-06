@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import type { AdminReview } from '@/data/adminTypes';
 import { currentLang, t } from '@/i18n';
+import { errorText } from '@/i18n/errorText';
 import { localDigits } from '@/lib/digits';
 import { joinList } from '@/lib/separator';
 import { localName } from '@/lib/names';
@@ -14,7 +15,7 @@ import { useBackend } from '@/state/BackendProvider';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { radius, space, useTheme } from '@/theme/tokens';
-import { Button, Card, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Button, Card, EmptyState, ErrorState, ErrorText, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { Stars } from './Stars';
 
@@ -29,6 +30,11 @@ function Row({ r }: { r: AdminReview }) {
   const removeReply = useAdminAction(() => backend.admin.removeReviewReply(r.id));
   const block = useAdminAction((blocked: boolean) => backend.admin.setReviewerBlocked(r.id, blocked));
   const [ask, setAsk] = useState<'reply' | 'block' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const act = (action: () => Promise<unknown>) => {
+    setError(null);
+    void action().catch((e: unknown) => setError(errorText(e))).finally(() => setAsk(null));
+  };
   return (
     <Card>
       <Txt variant="heading">{localName(r.businessNameAr, r.businessNameEn, lang)}</Txt>
@@ -49,13 +55,14 @@ function Row({ r }: { r: AdminReview }) {
           <Txt variant="small">{r.reply}</Txt>
         </View>
       ) : null}
+      {error ? <ErrorText text={error} /> : null}
       <Button label={r.hidden ? t('reviews.show') : t('reviews.hide')} variant="secondary" loading={toggle.isPending}
-        onPress={() => void toggle.mutateAsync(!r.hidden).catch(() => {})} />
-      {tools && r.reports > 0 ? <Button label={t('reviews.keep')} variant="secondary" loading={keep.isPending} onPress={() => void keep.mutateAsync(undefined).catch(() => {})} /> : null}
+        onPress={() => act(() => toggle.mutateAsync(!r.hidden))} />
+      {tools && r.reports > 0 ? <Button label={t('reviews.keep')} variant="secondary" loading={keep.isPending} onPress={() => act(() => keep.mutateAsync(undefined))} /> : null}
       {tools && r.reply ? <Button label={t('reviews.removeReply')} variant="secondary" onPress={() => setAsk('reply')} /> : null}
       {tools ? (
         r.authorBlocked
-          ? <Button label={t('reviews.allow')} variant="secondary" loading={block.isPending} onPress={() => void block.mutateAsync(false).catch(() => {})} />
+          ? <Button label={t('reviews.allow')} variant="secondary" loading={block.isPending} onPress={() => act(() => block.mutateAsync(false))} />
           : <Button label={t('reviews.block')} variant="secondary" onPress={() => setAsk('block')} />
       ) : null}
       <ConfirmDialog
@@ -65,7 +72,7 @@ function Row({ r }: { r: AdminReview }) {
         cancelLabel={t('records.cancel')}
         destructive
         loading={removeReply.isPending}
-        onConfirm={() => void removeReply.mutateAsync(undefined).catch(() => {}).finally(() => setAsk(null))}
+        onConfirm={() => act(() => removeReply.mutateAsync(undefined))}
         onCancel={() => setAsk(null)}>
         <Txt>{t('reviews.removeReplyConfirm')}</Txt>
       </ConfirmDialog>
@@ -76,7 +83,7 @@ function Row({ r }: { r: AdminReview }) {
         cancelLabel={t('records.cancel')}
         destructive
         loading={block.isPending}
-        onConfirm={() => void block.mutateAsync(true).catch(() => {}).finally(() => setAsk(null))}
+        onConfirm={() => act(() => block.mutateAsync(true))}
         onCancel={() => setAsk(null)}>
         <Txt>{t('reviews.blockConfirm')}</Txt>
       </ConfirmDialog>

@@ -58,6 +58,25 @@ test('a review the admins hid shows the hidden line and no delete button', async
   expect(screen.queryByRole('button', { name: ar.reviews.deleteMine })).toBeNull();
 });
 
+test("the business's reply can be reported; without one, or on a hidden review, there is nothing to report", async () => {
+  const backend = setup(mine({ reply: 'رد جارح', repliedAt: RECENT }));
+  const report = jest.spyOn(backend, 'reportReview').mockResolvedValue();
+  const view = await renderWithProviders(<MyReview bookingId="b1" endsAt={RECENT} />, { backend, signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.reviews.reportReply }));
+  expect(await screen.findByText(ar.reviews.reportReplyTitle)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: ar.reviews.reason.offensive }));
+  await fireEvent.press(screen.getByRole('button', { name: ar.reviews.reportSend }));
+  await waitFor(() => expect(report).toHaveBeenCalledWith('rv1', 'offensive'));
+  expect(await screen.findByText(ar.reviews.reportSent)).toBeTruthy();
+  await view.unmount();
+  for (const other of [mine(), mine({ reply: 'رد', repliedAt: RECENT, hidden: true })]) {
+    const v = await renderWithProviders(<MyReview bookingId="b1" endsAt={RECENT} />, { backend: setup(other), signedIn: true });
+    await screen.findByText(ar.reviews.mineTitle);
+    expect(screen.queryByRole('button', { name: ar.reviews.reportReply })).toBeNull();
+    await v.unmount();
+  }
+});
+
 test('no review of this visit: nothing shown', async () => {
   const backend = setup(null);
   await renderWithProviders(<MyReview bookingId="b1" endsAt={RECENT} />, { backend, signedIn: true });

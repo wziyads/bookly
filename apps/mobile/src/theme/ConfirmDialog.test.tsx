@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Text } from 'react-native';
 
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -38,4 +39,12 @@ test('while loading neither button can be pressed', async () => {
 test('the dialog moves up with the keyboard, so a text field in it never hides the buttons', async () => {
   await render(<ConfirmDialog visible title="t" confirmLabel="ok" cancelLabel="no" onConfirm={() => {}} onCancel={() => {}} />);
   expect(screen.getByTestId('confirm-dialog-keyboard')).toBeTruthy();
+});
+
+test('long content scrolls inside the dialog; the buttons stay outside it, always reachable', async () => {
+  await render(<ConfirmDialog visible title="t" confirmLabel="ok" cancelLabel="no" onConfirm={() => {}} onCancel={() => {}}><Text>long</Text></ConfirmDialog>);
+  const body = within(screen.getByTestId('confirm-dialog-body'));
+  expect(body.getByText('long')).toBeTruthy();
+  expect(body.getByText('t')).toBeTruthy();
+  expect(body.queryByRole('button', { name: 'ok' })).toBeNull();
 });

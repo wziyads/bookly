@@ -27,10 +27,12 @@ test('every word is refused, with prefixes, diacritics, capitals and in a senten
     }
   }
   expect(reviewTextOk('يا شرموطة')).toBe(false);
+  expect(reviewTextOk('من\u06CCو\u06A9')).toBe(false); // Persian ی and ک
+  for (const t of ['كس أمك', 'يا كس  امك', 'كس\nامك', 'وكس اختك يا غبي']) expect(reviewTextOk(t)).toBe(false);
 });
 
 test('a word inside another word never matches, and ordinary salon, vet and hall words pass', () => {
-  for (const t of ['الدخول سهل', 'ساحة العرصات واسعة', 'Scunthorpe', 'fire retardant', 'كلب صغير تم تطعيمه', 'الحمار', 'المكان وسخ قليلا',
+  for (const t of ['الدخول سهل', 'ساحة العرصات واسعة', 'Scunthorpe', 'fire retardant', 'كلب صغير تم تطعيمه', 'الحمار', 'الكس حلاق ممتاز', 'سلم على امك', 'المكان وسخ قليلا',
     'the room was dirty', 'my dog is a bitch', 'خدمة ممتازة', '', '  ']) {
     expect(reviewTextOk(t)).toBe(true);
   }

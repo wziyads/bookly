@@ -201,7 +201,7 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
     async removeReviewReply(id) {
       const { st } = await open();
       const r = ensureReviews(st).find((x) => x.id === id) ?? fail('not_found');
-      Object.assign(r, { reply: null, repliedAt: null });
+      Object.assign(r, { reply: null, repliedAt: null, replyLocked: true });
       handleReports(st, [id], ctx.now().toISOString());
       await ctx.save(st);
     },

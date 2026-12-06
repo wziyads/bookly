@@ -48,10 +48,29 @@ test('reporting: needs sign-in; the reason, the review and its visibility are ch
   expect(await code(b.reportReview(first.id, 'other'))).toBe('not_found'); // hidden: gone for a customer, even one who reported it
 });
 
-test('the author cannot report their own review', async () => {
-  const { b } = await setup();
+test('the author cannot report their own review, but can once the business has replied', async () => {
+  const { b, storage } = await setup();
   const { id } = await reviewed(b);
   expect(await code(b.reportReview(id, 'other'))).toBe('forbidden');
+  const st = JSON.parse((await storage.getItem('demo-state'))!);
+  const stored = st.reviews.find((r: { id: string }) => r.id === id);
+  stored.reply = 'رد جارح';
+  stored.repliedAt = now.toISOString();
+  await storage.setItem('demo-state', JSON.stringify(st));
+  const again = createDemoBackend({ now: () => now, storage, admin: true });
+  expect(await code(again.reportReview(id, 'offensive'))).toBe('resolved');
+  expect((await again.admin.listReviews(undefined, 0, true)).map((r) => r.id)).toContain(id);
+});
+
+test('a reply the admins removed cannot be written again', async () => {
+  const { b } = await setup();
+  const businessId = await b.biz.registerBusiness({ nameAr: 'صالون', nameEn: '', categorySlug: 'barber', cityId: SEED.ids.buraydah, serves: 'men', crNumber: '1010123456', district: '', address: '', phone: '' });
+  const [one, two] = await b.biz.reviews(businessId);
+  await b.biz.replyToReview(one.id, 'رد جارح');
+  await b.admin.removeReviewReply(one.id);
+  expect(await code(b.biz.replyToReview(one.id, 'رد آخر'))).toBe('reply_locked');
+  expect((await b.biz.reviews(businessId)).find((r) => r.id === one.id)!.reply).toBeNull();
+  expect(await code(b.biz.replyToReview(two.id, 'شكرًا لك'))).toBe('resolved');
 });
 
 test('the owner and staff of a business report its reviews, hidden ones too', async () => {

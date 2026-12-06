@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { REVIEW_REPORT_REASONS, type Review, type ReviewReportReason } from '@/data/types';
+import { REVIEW_REPORT_REASONS, type ReviewReportReason } from '@/data/types';
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { useBackend } from '@/state/BackendProvider';
@@ -11,8 +11,11 @@ import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { ErrorText, Txt } from '@/theme/ui';
 
-/** A quiet "report this review" under a review; the four reasons in a dialog; the "sent" line once it is sent. Nothing while the gate is off. */
-export function ReportReview({ review, returnTo }: { review: Review; returnTo: string }) {
+/**
+ * A quiet "report this review" under a review; the four reasons in a dialog; the "sent" line once it is sent. Nothing while the gate
+ * is off. Without `author` the review is one's own, and what is reported is the business's reply to it.
+ */
+export function ReportReview({ reviewId, author, returnTo }: { reviewId: string; author?: string; returnTo: string }) {
   const { colors } = useTheme();
   const enabled = useBackend().capabilities.reviewReports;
   const requireAuth = useRequireAuth();
@@ -28,7 +31,7 @@ export function ReportReview({ review, returnTo }: { review: Review; returnTo: s
     if (!reason) return;
     setError(null);
     try {
-      await report.mutateAsync({ reviewId: review.id, reason });
+      await report.mutateAsync({ reviewId, reason });
       setSent(true);
       setOpen(false);
     } catch (e) {
@@ -41,14 +44,14 @@ export function ReportReview({ review, returnTo }: { review: Review; returnTo: s
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('reviews.reportOf', { author: review.author })}
+        accessibilityLabel={author === undefined ? t('reviews.reportReply') : t('reviews.reportOf', { author })}
         onPress={() => { if (requireAuth(returnTo)) setOpen(true); }}
         style={{ minHeight: minTouch, justifyContent: 'center', alignSelf: 'flex-start' }}>
-        <Txt variant="small" muted>{t('reviews.report')}</Txt>
+        <Txt variant="small" muted>{t(author === undefined ? 'reviews.reportReply' : 'reviews.report')}</Txt>
       </Pressable>
       <ConfirmDialog
         visible={open}
-        title={t('reviews.reportTitle')}
+        title={t(author === undefined ? 'reviews.reportReplyTitle' : 'reviews.reportTitle')}
         confirmLabel={t('reviews.reportSend')}
         cancelLabel={t('records.cancel')}
         loading={report.isPending}
@@ -62,11 +65,12 @@ export function ReportReview({ review, returnTo }: { review: Review; returnTo: s
               <Pressable
                 key={x}
                 accessibilityRole="radio"
+                accessibilityLabel={t(`reviews.reason.${x}`)}
                 accessibilityState={{ selected }}
                 onPress={() => { setReason(x); setError(null); }}
                 style={{ minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.md,
                   borderWidth: 1, borderColor: selected ? colors.primary : colors.border }}>
-                {/* The mark, not only the border colour, says which is chosen. */}
+                {/* The mark, not only the border colour, says which is chosen; a screen reader hears the selected state instead. */}
                 <Txt color={colors.primary}>{selected ? '✓' : ' '}</Txt>
                 <Txt>{t(`reviews.reason.${x}`)}</Txt>
               </Pressable>

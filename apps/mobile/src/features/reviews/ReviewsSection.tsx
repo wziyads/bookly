@@ -34,7 +34,7 @@ export function ReviewItem({ r, returnTo }: { r: Review; returnTo: string }) {
           <Txt variant="small">{r.reply}</Txt>
         </View>
       ) : null}
-      <ReportReview review={r} returnTo={returnTo} />
+      <ReportReview reviewId={r.id} author={r.author} returnTo={returnTo} />
     </View>
   );
 }

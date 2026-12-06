@@ -833,6 +833,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (!text) fail('invalid');
       if (text.length > 500) fail('too_long');
       if (!reviewTextOk(text)) fail('bad_words');
+      if (r.replyLocked) fail('reply_locked');
       Object.assign(r, { reply: text, repliedAt: ctx.now().toISOString() });
       await ctx.save(st);
     },

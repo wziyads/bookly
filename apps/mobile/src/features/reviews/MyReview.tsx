@@ -11,11 +11,12 @@ import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { radius, space, useTheme } from '@/theme/tokens';
 import { Button, Card, ErrorText, Txt } from '@/theme/ui';
 
+import { ReportReview } from './ReportReview';
 import { Stars } from './Stars';
 
 /**
- * The customer's own review of a visit, where the rating form would be: the stars, the text, the business's reply, and a
- * delete behind a confirmation. A review the admins hid shows the hidden line and no button. Nothing while the gate is off.
+ * The customer's own review of a visit, where the rating form would be: the stars, the text, the business's reply (which can be
+ * reported), and a delete behind a confirmation. A review the admins hid shows the hidden line and no button. Nothing while the gate is off.
  */
 export function MyReview({ bookingId, endsAt }: { bookingId: string; endsAt: string }) {
   const { colors } = useTheme();
@@ -53,6 +54,7 @@ export function MyReview({ bookingId, endsAt }: { bookingId: string; endsAt: str
           <Txt variant="small">{r.reply}</Txt>
         </View>
       ) : null}
+      {r.reply && !r.hidden ? <ReportReview reviewId={r.id} returnTo={`/booking/${bookingId}`} /> : null}
       {r.hidden ? <Txt variant="small" color={colors.accent}>{t('reviews.hiddenMine')}</Txt> : null}
       {error ? <ErrorText text={error} /> : null}
       {r.hidden ? null : <Button label={t('reviews.deleteMine')} variant="secondary" onPress={() => setConfirm(true)} />}

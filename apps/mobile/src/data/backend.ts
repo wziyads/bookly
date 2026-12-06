@@ -61,7 +61,8 @@ export interface Backend {
   submitReview(bookingId: string, rating: number, body: string): Promise<void>;
   /**
    * Reports a review that the signed-in person can see (a customer, or the business's owner or staff). 'invalid' for another
-   * reason, 'not_found' when they cannot see it, 'forbidden' for their own, 'too_many_reports' past 20 in 24 hours. Reporting the
+   * reason, 'not_found' when they cannot see it, 'forbidden' for their own without a reply (the business's reply
+   * to it can be reported), 'too_many_reports' past 20 in 24 hours. Reporting the
    * same review again resolves and changes nothing. The admins are told; nobody learns who reported.
    */
   reportReview(reviewId: string, reason: ReviewReportReason): Promise<void>;

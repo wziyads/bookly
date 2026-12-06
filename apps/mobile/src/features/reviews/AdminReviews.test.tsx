@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react-nativ
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ar } from '@/i18n/ar';
 import { dualDate } from '@/lib/dates';
+import { AppError } from '@/lib/errors';
 import { memoryStorage, renderWithProviders, TEST_NOW } from '@/test/render';
 
 import { AdminReviews } from './AdminReviews';
@@ -121,6 +122,23 @@ describe('reports', () => {
     expect(await screen.findByText(ar.reviews.blockConfirm)).toBeTruthy();
     await fireEvent.press(within(screen.getByTestId('confirm-dialog-keyboard')).getByRole('button', { name: ar.reviews.block }));
     await waitFor(() => expect(block).toHaveBeenCalledWith(expect.any(String), true));
+  });
+
+  test('an action the server refuses says so, and the next one that works clears it', async () => {
+    const backend = fresh();
+    const keep = jest.spyOn(backend.admin, 'keepReview').mockRejectedValueOnce(new AppError('not_found'));
+    jest.spyOn(backend.admin, 'setReviewerBlocked').mockRejectedValueOnce(new AppError('network'));
+    await renderWithProviders(<AdminReviews />, { backend, signedIn: true });
+    await screen.findByText(FAHAD);
+    await fireEvent.press(screen.getByRole('button', { name: ar.reviews.keep }));
+    expect(await screen.findByText(ar.errors.not_found)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: ar.reviews.block }));
+    await fireEvent.press(within(screen.getByTestId('confirm-dialog-keyboard')).getByRole('button', { name: ar.reviews.block }));
+    expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+    expect(screen.queryByText(ar.reviews.blockConfirm)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: ar.reviews.keep }));
+    await waitFor(() => expect(keep).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(ar.reviews.noReports)).toBeTruthy();
   });
 
   test('a blocked author offers "allow"', async () => {

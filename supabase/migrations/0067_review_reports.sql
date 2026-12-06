@@ -3,8 +3,10 @@
 --  1. Tables, closed to clients like reviews: review_reports (who reported which review and why, open until handled),
 --     review_blocks (authors stopped from reviewing), review_words (the filter's list, already normalised by _ar_norm).
 --  2. A word filter, _review_text_ok, used by submit_review (0052) and reply_to_review (0031): bad_words, nothing saved.
---  3. report_review: a signed-in person who can see the review reports it; one report each, twenty a day at most; the
---     first open report on a review tells each admin once (new kind review_reported, as business_pending in 0053).
+--     reviews.reply_locked: a reply the admins removed cannot be written again (reply_locked).
+--  3. report_review: a signed-in person who can see the review reports it (its author only for the business's reply); one
+--     report each, twenty a day at most; the first open report on a review tells each admin once (new kind review_reported,
+--     as business_pending in 0053).
 --  4. my_review and delete_my_review: an author reads and removes their own review (not a hidden one: deleting it and writing
 --     it again would undo the admin's decision). The visit can be reviewed again while its 30 days last.
 --  5. The admins: admin_reviews gains p_reported and reports, reasons, author_blocked (dropped and created: its result
@@ -37,10 +39,11 @@ create table review_blocks (
   profile_id uuid primary key references profiles(id) on delete cascade,
   created_at timestamptz not null default now()
 );
--- One word each, in the form _ar_norm gives (a later insert: insert into review_words values (_ar_norm('...'))).
+-- A word or two together, in the form _ar_norm gives (a later insert: insert into review_words values (_ar_norm('...'))).
 create table review_words (
-  word text primary key check (word <> '' and word = _ar_norm(word) and word ~ '^[a-z0-9ء-يٱ-ۓ]+$')
+  word text primary key check (word <> '' and word = _ar_norm(word) and word ~ '^[a-z0-9ء-يٱ-ۓ]+( [a-z0-9ء-يٱ-ۓ]+)?$')
 );
+alter table reviews add column reply_locked boolean not null default false;
 revoke all on review_reports, review_blocks, review_words from anon, authenticated;
 alter table review_reports enable row level security;
 alter table review_blocks enable row level security;
@@ -50,22 +53,30 @@ alter table review_words enable row level security;
 -- animals, body parts, وسخ and dirty, and also bitch, shit, ass, dick, خرا, قذر, قواد, شاذ.
 insert into review_words (word)
 select _ar_norm(w) from unnest(array[
-  'شرموطة', 'شرموط', 'عاهرة', 'قحبة', 'منيوك', 'متناك', 'ينيك', 'عرص', 'معرص', 'ديوث', 'كسمك', 'كسختك', 'لقيط', 'خول', 'لوطي',
-  'fuck', 'fucking', 'fucked', 'fucker', 'motherfucker', 'bastard', 'asshole', 'cunt', 'slut', 'whore', 'retard', 'retarded',
-  'wanker', 'twat', 'faggot', 'nigger']) w;
+  'شرموطة', 'شرموط', 'شراميط', 'عاهرة', 'عاهرات', 'قحبة', 'قحاب', 'منيوك', 'منيوكة', 'متناك', 'متناكة', 'ينيك', 'عرص', 'معرص',
+  'معرصين', 'ديوث', 'كسمك', 'كسختك', 'كس امك', 'كس اختك', 'لقيط', 'خول', 'لوطي',
+  'fuck', 'fucks', 'fucking', 'fuckin', 'fucked', 'fucker', 'fuckers', 'motherfucker', 'motherfuckers', 'motherfucking',
+  'bastard', 'bastards', 'asshole', 'assholes', 'cunt', 'cunts', 'slut', 'sluts', 'whore', 'whores', 'retard', 'retarded',
+  'wanker', 'wankers', 'twat', 'faggot', 'faggots', 'nigger', 'niggers']) w;
 
 -- ---------------------------------------------------------------- the filter
--- Whole words only, after _ar_norm, also with و, ال, يا or وال attached in front; invisible joiners and direction marks are
--- dropped first. A word inside another word never matches.
+-- Whole words only (two together for a pair in the list), after _ar_norm, also with و, ال, يا or وال attached in front; invisible
+-- joiners and direction marks are dropped first, and the Persian ی and ک count as ي and ك. A word inside another never matches.
 create function _review_text_ok(p text) returns boolean
 language sql stable security definer set search_path = public as $$
+  with words as (
+    select t.w, lead(t.w) over (order by t.n) as next
+      from regexp_split_to_table(
+             translate(regexp_replace(_ar_norm(p), E'[​-‏‪-‮⁠﻿]', '', 'g'), E'یک', E'يك'),
+             '[^a-z0-9ء-يٱ-ۓ]+') with ordinality t(w, n)
+     where t.w <> '')
   select not exists (
     select 1
-      from regexp_split_to_table(regexp_replace(_ar_norm(p), E'[​-‏‪-‮⁠﻿]', '', 'g'),
-                                 '[^a-z0-9ء-يٱ-ۓ]+') t(w)
+      from words
+      cross join lateral (values (words.w), (words.w || ' ' || words.next)) c(said)
       cross join (values (''), ('و'), ('ال'), ('يا'), ('وال')) x(pre)
-     where t.w <> '' and left(t.w, length(x.pre)) = x.pre
-       and substr(t.w, length(x.pre) + 1) in (select word from review_words))
+     where left(c.said, length(x.pre)) = x.pre
+       and substr(c.said, length(x.pre) + 1) in (select word from review_words))
 $$;
 
 create or replace function submit_review(p_booking_id uuid, p_rating int, p_body text default '') returns uuid
@@ -118,7 +129,9 @@ begin
   if v_reply = '' then raise exception 'APP:invalid'; end if;
   if char_length(v_reply) > 500 then raise exception 'APP:too_long'; end if;
   if not _review_text_ok(v_reply) then raise exception 'APP:bad_words'; end if;
-  update reviews set reply = v_reply, replied_at = now() where id = p_review_id;
+  -- An admin removing the reply at the same moment is seen here, once their change is in.
+  update reviews set reply = v_reply, replied_at = now() where id = p_review_id and not reply_locked;
+  if not found then raise exception 'APP:reply_locked'; end if;
 end $$;
 
 create or replace function my_reviewable_bookings() returns setof uuid
@@ -158,7 +171,8 @@ begin
              or coalesce(is_business_owner(r.business_id), false) or coalesce(is_business_staff(r.business_id), false)) then
     raise exception 'APP:not_found';
   end if;
-  if r.author_id = v_uid then raise exception 'APP:forbidden'; end if;
+  -- The author has no report against their own words, but the business's reply may be the insult.
+  if r.author_id = v_uid and r.reply is null then raise exception 'APP:forbidden'; end if;
   -- One person at a time for the daily count.
   perform pg_advisory_xact_lock(hashtextextended('review_report:' || v_uid::text, 0));
   if exists (select 1 from review_reports where review_id = r.id and reporter_id = v_uid) then return; end if; -- also once handled
@@ -253,13 +267,14 @@ begin
   update review_reports set handled_at = now() where review_id = p_review_id and handled_at is null;
 end $$;
 
--- A business's insult in its reply should not cost the customer their review: only the reply goes.
+-- A business's insult in its reply should not cost the customer their review: only the reply goes, and it cannot be written again
+-- (it would show at once, with no open report left to tell anyone).
 create function admin_remove_reply(p_review_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'APP:auth_required'; end if;
   if not coalesce(is_admin(), false) then raise exception 'APP:forbidden'; end if;
-  update reviews set reply = null, replied_at = null where id = p_review_id;
+  update reviews set reply = null, replied_at = null, reply_locked = true where id = p_review_id;
   if not found then raise exception 'APP:not_found'; end if;
   update review_reports set handled_at = now() where review_id = p_review_id and handled_at is null;
 end $$;

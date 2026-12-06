@@ -83,10 +83,14 @@ test('the reason must be one of the four; the review must exist', async () => {
   await expectCode(report(REP, uid(999999)), 'not_found');
 });
 
-test('the author cannot report their own review', async () => {
+test('the author cannot report their own review, but can once the business has replied: the reply may be the insult', async () => {
   const id = await review();
   await expectCode(report(AUTHOR, id), 'forbidden');
   assert.equal(await openReports(id), 0);
+  await call(F.OWNER, 'select reply_to_review($1, $2)', [id, 'رد جارح']);
+  await report(AUTHOR, id);
+  assert.equal(await openReports(id), 1);
+  assert.equal((await pushes(id)).length, 2);
 });
 
 test('a hidden review is not found for a customer; the business owner and staff still report it', async () => {
@@ -265,14 +269,15 @@ const seeded = async () => (await rows('select word from review_words order by w
 const ok = async t => (await one('select _review_text_ok($1) ok', [t])).ok;
 const tashkeel = w => [...w].join('\u064e\u0651') + '\u064b'; // fatha, shadda between the letters, tanween at the end
 
-test('the word list: about thirty, already normalised, none with an ordinary use', async () => {
+test('the word list: already normalised, none with an ordinary use', async () => {
   const words = await seeded();
-  assert.ok(words.length >= 25 && words.length <= 40, String(words.length));
+  assert.ok(words.length >= 25 && words.length <= 70, String(words.length));
   for (const w of words) assert.equal((await one('select _ar_norm($1) n', [w])).n, w);
   for (const w of ['كلب', 'حمار', 'وسخ', 'dirty', 'dog', 'ass', 'bitch', 'dick', 'shit', 'قذر']) assert.ok(!words.includes(w), w);
   assert.ok(words.some(w => /^[a-z]+$/.test(w)) && words.some(w => /^[ء-ي]+$/.test(w)));
   // a mistake in a later insert is refused, not stored silently
   await assert.rejects(db.query(`insert into review_words (word) values ('Two Words')`));
+  await assert.rejects(db.query(`insert into review_words (word) values ('three word phrase')`)); // two at most
   await assert.rejects(db.query(`insert into review_words (word) values ('أحمق')`)); // not in its normal form
 });
 
@@ -295,6 +300,10 @@ test('every seeded word is refused alone, in a sentence, with a prefix, with dia
   // the spelling variants the normaliser folds: ة/ه, أ/ا, ى/ي
   assert.equal(await ok('يا شرموطة'), false);
   assert.equal(await ok('لوطى'), false);
+  // Persian ی and ک, which some keyboards type
+  assert.equal(await ok('من\u06CCو\u06A9'), false);
+  // the insult that is written as two words
+  for (const t of ['كس أمك', 'يا كس  امك', 'كس\nامك', 'وكس اختك يا غبي']) assert.equal(await ok(t), false, t);
 });
 
 test('a word inside another word never matches; honest reviews pass', async () => {
@@ -303,6 +312,7 @@ test('a word inside another word never matches; honest reviews pass', async () =
     'ساحة العرصات واسعة', // عرصات contains عرص
     'Scunthorpe is a town', 'fire retardant paint', 'a class assistant', 'who are you',
     'كلب صغير تم تطعيمه', 'الحمار والحصان في الاسطبل', 'المكان وسخ قليلا', 'the room was dirty', 'my dog was shitting',
+    'الكس حلاق ممتاز', 'سلم على امك', 'Alex and Nick are great', // الكس (Alex) is not ال + a word
     'خدمة ممتازة', 'الحلاق ممتاز وسريع', 'I love it. Great staff!', '', '   ', 'جيد جدا ٥ نجوم',
   ]) assert.equal(await ok(t), true, t);
   assert.equal(await ok(null), true);
@@ -400,9 +410,20 @@ test('remove reply clears it, keeps the customer\'s review visible, and marks th
   assert.equal(await openReports(id), 0);
   const pub = (await call(null, 'select * from business_reviews($1, 50)', [F.BARBER])).rows.find(x => x.review_id === id);
   assert.deepEqual([pub.rating, pub.body, pub.reply], [5, 'رائع', null]);
-  // the business may reply again
-  await call(F.OWNER, 'select reply_to_review($1, $2)', [id, 'رد جديد']);
-  assert.equal((await reviewRow(id)).reply, 'رد جديد');
+});
+
+test('a reply the admins removed cannot be written again, after hide and show too; other reviews still take one', async () => {
+  const id = await review();
+  const other = await review(AUTHOR2);
+  await call(F.OWNER, 'select reply_to_review($1, $2)', [id, 'رد جارح']);
+  await call(F.ADMIN, 'select admin_remove_reply($1)', [id]);
+  await expectCode(call(F.OWNER, 'select reply_to_review($1, $2)', [id, 'رد جارح آخر']), 'reply_locked');
+  await call(F.ADMIN, 'select admin_set_review_hidden($1, true)', [id]);
+  await call(F.ADMIN, 'select admin_set_review_hidden($1, false)', [id]);
+  await expectCode(call(F.OWNER, 'select reply_to_review($1, $2)', [id, 'رد جارح آخر']), 'reply_locked');
+  assert.equal((await reviewRow(id)).reply, null);
+  await call(F.OWNER, 'select reply_to_review($1, $2)', [other, 'شكرًا لك']);
+  assert.equal((await reviewRow(other)).reply, 'شكرًا لك');
 });
 
 test('block hides every review of the author and handles their reports; unblock shows nothing by itself', async () => {
