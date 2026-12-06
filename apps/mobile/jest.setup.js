@@ -29,6 +29,12 @@ jest.mock('expo-location', () => ({
   Accuracy: { Lowest: 1, Low: 2, Balanced: 3, High: 4, Highest: 5, BestForNavigation: 6 },
 }));
 
+// The connection needs a device: in tests the phone is online and nothing changes unless a test says so.
+jest.mock('expo-network', () => ({
+  getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
+  addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
+}));
+
 // iOS's per-app settings (React Native's Settings), which have no native module in tests: an empty store.
 jest.mock('react-native/Libraries/Settings/NativeSettingsManager', () => ({
   __esModule: true,

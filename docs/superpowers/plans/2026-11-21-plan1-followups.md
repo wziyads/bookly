@@ -1081,8 +1081,13 @@ Built:
 Minors left:
 - Every query that is on screen refetches on return, so a long absence costs one request per active query. The infinite
   Past list refetches every loaded page in order, so a customer who has loaded many pages pays for all of them.
-- There is no refetch on reconnect (no NetInfo): a phone that comes back online while the app stays open keeps its old data
-  until the next foreground or pull.
+- ~~There is no refetch on reconnect (no NetInfo): a phone that comes back online while the app stays open keeps its old data
+  until the next foreground or pull.~~ Done 2026-12-06 with `expo-network` (the owner's yes): `AppProviders` feeds React Query's
+  `onlineManager`. Requests are never paused while offline (`networkMode: 'always'`): a screen shows its error and a tapped booking
+  fails at once, instead of loading for good or being sent later.
+  - Left: on Android "back" means Android has confirmed the internet works. On a network where that check is blocked, nothing
+    refetches by itself, as before.
+  - It is a native module, so an app built before it needs a new build, not only an update.
 - A form whose record is deleted elsewhere shows the not-found state on return, taking its unsaved text with it.
 - Checked on iOS (native Release build, simulator, demo mode): icons and Hijri dates, see above.
 
