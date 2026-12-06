@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
-import { I18nManager } from 'react-native';
+import { I18nManager, StyleSheet } from 'react-native';
+
+import { letterRoom } from '@/theme/tokens';
 
 import { Badge } from './BizStatusBadge';
 
@@ -22,4 +24,9 @@ test('in Arabic the badge reads as its label and starts right to left', async ()
 test('in English it starts left to right', async () => {
   const badge = await at(false);
   expect(badge.props.children[0]).toBe('‎');
+});
+
+test('the line of text has room for letters that reach past it («ملغي»)', async () => {
+  const badge = await at(true);
+  expect(StyleSheet.flatten(badge.props.style)).toMatchObject(letterRoom);
 });
