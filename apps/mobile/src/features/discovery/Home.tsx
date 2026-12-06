@@ -71,7 +71,7 @@ function AvailableToday() {
   const day = riyadhDay(useClock()());
   const search = useSearch(gender ? { cityId: cityId ?? undefined, gender, day, limit: 10 } : null);
   if (!gender) return <Txt muted>{t('home.pickGender')}</Txt>;
-  if (search.isError) return <ErrorState code={search.error.code} onRetry={() => search.refetch()} />;
+  if (search.isLoadingError) return <ErrorState code={search.error.code} onRetry={() => search.refetch()} />;
   if (!search.data) return <Loading />;
   if (search.data.length === 0) return <Txt muted>{t('home.noneToday')}</Txt>;
   return <BusinessList businesses={search.data} />;

@@ -123,7 +123,7 @@ function Flow({ business, venue, openOnSummary }: { business: BusinessDetail; ve
   const shownNotice = notice?.step === view && view !== 'summary' ? <Notice tone="info" text={noticeText(notice.code, business.venueType)} /> : null;
   const needRows = (render: (r: NonNullable<typeof rows>) => ReactNode) => {
     if (avail.isPending) return <Loading />;
-    if (avail.isError) return <ErrorState code={avail.error.code} onRetry={() => void avail.refetch()} />;
+    if (avail.isLoadingError) return <ErrorState code={avail.error.code} onRetry={() => void avail.refetch()} />;
     return render(avail.data);
   };
   const guests = parseGuests(current.guests);
@@ -202,13 +202,13 @@ function Loader({ businessId, openOnSummary }: { businessId: string; openOnSumma
   const business = useBusiness(businessId);
   const venue = useVenue(businessId, business.data !== undefined && isVenue(business.data));
   if (business.isPending) return <Loading />;
-  if (business.isError) {
+  if (business.isLoadingError) {
     if (business.error.code === 'not_found') return <Unavailable />;
     return <ErrorState code={business.error.code} onRetry={() => void business.refetch()} />;
   }
   if (!isVenue(business.data)) return <Unavailable />;
   if (venue.isPending) return <Loading />;
-  if (venue.isError) return <ErrorState code={venue.error.code} onRetry={() => void venue.refetch()} />;
+  if (venue.isLoadingError) return <ErrorState code={venue.error.code} onRetry={() => void venue.refetch()} />;
   return <Flow business={business.data} venue={venue.data} openOnSummary={openOnSummary} />;
 }
 

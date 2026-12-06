@@ -68,7 +68,7 @@ function List() {
   };
   const query = upcoming ? up : past;
   // A failed next page keeps the loaded list on screen; its error shows under it, with a retry.
-  const failed = upcoming ? up.isError : past.isError && !past.isFetchNextPageError;
+  const failed = upcoming ? up.isLoadingError : past.isLoadingError;
   const pastRows = (past.data?.pages ?? []).flat();
   const split = splitGroups(up.data ?? [], pastRows);
   const held = holdPast(

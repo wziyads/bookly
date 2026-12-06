@@ -27,7 +27,7 @@ export function BizGate({ children }: { children: ReactNode }) {
   if (!ready) return <Loading />;
   if (mode !== 'business' || gone) return <Redirect href="/" />;
   if (mine.isPending) return <Loading />;
-  if (mine.isError) return <ErrorState code={mine.error.code} onRetry={() => void mine.refetch()} />;
+  if (mine.isLoadingError) return <ErrorState code={mine.error.code} onRetry={() => void mine.refetch()} />;
   if (!business) return <Loading />;
   return <Ctx.Provider value={{ business, isOwner: business.role === 'owner' }}>{children}</Ctx.Provider>;
 }

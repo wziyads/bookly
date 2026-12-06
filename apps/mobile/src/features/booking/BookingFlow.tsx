@@ -218,7 +218,7 @@ function Flow({ business, service, openOnConfirm, visit }: { business: BusinessD
 function Loader({ serviceId, businessId, openOnConfirm }: { serviceId: string; businessId: string; openOnConfirm: boolean }) {
   const query = useBusiness(businessId);
   if (query.isPending) return <Loading />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     if (query.error.code === 'not_found') return <Unavailable />;
     return <ErrorState code={query.error.code} onRetry={() => void query.refetch()} />;
   }

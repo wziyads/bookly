@@ -22,7 +22,7 @@ export function VenueAddonEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const config = useVenueConfig(business.id);
   if (config.isPending) return <Loading />;
-  if (config.isError) return <ErrorState code={config.error.code} onRetry={() => void config.refetch()} />;
+  if (config.isLoadingError) return <ErrorState code={config.error.code} onRetry={() => void config.refetch()} />;
   const existing = id === 'new' ? null : config.data.addons.find((a) => a.id === id) ?? null;
   if (id !== 'new' && !existing) return <ErrorState code="not_found" />;
   return <AddonForm key={existing?.id ?? 'new'} existing={existing} />;

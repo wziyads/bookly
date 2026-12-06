@@ -132,7 +132,7 @@ export function VenueSettings() {
   const addButton = (pathname: Parameters<typeof open>[0]) => <Button label={t('bizEd.add')} variant="secondary" onPress={() => open(pathname, 'new')} />;
 
   if (config.isPending) return <Loading />;
-  if (config.isError) return <Screen><Button label={t('bizCal.back')} variant="secondary" onPress={back} /><ErrorState code={config.error.code} onRetry={() => void config.refetch()} /></Screen>;
+  if (config.isLoadingError) return <Screen><Button label={t('bizCal.back')} variant="secondary" onPress={back} /><ErrorState code={config.error.code} onRetry={() => void config.refetch()} /></Screen>;
   const c = config.data;
 
   return (

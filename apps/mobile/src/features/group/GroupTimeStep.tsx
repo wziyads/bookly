@@ -68,7 +68,7 @@ export function GroupTimeStep({ business, query, day, start, notice, onDay, onSt
           <Txt variant="heading">{dualDate(day, lang, hijriFirst)}</Txt>
           {starts.isPending ? (
             <Loading />
-          ) : starts.isError ? (
+          ) : starts.isLoadingError ? (
             <ErrorState code={starts.error.code} onRetry={() => void starts.refetch()} />
           ) : starts.data.length === 0 ? (
             <EmptyState title={t('group.noTimesTitle')} hint={t(query?.arrangement === 'together' ? 'group.noTimesTogether' : 'group.noTimesHint')} />

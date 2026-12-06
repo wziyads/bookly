@@ -44,7 +44,7 @@ export function PetStep({ business, service, petId, onPick, onContinue }: {
     );
   }
   if (pets.isPending) return <Loading />;
-  if (pets.isError) return <ErrorState code={pets.error.code} onRetry={() => void pets.refetch()} />;
+  if (pets.isLoadingError) return <ErrorState code={pets.error.code} onRetry={() => void pets.refetch()} />;
 
   const list = pets.data;
   const chosen = list.some((p) => p.id === petId);

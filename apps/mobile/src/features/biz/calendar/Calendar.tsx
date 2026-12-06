@@ -43,7 +43,7 @@ export function Calendar() {
   const category = business.categorySlug ?? settings.data?.categorySlug ?? null;
   if (category === VENUE) return <VenueCalendar />;
   if (category !== null) return <ServiceCalendar />;
-  if (settings.isError) return <Screen><ErrorState code={settings.error.code} onRetry={() => void settings.refetch()} /></Screen>;
+  if (settings.isLoadingError) return <Screen><ErrorState code={settings.error.code} onRetry={() => void settings.refetch()} /></Screen>;
   return <Loading />;
 }
 
@@ -94,7 +94,7 @@ function ServiceCalendar() {
 
   const body = () => {
     if (list.isPending) return <Loading />;
-    if (list.isError) return <ErrorState code={toAppError(list.error).code} onRetry={() => void list.refetch()} />;
+    if (list.isLoadingError) return <ErrorState code={toAppError(list.error).code} onRetry={() => void list.refetch()} />;
     const rows = list.data;
     if (attention) {
       const flagged = rows.filter((b) => b.conflict);

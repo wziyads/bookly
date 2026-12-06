@@ -46,7 +46,7 @@ export function Clients() {
       <Banner title={t('biz.tabs.clients')} />
       <StatusBanner status={business.status} note={business.statusNote} businessId={business.id} isOwner={isOwner} />
       <Field label={t('bizClients.search')} value={typed} onChangeText={setTyped} />
-      {list.isPending ? <Loading /> : list.isError ? <ErrorState code={list.error.code} onRetry={() => void list.refetch()} /> : (
+      {list.isPending ? <Loading /> : list.isLoadingError ? <ErrorState code={list.error.code} onRetry={() => void list.refetch()} /> : (
         <>
           {rows.length === 0 ? <EmptyState title={search ? t('bizClients.noMatch') : t('bizClients.empty')} /> : null}
           {rows.map((c) => (

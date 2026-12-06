@@ -22,13 +22,13 @@ function Lookup({ id }: { id: string }) {
   // Done looking: the booking is found and, for a group, so is everyone in it (a null size counts as complete).
   const complete = !!found && (!found.groupId || found.groupSize == null || people.length >= found.groupSize);
   const needMore = !complete && past.hasNextPage && !past.isError;
-  const { fetchNextPage, isFetchingNextPage } = past;
+  const { fetchNextPage, isFetchingNextPage, isFetching } = past;
   const pageCount = past.data?.pages.length ?? 0;
   useEffect(() => {
     // Older pages, one at a time, until it is found. A failed page sets isError, so it is not asked again until retry.
-    if (needMore && !isFetchingNextPage) void fetchNextPage({ cancelRefetch: false });
-    // pageCount: a page that lands ends the fetch, and the next one follows even if no render saw it in flight.
-  }, [needMore, isFetchingNextPage, pageCount, fetchNextPage]);
+    if (needMore && !isFetching) void fetchNextPage({ cancelRefetch: false });
+    // isFetching: a refetch in flight would swallow the call (cancelRefetch: false joins it), so ask again when it ends. pageCount: a page that lands ends the fetch, and the next one follows even if no render saw it in flight.
+  }, [needMore, isFetching, pageCount, fetchNextPage]);
   if (found && complete) return found.groupId ? <GroupBookingBody rows={people} /> : <BookingBody booking={found} />;
   if (upcoming.isPending || past.isPending || needMore || isFetchingNextPage) return <Loading />;
   const failed = upcoming.isError ? upcoming : past.isError ? past : null;

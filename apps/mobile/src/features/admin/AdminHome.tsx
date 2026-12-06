@@ -60,7 +60,7 @@ export function AdminHome() {
 
   const body = () => {
     if (list.isPending) return <Loading />;
-    if (list.isError) return <ErrorState code={list.error.code} onRetry={() => void list.refetch()} />;
+    if (list.isLoadingError) return <ErrorState code={list.error.code} onRetry={() => void list.refetch()} />;
     if (list.data.length === 0) return <EmptyState title={t('admin.empty')} />;
     return <View style={{ gap: space.md }}>{list.data.map((b) => <BusinessCard key={b.id} b={b} />)}</View>;
   };

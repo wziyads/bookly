@@ -61,7 +61,7 @@ export function VenueInfo({ business }: { business: BusinessDetail }) {
 
   const body = () => {
     if (venue.isPending) return <Loading />;
-    if (venue.isError) return <ErrorState code={venue.error.code} onRetry={() => void venue.refetch()} />;
+    if (venue.isLoadingError) return <ErrorState code={venue.error.code} onRetry={() => void venue.refetch()} />;
     const { sections, sessions, addons, terms } = venue.data;
     const offered = sections.filter((s) => s.capacity !== null);
     const bookable = sessions.some((s) => s.fromPrice !== null);

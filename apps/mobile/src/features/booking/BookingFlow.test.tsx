@@ -874,3 +874,14 @@ test("a guest's name is not autocorrected", async () => {
   await fireEvent.press(screen.getByRole('radio', { name: ar.booking.guest }));
   expectNoAutocorrect(screen.getByLabelText(ar.booking.guestName));
 });
+
+// Plan 50: coming back to the app refetches the business; a failed refetch must not throw the customer out of the step.
+test('a failed refetch keeps the current step and what was chosen', async () => {
+  const r = await renderFlow();
+  await whoAsMe();
+  await screen.findByText(ar.booking.steps.staff);
+  jest.spyOn(r.backend, 'getBusiness').mockRejectedValue(new AppError('network'));
+  await act(async () => { await r.queryClient.refetchQueries({ queryKey: qk.business(BUSINESS) }); await new Promise((res) => setTimeout(res, 10)); });
+  expect(screen.getByText(ar.booking.steps.staff)).toBeTruthy();
+  expect(screen.queryByText(ar.errors.network)).toBeNull();
+});

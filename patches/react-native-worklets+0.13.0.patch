@@ -1,0 +1,74 @@
+diff --git a/node_modules/react-native-worklets/Common/cpp/worklets/Registries/WorkletRuntimeRegistry.h b/node_modules/react-native-worklets/Common/cpp/worklets/Registries/WorkletRuntimeRegistry.h
+index b7a5e2a..23d5a6e 100644
+--- a/node_modules/react-native-worklets/Common/cpp/worklets/Registries/WorkletRuntimeRegistry.h
++++ b/node_modules/react-native-worklets/Common/cpp/worklets/Registries/WorkletRuntimeRegistry.h
+@@ -31,6 +31,14 @@ class WorkletRuntimeRegistry {
+   friend class WorkletRuntimeCollector;
+ 
+  public:
++  // Bookly patch (fixed upstream in worklets 0.14, software-mansion/react-native-reanimated#11018): the RN
++  // runtime otherwise leaves the registry only when Hermes finalizes its WorkletRuntimeCollector, on the same
++  // background queue as the finalizers that ask whether it is alive. The native module marks it dead when it is
++  // invalidated, which React Native does before it destroys the runtime.
++  static void markRuntimeDead(jsi::Runtime &runtime) {
++    unregisterRuntime(runtime);
++  }
++
+   template <typename TFn>
+   static void runWhileLocked(jsi::Runtime *runtime, TFn &&fn) {
+     react_native_assert(runtime != nullptr && "runtime is nullptr");
+diff --git a/node_modules/react-native-worklets/android/src/main/cpp/worklets/android/WorkletsModule.cpp b/node_modules/react-native-worklets/android/src/main/cpp/worklets/android/WorkletsModule.cpp
+index 76c9059..a233370 100644
+--- a/node_modules/react-native-worklets/android/src/main/cpp/worklets/android/WorkletsModule.cpp
++++ b/node_modules/react-native-worklets/android/src/main/cpp/worklets/android/WorkletsModule.cpp
+@@ -1,3 +1,4 @@
++#include <worklets/Registries/WorkletRuntimeRegistry.h>
+ #include <worklets/Tools/JSScheduler.h>
+ #include <worklets/Tools/ScriptBuffer.h>
+ #include <worklets/WorkletRuntime/BundleModeConfig.h>
+@@ -94,6 +95,7 @@ std::function<bool()> WorkletsModule::getIsOnJSQueueThread() {
+ }
+ 
+ void WorkletsModule::invalidateCpp() {
++  WorkletRuntimeRegistry::markRuntimeDead(*rnRuntime_);
+   rnRuntimeStatus_->setDead();
+   initializer_->invalidate();
+   initializer_.reset();
+diff --git a/node_modules/react-native-worklets/apple/worklets/apple/WorkletsModule.mm b/node_modules/react-native-worklets/apple/worklets/apple/WorkletsModule.mm
+index 3d14e10..0bb149f 100644
+--- a/node_modules/react-native-worklets/apple/worklets/apple/WorkletsModule.mm
++++ b/node_modules/react-native-worklets/apple/worklets/apple/WorkletsModule.mm
+@@ -1,4 +1,5 @@
+ #import <worklets/NativeModules/WorkletsModuleProxyInitializer.h>
++#import <worklets/Registries/WorkletRuntimeRegistry.h>
+ #import <worklets/Tools/JSScheduler.h>
+ #import <worklets/Tools/RNRuntimeStatus.h>
+ #import <worklets/Tools/SingleInstanceChecker.h>
+@@ -44,6 +45,7 @@ @implementation WorkletsModule {
+   std::shared_ptr<RNRuntimeStatus> rnRuntimeStatus_;
+   std::shared_ptr<WorkletsModuleProxyInitializer> initializer_;
+   std::shared_ptr<WorkletsModuleProxy> workletsModuleProxy_;
++  facebook::jsi::Runtime *rnRuntime_;
+ #ifndef NDEBUG
+   SingleInstanceChecker<WorkletsModule> singleInstanceChecker_;
+ #endif // NDEBUG
+@@ -92,6 +94,7 @@ - (void)initialize
+   AssertJavaScriptQueue();
+ 
+   jsi::Runtime &rnRuntime = *reinterpret_cast<facebook::jsi::Runtime *>(self.bridge.runtime);
++  rnRuntime_ = &rnRuntime;
+   workletsModuleProxy_ =
+       initializer_->finalize(rnRuntime, static_cast<bool>(bundleModeEnabled), [self makeBundleModeConfigLoader]);
+   return @YES;
+@@ -113,6 +116,11 @@ - (void)invalidate
+ {
+   AssertTurboModuleManagerQueue();
+ 
++  if (rnRuntime_ != nullptr) {
++    WorkletRuntimeRegistry::markRuntimeDead(*rnRuntime_);
++    rnRuntime_ = nullptr;
++  }
++
+   [animationFrameQueue_ invalidate];
+ 
+   if (rnRuntimeStatus_) {

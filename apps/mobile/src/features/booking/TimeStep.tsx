@@ -110,7 +110,7 @@ export function TimeStep({ business, service, gender, staffId, atHome, day, slot
           <Txt variant="heading">{dualDate(day, lang, hijriFirst)}</Txt>
           {slots.isPending ? (
             <Loading />
-          ) : slots.isError ? (
+          ) : slots.isLoadingError ? (
             <ErrorState code={slots.error.code} onRetry={() => void slots.refetch()} />
           ) : slots.data.length === 0 ? (
             <EmptyState title={t('booking.noSlotsTitle')} hint={t('booking.noSlotsHint')} />
