@@ -31,7 +31,8 @@ const SIGNED_IN_ONLY = `
   client_venue_history clinic_pet_records save_clinic_record close_package save_package create_walk_in
   set_booking_status set_venue_booking_status set_client_note set_service_staff set_staff_services
   set_staff_shifts owner_reviews reply_to_review publish_venue_terms save_venue_addon save_venue_override
-  delete_venue_override save_venue_prices save_venue_section save_venue_session set_site_visits`.trim().split(/\s+/);
+  delete_venue_override save_venue_prices save_venue_section save_venue_session set_site_visits
+  close_business closing_summary`.trim().split(/\s+/);
 
 test('function privileges match the matrix exactly', async () => {
   // Functions an extension installed (btree_gist's operator support) are not ours to decide.
