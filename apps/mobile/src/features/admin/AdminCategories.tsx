@@ -2,8 +2,9 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import type { Category } from '@/data/types';
-import { t } from '@/i18n';
+import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { localName } from '@/lib/names';
 import { useAdminAction } from '@/state/adminQueries';
 import { useBackend } from '@/state/BackendProvider';
 import { useCategories } from '@/state/queries';
@@ -14,6 +15,7 @@ import { Button, Card, ErrorState, Field, Loading, Screen, Txt } from '@/theme/u
 function CategoryCard({ c }: { c: Category }) {
   const { colors } = useTheme();
   const backend = useBackend();
+  const name = localName(c.nameAr, c.nameEn, currentLang()); // as saved, not as typed
   const [nameAr, setNameAr] = useState(c.nameAr);
   const [nameEn, setNameEn] = useState(c.nameEn);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -29,10 +31,11 @@ function CategoryCard({ c }: { c: Category }) {
   };
   return (
     <Card>
-      <Field label={t('admin.cats.nameArOf', { name: c.nameAr })} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={60} />
-      <Field label={t('admin.cats.nameEnOf', { name: c.nameAr })} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={60} />
+      <Txt variant="heading" heading>{name}</Txt>
+      <Field label={t('admin.city.nameAr')} accessibilityLabel={t('admin.cats.nameArOf', { name })} value={nameAr} onChangeText={setNameAr} noAutocorrect maxLength={60} />
+      <Field label={t('admin.city.nameEn')} accessibilityLabel={t('admin.cats.nameEnOf', { name })} value={nameEn} onChangeText={setNameEn} noAutocorrect maxLength={60} />
       {message ? <Txt color={message.ok ? colors.primary : colors.danger}>{message.text}</Txt> : null}
-      <Button label={t('admin.cats.saveNamed', { name: c.nameAr })} variant="secondary" loading={save.isPending} onPress={() => void submit()} />
+      <Button label={t('admin.cats.save')} accessibilityLabel={t('admin.cats.saveNamed', { name })} variant="secondary" loading={save.isPending} onPress={() => void submit()} />
     </Card>
   );
 }

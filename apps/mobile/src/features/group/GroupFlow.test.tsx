@@ -26,12 +26,12 @@ const ME = ar.booking.meName.replace('{{name}}', 'سارة');
 
 const newBackend = () => createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
 
-async function renderFlow(opts: { businessId?: string } = {}) {
+async function renderFlow(opts: { businessId?: string; profile?: ProfilePatch } = {}) {
   const backend = newBackend();
   const create = jest.spyOn(backend, 'createGroupBooking');
   const slots = jest.spyOn(backend, 'groupSlots');
   setMockParams({ businessId: opts.businessId ?? BUSINESS });
-  const r = await renderWithProviders(<GroupFlow />, { backend, signedIn: true, profile: FEMALE });
+  const r = await renderWithProviders(<GroupFlow />, { backend, signedIn: true, profile: opts.profile ?? FEMALE });
   return { ...r, backend, create, slots };
 }
 
@@ -177,6 +177,18 @@ test('the people step asks for every name, gender and service, and refuses a nam
   await guestIn(2, 'نورة', null);
   await cont();
   expect(await screen.findByText(ar.group.steps.arrangement)).toBeTruthy();
+});
+
+test('a man at a women-only business books for others: "me" starts off, and he is told why if he turns it on', async () => {
+  await renderFlow({ profile: { fullName: 'سالم', gender: 'male', consentedAt: '2026-11-01T00:00:00Z' } });
+  await screen.findByText(ar.group.steps.people);
+  expect(within(card(1)).getByRole('switch').props.value).toBe(false);
+  expect(within(card(1)).getByLabelText(ar.group.name)).toBeTruthy();
+  await guestIn(1, 'نورة', BRIDAL);
+  expect(within(card(1)).getByLabelText(ar.group.name).props.value).toBe('نورة');
+  await fireEvent(within(card(2)).getByRole('switch'), 'valueChange', true);
+  expect(within(card(2)).getByRole('switch').props.value).toBe(true);
+  expect(within(card(2)).getByText(ar.group.noServices)).toBeTruthy();
 });
 
 test('up to six people, down to two, and only one of them is me', async () => {
