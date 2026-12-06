@@ -31,6 +31,10 @@ const MATRIX = {
   client_notes:     { anon: [], authenticated: [] },
   business_photos:  { anon: S, authenticated: ['select', 'insert', 'delete'] },
   pets:             { anon: [], authenticated: ALL },
+  // reviews and everything about reporting them (0031, 0067): closed, reached only through functions
+  review_reports:   { anon: [], authenticated: [] },
+  review_blocks:    { anon: [], authenticated: [] },
+  review_words:     { anon: [], authenticated: [] },
   // venues (0041): the config is public to read, written only through the owner's functions; venue bookings are closed
   venue_sessions:        { anon: S, authenticated: S },
   venue_prices:          { anon: S, authenticated: S },
