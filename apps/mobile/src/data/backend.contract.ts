@@ -31,9 +31,11 @@ async function code(p: Promise<unknown>): Promise<string> {
  * the live project once 0067 is there.
  * `businessReports`: the backend has business reports (0068). Its case only reads, and tries what the database refuses, so it is safe on
  * the live project once 0068 is there.
+ * `waiting`: the backend has waiting for a full day (0069). Its case only reads, and tries what the database refuses, so it is safe on
+ * the live project once 0069 is there.
  */
 export function backendContract(name: string, make: () => Promise<Made>,
-  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; filters?: boolean; reviewReports?: boolean; businessReports?: boolean } = {}): void {
+  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; filters?: boolean; reviewReports?: boolean; businessReports?: boolean; waiting?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
@@ -42,6 +44,7 @@ export function backendContract(name: string, make: () => Promise<Made>,
   const filterTest = opts.filters ? test : test.skip;
   const reportTest = opts.reviewReports ? test : test.skip;
   const businessReportTest = opts.businessReports ? test : test.skip;
+  const waitingTest = opts.waiting ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -326,6 +329,21 @@ export function backendContract(name: string, make: () => Promise<Made>,
       await signIn();
       expect(await code(backend.reportBusiness(none, 'spam' as never))).toBe('invalid');
       expect(await code(backend.reportBusiness(none, 'other'))).toBe('not_found');
+    });
+
+    waitingTest('waiting needs sign-in; a service or staff member that is not there is refused; a visitor may ask if a day is full', async () => {
+      const { backend, signIn, maleService, day } = await make();
+      const none = '00000000-0000-4000-8000-000000000000';
+      const q = { serviceId: maleService, day, gender: 'male' as const };
+      expect(typeof await backend.dayIsFull(q)).toBe('boolean');
+      expect(await code(backend.waitForDay({ ...q, forSelf: true }))).toBe('auth_required');
+      expect(await code(backend.stopWaiting(none))).toBe('auth_required');
+      expect(await code(backend.myWaiting())).toBe('auth_required');
+      await signIn();
+      expect(await code(backend.waitForDay({ ...q, serviceId: none, forSelf: true }))).toBe('invalid');
+      expect(await code(backend.waitForDay({ ...q, staffId: none, forSelf: true }))).toBe('invalid');
+      expect(await code(backend.stopWaiting(none))).toBe('resolved'); // a request that is not there: nothing
+      expect(Array.isArray(await backend.myWaiting())).toBe(true);
     });
 
     filterTest('district, home-visit and rating filters keep only what they promise', async () => {

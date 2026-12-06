@@ -5,7 +5,7 @@ import { AppError, toAppError } from '@/lib/errors';
 
 import { MY_BOOKINGS_PAGE, PUSH_TOKEN, type Backend } from '../backend';
 import { cleanPet, cleanRecord, petProblem, recordProblem } from '../pets';
-import { isPetClinic, isVenue, type Profile, type Session } from '../types';
+import { isPetClinic, isVenue, type Gender, type Profile, type Session } from '../types';
 import { isVenueDay } from '../venue';
 import { createSupabaseBusinessBackend } from './biz';
 import { CLOSE_BUSINESS_LIVE } from './closeBusiness';
@@ -14,6 +14,7 @@ import { pgError } from './bizMappers';
 import { createSupabaseAdminBackend } from './admin';
 import { BUSINESS_REPORTS_LIVE } from './businessReports';
 import { REVIEW_REPORTS_LIVE } from './reviewReports';
+import { WAITING_LIVE } from './waiting';
 import { toMyReview, toReview, type MyReviewRow, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
 import {
@@ -71,12 +72,13 @@ const toSession = (u: { id: string; phone?: string | null }): Session => ({
   phone: u.phone ? (u.phone.startsWith('+') ? u.phone : `+${u.phone}`) : '',
 });
 
-/** `client` and `opts` are for tests only: they replace the real client and the gates (0063: EN_TEXT_LIVE; 0066: CLOSE_BUSINESS_LIVE; 0067: REVIEW_REPORTS_LIVE; 0068: BUSINESS_REPORTS_LIVE). */
-export function createSupabaseBackend(url: string, key: string, client?: Client, opts: { enText?: boolean; closeBusiness?: boolean; reviewReports?: boolean; businessReports?: boolean } = {}): Backend {
+/** `client` and `opts` are for tests only: they replace the real client and the gates (0063: EN_TEXT_LIVE; 0066: CLOSE_BUSINESS_LIVE; 0067: REVIEW_REPORTS_LIVE; 0068: BUSINESS_REPORTS_LIVE; 0069: WAITING_LIVE). */
+export function createSupabaseBackend(url: string, key: string, client?: Client, opts: { enText?: boolean; closeBusiness?: boolean; reviewReports?: boolean; businessReports?: boolean; waiting?: boolean } = {}): Backend {
   const enText = opts.enText ?? EN_TEXT_LIVE;
   const closeBusiness = opts.closeBusiness ?? CLOSE_BUSINESS_LIVE;
   const reviewReports = opts.reviewReports ?? REVIEW_REPORTS_LIVE;
   const businessReports = opts.businessReports ?? BUSINESS_REPORTS_LIVE;
+  const waiting = opts.waiting ?? WAITING_LIVE;
   const db = client ?? createSupabaseClient(url, key);
   // Untyped, for what the generated types do not have until 0037 is live: pets, size prices, p_pet_id.
   const raw = db as unknown as SupabaseClient;
@@ -116,7 +118,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
 
   const api: Backend = {
     mode: 'live',
-    capabilities: { enText, closeBusiness, reviewReports, businessReports },
+    capabilities: { enText, closeBusiness, reviewReports, businessReports, waiting },
     biz: createSupabaseBusinessBackend(db, userId, enText, closeBusiness),
     admin: createSupabaseAdminBackend(db, userId, undefined, reviewReports, businessReports),
 
@@ -266,6 +268,39 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
         ...(q.atHome ? { p_at_home: true } : null),
       }) as Reply<{ slot_start: string; slot_end: string; staff_ids: string[] }[]>);
       return rows.map(toSlot);
+    }),
+
+    // 0069: untyped like the reports above; refused before the server while it is not live. day_is_full is open to visitors.
+    dayIsFull: (q) => guard(async () => {
+      if (!waiting) throw new AppError('unavailable');
+      if (!isDay(q.day)) throw new AppError('invalid');
+      return ok(await raw.rpc('day_is_full', { p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: q.staffId ?? null, p_at_home: q.atHome ?? false })) === true;
+    }),
+
+    waitForDay: (q) => guard(async () => {
+      if (!waiting) throw new AppError('unavailable');
+      await userId();
+      if (!isDay(q.day)) throw new AppError('invalid');
+      return ok(await raw.rpc('wait_for_day', {
+        p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: q.staffId ?? null, p_at_home: q.atHome ?? false, p_for_self: q.forSelf,
+      })) as string;
+    }),
+
+    stopWaiting: (id) => guard(async () => {
+      if (!waiting) throw new AppError('unavailable');
+      await userId();
+      ok(await raw.rpc('stop_waiting', { p_id: id }));
+    }),
+
+    myWaiting: () => guard(async () => {
+      if (!waiting) throw new AppError('unavailable');
+      await userId();
+      const rows = (ok(await raw.rpc('my_waiting')) ?? []) as { id: string; business_id: string; business_name_ar: string; business_name_en: string | null;
+        service_id: string; service_name_ar: string; service_name_en: string | null; staff_id: string | null; staff_name: string | null; day: string;
+        person_gender: Gender; at_home: boolean; for_self: boolean; told: boolean }[];
+      return rows.map((r) => ({ id: r.id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en ?? '',
+        serviceId: r.service_id, serviceNameAr: r.service_name_ar, serviceNameEn: r.service_name_en ?? '', staffId: r.staff_id, staffName: r.staff_name,
+        day: r.day, gender: r.person_gender, atHome: r.at_home, forSelf: r.for_self, told: r.told }));
     }),
 
     createBooking: (input) => guard(async () => {

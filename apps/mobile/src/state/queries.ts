@@ -2,7 +2,7 @@ import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryCli
 
 import { MY_BOOKINGS_PAGE, type Backend } from '@/data/backend';
 import type {
-  BookingInput, BusinessReportReason, BusinessSummary, DistrictOption, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, MyReview, Pet, PetRecord, Review, ReviewReportReason, ReviewSummary, SearchFilters, SlotQuery,
+  BookingInput, BusinessReportReason, BusinessSummary, DistrictOption, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, MyReview, MyWaiting, Pet, PetRecord, Review, ReviewReportReason, ReviewSummary, SearchFilters, SlotQuery,
   VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
 } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
@@ -40,6 +40,10 @@ export const qk = {
   venue: (id: string) => ['venue', id] as const,
   /** Under the slots prefix: a booking change makes it stale like any other free times. */
   venueAvailability: (id: string, day: string) => ['slots', 'venue', id, day] as const,
+  /** Under the slots prefix: a booking change makes whether a day is full stale like the free times. */
+  dayFull: (q: SlotQuery) => ['slots', 'full', q] as const,
+  /** The days the customer waits for; under the my-bookings prefix, so every booking change refreshes it too. */
+  myWaiting: ['myBookings', 'waiting'] as const,
   /** Under the my-bookings prefix, so every booking change refreshes it too. */
   myVenueBookings: (upcoming: boolean) => ['myBookings', 'venue', upcoming] as const,
   myPastVenueBookings: ['myBookings', 'venue', 'pastPages'] as const,
@@ -377,4 +381,41 @@ export function useCreateVenueBooking() {
 export function useCancelVenueBooking() {
   const b = useBackend();
   return useBookingMutation<string, void>((id) => b.cancelVenueBooking(id));
+}
+
+/** Whether a day is full (0069). Only asked when `enabled`; a failure is the caller's to ignore: it is an extra. */
+export function useDayIsFull(query: SlotQuery | null, enabled: boolean) {
+  const b = useBackend();
+  return useQuery<boolean, AppError>({
+    queryKey: query ? qk.dayFull(query) : qk.slots,
+    queryFn: () => run(() => b.dayIsFull(query as SlotQuery)),
+    enabled: enabled && query !== null,
+  });
+}
+
+/** The signed-in customer's waiting days; nothing is asked unless `enabled` (the gate is on and they are signed in). */
+export function useMyWaiting(enabled: boolean) {
+  const b = useBackend();
+  return useQuery<MyWaiting[], AppError>({ queryKey: qk.myWaiting, queryFn: () => run(() => b.myWaiting()), enabled });
+}
+
+/** Resolves to the request's id. Also after a failure: `times_open` means the cached times are stale. */
+export function useWaitForDay() {
+  const b = useBackend();
+  const qc = useQueryClient();
+  return useMutation<string, AppError, SlotQuery & { forSelf: boolean }>({
+    mutationFn: (q) => run(() => b.waitForDay(q)),
+    onSettled: async () => {
+      await Promise.all([qc.invalidateQueries({ queryKey: qk.myWaiting }), qc.invalidateQueries({ queryKey: qk.slots })]);
+    },
+  });
+}
+
+export function useStopWaiting() {
+  const b = useBackend();
+  const qc = useQueryClient();
+  return useMutation<void, AppError, string>({
+    mutationFn: (id) => run(() => b.stopWaiting(id)),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.myWaiting }),
+  });
 }

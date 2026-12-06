@@ -49,7 +49,7 @@ const cols = (s: string) => s.split(',').map((x) => x.trim());
 
 test('the gate ships closed', () => {
   expect(EN_TEXT_LIVE).toBe(false);
-  expect(createSupabaseBackend('http://x', 'k', fake().client).capabilities).toEqual({ enText: false, closeBusiness: false, reviewReports: false, businessReports: false });
+  expect(createSupabaseBackend('http://x', 'k', fake().client).capabilities).toEqual({ enText: false, closeBusiness: false, reviewReports: false, businessReports: false, waiting: false });
 });
 
 describe('with the gate closed (0063 not live)', () => {
@@ -85,7 +85,7 @@ describe('with the gate open (0063 live)', () => {
   };
   test('capabilities say so, the columns are selected and mapped', async () => {
     const { f, b } = open({ district_en: 'Al Safra', description_en: 'Fast service' });
-    expect(b.capabilities).toEqual({ enText: true, closeBusiness: false, reviewReports: false, businessReports: false });
+    expect(b.capabilities).toEqual({ enText: true, closeBusiness: false, reviewReports: false, businessReports: false, waiting: false });
     const detail = await b.getBusiness('b');
     const settings = await b.biz.getSettings('b');
     for (const s of f.selects) expect(cols(s)).toEqual(expect.arrayContaining(['district_en', 'description_en']));

@@ -75,6 +75,11 @@ export const BUSINESS_REPORT_REASONS = ['photos', 'offensive', 'false_info', 'ot
 export type BusinessReportReason = typeof BUSINESS_REPORT_REASONS[number];
 /** The signed-in person's own review of a booking; `hidden`: the app team hid it (it can no longer be deleted). */
 export interface MyReview { id: string; rating: number; body: string; createdAt: string; reply: string | null; repliedAt: string | null; hidden: boolean }
+/** A day the signed-in person waits for a time on (0069). `told`: a time opened since; the request stays until the day is over. */
+export interface MyWaiting {
+  id: string; businessId: string; businessNameAr: string; businessNameEn: string; serviceId: string; serviceNameAr: string; serviceNameEn: string;
+  staffId: string | null; staffName: string | null; day: string; gender: Gender; atHome: boolean; forSelf: boolean; told: boolean;
+}
 /** One of the signed-in person's open packages. */
 export interface MyPackage { id: string; businessId: string; businessNameAr: string; businessNameEn: string; serviceNameAr: string; serviceNameEn: string; sessionsTotal: number; sessionsLeft: number; expiresOn: string | null }
 export interface Slot { start: string; end: string; staffIds: string[] }
