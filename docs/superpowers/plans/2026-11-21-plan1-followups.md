@@ -1125,6 +1125,13 @@ Minors left:
 
 App only; no migration.
 
+## The empty strip above the tabs (2026-12-06)
+
+Built:
+- `AboveTabs` (`src/theme/ui.tsx`), set by the customer and business tab layouts: a `Screen` over a tab bar no longer leaves room
+  for the phone's bottom bar, which the tab bar already does. It was counted twice, so Profile, Management and the other tab
+  screens stopped 34 points above the tabs and their content was cut off there. Screens without tabs are as before.
+
 ## Plan 52 (2026-12-05): a business's district and description in English too
 
 Built:
@@ -1148,13 +1155,6 @@ Minors left:
 - In English the district chips sort by the label shown, so districts with no English text (shown in Arabic) come last.
 
 Needs the 0063 live push, then `EN_TEXT_LIVE = true` and regenerated types.
-
-## The empty strip above the tabs (2026-12-06)
-
-Built:
-- `AboveTabs` (`src/theme/ui.tsx`), set by the customer and business tab layouts: a `Screen` over a tab bar no longer leaves room
-  for the phone's bottom bar, which the tab bar already does. It was counted twice, so Profile, Management and the other tab
-  screens stopped 34 points above the tabs and their content was cut off there. Screens without tabs are as before.
 
 ## Small fixes (2026-12-06)
 
