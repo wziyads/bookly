@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -134,7 +134,7 @@ test('set_staff_shifts replaces one schedule atomically and refuses overlaps', a
     await expectCode(shifts(F.OWNER, F.S2, 'regular', [{ weekday: 1, start: '09:00', end: '09:00' }]), 'invalid');
     await expectCode(shifts(F.OWNER, F.S2, 'regular', [{ weekday: 1 }]), 'invalid');
     await expectCode(shifts(F.OWNER2, F.S2, 'regular', []), 'forbidden');
-    await expectCode(shifts(null, F.S2, 'regular', []), 'auth_required');
+    await expectVisitorRefused(shifts(null, F.S2, 'regular', []));
     assert.equal((await one('select count(*)::int n from shifts where staff_id = $1', [F.S2])).n, before);
 
     // the 16:00–02:00 shift runs past midnight, so 23:00 on Monday is bookable

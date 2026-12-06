@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -101,7 +101,7 @@ test('a customer sees their own open packages only; deleting the account removes
   assert.deepEqual(rows.map((r) => r.package_id), [mine]);
   assert.equal(rows[0].business_name_ar, 'Barber');
   assert.equal(rows[0].sessions_left, 4);
-  await expectCode(as(db, null, 'select * from my_packages()'), 'auth_required');
+  await expectVisitorRefused(as(db, null, 'select * from my_packages()'));
   for (const uid of [null, F.CUST_M, F.OWNER]) await assert.rejects(as(db, uid, 'select * from packages'), /permission denied/);
   await as(db, F.CUST_M, 'select delete_my_account()');
   assert.deepEqual((await db.query('select phone, person_name from packages where id = $1', [mine])).rows[0], { phone: null, person_name: 'عميل محذوف' });

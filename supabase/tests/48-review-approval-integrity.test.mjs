@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 28 (0052): approval pins the Arabic name, CR and vet licence the admin reviewed (details_changed when the row no
@@ -100,8 +100,8 @@ test('the other checks keep their order and codes', async () => {
   // stale values: the admin check runs before the row is read and compared
   await expectCode(as(db, F.CUST_M, 'select admin_set_business_status($1, $2, $3, $4, $5, $6)',
     [id, 'approved', '', 'x', 'x', 'x']), 'forbidden');
-  await expectCode(as(db, null, 'select admin_set_business_status($1, $2, $3, $4, $5, $6)',
-    [id, 'approved', '', 'x', 'x', 'x']), 'auth_required');
+  await expectVisitorRefused(as(db, null, 'select admin_set_business_status($1, $2, $3, $4, $5, $6)',
+    [id, 'approved', '', 'x', 'x', 'x']));
   await expectCode(decide('00000000-0000-0000-0000-000000000999', 'approved', '', { nameAr: 'x' }), 'not_found');
   await expectCode(decide(id, 'pending', '', { nameAr: 'x' }), 'invalid');
   await expectCode(decide(id, 'rejected', '  ', { nameAr: 'x' }), 'note_required');
@@ -109,7 +109,7 @@ test('the other checks keep their order and codes', async () => {
   await expectCode(decide(id, 'approved', '', { nameAr: 'x' }), 'invalid_transition');
 });
 
-test('one admin_set_business_status with six arguments; anon and authenticated may execute (anon to hear auth_required), public not', async () => {
+test('one admin_set_business_status with six arguments; authenticated may execute, anon and public not (Plan 53)', async () => {
   const rows = (await db.query(
     `select p.oid::regprocedure::text sig, p.pronargs n, p.pronargdefaults d, p.proargnames names, p.prosecdef def, p.proconfig cfg
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace
@@ -124,7 +124,7 @@ test('one admin_set_business_status with six arguments; anon and authenticated m
   assert.deepEqual(f.cfg, ['search_path=public']);
   const can = async role => (await one(`select has_function_privilege($1, $2::regprocedure, 'execute') ok`, [role, f.sig])).ok;
   assert.equal(await can('public'), false);
-  assert.equal(await can('anon'), true);
+  assert.equal(await can('anon'), false); // signed-in only (Plan 53)
   assert.equal(await can('authenticated'), true);
 });
 

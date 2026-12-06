@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 32 (0054): business_clients says which clients are site visitors only (visitor, the last column); a linked staff
@@ -80,7 +80,7 @@ test('business_clients: one function, the same columns with visitor last, the sa
   assert.equal(f.sig, 'business_clients(uuid,text,integer,integer)');
   assert.equal(f.res, 'TABLE(phone text, name text, visits integer, no_shows integer, upcoming integer, '
     + 'last_visit timestamp with time zone, note text, visitor boolean)');
-  assert.deepEqual([...f.acl].sort(), ['anon=X/postgres', 'authenticated=X/postgres', 'postgres=X/postgres']);
+  assert.deepEqual([...f.acl].sort(), ['authenticated=X/postgres', 'postgres=X/postgres']);
   assert.deepEqual([f.prosecdef, f.provolatile, f.proconfig], [true, 's', ['search_path=public']]);
   // an old build reads the first seven columns by name, in the same order; the extra one is ignored
   const r = await call(V_OWNER, 'select * from business_clients($1)', [V]);
@@ -94,7 +94,7 @@ test('business_clients: one function, the same columns with visitor last, the sa
   } finally { await db.query('update staff set profile_id = null where id = $1', [sup]); }
   await expectCode(call(F.STAFF_USER, 'select * from business_clients($1)', [V]), 'forbidden');
   await expectCode(call(F.OWNER, 'select * from business_clients($1)', [V]), 'forbidden');
-  await expectCode(call(null, 'select * from business_clients($1)', [V]), 'auth_required');
+  await expectVisitorRefused(call(null, 'select * from business_clients($1)', [V]));
 });
 
 // The barber is suspended with a reason; its staff member S1 is linked to STAFF_USER.
@@ -125,7 +125,7 @@ test('my_businesses: the owner gets the reason, a linked staff member the status
   assert.equal(fns.length, 1);
   assert.equal(fns[0].res,
     'TABLE(business_id uuid, name_ar text, name_en text, status business_status, role text, staff_id uuid, status_note text)');
-  assert.deepEqual([...fns[0].acl].sort(), ['anon=X/postgres', 'authenticated=X/postgres', 'postgres=X/postgres']);
+  assert.deepEqual([...fns[0].acl].sort(), ['authenticated=X/postgres', 'postgres=X/postgres']);
   assert.deepEqual([fns[0].prosecdef, fns[0].provolatile, fns[0].proconfig], [true, 's', ['search_path=public']]);
 }));
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -24,7 +24,7 @@ test('only the booker of a completed visit from the last 30 days may review it, 
   await expectCode(submit(F.CUST_F, done, 5), 'not_reviewable');
   await expectCode(submit(F.CUST_M, await book({ status: 'confirmed', start: `now() + interval '2 days'` }), 5), 'not_reviewable');
   await expectCode(submit(F.CUST_M, await book({ start: `now() - interval '31 days'` }), 5), 'not_reviewable');
-  await expectCode(submit(null, done, 5), 'auth_required');
+  await expectVisitorRefused(submit(null, done, 5));
   await expectCode(submit(F.CUST_M, done, 6), 'invalid');
   await expectCode(submit(F.CUST_M, done, 0), 'invalid');
   await expectCode(submit(F.CUST_M, done, 5, 'x'.repeat(501)), 'too_long');

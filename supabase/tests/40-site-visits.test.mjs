@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeDb, migrationFiles, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, migrationFiles, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 19 (0043): venue site visits (spec §7 venues "an optional site visit, booked as a slot, before the session
@@ -109,7 +109,7 @@ test('the marker: a service is ordinary unless set_site_visits made it a visit; 
 });
 
 test('set_site_visits: the venue owner only; 30, 45 or 60 minutes; at least one of the venue\'s active staff', async () => {
-  await expectCode(visits(null, true), 'auth_required');
+  await expectVisitorRefused(visits(null, true));
   await expectCode(visits(V2_OWNER, true), 'forbidden');
   await expectCode(visits(V_STAFF, true), 'forbidden');
   await expectCode(call(F.OWNER, 'select set_site_visits($1, true, 30, $2::uuid[])', [F.BARBER, [F.S1]]), 'invalid');
@@ -498,13 +498,13 @@ test('cancelling a free visit is never a late cancellation, whatever the venue\'
   }
 });
 
-test('privileges: set_site_visits for clients (anon to hear auth_required); the guards for nobody; the reads keep theirs', async () => {
+test('privileges: set_site_visits for clients (a visitor refused at the door, Plan 53); the guards for nobody; the reads keep theirs', async () => {
   const can = async (role, sig) => (await one(`select has_function_privilege($1, $2::regprocedure, 'execute') as ok`, [role, sig])).ok;
   for (const sig of ['set_site_visits(uuid,boolean,int,uuid[])', 'my_bookings(boolean,int,int)',
     'business_bookings(uuid,timestamptz,timestamptz,uuid,boolean)', 'create_booking(uuid,timestamptz,uuid,text,text,gender,text,boolean,double precision,double precision,text,uuid)',
     'create_walk_in(uuid,uuid,timestamptz,text,text,text)', 'save_package(uuid,text,text,uuid,int,date,text)',
     'next_free_slots(uuid[],gender,int)', 'submit_review(uuid,int,text)', 'my_reviewable_bookings()']) {
-    assert.deepEqual([await can('anon', sig), await can('authenticated', sig), await can('public', sig)], [true, true, false], sig);
+    assert.deepEqual([await can('anon', sig), await can('authenticated', sig), await can('public', sig)], [sig.startsWith('next_free_slots'), true, false], sig); // next_free_slots is browsing
   }
   for (const sig of ['_guard_site_visit_service()', '_guard_site_visit_links()', '_site_visit_receivers()',
     '_slot_check(uuid,uuid,timestamptz,gender,boolean)',

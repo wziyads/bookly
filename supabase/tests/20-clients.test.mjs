@@ -1,6 +1,6 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -57,7 +57,7 @@ test('only the owner sees the client list', async () => {
     await expectCode(as(db, F.STAFF_USER, 'select set_client_note($1, $2, $3)', [F.BARBER, PHONE, 'x']), 'forbidden');
     await expectCode(as(db, F.STAFF_USER, 'select * from client_history($1, $2)', [F.BARBER, PHONE]), 'forbidden');
   } finally { await db.query('update staff set profile_id = null where id = $1', [F.S1]); }
-  await expectCode(clients(null), 'auth_required');
+  await expectVisitorRefused(clients(null));
 });
 
 test('notes are private to the business and kept per phone', async () => {

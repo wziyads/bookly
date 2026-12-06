@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 25 (0049): the owner of a rejected business sends it back for review (resubmit_business), and nothing else
@@ -22,7 +22,7 @@ test('only the owner of a rejected business resubmits it', async () => {
   await expectCode(resubmit(F.STAFF_USER), 'forbidden');
   await expectCode(resubmit(F.CUST_M), 'forbidden');
   await expectCode(resubmit(F.OWNER), 'forbidden');
-  await expectCode(resubmit(null), 'auth_required');
+  await expectVisitorRefused(resubmit(null));
   assert.equal((await row()).status, 'rejected');
 });
 

@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -229,7 +229,7 @@ test('a pet clinic service needs a pet; a barber refuses one', async () => {
 test('only the owner may book their pet', async () => {
   await expectCode(book(F.CUST_F, CHECKUP_F, '2030-01-06 09:00', { pet: CAT }), 'not_your_pet');
   await expectCode(book(F.CUST_F, CHECKUP_F, '2030-01-06 09:00', { pet: uid(999) }), 'not_your_pet');
-  await expectCode(as(db, null, 'select create_booking($1, $2, p_pet_id => $3)', [CHECKUP, ry('2030-01-06 09:00'), CAT]), 'auth_required');
+  await expectVisitorRefused(as(db, null, 'select create_booking($1, $2, p_pet_id => $3)', [CHECKUP, ry('2030-01-06 09:00'), CAT]));
 });
 
 test("a pet booking stores the pet's name, the booker's phone and the booker's gender, whatever the caller passes", async () => {
@@ -541,9 +541,9 @@ test("deleting the account removes the pets and their photos; the clinic's past 
 });
 
 // ---------------------------------------------------------------- privileges
-test('create_booking takes the pet; clients may execute it, as before', async () => {
+test('create_booking takes the pet; clients may execute it, a visitor may not (Plan 53)', async () => {
   const sig = 'create_booking(uuid,timestamptz,uuid,text,text,gender,text,boolean,double precision,double precision,text,uuid)';
-  for (const [role, ok] of [['anon', true], ['authenticated', true], ['public', false]]) {
+  for (const [role, ok] of [['anon', false], ['authenticated', true], ['public', false]]) {
     assert.equal((await one(`select has_function_privilege($1, $2::regprocedure, 'execute') ok`, [role, sig])).ok, ok, role);
   }
   assert.equal((await one(`select count(*)::int n from pg_proc where proname = 'create_booking'`)).n, 1);

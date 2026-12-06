@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -412,7 +412,7 @@ test('inputs: sign-in, people, self, names, duplicates, notes, the business', as
   try {
     await groupsOn();
     const two = [P(F.MAKEUP, 'female', 'Sara'), P(F.MAKEUP, 'female', 'Huda')];
-    await expectCode(group(null, d('13:00'), two), 'auth_required');
+    await expectVisitorRefused(group(null, d('13:00'), two));
     await expectCode(group(CUST_G, d('13:00'), two, 'parallel'), 'invalid');
     await expectCode(group(CUST_G, d('13:00'), [P(F.MAKEUP, 'female', 'Sara')]), 'invalid');
     await expectCode(group(CUST_G, d('13:00'), Array.from({ length: 7 }, (_, i) => P(F.MAKEUP, 'female', `P${i}`))),
@@ -866,7 +866,7 @@ test('privileges: group_slots and create_group_booking for clients, helpers for 
   const can = async (role, sig) => (await db.query(`select has_function_privilege($1, $2::regprocedure, 'execute') ok`,
     [role, sig])).rows[0].ok;
   for (const sig of ['group_slots(uuid,jsonb,date,text)', 'create_group_booking(uuid,timestamptz,text,jsonb,text)']) {
-    assert.equal(await can('anon', sig), true, `anon ${sig}`);
+    assert.equal(await can('anon', sig), sig.startsWith('group_slots'), `anon ${sig}`); // group_slots is browsing; booking is signed-in only (Plan 53)
     assert.equal(await can('authenticated', sig), true, `authenticated ${sig}`);
     assert.equal(await can('public', sig), false, `public ${sig}`);
   }

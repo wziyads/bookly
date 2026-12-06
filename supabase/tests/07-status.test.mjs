@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -34,7 +34,7 @@ test('another customer cannot cancel; anon and unknown id', async () => {
     const id = await book(F.CUST_M, '2030-01-06 09:00');
     await expectCode(setStatus(F.CUST_F, id, 'cancelled_by_customer'), 'forbidden');
     await expectCode(setStatus(F.CUST_F, id, 'completed'), 'forbidden');
-    await expectCode(setStatus(null, id, 'cancelled_by_customer'), 'auth_required');
+    await expectVisitorRefused(setStatus(null, id, 'cancelled_by_customer'));
     await expectCode(setStatus(F.CUST_M, '00000000-0000-0000-0000-000000000000', 'cancelled_by_customer'), 'not_found');
     assert.equal((await row(id)).status, 'confirmed');
   } finally { await clear(); }

@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 14 (0039): pet records (vaccines, check-ups, treatments) closed to clients and read or written only through
@@ -244,8 +244,8 @@ test('the owner edits their own records, never a clinic\'s; nobody else reads or
   await expectCode(saveOwner(F.CUST_F, CAT, { name: '' }), 'not_your_pet');
   await expectCode(saveOwner(F.CUST_M, CAT, { name: '' }, theirs), 'forbidden');
   // signed out
-  await expectCode(ownerList(null, CAT), 'auth_required');
-  await expectCode(saveOwner(null, CAT), 'auth_required');
+  await expectVisitorRefused(ownerList(null, CAT));
+  await expectVisitorRefused(saveOwner(null, CAT));
   assert.equal((await one('select count(*)::int n from pet_records')).n, 2);
 });
 
@@ -257,7 +257,7 @@ test('the owner deletes any record of their pet, a clinic\'s included; nobody el
   for (const [who, id] of [[F.CUST_F, mine], [F.CUST_F, a], [VET_OWNER, a], [VET_STAFF, a], [VET2_OWNER, a], [VET_OWNER, b]]) {
     await expectCode(as(db, who, 'select delete_pet_record($1)', [id]), 'not_found');
   }
-  await expectCode(as(db, null, 'select delete_pet_record($1)', [a]), 'auth_required');
+  await expectVisitorRefused(as(db, null, 'select delete_pet_record($1)', [a]));
   await expectCode(as(db, F.CUST_M, 'select delete_pet_record($1)', [uid(997)]), 'not_found');
   assert.equal((await one('select count(*)::int n from pet_records')).n, 3);
   for (const id of [a, b, mine]) await as(db, F.CUST_M, 'select delete_pet_record($1)', [id]);
@@ -351,8 +351,8 @@ test('only the clinic\'s owner and its active staff read or add; other businesse
   await db.query('update staff set active = false where id = $1', [A_STAFF]);
   await expectCode(clinicList(VET_STAFF, A, CAT), 'forbidden');
   await expectCode(saveClinic(VET_STAFF, A, CAT), 'forbidden');
-  await expectCode(clinicList(null, A, CAT), 'auth_required');
-  await expectCode(saveClinic(null, A, CAT), 'auth_required');
+  await expectVisitorRefused(clinicList(null, A, CAT));
+  await expectVisitorRefused(saveClinic(null, A, CAT));
   // access is decided before the values are
   await expectCode(saveClinic(VET2_OWNER, A, CAT, { name: '' }), 'forbidden');
   await expectCode(saveClinic(VET_OWNER, A, DOG, { name: '' }), 'no_visit');
@@ -673,11 +673,11 @@ test('the daily reminder job runs at 09:00 Riyadh (06:00 UTC) where pg_cron exis
 });
 
 // ---------------------------------------------------------------- privileges
-test('privileges: the record functions are for signed-in clients (anon gets auth_required); the reminder helpers are server-only', async () => {
+test('privileges: the record functions are for signed-in clients (a visitor is refused at the door, Plan 53); the reminder helpers are server-only', async () => {
   const client = ['my_pet_records(uuid)', 'save_pet_record(uuid,text,text,date,date,text,uuid)', 'delete_pet_record(uuid)',
     'clinic_pet_records(uuid,uuid)', 'save_clinic_record(uuid,uuid,text,text,date,date,text,uuid)'];
   for (const sig of client) {
-    for (const [role, ok] of [['anon', true], ['authenticated', true], ['public', false]]) {
+    for (const [role, ok] of [['anon', false], ['authenticated', true], ['public', false]]) {
       assert.equal((await one(`select has_function_privilege($1, $2::regprocedure, 'execute') ok`, [role, sig])).ok, ok, `${role} ${sig}`);
     }
     assert.equal((await one(`select prosecdef from pg_proc where oid = $1::regprocedure`, [sig])).prosecdef, true, sig);
@@ -687,8 +687,8 @@ test('privileges: the record functions are for signed-in clients (anon gets auth
       assert.equal((await one(`select has_function_privilege($1, $2::regprocedure, 'execute') ok`, [role, sig])).ok, false, `${role} ${sig}`);
     }
   }
-  await expectCode(as(db, null, 'select * from my_pet_records($1)', [CAT]), 'auth_required');
-  await expectCode(as(db, null, 'select * from clinic_pet_records($1, $2)', [A.id, CAT]), 'auth_required');
-  await expectCode(as(db, null, `select save_clinic_record($1, $2, 'vaccine', 'x', $3)`, [A.id, CAT, TODAY]), 'auth_required');
+  await expectVisitorRefused(as(db, null, 'select * from my_pet_records($1)', [CAT]));
+  await expectVisitorRefused(as(db, null, 'select * from clinic_pet_records($1, $2)', [A.id, CAT]));
+  await expectVisitorRefused(as(db, null, `select save_clinic_record($1, $2, 'vaccine', 'x', $3)`, [A.id, CAT, TODAY]));
   await assert.rejects(as(db, F.CUST_M, 'select enqueue_pet_reminders($1)', [D]), /permission denied/);
 });

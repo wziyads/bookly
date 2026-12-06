@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -129,7 +129,7 @@ test('link is by verified phone only', async () => {
   await db.query(`update profiles set phone = '+966555555555' where id = $1`, [F.CUST_F]);
   assert.equal(await n(F.CUST_F, 'select * from my_staff_invites()'), 0);
   await expectCode(as(db, F.CUST_M, 'select answer_staff_invite($1, true)', [F.S1]), 'not_found');
-  await expectCode(as(db, null, 'select * from my_staff_invites()'), 'auth_required');
+  await expectVisitorRefused(as(db, null, 'select * from my_staff_invites()'));
   // a user cannot edit their own phone to match
   await expectCode(as(db, F.CUST_M, `update profiles set phone = '+966500000001' where id = $1`, [F.CUST_M]), 'forbidden');
   assert.equal((await db.query('select profile_id from staff where id = $1', [F.S1])).rows[0].profile_id, null);
@@ -178,7 +178,7 @@ test('outsider cannot read the calendar', async () => {
   await expectCode(q(F.CUST_M), 'forbidden');
   await expectCode(q(F.OWNER2), 'forbidden');
   await expectCode(q(F.ADMIN), 'forbidden');
-  await expectCode(q(null), 'auth_required');
+  await expectVisitorRefused(q(null));
   // staff of another business
   await expectCode(as(db, F.STAFF_USER, 'select * from business_bookings($1,$2,$3)',
     [F.SPA, ry('2030-01-06 00:00'), ry('2030-01-07 00:00')]), 'forbidden');
@@ -187,7 +187,7 @@ test('outsider cannot read the calendar', async () => {
 test('only admin approves', async () => {
   await expectCode(as(db, F.OWNER2, `select admin_set_business_status($1,'approved')`, [F.PENDING_BIZ]), 'forbidden');
   await expectCode(as(db, F.OWNER, `select admin_set_business_status($1,'approved')`, [F.PENDING_BIZ]), 'forbidden');
-  await expectCode(as(db, null, `select admin_set_business_status($1,'approved')`, [F.PENDING_BIZ]), 'auth_required');
+  await expectVisitorRefused(as(db, null, `select admin_set_business_status($1,'approved')`, [F.PENDING_BIZ]));
   assert.equal(await n(null, 'select * from businesses where id = $1', [F.PENDING_BIZ]), 0);
   await as(db, F.ADMIN, `select admin_set_business_status($1,'approved')`, [F.PENDING_BIZ]);
   assert.equal(await n(null, 'select * from businesses where id = $1', [F.PENDING_BIZ]), 1);
@@ -306,7 +306,7 @@ test('internal helpers are not callable; client functions are', async () => {
       [role === 'public' ? 'public' : role, sig])).rows[0].ok;
     assert.equal(ok, false, `${role} can execute ${sig}`);
   }
-  // client functions: anon may execute only to receive APP:auth_required (each checks auth.uid() first)
+  // client functions: the door is closed to anon (Plan 53); each also checks auth.uid() first
   const authOnly = ['create_booking', 'create_walk_in', 'set_booking_status', 'business_bookings',
     'admin_set_business_status', 'my_staff_invites', 'answer_staff_invite', 'leave_staff', 'set_my_photo_visible',
     'set_staff_shifts'];
@@ -314,7 +314,7 @@ test('internal helpers are not callable; client functions are', async () => {
     const rows = (await db.query(`select p.oid::regprocedure::text sig from pg_proc p where p.proname = $1`, [name])).rows;
     assert.ok(rows.length >= 1, name);
     for (const { sig } of rows) {
-      assert.equal((await db.query(`select has_function_privilege('anon', $1::regprocedure, 'execute') ok`, [sig])).rows[0].ok, true, `anon ${sig}`);
+      assert.equal((await db.query(`select has_function_privilege('anon', $1::regprocedure, 'execute') ok`, [sig])).rows[0].ok, false, `anon ${sig}`);
       assert.equal((await db.query(`select has_function_privilege('public', $1::regprocedure, 'execute') ok`, [sig])).rows[0].ok, false, `public ${sig}`);
       assert.equal((await db.query(`select has_function_privilege('authenticated', $1::regprocedure, 'execute') ok`, [sig])).rows[0].ok, true, `auth ${sig}`);
     }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -37,7 +37,7 @@ test('every admin function refuses non-admins, and anonymous callers must sign i
   for (const [sql, params] of calls) {
     await expectCode(as(db, F.CUST_M, sql, params), 'forbidden');
     await expectCode(as(db, F.OWNER2, sql, params), 'forbidden');
-    await expectCode(as(db, null, sql, params), 'auth_required');
+    await expectVisitorRefused(as(db, null, sql, params));
   }
   assert.equal((await statusOf(F.PENDING_BIZ)).status, 'pending');
 });
