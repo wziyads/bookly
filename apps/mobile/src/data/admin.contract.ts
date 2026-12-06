@@ -15,8 +15,26 @@ async function code(p: Promise<unknown>): Promise<string> {
   }
 }
 
-export function adminContract(name: string, make: () => Promise<Made>): void {
+/** `reviewReports`: the backend has 0067. Its case only reads, and tries what the database refuses. */
+export function adminContract(name: string, make: () => Promise<Made>, opts: { reviewReports?: boolean } = {}): void {
+  const reportTest = opts.reviewReports ? test : test.skip;
   describe(`${name} admin backend contract`, () => {
+    reportTest('the review tools: a customer is refused, a review that is not there is not_found, the reported list is a list', async () => {
+      const { backend, nonAdmin } = await make();
+      const other = await nonAdmin();
+      const none = '00000000-0000-4000-8000-000000000000';
+      expect(await code(other.admin.keepReview(none))).toBe('forbidden');
+      expect(await code(other.admin.removeReviewReply(none))).toBe('forbidden');
+      expect(await code(other.admin.setReviewerBlocked(none, true))).toBe('forbidden');
+      expect(await code(other.admin.listReviews(undefined, 0, true))).toBe('forbidden');
+      expect(await code(backend.admin.keepReview(none))).toBe('not_found');
+      expect(await code(backend.admin.removeReviewReply(none))).toBe('not_found');
+      expect(await code(backend.admin.setReviewerBlocked(none, true))).toBe('not_found');
+      const reported = await backend.admin.listReviews(undefined, 0, true);
+      expect(reported.every((r) => r.reports > 0)).toBe(true);
+      for (const r of await backend.admin.listReviews()) expect(r).toEqual(expect.objectContaining({ reports: expect.any(Number), reasons: expect.any(Array), authorBlocked: expect.any(Boolean) }));
+    });
+
     test('a customer who is not an admin is refused', async () => {
       const other = await (await make()).nonAdmin();
       expect(await code(other.admin.listBusinesses())).toBe('forbidden');

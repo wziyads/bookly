@@ -426,3 +426,31 @@ describe('an old booking (Plan 48)', () => {
     expect(pastOffsets(second.myBookings)).toEqual([0]);
   });
 });
+
+describe('one\'s own review', () => {
+  const review = { id: 'rv1', rating: 5, body: 'تجربة رائعة', createdAt: '2026-11-21T10:00:00.000Z', reply: null, repliedAt: null, hidden: false };
+  const past = () => makeBooking({ status: 'completed', start: riyadhAt(9, '2026-11-21'), end: riyadhAt(10, '2026-11-21') });
+
+  test('shows on the booking, with its delete button', async () => {
+    const backend = newBackend();
+    stubBookings(backend, [past()]);
+    jest.spyOn(backend, 'myReview').mockResolvedValue(review);
+    setMockParams({ id: 'bk-1' });
+    await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+    expect(await screen.findByText(ar.reviews.mineTitle)).toBeTruthy();
+    expect(screen.getByText('تجربة رائعة')).toBeTruthy();
+    expect(screen.getByRole('button', { name: ar.reviews.deleteMine })).toBeTruthy();
+  });
+
+  test('is not there while the gate is off', async () => {
+    const demo = newBackend();
+    stubBookings(demo, [past()]);
+    jest.spyOn(demo, 'myReview').mockResolvedValue(review);
+    const backend = { ...demo, capabilities: { ...demo.capabilities, reviewReports: false } };
+    setMockParams({ id: 'bk-1' });
+    await renderWithProviders(<BookingDetail />, { backend, signedIn: true });
+    expect(await screen.findByText('صالون الأناقة')).toBeTruthy();
+    expect(screen.queryByText(ar.reviews.mineTitle)).toBeNull();
+    expect(demo.myReview).not.toHaveBeenCalled();
+  });
+});

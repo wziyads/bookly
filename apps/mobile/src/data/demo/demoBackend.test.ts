@@ -23,7 +23,7 @@ backendContract('demo', async () => {
     backend, maleService: MALE, day: DAY,
     signIn: async () => { await backend.verifyCode(PHONE, '123456'); },
   };
-}, { groups: true, pets: true, records: true, venues: true, visits: true, filters: true });
+}, { groups: true, pets: true, records: true, venues: true, visits: true, filters: true, reviewReports: true });
 
 describe('demo backend', () => {
   test('wrong code is bad_code', async () => {

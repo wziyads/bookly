@@ -123,7 +123,8 @@ export function Button({
         opacity: inactive ? DISABLED_OPACITY : 1,
       }}>
       {loading ? <ActivityIndicator color={look.fg} /> : null}
-      <Txt variant="heading" color={look.fg}>
+      {/* Centred on two lines too (large text). */}
+      <Txt variant="heading" color={look.fg} style={{ flexShrink: 1, textAlign: 'center' }}>
         {label}
       </Txt>
     </PressableScale>

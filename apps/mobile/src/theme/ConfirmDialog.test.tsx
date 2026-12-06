@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet, Text } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -38,4 +40,24 @@ test('while loading neither button can be pressed', async () => {
 test('the dialog moves up with the keyboard, so a text field in it never hides the buttons', async () => {
   await render(<ConfirmDialog visible title="t" confirmLabel="ok" cancelLabel="no" onConfirm={() => {}} onCancel={() => {}} />);
   expect(screen.getByTestId('confirm-dialog-keyboard')).toBeTruthy();
+});
+
+test('long content scrolls inside the dialog; the buttons stay outside it, always reachable', async () => {
+  await render(<ConfirmDialog visible title="t" confirmLabel="ok" cancelLabel="no" onConfirm={() => {}} onCancel={() => {}}><Text>long</Text></ConfirmDialog>);
+  const body = within(screen.getByTestId('confirm-dialog-body'));
+  expect(body.getByText('long')).toBeTruthy();
+  expect(body.getByText('t')).toBeTruthy();
+  expect(body.queryByRole('button', { name: 'ok' })).toBeNull();
+});
+
+test('a tall dialog stays clear of the clock and the home bar; a label on two lines is centred', async () => {
+  await render(
+    <SafeAreaInsetsContext value={{ top: 62, bottom: 34, left: 0, right: 0 }}>
+      <ConfirmDialog visible title="t" confirmLabel="ok" cancelLabel="no" onConfirm={() => {}} onCancel={() => {}} />
+    </SafeAreaInsetsContext>,
+  );
+  const around = StyleSheet.flatten(screen.getByTestId('confirm-dialog-scrim').props.style);
+  expect(around.paddingTop).toBeGreaterThanOrEqual(62);
+  expect(around.paddingBottom).toBeGreaterThanOrEqual(34);
+  expect(StyleSheet.flatten(screen.getByText('ok').props.style).textAlign).toBe('center');
 });

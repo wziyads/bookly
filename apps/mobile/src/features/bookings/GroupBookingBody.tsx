@@ -16,6 +16,7 @@ import { space, useTheme } from '@/theme/tokens';
 import { Button, Card, ErrorText, Screen, Txt } from '@/theme/ui';
 
 import { Notice } from '@/features/booking/parts';
+import { MyReview } from '@/features/reviews/MyReview';
 import { RateVisit } from '@/features/reviews/RateVisit';
 
 import { CancelBooking, FreeCancelLine } from './CancelBooking';
@@ -89,6 +90,7 @@ export function GroupBookingBody({ rows }: { rows: MyBooking[] }) {
         <Txt color={colors.accent}>{t('bookings.payAtBusiness')}</Txt>
       </Card>
       {notice ? <Notice text={notice} /> : null}
+      <MyReview bookingId={rateId} endsAt={(rows.find((x) => x.id === rateId) ?? first).end} />
       <RateVisit bookingId={rateId} />
       {toCancel ? <FreeCancelLine from={first.start} hours={first.cancelFreeHours} ns="bookings" /> : null}
       {toCancel ? (

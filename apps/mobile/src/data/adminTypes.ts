@@ -1,5 +1,5 @@
 import type { BusinessStatus } from './bizTypes';
-import type { Serves, VenueType } from './types';
+import type { ReviewReportReason, Serves, VenueType } from './types';
 
 /** What an admin may set; a business only becomes pending by registering. */
 export type AdminStatus = 'approved' | 'rejected' | 'suspended';
@@ -24,7 +24,9 @@ export const reviewedDetails = (b: Pick<AdminBusiness, 'nameAr' | 'crNumber' | '
   ({ nameAr: b.nameAr, crNumber: b.crNumber, vetLicence: b.vetLicence ?? '' });
 export interface AdminReview { id: string; businessId: string; businessNameAr: string; businessNameEn: string; rating: number; body: string; author: string; createdAt: string; reply: string | null; hidden: boolean;
   /** The reviewed visit's service; '' when unknown. */
-  serviceNameAr: string; serviceNameEn: string }
+  serviceNameAr: string; serviceNameEn: string;
+  /** Open reports and their distinct reasons (0067; none before it), and whether the author is stopped from reviewing. */
+  reports: number; reasons: ReviewReportReason[]; authorBlocked: boolean }
 export interface AdminPeriod { id: string; kind: PeriodKind; hijriYear: number; startsOn: string; endsOn: string; adjusted: boolean }
 export interface AdminCity { id: string; slug: string; nameAr: string; nameEn: string; lat: number; lng: number }
 export interface CityInput { id?: string; slug: string; nameAr: string; nameEn: string; lat: number; lng: number }

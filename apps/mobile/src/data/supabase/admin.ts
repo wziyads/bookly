@@ -7,7 +7,7 @@ import { AppError } from '@/lib/errors';
 import type { AdminBackend } from '../adminBackend';
 import type { AdminBusiness, AdminCity, AdminPeriod, AdminReview, PeriodKind } from '../adminTypes';
 import type { BusinessStatus } from '../bizTypes';
-import type { Serves, VenueType } from '../types';
+import { REVIEW_REPORT_REASONS, type ReviewReportReason, type Serves, type VenueType } from '../types';
 import { pgError } from './bizMappers';
 import type { Client } from './client';
 
@@ -26,11 +26,15 @@ export interface AdminReviewRow {
   author: string; created_at: string; reply: string | null; hidden: boolean;
   /** 0049; absent before it. */
   service_name_ar?: string | null; service_name_en?: string | null;
+  /** 0067; absent before it. */
+  reports?: number | null; reasons?: string[] | null; author_blocked?: boolean | null;
 }
 export const toAdminReview = (r: AdminReviewRow): AdminReview => ({
   id: r.review_id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en,
   rating: r.rating, body: r.body, author: r.author, createdAt: iso(r.created_at), reply: r.reply, hidden: r.hidden,
   serviceNameAr: r.service_name_ar ?? '', serviceNameEn: r.service_name_en ?? '',
+  reports: r.reports ?? 0, reasons: (r.reasons ?? []).filter((x): x is ReviewReportReason => (REVIEW_REPORT_REASONS as readonly string[]).includes(x)),
+  authorBlocked: r.author_blocked === true,
 });
 
 export interface AdminBusinessRow {
@@ -59,8 +63,11 @@ export const toAdminPeriod = (r: PeriodRow): AdminPeriod => ({
 interface CityRow { id: string; slug: string; name_ar: string; name_en: string; lat: number; lng: number }
 const toAdminCity = (r: CityRow): AdminCity => ({ id: r.id, slug: r.slug, nameAr: r.name_ar, nameEn: r.name_en, lat: r.lat, lng: r.lng });
 
-/** The live admin backend: admin_* database functions; plain reads check is_admin() first so non-admins get 'forbidden'. */
-export function createSupabaseAdminBackend(client: Client, userId: () => Promise<string>, now: () => Date = () => new Date()): AdminBackend {
+/**
+ * The live admin backend: admin_* database functions; plain reads check is_admin() first so non-admins get 'forbidden'.
+ * `reports`: the database has 0067; without it the three report tools refuse (`unavailable`) and p_reported is never sent.
+ */
+export function createSupabaseAdminBackend(client: Client, userId: () => Promise<string>, now: () => Date = () => new Date(), reports = false): AdminBackend {
   const db = client as unknown as SupabaseClient;
   const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
     await userId();
@@ -112,12 +119,27 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
     async saveCategory(slug, nameAr, nameEn) {
       await rpc('admin_save_category', { p_slug: slug, p_name_ar: nameAr, p_name_en: nameEn });
     },
-    async listReviews(hidden, offset = 0) {
-      const rows = await rpc<AdminReviewRow[]>('admin_reviews', { ...(hidden === undefined ? {} : { p_hidden: hidden }), p_limit: 50, p_offset: offset });
+    async listReviews(hidden, offset = 0, reported) {
+      if (reported && !reports) throw new AppError('unavailable');
+      const rows = await rpc<AdminReviewRow[]>('admin_reviews', {
+        ...(hidden === undefined ? {} : { p_hidden: hidden }), p_limit: 50, p_offset: offset, ...(reported ? { p_reported: true } : {}),
+      });
       return rows.map(toAdminReview);
     },
     async setReviewHidden(id, hidden) {
       await rpc('admin_set_review_hidden', { p_review_id: id, p_hidden: hidden });
+    },
+    async keepReview(id) {
+      if (!reports) throw new AppError('unavailable');
+      await rpc('admin_keep_review', { p_review_id: id });
+    },
+    async removeReviewReply(id) {
+      if (!reports) throw new AppError('unavailable');
+      await rpc('admin_remove_reply', { p_review_id: id });
+    },
+    async setReviewerBlocked(id, blocked) {
+      if (!reports) throw new AppError('unavailable');
+      await rpc('admin_set_reviewer_blocked', { p_review_id: id, p_blocked: blocked });
     },
   };
 }

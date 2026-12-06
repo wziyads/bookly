@@ -17,6 +17,7 @@ import { Button, ErrorText, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 import { MyPackages } from '@/features/packages/MyPackages';
 import { MyPets } from '@/features/pets/MyPets';
 
+import { ContactUs } from './ContactUs';
 import { DeleteAccount } from './DeleteAccount';
 import { NameAndGender } from './NameAndGender';
 import { NotificationsCard } from './NotificationsCard';
@@ -84,7 +85,7 @@ export function Profile() {
 
   if (!ready) {
     return (
-      <SignInPrompt returnTo="/profile" title={t('profile.title')} prompt={t('profile.signInPrompt')} extra={languagePicker} />
+      <SignInPrompt returnTo="/profile" title={t('profile.title')} prompt={t('profile.signInPrompt')} extra={<>{languagePicker}<ContactUs /></>} />
     );
   }
 
@@ -113,6 +114,7 @@ export function Profile() {
       <NotificationsCard />
       <AdminEntry />
       <BusinessEntry />
+      <ContactUs />
       {error ? <ErrorText text={error} /> : null}
       <Button label={t('profile.signOut')} variant="secondary" onPress={() => setConfirmOut(true)} />
       <DeleteAccount />
