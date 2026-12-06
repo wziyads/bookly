@@ -71,6 +71,12 @@ export function Verify() {
     }
   };
 
+  // The number screen behind still holds what was typed, so only the wrong digit needs fixing.
+  const changePhone = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace({ pathname: '/(auth)/sign-in', params: returnTo ? { returnTo } : {} });
+  };
+
   return (
     <Screen scroll>
       <Banner title={t('auth.verifyTitle')} />
@@ -89,6 +95,7 @@ export function Verify() {
       <Button label={t('auth.confirm')} onPress={() => void confirm()} loading={busy} />
       <Button label={t('auth.resend')} onPress={() => void resend()} disabled={waiting || resending} variant="secondary" />
       {wait > 0 ? <Txt muted>{t('auth.resendIn', { seconds: localDigits(String(wait), currentLang()) })}</Txt> : null}
+      <Button label={t('auth.changePhone')} onPress={changePhone} disabled={busy} variant="secondary" />
     </Screen>
   );
 }
