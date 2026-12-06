@@ -831,6 +831,16 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     allow: 'Let this person review again',
     count: { one: '1 review', two: '{{n}} reviews', few: '{{n}} reviews', many: '{{n}} reviews', other: '{{n}} reviews' },
   },
+  // Reporting a business (0068); the reasons offensive, false_info and other are the ones under `reviews.reason`.
+  businessReport: {
+    button: 'Report this business',
+    title: 'Why are you reporting this business?',
+    photos: 'Inappropriate photos',
+    own: "You can't report your own business.",
+    adminHeading: 'Reported businesses',
+    keep: 'Keep the business',
+    openPage: 'See its page as customers do',
+  },
   pets: {
     mine: 'My pets',
     signInPrompt: 'Sign in to see your pets and their health records.',
