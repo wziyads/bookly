@@ -304,10 +304,10 @@ export function backendContract(name: string, make: () => Promise<Made>,
       const { backend } = await make();
       const [first] = await backend.searchBusinesses({ limit: 1 });
       const districts = await backend.searchDistricts(first.cityId);
-      expect(districts.every((d) => typeof d === 'string')).toBe(true);
+      expect(districts.every((d) => typeof d.district === 'string' && typeof d.districtEn === 'string')).toBe(true);
       if (districts.length > 0) {
-        const found = await backend.searchBusinesses({ cityId: first.cityId, district: districts[0] });
-        for (const b of found) expect(districtKey(b.district)).toBe(districtKey(districts[0]));
+        const found = await backend.searchBusinesses({ cityId: first.cityId, district: districts[0].district });
+        for (const b of found) expect(districtKey(b.district)).toBe(districtKey(districts[0].district));
       }
       for (const b of await backend.searchBusinesses({ homeVisit: true, limit: 5 })) {
         const detail = await backend.getBusiness(b.id);

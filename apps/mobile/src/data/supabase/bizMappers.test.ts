@@ -34,7 +34,7 @@ test('settings rows and patches', () => {
     group_bookings: false,
   } as const;
   expect(toSettings(row, [{ id: 's1', gender: 'male' }])).toEqual({
-    id: 'b', nameAr: 'ص', nameEn: '', description: 'd', district: 'x', address: 'a', phone: null, lat: 26.3, lng: 43.9,
+    id: 'b', nameAr: 'ص', nameEn: '', description: 'd', descriptionEn: '', district: 'x', districtEn: '', address: 'a', phone: null, lat: 26.3, lng: 43.9,
     categorySlug: 'barber', cityId: 'c', serves: 'both', crNumber: '1010123456', status: 'approved', hideStaffPhotos: false,
     closesForPrayer: true, prayerMinutes: 30, jumuahMinutes: 60, slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: 60,
     cancelFreeHours: 2, homeVisits: true, homeRadiusKm: 15, homeFee: 20, homeTravelMin: 25, groupBookings: false, vetLicence: null,

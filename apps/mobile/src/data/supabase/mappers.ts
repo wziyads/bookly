@@ -17,11 +17,13 @@ const hhmm = (t: string): string => t.slice(0, 5);
 export interface SearchRow {
   business_id: string; name_ar: string; name_en: string; category_slug: string; city_id: string;
   district: string; serves: Serves; min_price: Num | null; has_female_staff: boolean; cover_path: string | null;
+  /** 0063; absent before it. */
+  district_en?: string | null;
 }
 export function toBusinessSummary(r: SearchRow): BusinessSummary {
   return {
     id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, categorySlug: r.category_slug, cityId: r.city_id,
-    district: r.district, serves: r.serves, minPrice: numOrNull(r.min_price), hasFemaleStaff: r.has_female_staff,
+    district: r.district, districtEn: r.district_en ?? '', serves: r.serves, minPrice: numOrNull(r.min_price), hasFemaleStaff: r.has_female_staff,
     coverPath: r.cover_path ?? null,
   };
 }
@@ -29,6 +31,8 @@ export function toBusinessSummary(r: SearchRow): BusinessSummary {
 export interface BusinessParts {
   business: {
     id: string; name_ar: string; name_en: string; category_slug: string; city_id: string; district: string;
+    /** 0063; read only once it is live (EN_TEXT_LIVE). */
+    district_en?: string | null; description_en?: string | null;
     serves: Serves; description: string; address: string; phone: string | null; lat: number | null; lng: number | null;
     closes_for_prayer: boolean; prayer_minutes: number; max_days_ahead: number; cancel_free_hours: number;
     home_visits: boolean; home_fee: Num; home_radius_km?: number;
@@ -82,10 +86,10 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
   }
   return {
     id: b.id, nameAr: b.name_ar, nameEn: b.name_en, categorySlug: b.category_slug, cityId: b.city_id,
-    district: b.district, serves: b.serves,
+    district: b.district, districtEn: b.district_en ?? '', serves: b.serves,
     minPrice: services.length ? Math.min(...services.map((s) => s.price)) : null,
     hasFemaleStaff: staff.some((m) => m.gender === 'female'),
-    description: b.description, address: b.address, phone: b.phone, lat: b.lat, lng: b.lng,
+    description: b.description, descriptionEn: b.description_en ?? '', address: b.address, phone: b.phone, lat: b.lat, lng: b.lng,
     closesForPrayer: b.closes_for_prayer, prayerMinutes: b.prayer_minutes, maxDaysAhead: b.max_days_ahead,
     cancelFreeHours: b.cancel_free_hours, homeVisits: b.home_visits === true, homeFee: num(b.home_fee ?? 0),
     homeRadiusKm: num(b.home_radius_km ?? 10),
@@ -102,7 +106,7 @@ export function toSlot(r: { slot_start: string; slot_end: string; staff_ids: str
 
 export interface MyBookingRow {
   id: string; business_id: string; business_name_ar: string; business_name_en: string; business_phone: string | null;
-  district: string; cancel_free_hours: number; service_name_ar: string; service_name_en: string; staff_name: string;
+  district: string; district_en?: string | null; cancel_free_hours: number; service_name_ar: string; service_name_en: string; staff_name: string;
   starts_at: string; ends_at: string; price: Num; status: BookingStatus; for_self: boolean; person_name: string;
   late_cancel: boolean; notes: string;
   at_home: boolean; travel_fee: Num; home_address: string | null; home_lat: number | null; home_lng: number | null;
@@ -119,7 +123,7 @@ const arrangement = (v: string | null | undefined): GroupArrangement | null => (
 export function toMyBooking(r: MyBookingRow): MyBooking {
   return {
     id: r.id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en,
-    businessPhone: r.business_phone, district: r.district, cancelFreeHours: r.cancel_free_hours,
+    businessPhone: r.business_phone, district: r.district, districtEn: r.district_en ?? '', cancelFreeHours: r.cancel_free_hours,
     serviceNameAr: r.service_name_ar, serviceNameEn: r.service_name_en, staffName: r.staff_name,
     start: iso(r.starts_at), end: iso(r.ends_at), price: num(r.price), status: r.status, forSelf: r.for_self,
     personName: r.person_name, lateCancel: r.late_cancel, notes: r.notes,

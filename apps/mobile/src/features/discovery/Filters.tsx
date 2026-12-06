@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 
-import { VENUE } from '@/data/types';
+import { VENUE, type DistrictOption } from '@/data/types';
 import { VenueDatePicker } from '@/features/venue/VenueDatePicker';
 import { currentLang, t } from '@/i18n';
 import { dualDate, relativeDayKey } from '@/lib/dates';
@@ -45,9 +45,12 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const { cityId, gender } = useBrowse();
   // A failed call (for example a database without the function yet) leaves no data, so the group is hidden.
-  const districts = [...(useDistricts(cityId).data ?? [])].sort(
-    (a, b) => districtSortKey(a).localeCompare(districtSortKey(b), 'ar') || a.localeCompare(b, 'ar'),
-  );
+  // Each option is shown in the app's language (the English label when there is one) and chosen by its Arabic one: that is
+  // what the search matches by, in both languages.
+  const shown = (d: DistrictOption) => localName(d.district, d.districtEn, lang);
+  const districts = [...(useDistricts(cityId).data ?? [])].sort(lang === 'en'
+    ? (a, b) => shown(a).localeCompare(shown(b), 'en') || a.district.localeCompare(b.district, 'ar')
+    : (a, b) => districtSortKey(a.district).localeCompare(districtSortKey(b.district), 'ar') || a.district.localeCompare(b.district, 'ar'));
   const ref = useReferenceData();
   const categories = ref.categories;
 
@@ -97,7 +100,7 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
                 <ScrollView horizontal accessibilityLabel={t('search.district')} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
                   <Chip label={t('search.allDistricts')} selected={value.district === null} onPress={() => onChange({ district: null, districtCity: null })} />
                   {districts.map((d) => (
-                    <Chip key={d} label={d} selected={value.district === d} onPress={() => onChange({ district: d, districtCity: cityId })} />
+                    <Chip key={d.district} label={shown(d)} selected={value.district === d.district} onPress={() => onChange({ district: d.district, districtCity: cityId })} />
                   ))}
                 </ScrollView>
               </Group>

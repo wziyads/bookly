@@ -56,7 +56,7 @@ interface State {
 }
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
-  id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district,
+  id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district, districtEn: b.districtEn,
   serves: b.serves, minPrice: b.minPrice, hasFemaleStaff: b.hasFemaleStaff, coverPath: b.photos[0] ?? null,
 });
 
@@ -167,7 +167,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     const session = model.sessions.find((x) => x.id === b.sessionId);
     return {
       id: b.id, businessId: business.id, businessNameAr: business.nameAr, businessNameEn: business.nameEn, businessPhone: business.phone,
-      district: business.district, venueType: business.venueType ?? null, cancelFreeHours: business.cancelFreeHours, sessionId: b.sessionId,
+      district: business.district, districtEn: business.districtEn, venueType: business.venueType ?? null, cancelFreeHours: business.cancelFreeHours, sessionId: b.sessionId,
       // The session's names as booked (0042); a booking saved before them takes the session's current names.
       sessionNameAr: b.sessionNameAr ?? session?.nameAr ?? '', sessionNameEn: b.sessionNameEn ?? session?.nameEn ?? '', day: b.day, start: b.start, end: b.end, status: b.status,
       guests: b.guests, priceLines: copy(b.priceLines), total: b.total, notes: b.notes, termsId: b.termsId,
@@ -183,7 +183,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     const service = (business.services.find((x) => x.id === b.serviceId) ?? business.siteVisits?.find((x) => x.id === b.serviceId))!;
     return {
       id: b.id, businessId: business.id, businessNameAr: business.nameAr, businessNameEn: business.nameEn,
-      businessPhone: business.phone, district: business.district, cancelFreeHours: business.cancelFreeHours,
+      businessPhone: business.phone, district: business.district, districtEn: business.districtEn, cancelFreeHours: business.cancelFreeHours,
       serviceNameAr: service.nameAr, serviceNameEn: service.nameEn,
       staffName: business.staff.find((m) => m.id === b.staffId)?.name ?? '',
       start: b.start, end: b.end, price: b.price, status: b.status, forSelf: b.forSelf, personName: b.personName,
@@ -203,6 +203,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
 
   const api: Backend = {
     mode: 'demo',
+    capabilities: { enText: true },
     biz,
     admin,
     getSession: async () => (await load()).session,
@@ -286,18 +287,22 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     },
     async searchDistricts(cityId) {
       const hidden = hiddenSeedIds(await load());
-      // One label per key: the most common trimmed spelling («حى » folded into «حي »), ties to the alphabetically first.
-      const counts = new Map<string, Map<string, number>>();
+      // One option per key, as the database (0063): the Arabic label is the most common trimmed spelling («حى » folded into
+      // «حي »), ties to the alphabetically first; the English one the most common non-empty English spelling of the key, or ''.
+      const pick = (counts: Map<string, number>) => [...counts].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))[0]?.[0] ?? '';
+      const keys = new Map<string, { ar: Map<string, number>; en: Map<string, number> }>();
       for (const b of BUSINESSES.filter((x) => x.cityId === cityId && !hidden.has(x.id))) {
         const key = districtKey(b.district);
         if (key === '') continue;
         const label = b.district.trim().replace(/\s+/g, ' ').replace(/^حى\s/, 'حي ');
-        const spellings = counts.get(key) ?? new Map<string, number>();
-        spellings.set(label, (spellings.get(label) ?? 0) + 1);
-        counts.set(key, spellings);
+        const english = b.districtEn.trim().replace(/\s+/g, ' ');
+        const g = keys.get(key) ?? { ar: new Map<string, number>(), en: new Map<string, number>() };
+        g.ar.set(label, (g.ar.get(label) ?? 0) + 1);
+        if (english !== '') g.en.set(english, (g.en.get(english) ?? 0) + 1);
+        keys.set(key, g);
       }
-      const labels = [...counts.values()].map((sp) => [...sp].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0]);
-      return labels.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).slice(0, 100);
+      const options = [...keys.values()].map((g) => ({ district: pick(g.ar), districtEn: pick(g.en) }));
+      return options.sort((a, b) => (a.district < b.district ? -1 : a.district > b.district ? 1 : 0)).slice(0, 100);
     },
     async getBusiness(id) {
       const b = BUSINESSES.find((x) => x.id === id);

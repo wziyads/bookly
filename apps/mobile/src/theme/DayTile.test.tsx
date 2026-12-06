@@ -43,7 +43,7 @@ test('dark scheme uses the dark palette', async () => {
 
 test('VenueBookingRow uses the venue palette', async () => {
   const b = {
-    id: 'v1', businessId: 'b', businessNameAr: 'قاعة', businessNameEn: 'Hall', businessPhone: null, district: '', venueType: null,
+    id: 'v1', businessId: 'b', businessNameAr: 'قاعة', businessNameEn: 'Hall', businessPhone: null, district: '', districtEn: '', venueType: null,
     cancelFreeHours: 0, sessionId: 's', sessionNameAr: 'مساء', sessionNameEn: 'Evening', day: '2030-01-10', start: '2030-01-10T15:00:00Z',
     end: '2030-01-10T18:00:00Z', status: 'confirmed', guests: 1, priceLines: [], total: 0, notes: '', termsId: null, termsVersion: null,
     termsAcceptedAt: null, lateCancel: false, cancelledAt: null, createdAt: '2029-12-01T00:00:00Z',

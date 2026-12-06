@@ -128,7 +128,7 @@ Still open:
 - Not checked on a device: Android (no emulator), a development build (right-to-left switching and cold-start
   links can only be confirmed there, Expo Go overrides both), and the New York time-zone check (needs the Mac's
   own time zone changed; the test suite already runs in New York time).
-- A business's district and description exist in one language only, so English shows them in Arabic.
+- ~~A business's district and description exist in one language only, so English shows them in Arabic.~~ Done in Plan 52 (live after the 0063 push).
 
 ## UI refresh (warm and premium look, 2026-11-22)
 
@@ -1121,3 +1121,27 @@ Minors left:
   switch reloaded into the new language in the same process, and no new crash report appeared.
 
 App only; no migration.
+
+## Plan 52 (2026-12-05): a business's district and description in English too
+
+Built:
+- Migration `0063_business_en_text.sql`: `businesses.district_en` and `description_en` (`text not null default ''`). Owners edit
+  both (the `_guard_business` lock of 0049 covers neither). `search_businesses` and `search_districts` (0045), `my_bookings`
+  (0043), `my_venue_bookings` (0042) and `admin_businesses` (0041) are dropped and created again, each its latest text plus
+  `district_en`, with the same `security definer`, `search_path` and grants. `search_districts` returns both labels per
+  district key (the English one is the most common non-empty spelling, else ''); the filter still matches by the Arabic key.
+- App: `districtEn` / `descriptionEn` through types, mappers and the demo seed; the search card, business page, booking
+  "where" step and filter chips use `localName` (English when given, else Arabic). The settings form has two optional
+  English fields with a hint; the admin business detail shows the English district next to the Arabic one.
+- Live gate: `EN_TEXT_LIVE = false` in `src/data/supabase/enText.ts`. While false the live backend neither selects nor
+  writes the new columns and `capabilities.enText` is false, so the settings form hides the English fields. The demo has it on.
+
+Minors left:
+- Registration asks only for the Arabic district.
+- Existing businesses show Arabic until their owner adds English.
+- The admin cannot edit a business's English text, and `admin_businesses` returns no description, so the admin detail shows
+  the English district only.
+- The booking detail screens show no district today, so only the booking flow's "where" step changed there.
+- In English the district chips sort by the label shown, so districts with no English text (shown in Arabic) come last.
+
+Needs the 0063 live push, then `EN_TEXT_LIVE = true` and regenerated types.

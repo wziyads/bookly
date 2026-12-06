@@ -37,6 +37,8 @@ export interface AdminBusinessRow {
   business_id: string; name_ar: string; name_en: string; category_slug: string; city_id: string; district: string; serves: string;
   status: string; status_note: string; cr_number: string; phone: string | null; owner_name: string; owner_phone: string | null;
   services: number; staff: number; photos: number; upcoming: number; created_at: string;
+  /** 0063; absent before it. */
+  district_en?: string | null;
   /** 0037; absent before it. */
   vet_licence?: string | null;
   /** 0041; absent before it. */
@@ -44,7 +46,7 @@ export interface AdminBusinessRow {
   status_changed_at?: string | null;
 }
 export const toAdminBusiness = (r: AdminBusinessRow): AdminBusiness => ({
-  id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, categorySlug: r.category_slug, cityId: r.city_id, district: r.district,
+  id: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, categorySlug: r.category_slug, cityId: r.city_id, district: r.district, districtEn: r.district_en ?? '',
   serves: r.serves as Serves, status: r.status as BusinessStatus, statusNote: r.status_note, crNumber: r.cr_number, phone: r.phone,
   ownerName: r.owner_name, ownerPhone: r.owner_phone, services: r.services, staff: r.staff, photos: r.photos, upcoming: r.upcoming,
   createdAt: iso(r.created_at), vetLicence: r.vet_licence ?? null, venueType: (r.venue_type ?? null) as VenueType | null,

@@ -21,7 +21,7 @@ const FIRST_HOME_TIME = '١٠:٠٠ ص'; // today: 30 minutes' notice before leav
 const FIRST_HOME_START = '2026-11-22T07:00:00.000Z';
 const progress = (n: string, total: string) => ar.booking.progress.replace('{{n}}', n).replace('{{total}}', total);
 
-async function renderFlow(serviceId = HOME_SERVICE, patch?: (b: BusinessDetail) => BusinessDetail) {
+async function renderFlow(serviceId = HOME_SERVICE, patch?: (b: BusinessDetail) => BusinessDetail, lang?: 'ar' | 'en') {
   const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
   if (patch) {
     const original = backend.getBusiness.bind(backend);
@@ -30,7 +30,7 @@ async function renderFlow(serviceId = HOME_SERVICE, patch?: (b: BusinessDetail) 
   const create = jest.spyOn(backend, 'createBooking');
   const slots = jest.spyOn(backend, 'slotsOnDate');
   setMockParams({ serviceId, businessId: ids.barber });
-  const r = await renderWithProviders(<BookingFlow />, { backend, signedIn: true });
+  const r = await renderWithProviders(<BookingFlow />, { backend, signedIn: true, lang });
   return { ...r, backend, create, slots };
 }
 
@@ -39,12 +39,13 @@ const press = (name: string) => fireEvent.press(button(name));
 const cont = () => press(ar.booking.continue);
 const radio = (name: string) => screen.getByRole('radio', { name });
 
-async function toWhere() {
-  await screen.findByText(ar.booking.steps.who);
-  await cont();
-  await screen.findByText(ar.booking.steps.staff);
-  await cont();
-  await screen.findByText(ar.booking.steps.where);
+async function toWhere(words: typeof ar | typeof en = ar) {
+  const next = () => fireEvent.press(button(words.booking.continue));
+  await screen.findByText(words.booking.steps.who);
+  await next();
+  await screen.findByText(words.booking.steps.staff);
+  await next();
+  await screen.findByText(words.booking.steps.where);
 }
 async function atHomeWithAddress() {
   await toWhere();
@@ -293,4 +294,26 @@ test('a taken-time message stays with the time step, not the place step', async 
   await press(ar.booking.back);
   await screen.findByText(ar.booking.steps.where);
   expect(screen.queryByText(ar.errors.staff_busy)).toBeNull();
+});
+
+// Plan 52 (0063): the booking's "at the business" step names the district in English where the business gave it.
+describe('the where step names the district (no address)', () => {
+  const noAddress = (b: BusinessDetail): BusinessDetail => ({ ...b, address: '', district: 'حي الصفراء', districtEn: 'Al Safra' });
+  test('in English, the English district', async () => {
+    await renderFlow(HOME_SERVICE, noAddress, 'en');
+    await toWhere(en);
+    expect(screen.getByText('Al Safra')).toBeTruthy();
+    expect(screen.queryByText('حي الصفراء')).toBeNull();
+  });
+  test('in English with no English district, the Arabic one', async () => {
+    await renderFlow(HOME_SERVICE, (b) => ({ ...noAddress(b), districtEn: '' }), 'en');
+    await toWhere(en);
+    expect(screen.getByText('حي الصفراء')).toBeTruthy();
+  });
+  test('in Arabic, the Arabic district even when English exists', async () => {
+    await renderFlow(HOME_SERVICE, noAddress);
+    await toWhere();
+    expect(screen.getByText('حي الصفراء')).toBeTruthy();
+    expect(screen.queryByText('Al Safra')).toBeNull();
+  });
 });

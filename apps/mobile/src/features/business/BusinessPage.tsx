@@ -49,6 +49,7 @@ function Details({ business }: { business: BusinessDetail }) {
   const category = useCategories().data?.find((c) => c.slug === business.categorySlug);
   const city = useCities().data?.find((c) => c.id === business.cityId);
   const name = localName(business.nameAr, business.nameEn, lang);
+  const description = localName(business.description, business.descriptionEn, lang);
   const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const focused = useIsFocused();
 
@@ -71,7 +72,7 @@ function Details({ business }: { business: BusinessDetail }) {
   const bookGroup = () => router.push({ pathname: '/group/[businessId]', params: { businessId: business.id } });
 
   const photos = business.photos ?? [];
-  const where = [category ? localName(category.nameAr, category.nameEn, lang) : null, business.district || null,
+  const where = [category ? localName(category.nameAr, category.nameEn, lang) : null, localName(business.district, business.districtEn, lang) || null,
     city ? localName(city.nameAr, city.nameEn, lang) : null].filter((x): x is string => Boolean(x));
 
   return (
@@ -105,7 +106,7 @@ function Details({ business }: { business: BusinessDetail }) {
         </View>
       )}
       {photos.length > 1 ? <PhotoStrip photos={photos.slice(1)} urls={urls} /> : null}
-      {business.description ? <Txt>{business.description}</Txt> : null}
+      {description ? <Txt>{description}</Txt> : null}
 
       {/* A venue is booked as a session on a date, per section: no services, team or opening hours. */}
       {venue ? <VenueInfo business={business} /> : (

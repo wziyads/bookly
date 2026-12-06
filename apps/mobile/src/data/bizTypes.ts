@@ -29,7 +29,7 @@ export interface NewBusiness {
 }
 
 export interface BizSettings {
-  id: string; nameAr: string; nameEn: string; description: string; district: string; address: string;
+  id: string; nameAr: string; nameEn: string; description: string; descriptionEn: string; district: string; districtEn: string; address: string;
   phone: string | null; lat: number | null; lng: number | null; categorySlug: string; cityId: string; serves: Serves;
   crNumber: string; status: BusinessStatus; hideStaffPhotos: boolean; closesForPrayer: boolean; prayerMinutes: number;
   jumuahMinutes: number; slotIntervalMin: number; minNoticeMin: number; maxDaysAhead: number; cancelFreeHours: number;

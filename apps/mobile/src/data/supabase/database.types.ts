@@ -281,7 +281,9 @@ export type Database = {
           cr_number: string
           created_at: string
           description: string
+          description_en: string
           district: string
+          district_en: string
           group_bookings: boolean
           hide_staff_photos: boolean
           home_fee: number
@@ -317,7 +319,9 @@ export type Database = {
           cr_number: string
           created_at?: string
           description?: string
+          description_en?: string
           district?: string
+          district_en?: string
           group_bookings?: boolean
           hide_staff_photos?: boolean
           home_fee?: number
@@ -353,7 +357,9 @@ export type Database = {
           cr_number?: string
           created_at?: string
           description?: string
+          description_en?: string
           district?: string
+          district_en?: string
           group_bookings?: boolean
           hide_staff_photos?: boolean
           home_fee?: number
@@ -2051,6 +2057,7 @@ export type Database = {
           cr_number: string
           created_at: string
           district: string
+          district_en: string
           name_ar: string
           name_en: string
           owner_name: string
@@ -2430,6 +2437,7 @@ export type Database = {
           busy_from: string
           cancel_free_hours: number
           district: string
+          district_en: string
           ends_at: string
           for_self: boolean
           group_arrangement: string
@@ -2520,6 +2528,7 @@ export type Database = {
           cancelled_at: string
           created_at: string
           district: string
+          district_en: string
           ends_at: string
           event_date: string
           guests: number
@@ -2700,6 +2709,7 @@ export type Database = {
           city_id: string
           cover_path: string
           district: string
+          district_en: string
           has_female_staff: boolean
           min_price: number
           name_ar: string
@@ -2711,6 +2721,7 @@ export type Database = {
         Args: { p_city_id: string }
         Returns: {
           district: string
+          district_en: string
         }[]
       }
       set_booking_status: {

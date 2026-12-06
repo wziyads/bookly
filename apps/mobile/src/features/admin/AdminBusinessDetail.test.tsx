@@ -247,3 +247,11 @@ describe('Plan 26: resubmissions on the detail screen', () => {
     expect(screen.getByText(ar.admin.noteLabel)).toBeTruthy();
   });
 });
+
+test('shows the district in both languages (Plan 52)', async () => {
+  setMockParams({ id: SEED.ids.barber });
+  await renderWithProviders(<AdminBusinessDetail />, { signedIn: true });
+  expect(await screen.findByText(/حي الصفراء/)).toBeTruthy();
+  expect(screen.getByText(ar.bizSet.districtEn)).toBeTruthy();
+  expect(screen.getByText('Al Safra')).toBeTruthy();
+});

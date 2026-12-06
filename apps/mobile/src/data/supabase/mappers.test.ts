@@ -13,7 +13,7 @@ describe('toBusinessSummary', () => {
       business_id: BIZ, name_ar: 'ص', name_en: 'S', category_slug: 'barber', city_id: 'c1', district: 'د',
       serves: 'men', min_price: '30.00', has_female_staff: false, cover_path: 'business/b/1.jpg',
     })).toEqual({
-      id: BIZ, nameAr: 'ص', nameEn: 'S', categorySlug: 'barber', cityId: 'c1', district: 'د',
+      id: BIZ, nameAr: 'ص', nameEn: 'S', categorySlug: 'barber', cityId: 'c1', district: 'د', districtEn: '',
       serves: 'men', minPrice: 30, hasFemaleStaff: false, coverPath: 'business/b/1.jpg',
     });
   });
@@ -44,8 +44,8 @@ describe('toBusinessDetail', () => {
   };
   test('maps all parts, takes service gender from its section, dedupes shifts', () => {
     expect(toBusinessDetail(parts)).toEqual({
-      id: BIZ, nameAr: 'ص', nameEn: 'S', categorySlug: 'barber', cityId: 'c1', district: 'د', serves: 'men',
-      minPrice: 45.5, hasFemaleStaff: false, description: 'وصف', address: 'عنوان', phone: '+966551110001',
+      id: BIZ, nameAr: 'ص', nameEn: 'S', categorySlug: 'barber', cityId: 'c1', district: 'د', districtEn: '', serves: 'men',
+      minPrice: 45.5, hasFemaleStaff: false, description: 'وصف', descriptionEn: '', address: 'عنوان', phone: '+966551110001',
       lat: 26.3, lng: 43.9, closesForPrayer: true, prayerMinutes: 30, maxDaysAhead: 60, cancelFreeHours: 2,
       homeVisits: true, homeRadiusKm: 15, homeFee: 25, groupBookings: false,
       services: [{ id: SVC, sectionId: SEC, gender: 'male', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, price: 45.5, sameGenderStaff: false, homeVisit: true }],
@@ -112,7 +112,7 @@ describe('toMyBooking', () => {
   };
   test('a visit at the business', () => {
     expect(toMyBooking(row)).toEqual({
-      id: 'k1', businessId: BIZ, businessNameAr: 'ص', businessNameEn: 'S', businessPhone: null, district: 'د',
+      id: 'k1', businessId: BIZ, businessNameAr: 'ص', businessNameEn: 'S', businessPhone: null, district: 'د', districtEn: '',
       cancelFreeHours: 2, serviceNameAr: 'قص', serviceNameEn: 'Cut', staffName: 'خالد',
       start: '2026-11-22T09:00:00.000Z', end: '2026-11-22T09:30:00.000Z', price: 45, status: 'confirmed',
       forSelf: true, personName: 'سارة', lateCancel: false, notes: '', atHome: false, travelFee: 0, homeAddress: null,

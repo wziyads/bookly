@@ -4,6 +4,7 @@ import { Linking, View } from 'react-native';
 
 import type { BusinessDetail } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { localName } from '@/lib/names';
 import type { AppErrorCode } from '@/lib/errors';
 import { formatSar } from '@/lib/money';
 import type { Draft } from '@/state/draft';
@@ -45,6 +46,7 @@ export function WhereStep({ business, where, home, notice, onWhere, onAddress, o
 }) {
   const { colors } = useTheme();
   const lang = currentLang();
+  const district = localName(business.district, business.districtEn, lang);
   const [tried, setTried] = useState(false);
   const [locating, setLocating] = useState<Locating>('idle');
   const attempt = useRef(0); // a late answer from an attempt given up (or replaced) is ignored
@@ -88,7 +90,7 @@ export function WhereStep({ business, where, home, notice, onWhere, onAddress, o
       />
 
       {where === 'shop' ? (
-        business.address || business.district ? <Txt muted>{business.address || business.district}</Txt> : null
+        business.address || district ? <Txt muted>{business.address || district}</Txt> : null
       ) : (
         <Card style={{ gap: space.md }}>
           <Txt muted>

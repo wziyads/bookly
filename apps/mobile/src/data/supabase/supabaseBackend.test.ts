@@ -274,10 +274,10 @@ describe('search filters', () => {
     await make(f.client).searchBusinesses({ district: 'الصفراء', homeVisit: true, minRating: 4 });
     expect(rpcOf(f).mock.calls[0][1]).toMatchObject({ p_district: 'الصفراء', p_home_visit: true, p_min_rating: 4 });
   });
-  test('searchDistricts maps rows to labels', async () => {
+  test('searchDistricts maps rows to options (the English label is empty before 0063)', async () => {
     const f = fakeClient();
     rpcOf(f).mockResolvedValue({ data: [{ district: 'حي الصفراء' }], error: null });
-    expect(await make(f.client).searchDistricts('city-1')).toEqual(['حي الصفراء']);
+    expect(await make(f.client).searchDistricts('city-1')).toEqual([{ district: 'حي الصفراء', districtEn: '' }]);
     expect(rpcOf(f)).toHaveBeenCalledWith('search_districts', { p_city_id: 'city-1' });
   });
 });
