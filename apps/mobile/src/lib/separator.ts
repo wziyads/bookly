@@ -1,5 +1,7 @@
 import type { Lang } from '@/i18n';
 
+import { isolateOther } from './bidi';
+
 // A number at the join, looking past spaces and bidi marks/isolates (phone numbers are wrapped in isolates). No
 // lookbehind: older Safari (the web build) cannot parse one, and this runs when the translations load.
 const DIGIT = '[0-9٠-٩۰-۹]';
@@ -18,7 +20,10 @@ export function separateNumbers(text: string, lang: Lang): string {
     ENDS_WITH_NUMBER.test(out) || STARTS_WITH_NUMBER.test(part) ? `${out}، ${part}` : `${out}${SEP}${part}`);
 }
 
-/** Short parts joined by «·», with the Arabic rule above at each join: «قطة · صغير، ٣ سنوات». */
+/**
+ * Short parts joined by «·», with the Arabic rule above at each join: «قطة · صغير، ٣ سنوات». A name in the other direction does
+ * not disturb the parts beside it (see isolateOther).
+ */
 export function joinList(parts: readonly string[], lang: Lang): string {
-  return separateNumbers(parts.join(SEP), lang);
+  return separateNumbers((parts.length > 1 ? parts.map((p) => isolateOther(p, lang)) : parts).join(SEP), lang);
 }

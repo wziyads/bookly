@@ -1357,6 +1357,20 @@ Minors left:
 - The live database is in Mumbai (`ap-south-1`): the lawyer decides whether it may stay. Moving means a new Supabase project in another region.
 - ~~Google Play's rules are not checked yet.~~ Done the same night: `docs/google-play-checklist.md`.
 
+## Small fixes: links, pop-ups, names (2026-12-07)
+
+Built:
+- An unknown link opens a page in the app's own words (`src/app/+not-found.tsx`), not the router's English "Unmatched Route".
+- A pop-up (`ConfirmDialog`, the search filters) shows only while its page is in front, so a page opened by a notification is not covered.
+- Initials of an Arabic name have a space between them: «م ح», where the two letters joined before. Chip rows no longer cut their shadows (`ChipRow`).
+- Dark mode: the filters have a border and dim the page behind; the back arrow on a business's cover is dark green in both themes.
+- A name in the other direction no longer moves the numbers beside it (`src/lib/bidi.ts`, used by `t()` for the values put into a string and by `joinList`):
+  in English «ريم · 26 Jumada al-Akhirah» was drawn as "Jumada al-Akhirah 26 · ريم". Seen on the reviews in the simulator, and checked there.
+
+Minors left:
+- A push is written by the database and starts with the client's name for a new booking. In English with an Arabic name iOS may draw it in the wrong order
+  (`_notif_text`, `new_booking`). Not looked at on a real phone.
+
 ## Plan 56 — reporting a business (2026-12-07)
 
 Built:

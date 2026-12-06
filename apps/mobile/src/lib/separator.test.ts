@@ -32,3 +32,11 @@ test('each join is decided on its own, with several in a row', () => {
   expect(separateNumbers('حلاق · ٣ موظفين · بريدة', 'ar')).toBe('حلاق، ٣ موظفين · بريدة');
   expect(separateNumbers('بدون فاصل', 'ar')).toBe('بدون فاصل');
 });
+
+test('a name in the other direction keeps to itself, so the date beside it stays in order', () => {
+  // «ريم · 26 Jumada al-Akhirah» was drawn as "Jumada al-Akhirah 26 · ريم": iOS took the line's direction from its first letter.
+  expect(joinList(['ريم', '26 Jumada al-Akhirah 1448 AH'], 'en')).toBe('\u2068ريم\u2069 · 26 Jumada al-Akhirah 1448 AH');
+  expect(joinList(['Reem', 'قص', '٢٦ جمادى الآخرة'], 'ar')).toBe('\u2068Reem\u2069 · قص، ٢٦ جمادى الآخرة');
+  // Alone on its line it has nothing to disturb.
+  expect(joinList(['ريم'], 'en')).toBe('ريم');
+});
