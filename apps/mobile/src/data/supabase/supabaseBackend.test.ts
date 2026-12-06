@@ -102,6 +102,14 @@ describe('database replies', () => {
   test('401 is auth_required', async () => {
     expect(await codeOf(rpcReply({ data: null, error: { message: 'JWT expired' }, status: 401 }).myBookings(true))).toBe('auth_required');
   });
+  // Plan 53: a visitor's call to a signed-in-only function is refused at the door (PostgREST answers 401 to the anon role).
+  test('a visitor refused at the door (permission denied, 401) is auth_required, on calls that do not check the session first', async () => {
+    const denied = { data: null, error: { code: '42501', message: 'permission denied for function create_booking' }, status: 401 };
+    const b = rpcReply(denied);
+    expect(await codeOf(b.myBookings(true))).toBe('auth_required');
+    expect(await codeOf(b.createBooking({ serviceId: 's', start: '2026-11-22T06:00:00Z' }))).toBe('auth_required');
+    expect(await codeOf(b.cancelBooking('bk'))).toBe('auth_required');
+  });
   test('an APP code in the message is kept', async () => {
     expect(await codeOf(rpcReply({ data: null, error: { message: 'APP:staff_busy' }, status: 400 }).createBooking({ serviceId: 's', start: '2026-11-22T06:00:00Z' }))).toBe('staff_busy');
   });

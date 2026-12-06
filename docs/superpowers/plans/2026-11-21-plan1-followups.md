@@ -1145,3 +1145,38 @@ Minors left:
 - In English the district chips sort by the label shown, so districts with no English text (shown in Arabic) come last.
 
 Needs the 0063 live push, then `EN_TEXT_LIVE = true` and regenerated types.
+
+## Plan 53 (2026-12-06): signed-in-only functions closed to visitors
+
+Built:
+- Migration `0064_signed_in_only.sql`: `revoke execute ... from anon` on 53 functions that already raise for a visitor (admin,
+  customer, staff and business-owner functions). A visitor now gets `permission denied` (PostgREST answers 401 to the `anon`
+  role) before a function runs, so a mistake inside one cannot expose anything. Bodies and `authenticated` grants unchanged.
+- Kept open to `anon`: browsing (`search_businesses`, `search_districts`, `available_slots`, `slots_on_date`, `next_free_slots`,
+  `group_slots`, `venue_availability`, `business_reviews`, `review_summaries`) and the helpers that row-level-security and
+  storage policies call (`is_admin`, `is_business_owner`, `is_business_staff`, `is_business_visible`, `staff_business_id`,
+  `photo_readable`, `photo_insertable`, `photo_writable`, `pet_photo_writable`), plus `normalize_phone` (a pure helper).
+- One difference from the plan: `unregister_push_token` stays open to `anon`. 0027 deliberately lets a signed-out device remove
+  its own token (a session that expired before sign-out), so the device stops receiving the previous person's notifications;
+  closing it would break that. It deletes only the row holding the exact token the caller sends.
+- DB test `40-function-grants.test.mjs`: an exact matrix of which public functions `anon` and `authenticated` may execute (functions
+  installed by an extension are skipped). A function added later and not in the matrix fails the test. Existing tests that
+  expected a visitor to hear `auth_required` from a closed function now expect `permission denied` (`expectVisitorRefused` in
+  `helpers.mjs`); the grant assertions in 08, 31, 33, 34, 36, 38, 39, 40, 48, 50, 51 and 52 follow.
+- App check (Task 2): no screen calls a closed function without a session. Business and admin calls go through `userId()` first;
+  customer screens are behind `SignInPrompt` or `status === 'ready'` (My bookings, booking detail, venue booking detail, profile,
+  packages, pets, reviews); `useMyBusinesses` and `useMyInvites` run only when `status === 'ready'`, so nothing waits on app start
+  for a session. Sign-out removes the push token before it ends the session (and works signed out, as above); account deletion
+  checks the session, then deletes. `createBooking`, `createGroupBooking`, `myBookings` and `cancelBooking` do not check the
+  session first, so a visitor who got there would reach the server and be refused with 401, which `ok()` maps to
+  `auth_required` as before (unit test added). `smoke-live.mjs` now accepts `permission denied` for the signed-out checks.
+
+Minors left:
+- `staff_public` is flagged by the advisor as `SECURITY DEFINER`. That is deliberate: it is the public face of `staff`, showing
+  only name, title, gender and an allowed photo, for approved businesses and active staff.
+- `btree_gist` and `pg_net` are installed in the `public` schema (advisor warning). Moving them means dropping and re-creating
+  them, which is low value for the risk. The `btree_gist` support functions are also executable by `anon` on the live database
+  (the matrix test skips extension functions); they are operator internals, not data.
+- Leaked-password protection (advisor warning) does not apply: sign-in is by phone code only.
+
+Needs the 0064 live push (the owner's yes).
