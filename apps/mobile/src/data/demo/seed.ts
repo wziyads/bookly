@@ -41,8 +41,8 @@ const common = { cityId: ids.buraydah, closesForPrayer: false, prayerMinutes: 0,
 export const BUSINESSES: BusinessDetail[] = [
   {
     ...common, id: ids.barber, nameAr: 'صالون الأناقة للرجال', nameEn: 'Al Anaqa Men Salon', categorySlug: 'barber',
-    district: 'حي الصفراء', serves: 'men', minPrice: 30, hasFemaleStaff: false,
-    description: 'صالون حلاقة رجالي بخدمة سريعة وأسعار مناسبة.', address: 'شارع الملك عبدالعزيز، بريدة',
+    district: 'حي الصفراء', districtEn: 'Al Safra', serves: 'men', minPrice: 30, hasFemaleStaff: false,
+    description: 'صالون حلاقة رجالي بخدمة سريعة وأسعار مناسبة.', descriptionEn: 'A men\'s barber shop with quick service and fair prices.', address: 'شارع الملك عبدالعزيز، بريدة',
     phone: '+966551110001', lat: 26.3260, lng: 43.9750, homeVisits: true, homeFee: 25,
     services: [
       { id: ids.barberHaircut, sectionId: ids.barberSection, gender: 'male', nameAr: 'قص شعر', nameEn: 'Haircut', durationMin: 30, price: 30, sameGenderStaff: false, homeVisit: false },
@@ -56,8 +56,8 @@ export const BUSINESSES: BusinessDetail[] = [
   },
   {
     ...common, id: ids.spa, nameAr: 'سبا الواحة', nameEn: 'Al Waha Spa', categorySlug: 'spa',
-    district: 'حي النخيل', serves: 'both', minPrice: 200, hasFemaleStaff: true,
-    description: 'سبا للرجال والنساء في قسمين منفصلين، مع جلسات مساج للاسترخاء.', address: 'طريق الأمير سلطان، بريدة',
+    district: 'حي النخيل', districtEn: 'Al Nakheel', serves: 'both', minPrice: 200, hasFemaleStaff: true,
+    description: 'سبا للرجال والنساء في قسمين منفصلين، مع جلسات مساج للاسترخاء.', descriptionEn: 'A spa for men and women in separate sections, with relaxation massage sessions.', address: 'طريق الأمير سلطان، بريدة',
     phone: '+966551110002', lat: 26.3380, lng: 43.9900,
     services: [
       { id: ids.spaMen, sectionId: ids.spaMenSection, gender: 'male', nameAr: 'مساج استرخاء للرجال', nameEn: 'Relaxation massage (men)', durationMin: 60, price: 200, sameGenderStaff: true, homeVisit: false },
@@ -70,8 +70,8 @@ export const BUSINESSES: BusinessDetail[] = [
   },
   {
     ...common, id: ids.events, nameAr: 'لمسة عروس للمكياج', nameEn: 'Lamsat Aroos Makeup', categorySlug: 'event_service',
-    district: 'حي الإسكان', serves: 'women', minPrice: 400, hasFemaleStaff: true,
-    description: 'مكياج عرائس وللمناسبات الخاصة على يد خبيرات.', address: 'شارع التخصصي، بريدة',
+    district: 'حي الإسكان', districtEn: 'Al Iskan', serves: 'women', minPrice: 400, hasFemaleStaff: true,
+    description: 'مكياج عرائس وللمناسبات الخاصة على يد خبيرات.', descriptionEn: 'Bridal and special-occasion makeup by experienced artists.', address: 'شارع التخصصي، بريدة',
     phone: '+966551110003', lat: 26.3100, lng: 43.9600, homeVisits: true, homeFee: 100,
     // Two make-up artists for both services, so a group of two can be booked together.
     groupBookings: true,
@@ -87,8 +87,8 @@ export const BUSINESSES: BusinessDetail[] = [
   {
     // Serves everyone (the booker's gender plays no part); its services sit in one section, as the clinic chose.
     ...common, id: ids.petClinic, nameAr: 'عيادة رفيق البيطرية', nameEn: 'Rafiq Vet Clinic', categorySlug: 'pet_clinic',
-    district: 'حي الريان', serves: 'both', minPrice: 80, hasFemaleStaff: false,
-    description: 'عيادة بيطرية للقطط والكلاب والطيور والأرانب، مع قسم لتجميل الحيوانات الأليفة.', address: 'طريق الملك فهد، بريدة',
+    district: 'حي الريان', districtEn: 'Al Rayyan', serves: 'both', minPrice: 80, hasFemaleStaff: false,
+    description: 'عيادة بيطرية للقطط والكلاب والطيور والأرانب، مع قسم لتجميل الحيوانات الأليفة.', descriptionEn: 'A veterinary clinic for cats, dogs, birds and rabbits, with a pet grooming section.', address: 'طريق الملك فهد، بريدة',
     phone: '+966551110004', lat: 26.3450, lng: 43.9650,
     services: [
       { id: ids.petCheckup, sectionId: ids.petSection, gender: 'male', nameAr: 'كشف عام', nameEn: 'General check-up', durationMin: 30, price: 120, sameGenderStaff: false, homeVisit: false },
@@ -105,9 +105,9 @@ export const BUSINESSES: BusinessDetail[] = [
     // It takes site visits (0043): 30 minutes, received by its supervisor in the men's hall, Saturday to Thursday
     // 16:00–22:00 with prayer times blocked (demo/rules.ts); it closes for prayer.
     ...common, id: ids.venue, nameAr: 'قاعة الريان للاحتفالات', nameEn: 'Al Rayyan Hall', categorySlug: 'venue',
-    district: 'حي الخليج', serves: 'both', minPrice: 5000, hasFemaleStaff: false, maxDaysAhead: 365, cancelFreeHours: 48, shifts: [],
+    district: 'حي الخليج', districtEn: 'Al Khaleej', serves: 'both', minPrice: 5000, hasFemaleStaff: false, maxDaysAhead: 365, cancelFreeHours: 48, shifts: [],
     closesForPrayer: true, prayerMinutes: 30,
-    description: 'قاعة أفراح ومناسبات بقسمين منفصلين للرجال والنساء، بمواقف واسعة ومسرح وصوتيات.', address: 'طريق الملك عبدالله، بريدة',
+    description: 'قاعة أفراح ومناسبات بقسمين منفصلين للرجال والنساء، بمواقف واسعة ومسرح وصوتيات.', descriptionEn: 'A wedding and events hall with separate men\'s and women\'s sections, wide parking, a stage and a sound system.', address: 'طريق الملك عبدالله، بريدة',
     phone: '+966551110005', lat: 26.3550, lng: 43.9450, services: [],
     staff: [
       { id: ids.venueSupervisor, sectionId: ids.venueMen, name: 'سعد القحطاني', title: 'مشرف القاعة', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.venueVisit] },

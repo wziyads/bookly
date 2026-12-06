@@ -81,13 +81,15 @@ export function toPriceLines(raw: unknown): VenuePriceLine[] {
 
 export interface MyVenueBookingRow {
   id: string; business_id: string; business_name_ar: string; business_name_en: string | null; business_phone: string | null; district: string | null;
+  /** 0063; absent before it. */
+  district_en?: string | null;
   venue_type: string | null; cancel_free_hours: number; session_id: string; session_name_ar: string; session_name_en: string | null; event_date: string;
   starts_at: string; ends_at: string; status: string; guests: number; price_lines: unknown; total: number | string; notes: string | null;
   terms_id: string | null; terms_version: number | null; terms_accepted_at: string | null; late_cancel: boolean; cancelled_at: string | null; created_at: string;
 }
 export const toVenueBooking = (r: MyVenueBookingRow): VenueBooking => ({
   id: r.id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en ?? '', businessPhone: r.business_phone,
-  district: r.district ?? '', venueType: (r.venue_type ?? null) as VenueType | null, cancelFreeHours: r.cancel_free_hours, sessionId: r.session_id,
+  district: r.district ?? '', districtEn: r.district_en ?? '', venueType: (r.venue_type ?? null) as VenueType | null, cancelFreeHours: r.cancel_free_hours, sessionId: r.session_id,
   sessionNameAr: r.session_name_ar, sessionNameEn: r.session_name_en ?? '', day: r.event_date, start: iso(r.starts_at), end: iso(r.ends_at),
   status: r.status as BookingStatus, guests: r.guests, priceLines: toPriceLines(r.price_lines), total: num(r.total), notes: r.notes ?? '',
   termsId: r.terms_id, termsVersion: r.terms_version, termsAcceptedAt: isoOrNull(r.terms_accepted_at), lateCancel: r.late_cancel,

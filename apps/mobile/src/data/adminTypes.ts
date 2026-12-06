@@ -6,7 +6,7 @@ export type AdminStatus = 'approved' | 'rejected' | 'suspended';
 export type PeriodKind = 'ramadan' | 'eid_fitr' | 'eid_adha';
 
 export interface AdminBusiness {
-  id: string; nameAr: string; nameEn: string; categorySlug: string; cityId: string; district: string; serves: Serves;
+  id: string; nameAr: string; nameEn: string; categorySlug: string; cityId: string; district: string; districtEn: string; serves: Serves;
   status: BusinessStatus; statusNote: string; crNumber: string; phone: string | null; ownerName: string; ownerPhone: string | null;
   services: number; staff: number; photos: number; upcoming: number; createdAt: string;
   /** When the status last changed; set on a resubmission, so a pending business with it is a resubmitted one (null at first sign-up). */

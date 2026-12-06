@@ -232,8 +232,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
   const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy({ ...s, homeVisit: s.homeVisit ?? false, sizePrices: s.sizePrices ?? null });
   const publicStaff = ({ businessId: _b, profileId, declined: _d, ...s }: Stf): BizStaff => copy({ ...s, linked: profileId !== null });
   const publicRoom = ({ businessId: _b, ...r }: Rm): BizRoom => copy(r);
-  // State saved before pet clinics has no licence: none.
-  const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy({ ...HOME_DEFAULTS, ...GROUP_DEFAULTS, ...s, vetLicence: s.vetLicence ?? null });
+  // State saved before pet clinics has no licence: none; before the English text (0063), none.
+  const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy({ ...HOME_DEFAULTS, ...GROUP_DEFAULTS, ...s, vetLicence: s.vetLicence ?? null, districtEn: s.districtEn ?? '', descriptionEn: s.descriptionEn ?? '' });
 
   const validateServiceStaff = (b: BizState, businessId: string, sectionId: string, staffIds: string[]) => {
     for (const id of staffIds) {
@@ -347,7 +347,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       // A venue takes bookings a year ahead unless it says otherwise (0041).
       const venue = input.categorySlug === VENUE;
       b.businesses.push({
-        id, ownerId: uid, nameAr, nameEn, description: '', district: (input.district ?? '').trim(), address: (input.address ?? '').trim(),
+        id, ownerId: uid, nameAr, nameEn, description: '', descriptionEn: '', district: (input.district ?? '').trim(), districtEn: '', address: (input.address ?? '').trim(),
         phone, lat: null, lng: null, categorySlug: input.categorySlug, cityId: input.cityId, serves, crNumber: cr,
         status: 'approved', hideStaffPhotos: false, closesForPrayer: true, prayerMinutes: 30, jumuahMinutes: 60,
         slotIntervalMin: 15, minNoticeMin: 30, maxDaysAhead: venue ? 365 : 60, cancelFreeHours: 2, ...HOME_DEFAULTS, ...GROUP_DEFAULTS, vetLicence, sections,

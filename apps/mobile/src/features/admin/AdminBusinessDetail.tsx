@@ -110,6 +110,8 @@ export function AdminBusinessDetail() {
         {b.vetLicence ? <Fact label={t('admin.vetLicence')} value={b.vetLicence} ltr /> : null}
         {b.venueType ? <Fact label={t('admin.venueType')} value={t(`venue.type.${b.venueType}`)} /> : null}
         <Fact label={t('admin.servesLabel')} value={t(`serves.${b.serves}`)} />
+        {/* The district in both languages: the Arabic one is in the line below, the English one (when given) here. */}
+        {b.districtEn.trim() ? <Fact label={t('bizSet.districtEn')} value={b.districtEn} /> : null}
         <Txt muted>
           {joinList([category && localName(category.nameAr, category.nameEn, lang), city && localName(city.nameAr, city.nameEn, lang), b.district || null]
             .filter((x): x is string => Boolean(x)), lang)}

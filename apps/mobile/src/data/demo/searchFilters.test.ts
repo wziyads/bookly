@@ -14,9 +14,17 @@ const names = async (p: ReturnType<ReturnType<typeof fresh>['searchBusinesses']>
 describe('demo search filters', () => {
   test('searchDistricts lists one label per district key', async () => {
     const list = await fresh().searchDistricts(SEED.ids.buraydah);
-    expect(list).toEqual(expect.arrayContaining(['حي الصفراء', 'حي الخليج']));
-    const keys = list.map(districtKey);
+    expect(list.map((d) => d.district)).toEqual(expect.arrayContaining(['حي الصفراء', 'حي الخليج']));
+    const keys = list.map((d) => districtKey(d.district));
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  test('searchDistricts and searchBusinesses carry the English district (0063)', async () => {
+    const list = await fresh().searchDistricts(SEED.ids.buraydah);
+    expect(list).toEqual(expect.arrayContaining([{ district: 'حي الصفراء', districtEn: 'Al Safra' }]));
+    const [b] = await fresh().searchBusinesses({ district: 'حي الصفراء' });
+    expect(b.districtEn).toBe('Al Safra');
+    expect((await fresh().searchBusinesses({ district: 'Al Safra' }))).toEqual([]); // matched by the Arabic key only
   });
 
   test('district matches whatever the spelling', async () => {

@@ -59,12 +59,14 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const backend = useBackend();
+  const enText = backend.capabilities.enText;
   const { business } = useBiz();
   const categories = useCategories();
   const cities = useCities();
   const [f, setF] = useState({
     nameAr: initial.nameAr, cr: initial.crNumber,
-    nameEn: initial.nameEn, description: initial.description, district: initial.district, address: initial.address,
+    nameEn: initial.nameEn, description: initial.description, descriptionEn: initial.descriptionEn, district: initial.district,
+    districtEn: initial.districtEn, address: initial.address,
     phone: localPhone(initial.phone), lat: initial.lat === null ? '' : String(initial.lat), lng: initial.lng === null ? '' : String(initial.lng),
     prayerMinutes: String(initial.prayerMinutes), jumuahMinutes: String(initial.jumuahMinutes), minNotice: String(initial.minNoticeMin),
     maxDays: String(initial.maxDaysAhead), cancelHours: String(initial.cancelFreeHours),
@@ -139,6 +141,8 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
     try {
       await save.mutateAsync({
         nameEn: f.nameEn.trim(), description: f.description.trim(), district: f.district.trim(), address: f.address.trim(),
+        // The English text only where the backend can store it (0063).
+        ...(enText ? { descriptionEn: f.descriptionEn.trim(), districtEn: f.districtEn.trim() } : null),
         phone: f.phone.trim() ? (normalizeSaPhone(f.phone) as string) : null, lat: lat as number | null, lng: lng as number | null,
         closesForPrayer, prayerMinutes: prayer as number, jumuahMinutes: jumuah as number, slotIntervalMin: interval,
         minNoticeMin: notice as number, maxDaysAhead: days as number, cancelFreeHours: hours as number, hideStaffPhotos: hidePhotos,
@@ -194,7 +198,19 @@ function SettingsForm({ initial }: { initial: BizSettings }) {
       <Txt variant="heading">{t('bizSet.about')}</Txt>
       <Field label={t('bizSet.nameEn')} value={f.nameEn} onChangeText={set('nameEn')} noAutocorrect error={errors.nameEn} />
       <Field label={t('bizSet.description')} value={f.description} onChangeText={set('description')} multiline maxLength={1000} />
+      {enText ? (
+        <View style={{ gap: space.xs }}>
+          <Field label={t('bizSet.descriptionEn')} value={f.descriptionEn} onChangeText={set('descriptionEn')} multiline maxLength={1000} />
+          <Txt variant="small" muted>{t('bizSet.enTextHint')}</Txt>
+        </View>
+      ) : null}
       <Field label={t('bizSet.district')} value={f.district} onChangeText={set('district')} />
+      {enText ? (
+        <View style={{ gap: space.xs }}>
+          <Field label={t('bizSet.districtEn')} value={f.districtEn} onChangeText={set('districtEn')} noAutocorrect />
+          <Txt variant="small" muted>{t('bizSet.enTextHint')}</Txt>
+        </View>
+      ) : null}
       <Field label={t('bizSet.address')} value={f.address} onChangeText={set('address')} />
       <Field label={t('bizSet.phone')} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} error={errors.phone} />
       <View style={{ flexDirection: 'row', gap: space.sm }}>

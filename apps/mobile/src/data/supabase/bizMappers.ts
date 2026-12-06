@@ -41,11 +41,15 @@ export const toMyBusiness = (r: MyBusinessRow, categorySlug: string | null = nul
   role: r.role === 'staff' ? 'staff' : 'owner', staffId: r.staff_id, statusNote: r.status_note ?? '', categorySlug,
 });
 
-export const SETTINGS_COLS = 'id, name_ar, name_en, description, district, address, phone, lat, lng, category_slug, city_id, serves, '
+const SETTINGS_COLS = 'id, name_ar, name_en, description, district, address, phone, lat, lng, category_slug, city_id, serves, '
   + 'cr_number, status, hide_staff_photos, closes_for_prayer, prayer_minutes, jumuah_minutes, slot_interval_min, min_notice_min, '
   + 'max_days_ahead, cancel_free_hours, home_visits, home_radius_km, home_fee, home_travel_min, group_bookings';
+/** The settings columns; the English district and description (0063) only when the database has them. */
+export const settingsCols = (enText: boolean): string => (enText ? `${SETTINGS_COLS}, district_en, description_en` : SETTINGS_COLS);
 export interface SettingsRow {
   id: string; name_ar: string; name_en: string; description: string; district: string; address: string; phone: string | null;
+  /** 0063; read only once it is live. */
+  district_en?: string | null; description_en?: string | null;
   lat: number | null; lng: number | null; category_slug: string; city_id: string; serves: string; cr_number: string; status: string;
   hide_staff_photos: boolean; closes_for_prayer: boolean; prayer_minutes: number; jumuah_minutes: number; slot_interval_min: number;
   min_notice_min: number; max_days_ahead: number; cancel_free_hours: number;
@@ -54,7 +58,7 @@ export interface SettingsRow {
 }
 /** `vetLicence` is read apart, for a pet clinic only (0037). */
 export const toSettings = (r: SettingsRow, sections: { id: string; gender: string }[], vetLicence: string | null = null): BizSettings => ({
-  id: r.id, nameAr: r.name_ar, nameEn: r.name_en, description: r.description, district: r.district, address: r.address,
+  id: r.id, nameAr: r.name_ar, nameEn: r.name_en, description: r.description, descriptionEn: r.description_en ?? '', district: r.district, districtEn: r.district_en ?? '', address: r.address,
   phone: r.phone, lat: r.lat, lng: r.lng, categorySlug: r.category_slug, cityId: r.city_id, serves: r.serves as Serves,
   crNumber: r.cr_number, status: r.status as BusinessStatus, hideStaffPhotos: r.hide_staff_photos, closesForPrayer: r.closes_for_prayer,
   prayerMinutes: r.prayer_minutes, jumuahMinutes: r.jumuah_minutes, slotIntervalMin: r.slot_interval_min, minNoticeMin: r.min_notice_min,
@@ -65,18 +69,19 @@ export const toSettings = (r: SettingsRow, sections: { id: string; gender: strin
 });
 
 const SETTINGS_KEYS: Record<keyof SettingsPatch, string> = {
-  nameAr: 'name_ar', crNumber: 'cr_number', nameEn: 'name_en', description: 'description', district: 'district', address: 'address', phone: 'phone', lat: 'lat', lng: 'lng',
+  nameAr: 'name_ar', crNumber: 'cr_number', nameEn: 'name_en', description: 'description', descriptionEn: 'description_en', district: 'district', districtEn: 'district_en', address: 'address', phone: 'phone', lat: 'lat', lng: 'lng',
   hideStaffPhotos: 'hide_staff_photos', closesForPrayer: 'closes_for_prayer', prayerMinutes: 'prayer_minutes',
   jumuahMinutes: 'jumuah_minutes', slotIntervalMin: 'slot_interval_min', minNoticeMin: 'min_notice_min',
   maxDaysAhead: 'max_days_ahead', cancelFreeHours: 'cancel_free_hours',
   homeVisits: 'home_visits', homeRadiusKm: 'home_radius_km', homeFee: 'home_fee', homeTravelMin: 'home_travel_min',
   groupBookings: 'group_bookings', vetLicence: 'vet_licence',
 };
-/** Only the fields an owner may change; an empty phone clears it. */
-export function toSettingsRow(p: SettingsPatch): Record<string, unknown> {
+const EN_TEXT_KEYS: readonly string[] = ['descriptionEn', 'districtEn'];
+/** Only the fields an owner may change; an empty phone clears it. The English text (0063) is written only when `enText`. */
+export function toSettingsRow(p: SettingsPatch, enText = false): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, col] of Object.entries(SETTINGS_KEYS)) {
-    if (!(k in p)) continue;
+    if (!(k in p) || (!enText && EN_TEXT_KEYS.includes(k))) continue;
     const v = p[k as keyof SettingsPatch];
     out[col] = k === 'phone' && (v === '' || v === undefined) ? null
       : k === 'crNumber' ? toLatinDigits(v as string).replace(/\s/g, '')

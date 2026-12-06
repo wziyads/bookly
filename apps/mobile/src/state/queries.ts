@@ -2,7 +2,7 @@ import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryCli
 
 import { MY_BOOKINGS_PAGE, type Backend } from '@/data/backend';
 import type {
-  BookingInput, BusinessSummary, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Pet, PetRecord, Review, ReviewSummary, SearchFilters, SlotQuery,
+  BookingInput, BusinessSummary, DistrictOption, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, Pet, PetRecord, Review, ReviewSummary, SearchFilters, SlotQuery,
   VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
 } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
@@ -70,7 +70,7 @@ export function useCategories() {
 /** A city's districts for the filter sheet; nothing is asked until a city is chosen. */
 export function useDistricts(cityId: string | null) {
   const b = useBackend();
-  return useQuery<string[], AppError>({
+  return useQuery<DistrictOption[], AppError>({
     queryKey: qk.districts(cityId),
     queryFn: () => run(() => b.searchDistricts(cityId as string)),
     enabled: cityId !== null,

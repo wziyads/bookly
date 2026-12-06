@@ -37,7 +37,7 @@ const dayNum = (d: string) => Date.parse(`${d}T00:00:00Z`) / DAY_MS;
 /** A business waiting for approval, so the admin list has something to decide on. */
 export const PENDING_SAMPLE = {
   id: '00000000-0000-4000-8000-b00000000099', nameAr: 'صالون الريادة', nameEn: 'Al Riyada Salon', categorySlug: 'barber',
-  cityId: ids.buraydah, district: 'حي الريان', serves: 'men' as const, crNumber: '1131000150', phone: null,
+  cityId: ids.buraydah, district: 'حي الريان', districtEn: 'Al Rayyan', serves: 'men' as const, crNumber: '1131000150', phone: null,
   ownerName: 'عبدالله القحطاني', ownerPhone: '+966500000150', services: 3, staff: 2, photos: 0,
 };
 const SEED_OWNERS: Record<string, { name: string; phone: string; cr: string; licence?: string }> = {
@@ -86,7 +86,7 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
     const seed = BUSINESSES.map((b): AdminBusiness => {
       const owner = SEED_OWNERS[b.id] ?? { name: '', phone: null, cr: '1131000100', licence: undefined };
       return {
-        id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district, serves: b.serves,
+        id: b.id, nameAr: b.nameAr, nameEn: b.nameEn, categorySlug: b.categorySlug, cityId: b.cityId, district: b.district, districtEn: b.districtEn, serves: b.serves,
         status: a.status[b.id]?.status ?? 'approved', statusNote: a.status[b.id]?.note ?? '', crNumber: owner.cr, phone: b.phone,
         ownerName: owner.name, ownerPhone: owner.phone, services: b.services.length, staff: b.staff.length, photos: b.photos.length,
         upcoming: st.bookings.filter((k) => k.businessId === b.id && k.status === 'confirmed' && future(k.start)).length,
@@ -100,7 +100,7 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
     };
     const biz = st.biz;
     const registered = (biz?.businesses ?? []).map((x): AdminBusiness => ({
-      id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, categorySlug: x.categorySlug, cityId: x.cityId, district: x.district, serves: x.serves,
+      id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, categorySlug: x.categorySlug, cityId: x.cityId, district: x.district, districtEn: x.districtEn ?? '', serves: x.serves,
       status: x.status, statusNote: x.statusNote ?? '', crNumber: x.crNumber, phone: x.phone,
       ownerName: st.profile?.fullName ?? '', ownerPhone: session.phone || null,
       services: biz!.services.filter((s) => s.businessId === x.id && s.active).length,

@@ -8,6 +8,7 @@ import { cleanPet, cleanRecord, petProblem, recordProblem } from '../pets';
 import { isPetClinic, isVenue, type Profile, type Session } from '../types';
 import { isVenueDay } from '../venue';
 import { createSupabaseBusinessBackend } from './biz';
+import { EN_TEXT_LIVE } from './enText';
 import { pgError } from './bizMappers';
 import { createSupabaseAdminBackend } from './admin';
 import { toReview, type ReviewRow } from './reviewRows';
@@ -67,8 +68,9 @@ const toSession = (u: { id: string; phone?: string | null }): Session => ({
   phone: u.phone ? (u.phone.startsWith('+') ? u.phone : `+${u.phone}`) : '',
 });
 
-/** `client` is for tests only: it replaces the real client. */
-export function createSupabaseBackend(url: string, key: string, client?: Client): Backend {
+/** `client` and `opts` are for tests only: they replace the real client and the 0063 gate (EN_TEXT_LIVE). */
+export function createSupabaseBackend(url: string, key: string, client?: Client, opts: { enText?: boolean } = {}): Backend {
+  const enText = opts.enText ?? EN_TEXT_LIVE;
   const db = client ?? createSupabaseClient(url, key);
   // Untyped, for what the generated types do not have until 0037 is live: pets, size prices, p_pet_id.
   const raw = db as unknown as SupabaseClient;
@@ -108,7 +110,8 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
 
   const api: Backend = {
     mode: 'live',
-    biz: createSupabaseBusinessBackend(db, userId),
+    capabilities: { enText },
+    biz: createSupabaseBusinessBackend(db, userId, enText),
     admin: createSupabaseAdminBackend(db, userId),
 
     getSession: () => guard(async () => {
@@ -204,11 +207,13 @@ export function createSupabaseBackend(url: string, key: string, client?: Client)
     }),
 
     searchDistricts: (cityId) => guard(async () =>
-      ok(await db.rpc('search_districts', { p_city_id: cityId })).map((r) => r.district)),
+      // 0063's district_en is there once the function is live, and absent before it.
+      (ok(await db.rpc('search_districts', { p_city_id: cityId })) as { district: string; district_en?: string | null }[])
+        .map((r) => ({ district: r.district, districtEn: r.district_en ?? '' }))),
 
     getBusiness: (id) => guard(async () => {
       const [business, sections, services, staff, staffServices, photos] = await Promise.all([
-        db.from('businesses').select(BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
+        db.from('businesses').select(enText ? `${BUSINESS_COLS}, district_en, description_en` : BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
         db.from('sections').select('id, gender').eq('business_id', id),
         db.from('services').select('id, section_id, name_ar, name_en, duration_min, price, same_gender_staff, home_visit')
           .eq('business_id', id).eq('active', true).order('price'),

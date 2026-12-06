@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test/render';
 
 import { BusinessCard } from './BusinessCard';
 
-const base: BusinessSummary = { id: 'x', nameAr: 'صالون الأناقة', nameEn: 'Al Anaqa', categorySlug: 'barber', cityId: 'c', district: 'حي الصفراء', serves: 'both', minPrice: 200, hasFemaleStaff: true, coverPath: null };
+const base: BusinessSummary = { id: 'x', nameAr: 'صالون الأناقة', nameEn: 'Al Anaqa', categorySlug: 'barber', cityId: 'c', district: 'حي الصفراء', districtEn: '', serves: 'both', minPrice: 200, hasFemaleStaff: true, coverPath: null };
 
 test('shows the Arabic name, category, district, badge, price and female staff tag', async () => {
   const onPress = jest.fn();
@@ -67,4 +67,27 @@ test('a pet clinic shows neither who it serves nor a female staff tag', async ()
   const label = screen.getByRole('button').props.accessibilityLabel as string;
   expect(label).not.toContain(ar.serves.both);
   expect(label).not.toContain(ar.card.femaleStaff);
+});
+
+// Plan 52 (0063): the district in English where the business gave it.
+describe('the district in English', () => {
+  const withEn = { ...base, districtEn: 'Al Safra' };
+  test('in English the search card shows the English district', async () => {
+    await renderWithProviders(<BusinessCard business={withEn} onPress={jest.fn()} />, { lang: 'en' });
+    await screen.findByText('Barber');
+    expect(screen.getByText('Al Safra')).toBeTruthy();
+    expect(screen.queryByText('حي الصفراء')).toBeNull();
+    expect(screen.getByRole('button').props.accessibilityLabel).toContain('Al Safra');
+  });
+  test('in English with no English district the Arabic one shows', async () => {
+    await renderWithProviders(<BusinessCard business={base} onPress={jest.fn()} />, { lang: 'en' });
+    await screen.findByText('Barber');
+    expect(screen.getByText('حي الصفراء')).toBeTruthy();
+  });
+  test('in Arabic the Arabic district shows even when English exists', async () => {
+    await renderWithProviders(<BusinessCard business={withEn} onPress={jest.fn()} />);
+    await screen.findByText('حلاق');
+    expect(screen.getByText('حي الصفراء')).toBeTruthy();
+    expect(screen.queryByText('Al Safra')).toBeNull();
+  });
 });

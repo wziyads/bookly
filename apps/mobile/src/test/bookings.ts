@@ -15,6 +15,7 @@ export const makeBooking = (o: Partial<MyBooking> = {}): MyBooking => ({
   businessNameEn: 'Elegance Salon',
   businessPhone: '+966501234567',
   district: 'الفايزية',
+  districtEn: '',
   cancelFreeHours: 2,
   serviceNameAr: 'قص شعر',
   serviceNameEn: 'Haircut',

@@ -27,6 +27,7 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: 
   const palette = categoryPalette(business.categorySlug, isDark);
   const category = useCategories().data?.find((c) => c.slug === business.categorySlug);
   const name = localName(business.nameAr, business.nameEn, lang);
+  const district = localName(business.district, business.districtEn, lang);
   const price = business.minPrice !== null ? t('card.from', { price: formatSar(business.minPrice, lang) }) : null;
   const sep = lang === 'ar' ? '، ' : ', ';
   // A pet clinic serves everyone alike, and a venue is booked for an event: who it serves and its staff's gender say nothing there.
@@ -34,7 +35,7 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: 
   const label = [
     name,
     category ? localName(category.nameAr, category.nameEn, lang) : null,
-    business.district || null,
+    district || null,
     people ? t(`serves.${business.serves}`) : null,
     people && business.hasFemaleStaff ? t('card.femaleStaff') : null,
     price ? `${price}${sep}${t('card.vat')}` : null,
@@ -54,8 +55,8 @@ export function BusinessCard({ business, onPress, coverUrl, nextSlot, rating }: 
         {rating ? <Txt variant="small" color={colors.gold}>{`★ ${ratingText(rating.average)} (${localDigits(String(rating.reviews), lang)})`}</Txt> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {category ? <Txt variant="small" color={palette.fg} style={{ fontFamily: 'IBMPlexSansArabic_600SemiBold' }}>{localName(category.nameAr, category.nameEn, lang)}</Txt> : null}
-          {category && business.district ? <Txt variant="small" muted>{t('card.separator')}</Txt> : null}
-          {business.district ? <Txt variant="small" muted>{business.district}</Txt> : null}
+          {category && district ? <Txt variant="small" muted>{t('card.separator')}</Txt> : null}
+          {district ? <Txt variant="small" muted>{district}</Txt> : null}
         </View>
         {people ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>

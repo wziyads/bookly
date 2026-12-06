@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { ids } from '@/data/demo/seed';
-import type { BusinessSummary } from '@/data/types';
+import type { BusinessSummary, DistrictOption } from '@/data/types';
 import { AppError } from '@/lib/errors';
 import { ar } from '@/i18n/ar';
 import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
@@ -36,7 +36,7 @@ test('the category from the route is applied', async () => {
 
 test('load more appends the next page', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', districtEn: '', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   const spy = jest.fn(async (f: { offset?: number; limit?: number }) =>
     Array.from({ length: 45 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20)));
   backend.searchBusinesses = spy;
@@ -50,7 +50,7 @@ test('load more appends the next page', async () => {
 
 test.each([[1, 'نتيجة واحدة'], [2, 'نتيجتان'], [3, '٣ نتائج'], [11, '١١ نتيجة']])('an exact count of %i reads «%s»', async (n, text) => {
   const backend = createDemoBackend();
-  const row = (i: number): BusinessSummary => ({ id: `b${i}`, nameAr: `منشأة ${i}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
+  const row = (i: number): BusinessSummary => ({ id: `b${i}`, nameAr: `منشأة ${i}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', districtEn: '', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   backend.searchBusinesses = jest.fn(async () => Array.from({ length: n }, (_, i) => row(i)));
   await renderWithProviders(<Search />, { backend });
   expect(await screen.findByText(text)).toBeTruthy();
@@ -58,7 +58,7 @@ test.each([[1, 'نتيجة واحدة'], [2, 'نتيجتان'], [3, '٣ نتائ
 
 test('a failed load more keeps the list and retries the same page', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', districtEn: '', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   let failSecond = true;
   const spy = jest.fn(async (f: { offset?: number; limit?: number }) => {
     if (f.offset === 20 && failSecond) throw new AppError('network');
@@ -98,7 +98,7 @@ test('a price of 0 means no maximum', async () => {
 
 test('the total is not claimed while more pages exist', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', districtEn: '', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   backend.searchBusinesses = async (f) => Array.from({ length: 25 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20));
   await renderWithProviders(<Search />, { backend });
   expect(await screen.findByText('٢٠+ نتيجة')).toBeTruthy();
@@ -163,7 +163,7 @@ test('opened from the Home search bar, the name field is focused', async () => {
 
 test('earliest free times are fetched per page, so loading more does not refetch or drop the first page', async () => {
   const backend = createDemoBackend();
-  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
+  const row = (n: number): BusinessSummary => ({ id: `b${n}`, nameAr: `منشأة ${n}`, nameEn: '', categorySlug: 'barber', cityId: 'c', district: 'حي', districtEn: '', serves: 'men', minPrice: 10, hasFemaleStaff: false, coverPath: null });
   backend.searchBusinesses = jest.fn(async (f: { offset?: number; limit?: number }) =>
     Array.from({ length: 70 }, (_, i) => row(i)).slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 20)));
   const free = jest.spyOn(backend, 'nextFreeSlots').mockImplementation(async (ids) => Object.fromEntries(ids.map((id) => [id, '2026-11-22T13:00:00Z'])));
@@ -322,7 +322,7 @@ test('a city change never searches the new city with the old city\'s district (P
   const backend = createDemoBackend();
   // The new city has a district of the same name, so a stale choice would also look chosen there.
   const districtsOf = backend.searchDistricts.bind(backend);
-  jest.spyOn(backend, 'searchDistricts').mockImplementation(async (cityId) => (cityId === UNAIZAH ? ['حي الصفراء', 'حي الضباط'] : districtsOf(cityId)));
+  jest.spyOn(backend, 'searchDistricts').mockImplementation(async (cityId) => (cityId === UNAIZAH ? [{ district: 'حي الصفراء', districtEn: '' }, { district: 'حي الضباط', districtEn: '' }] : districtsOf(cityId)));
   const spy = jest.spyOn(backend, 'searchBusinesses');
   await renderWithProviders(<Search />, { backend });
   await openFilters();
@@ -339,7 +339,7 @@ test('a city change never searches the new city with the old city\'s district (P
   expect(row.getByRole('button', { name: 'حي الصفراء' }).props.accessibilityState.selected).toBe(false);
 });
 
-test.each([['fails', () => Promise.reject(new AppError('not_supported'))], ['has none', () => Promise.resolve([] as string[])]])(
+test.each([['fails', () => Promise.reject(new AppError('not_supported'))], ['has none', () => Promise.resolve([] as DistrictOption[])]])(
   'no district row when the city\'s district list %s',
   async (_name, answer) => {
     const backend = createDemoBackend();

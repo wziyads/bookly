@@ -11,7 +11,10 @@ export interface Category { slug: string; nameAr: string; nameEn: string }
 export interface SearchFilters { query?: string; category?: string; cityId?: string; gender?: Gender; femaleStaff?: boolean; maxPrice?: number; day?: string; district?: string; homeVisit?: boolean; minRating?: number; limit?: number; offset?: number }
 /** The categories that may turn home visits on (0033's _guard_home_visits). */
 export const HOME_VISIT_CATEGORIES: readonly string[] = ['barber', 'event_service'];
-export interface BusinessSummary { id: string; nameAr: string; nameEn: string; categorySlug: string; cityId: string; district: string; serves: Serves; minPrice: number | null; hasFemaleStaff: boolean; coverPath: string | null }
+/** A district for the filter sheet: the Arabic label (what the filter matches by) and the English one ('' when no business gave it). */
+export interface DistrictOption { district: string; districtEn: string }
+/** `districtEn` (0063) is optional text a business adds; '' means none, and the Arabic district shows (see `localName`). */
+export interface BusinessSummary { id: string; nameAr: string; nameEn: string; categorySlug: string; cityId: string; district: string; districtEn: string; serves: Serves; minPrice: number | null; hasFemaleStaff: boolean; coverPath: string | null }
 /** The category whose services are booked for a pet (0037); the booker's gender plays no part there. */
 export const PET_CLINIC = 'pet_clinic';
 export const isPetClinic = (b: { categorySlug: string }): boolean => b.categorySlug === PET_CLINIC;
@@ -48,7 +51,7 @@ export interface PetRecordInput { id?: string; kind: PetRecordKind; name: string
  */
 export interface Service { id: string; sectionId: string; gender: Gender; nameAr: string; nameEn: string; durationMin: number; price: number; sameGenderStaff: boolean; homeVisit: boolean; sizePrices?: SizePrices | null }
 export interface PublicStaff { id: string; sectionId: string; name: string; title: string; gender: Gender; sectionGender: Gender; photoPath: string | null; serviceIds: string[] }
-export interface BusinessDetail extends BusinessSummary { description: string; address: string; phone: string | null; lat: number | null; lng: number | null; closesForPrayer: boolean; prayerMinutes: number; maxDaysAhead: number; cancelFreeHours: number; services: Service[]; staff: PublicStaff[]; shifts: { weekday: number; start: string; end: string; schedule: 'regular' | 'ramadan' }[]; photos: string[];
+export interface BusinessDetail extends BusinessSummary { description: string; descriptionEn: string; address: string; phone: string | null; lat: number | null; lng: number | null; closesForPrayer: boolean; prayerMinutes: number; maxDaysAhead: number; cancelFreeHours: number; services: Service[]; staff: PublicStaff[]; shifts: { weekday: number; start: string; end: string; schedule: 'regular' | 'ramadan' }[]; photos: string[];
   /** Home visits on, the travel fee (SAR) added to a home visit, and how far from the business (km, straight line) they go. */
   homeVisits: boolean; homeFee: number; homeRadiusKm: number;
   /** Takes group bookings (event services only). */
@@ -87,7 +90,7 @@ export interface GroupBookingInput { businessId: string; start: string; arrangem
  * home visit (the start for a visit in the shop, and wherever the server does not say). `petId`: the pet a pet-clinic
  * booking is for (its name is `personName`); null otherwise, and once the pet is deleted.
  */
-export interface MyBooking { id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string; cancelFreeHours: number; serviceNameAr: string; serviceNameEn: string; staffName: string; start: string; end: string; price: number; status: BookingStatus; forSelf: boolean; personName: string; lateCancel: boolean; notes: string; atHome: boolean; travelFee: number; homeAddress: string | null;
+export interface MyBooking { id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string; districtEn: string; cancelFreeHours: number; serviceNameAr: string; serviceNameEn: string; staffName: string; start: string; end: string; price: number; status: BookingStatus; forSelf: boolean; personName: string; lateCancel: boolean; notes: string; atHome: boolean; travelFee: number; homeAddress: string | null;
   groupId: string | null; groupSize: number | null; groupArrangement: GroupArrangement | null; busyFrom: string; petId: string | null;
   /** A venue's site visit (0043): free and the booker's own; false (or left out) wherever the server does not say. */
   siteVisit?: boolean;
@@ -141,7 +144,7 @@ export interface VenueBookingInput {
 }
 /** One of the signed-in person's venue bookings. `day` is the session's date (it may end the next day). */
 export interface VenueBooking {
-  id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string;
+  id: string; businessId: string; businessNameAr: string; businessNameEn: string; businessPhone: string | null; district: string; districtEn: string;
   venueType: VenueType | null; cancelFreeHours: number; sessionId: string; sessionNameAr: string; sessionNameEn: string; day: string;
   start: string; end: string; status: BookingStatus; guests: number; priceLines: VenuePriceLine[]; total: number; notes: string;
   termsId: string | null; termsVersion: number | null; termsAcceptedAt: string | null; lateCancel: boolean; cancelledAt: string | null;

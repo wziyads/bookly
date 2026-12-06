@@ -220,3 +220,34 @@ test('a refused save says right above the button to check the fields above, unti
   await fireEvent.changeText(screen.getByLabelText(ar.bizSet.nameEn), 'Trial Salon');
   expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });
+
+// Plan 52 (0063): the English district and description, shown only where the backend can store them.
+describe('the English district and description', () => {
+  test('are saved (demo backend)', async () => {
+    const { backend, businessId, update } = await open();
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.districtEn), ' Al Safra ');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.descriptionEn), 'Fast service');
+    expect(screen.getAllByText(ar.bizSet.enTextHint)).toHaveLength(2);
+    await press(ar.bizSet.save);
+    expect(await screen.findByText(ar.bizSet.saved)).toBeTruthy();
+    expect(update).toHaveBeenCalledWith(businessId, expect.objectContaining({ districtEn: 'Al Safra', descriptionEn: 'Fast service' }));
+    expect(await backend.biz.getSettings(businessId)).toMatchObject({ districtEn: 'Al Safra', descriptionEn: 'Fast service' });
+  });
+
+  test('are hidden, and not sent, when the backend cannot store them', async () => {
+    const { backend, businessId, render } = await businessSetup();
+    (backend as { capabilities: { enText: boolean } }).capabilities = { enText: false };
+    const update = jest.spyOn(backend.biz, 'updateSettings');
+    await render(<BizGate><Settings /></BizGate>);
+    await screen.findByLabelText(ar.bizSet.prayerMinutes);
+    expect(screen.queryByLabelText(ar.bizSet.districtEn)).toBeNull();
+    expect(screen.queryByLabelText(ar.bizSet.descriptionEn)).toBeNull();
+    expect(screen.queryByText(ar.bizSet.enTextHint)).toBeNull();
+    await press(ar.bizSet.save);
+    expect(await screen.findByText(ar.bizSet.saved)).toBeTruthy();
+    const patch = update.mock.calls[0][1];
+    expect(patch).not.toHaveProperty('districtEn');
+    expect(patch).not.toHaveProperty('descriptionEn');
+    expect(businessId).toBeTruthy();
+  });
+});

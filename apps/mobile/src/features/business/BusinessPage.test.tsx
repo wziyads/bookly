@@ -415,3 +415,43 @@ test('a business without home visits shows no tag', async () => {
   await screen.findByRole('radio', { name: ar.gender.women });
   expect(screen.queryByText(ar.business.homeVisitTag)).toBeNull();
 });
+
+// Plan 52 (0063): the district and the description in English where the business gave them.
+describe('the district and description in English', () => {
+  const AR_DISTRICT = 'حي الصفراء';
+  const AR_DESCRIPTION = 'صالون حلاقة رجالي بخدمة سريعة وأسعار مناسبة.';
+  const render = async (lang: 'ar' | 'en', patch: (b: BusinessDetail) => BusinessDetail = (b) => b) => {
+    setMockParams({ id: ids.barber });
+    return renderWithProviders(<BusinessPage />, { backend: backendWith(ids.barber, patch), lang });
+  };
+
+  test('in English the page shows the English district and description', async () => {
+    await render('en', (b) => ({ ...b, districtEn: 'Al Safra', descriptionEn: 'Quick service, fair prices.' }));
+    expect(await screen.findByText('Quick service, fair prices.')).toBeTruthy();
+    expect(screen.getByText('Al Safra')).toBeTruthy();
+    expect(screen.queryByText(AR_DISTRICT)).toBeNull();
+    expect(screen.queryByText(AR_DESCRIPTION)).toBeNull();
+  });
+  test('in English with no English text the Arabic shows, never an empty line', async () => {
+    await render('en', (b) => ({ ...b, districtEn: '', descriptionEn: '' }));
+    expect(await screen.findByText(AR_DESCRIPTION)).toBeTruthy();
+    expect(screen.getByText(AR_DISTRICT)).toBeTruthy();
+  });
+  test('in English a blank English text counts as none', async () => {
+    await render('en', (b) => ({ ...b, districtEn: '  ', descriptionEn: ' ' }));
+    expect(await screen.findByText(AR_DESCRIPTION)).toBeTruthy();
+    expect(screen.getByText(AR_DISTRICT)).toBeTruthy();
+  });
+  test('in Arabic the Arabic shows even when English exists', async () => {
+    await render('ar', (b) => ({ ...b, districtEn: 'Al Safra', descriptionEn: 'Quick service, fair prices.' }));
+    expect(await screen.findByText(AR_DESCRIPTION)).toBeTruthy();
+    expect(screen.getByText(AR_DISTRICT)).toBeTruthy();
+    expect(screen.queryByText('Al Safra')).toBeNull();
+    expect(screen.queryByText('Quick service, fair prices.')).toBeNull();
+  });
+  test('the demo business has English text, so English shows it', async () => {
+    await render('en');
+    expect(await screen.findByText('Al Safra')).toBeTruthy();
+    expect(screen.queryByText(AR_DISTRICT)).toBeNull();
+  });
+});

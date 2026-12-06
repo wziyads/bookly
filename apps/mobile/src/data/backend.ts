@@ -1,7 +1,7 @@
 import type { AdminBackend } from './adminBackend';
 import type { BusinessBackend } from './bizBackend';
 import type {
-  BookingInput, BusinessDetail, Gender, BusinessSummary, Category, City, GroupBookingInput, GroupQuery, MyBooking, Profile, ProfilePatch,
+  BookingInput, BusinessDetail, DistrictOption, Gender, BusinessSummary, Category, City, GroupBookingInput, GroupQuery, MyBooking, Profile, ProfilePatch,
   MyPackage, Pet, PetInput, PetRecord, PetRecordInput, Review, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
   VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
 } from './types';
@@ -9,6 +9,11 @@ import type {
 /** The only way screens reach data. Every method rejects with AppError only. */
 export interface Backend {
   readonly mode: 'demo' | 'live';
+  /**
+   * What this backend can store. `enText`: a business's district and description in English (0063). The live backend has it
+   * only once 0063 is pushed (EN_TEXT_LIVE); the settings form shows the English fields only when it is true.
+   */
+  readonly capabilities: { readonly enText: boolean };
   /** Business mode (owners and linked staff). */
   readonly biz: BusinessBackend;
   /** Admin mode (admin accounts only). */
@@ -23,8 +28,8 @@ export interface Backend {
   listCities(): Promise<City[]>;
   listCategories(): Promise<Category[]>;
   searchBusinesses(f: SearchFilters): Promise<BusinessSummary[]>;
-  /** The districts of a city's listed businesses, one label per spelling-insensitive key, in server order (at most 100). */
-  searchDistricts(cityId: string): Promise<string[]>;
+  /** The districts of a city's listed businesses, one option per spelling-insensitive key, in server order (at most 100); the Arabic label is what a search matches by. */
+  searchDistricts(cityId: string): Promise<DistrictOption[]>;
   getBusiness(id: string): Promise<BusinessDetail>; // missing or not approved -> 'not_found'
   slotsOnDate(q: SlotQuery): Promise<Slot[]>;
   createBooking(input: BookingInput): Promise<string>; // booking id

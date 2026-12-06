@@ -17,7 +17,7 @@ import {
   type VenueTermsRow,
 } from './venueRows';
 import {
-  pgError, SERVICE_COLS, SETTINGS_COLS, STAFF_COLS, toBizBooking, toBizClient, toBizRoom, toBizService, toBizStaff, toInvite,
+  pgError, SERVICE_COLS, settingsCols, STAFF_COLS, toBizBooking, toBizClient, toBizRoom, toBizService, toBizStaff, toInvite,
   toMyBusiness, toOverride, toServiceRow, toSettings, toSettingsRow, toShiftRow, toTimeOff,
   type BizBookingRow, type ClientRow, type InviteRow, type MyBusinessRow, type ServiceRow, type SettingsRow, type StaffRow,
 } from './bizMappers';
@@ -48,7 +48,8 @@ function one<T>(rows: T[]): T {
  * The live business backend. It uses the untyped client: rows are described by the interfaces in bizMappers
  * (checked by bizMappers.test.ts) rather than by generated types.
  */
-export function createSupabaseBusinessBackend(client: Client, userId: () => Promise<string>): BusinessBackend {
+/** `enText`: the database has a business's district and description in English (0063). */
+export function createSupabaseBusinessBackend(client: Client, userId: () => Promise<string>, enText = false): BusinessBackend {
   const db = client as unknown as SupabaseClient;
   const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
     await userId(); // signed out → auth_required, before the server answers with a permission error
@@ -239,7 +240,7 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
     async getSettings(id) {
       await userId();
       const [biz, sections] = await Promise.all([
-        db.from('businesses').select(SETTINGS_COLS).eq('id', id).maybeSingle(),
+        db.from('businesses').select(settingsCols(enText)).eq('id', id).maybeSingle(),
         db.from('sections').select('id, gender').eq('business_id', id).order('gender', { ascending: false }),
       ]);
       const row = ok<SettingsRow | null>(biz);
@@ -253,7 +254,7 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
 
     async updateSettings(id, patch) {
       await userId();
-      const values = toSettingsRow(patch);
+      const values = toSettingsRow(patch, enText);
       if (Object.keys(values).length) one(ok<{ id: string }[]>(await db.from('businesses').update(values).eq('id', id).select('id')));
       return api.getSettings(id);
     },
