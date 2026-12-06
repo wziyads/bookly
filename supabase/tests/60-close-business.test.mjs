@@ -433,14 +433,19 @@ test('what stays and what is cleared when the owner of a closed, booked business
   await expectCode(call(CUST2, 'select set_booking_status($1, $2)', [inProgress, 'cancelled_by_customer']), 'too_late');
 });
 
-test('a closed business with no booking at all goes with the account, packages included', async () => {
+test('a closed business with no booking, hall booking or package goes with the account; one with only a package stays', async () => {
   const s = await shop();
   await book(s, { status: 'cancelled_by_customer' }); // a booking row, even a cancelled one, keeps the business
   const empty = await shop({ owner: s.owner });
+  const sold = await shop({ owner: s.owner }); // a package sold at the counter, never a booking: the customer's record stays
+  await db.query(`insert into packages (business_id, phone, person_name, service_id, sessions_total) values ($1, '+966500001001', 'x', $2, 4)`, [sold.biz, sold.service]);
   await close(s.owner, s.biz);
   await close(s.owner, empty.biz);
+  await close(s.owner, sold.biz);
   await call(s.owner, 'select delete_my_account()');
   assert.equal(await one('select 1 x from businesses where id = $1', [empty.biz]), undefined);
+  assert.equal((await one('select owner_id from businesses where id = $1', [sold.biz])).owner_id, null);
+  assert.equal((await rows('select 1 from packages where business_id = $1', [sold.biz])).length, 1);
   assert.equal((await one('select owner_id from businesses where id = $1', [s.biz])).owner_id, null);
 });
 
