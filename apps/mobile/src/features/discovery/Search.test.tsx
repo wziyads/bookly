@@ -7,7 +7,7 @@ import { ids } from '@/data/demo/seed';
 import type { BusinessSummary, DistrictOption } from '@/data/types';
 import { AppError } from '@/lib/errors';
 import { ar } from '@/i18n/ar';
-import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
+import { mockRouter, renderWithProviders, setMockFocused, setMockParams } from '@/test/render';
 
 import { Search } from './Search';
 
@@ -447,4 +447,12 @@ describe('a q link while Search is open', () => {
     await relink(['a', 'b']);
     expect(screen.getByLabelText(ar.search.byName).props.value).toBe('قصة');
   });
+});
+
+test('the filter sheet steps aside while another page is in front', async () => {
+  await renderWithProviders(<Search />);
+  await openFilters();
+  expect(screen.getByText(ar.search.filtersTitle)).toBeTruthy();
+  await act(async () => setMockFocused(false));
+  expect(screen.queryByText(ar.search.filtersTitle)).toBeNull();
 });

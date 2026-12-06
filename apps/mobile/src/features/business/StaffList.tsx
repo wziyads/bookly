@@ -2,15 +2,12 @@ import { Image, View } from 'react-native';
 
 import type { PublicStaff } from '@/data/types';
 import { t } from '@/i18n';
+import { initials } from '@/lib/names';
 import { Icon } from '@/theme/Icon';
 import { space, useTheme } from '@/theme/tokens';
 import { Txt } from '@/theme/ui';
 
 const AVATAR = 48;
-
-function initials(name: string): string {
-  return name.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0] ?? '').join('');
-}
 
 /** A face photo only when the data carries a photo path (staff_public already applies consent); otherwise initials. */
 function Avatar({ person, url }: { person: PublicStaff; url?: string }) {

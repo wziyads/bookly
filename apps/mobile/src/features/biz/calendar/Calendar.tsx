@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { BizBooking } from '@/data/bizTypes';
 import { VENUE } from '@/data/types';
@@ -19,7 +19,7 @@ import { useClock } from '@/state/clock';
 import { Banner } from '@/theme/Banner';
 import { Icon } from '@/theme/Icon';
 import { minTouch, radius, raised, space, useTheme } from '@/theme/tokens';
-import { Chip, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+import { Chip, ChipRow, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 import { useBiz } from '../BizGate';
 import { StatusBanner } from '../StatusBanner';
@@ -166,10 +166,10 @@ function ServiceCalendar() {
         onChange={(v) => { setAttention(false); setView(v); }}
       />
       {!attention ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+        <ChipRow>
           <Chip label={showPast ? t('bizCal.later') : t('bizCal.earlier')} selected={false} onPress={() => { setShowPast(!showPast); setDay(today); }} />
           {days.map((d) => <View key={d} testID={`day-${d}`}><Chip label={chipLabel(d)} selected={d === day} onPress={() => setDay(d)} /></View>)}
-        </ScrollView>
+        </ChipRow>
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {isOwner ? (

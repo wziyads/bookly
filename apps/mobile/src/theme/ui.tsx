@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -9,6 +9,8 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
+  type ScrollViewProps,
   type StyleProp,
   type TextInputProps,
   type TextProps,
@@ -253,6 +255,14 @@ export function Chip({ label, selected, onPress, tone = 'default' }: { label: st
       <Txt color={fg} style={selected ? { fontFamily: 'IBMPlexSansArabic_600SemiBold' } : undefined}>{label}</Txt>
     </PressableScale>
   );
+}
+
+/**
+ * Chips side by side, scrolling. Nothing is cut at the row's own edges: a chosen chip keeps its shadow, and the row runs to the
+ * edge of the screen.
+ */
+export function ChipRow(props: Omit<ScrollViewProps, 'horizontal' | 'style' | 'contentContainerStyle'> & { ref?: Ref<ScrollViewInstance> }) {
+  return <ScrollView {...props} horizontal showsHorizontalScrollIndicator={false} style={{ overflow: 'visible' }} contentContainerStyle={{ gap: space.sm }} />;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
