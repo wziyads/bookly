@@ -1157,6 +1157,9 @@ Built:
   height the font declares, so the dots under a final «ي» («الملف الشخصي», «العتيبي») and the damma of «أُلغي» were cut. Raising
   the line heights enough would have made every text 15 to 25% taller; this moves nothing.
 - Text typed into a field was never cut.
+- Checked on the iPhone simulator by comparing Home and Profile before and after, pixel by pixel: only the cut dots changed, and
+  the line under «متاح اليوم» on Home is 6 points higher. That heading is the only row that lines a text up with a button by
+  their baselines; the layout engine made it about 7 points too tall, and now it makes it about 1.
 
 Minors left:
 - With the phone's largest accessibility text sizes (more than about twice the normal size) the dots can be cut again.
