@@ -11,7 +11,7 @@ import { normalizeSaPhone } from '@/lib/phone';
 import { MY_BOOKINGS_PAGE, PUSH_TOKEN, type Backend } from '../backend';
 import { cleanPet, PET_LIMITS, petProblem, priceFor, RECORD_LIMITS, recordProblem } from '../pets';
 import {
-  isPetClinic, isVenue, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type Profile, type SearchFilters,
+  isPetClinic, isVenue, REVIEW_REPORT_REASONS, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type Profile, type ReviewReportReason, type SearchFilters,
   type Session, type VenueBooking,
 } from '../types';
 import { applyVenueStatus, checkVenueBooking, currentTerms, isVenueDay, venueAvailability, withFromPrice, type VenueModel } from '../venue';
@@ -22,7 +22,8 @@ import {
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
 import { seedOwnerRecords, sortRecords, toPetRecord, writeRecord, type StoredPetRecord } from './petRecords';
-import { ensureReviews, summaries, toReview, visibleFor, type StoredReview } from './reviews';
+import { reviewTextOk } from './reviewWords';
+import { ensureReports, ensureReviews, isBlocked, reportsOf, summaries, toMyReview, toReview, visibleFor, type StoredReport, type StoredReview } from './reviews';
 import { BUSINESSES, DEMO_PETS, SEED } from './seed';
 import { demoVenueModel, othersVenueBookings, type StoredBizVenueBooking } from './venueSeed';
 
@@ -46,7 +47,7 @@ type StoredPet = Omit<Pet, 'photoUrl'> & { ownerId: string };
 interface State {
   session: Session | null; profile: Profile | null; bookings: StoredBooking[]; biz?: BizState; admin?: AdminState;
   pushTokens?: { token: string; platform: 'ios' | 'android'; userId: string }[];
-  reviews?: StoredReview[];
+  reviews?: StoredReview[]; reviewSeq?: number; reviewReports?: StoredReport[]; reviewBlocks?: string[];
   /** Missing until first read: the demo customer starts with two pets. */
   pets?: StoredPet[]; petSeq?: number;
   /** Missing until first read: the demo pets start with a few records. */
@@ -73,7 +74,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const p = raw ? (JSON.parse(raw) as Partial<State>) : {};
       return {
         session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens,
-        reviews: p.reviews, pets: p.pets, petSeq: p.petSeq, petRecords: p.petRecords, recordSeq: p.recordSeq,
+        reviews: p.reviews, reviewSeq: p.reviewSeq, reviewReports: p.reviewReports, reviewBlocks: p.reviewBlocks, pets: p.pets, petSeq: p.petSeq, petRecords: p.petRecords, recordSeq: p.recordSeq,
         venueBookings: p.venueBookings, venueSeq: p.venueSeq,
       };
     } catch {
@@ -117,6 +118,15 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     const open = st.bookings.filter((b) => canReview(hidden, uid, b) && !reviewed(st, b));
     return open.filter((b) => !b.groupId || !open.some((o) => o.groupId === b.groupId && (o.start < b.start || (o.start === b.start && o.id < b.id))));
   };
+  /** A customer sees a review that is not hidden, of an approved business; the business's owner and linked staff see all of theirs. */
+  const canSeeReview = (st: State, uid: string, r: StoredReview) => {
+    const own = st.biz?.businesses.find((x) => x.id === r.businessId);
+    if (own && (own.ownerId === uid || st.biz?.staff.some((s) => s.businessId === r.businessId && s.profileId === uid && s.active))) return true;
+    return !r.hidden && (own ? own.status === 'approved' : !hiddenSeedIds(st).has(r.businessId));
+  };
+  /** The signed-in person's review of this booking: a group has one, on any of its people's rows. */
+  const reviewOfBooking = (st: State, uid: string, b: StoredBooking) => (st.reviews ?? []).find((r) => r.authorId === uid
+    && (r.bookingId === b.id || (b.groupId !== undefined && st.bookings.some((k) => k.id === r.bookingId && k.groupId === b.groupId))));
   /** Upcoming bookings at a business, a group counted once. */
   const upcomingCount = (mine: StoredBooking[], businessId: string) => new Set(mine
     .filter((b) => b.businessId === businessId && b.status === 'confirmed' && Date.parse(b.start) >= now().getTime())
@@ -203,7 +213,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
 
   const api: Backend = {
     mode: 'demo',
-    capabilities: { enText: true, closeBusiness: true },
+    capabilities: { enText: true, closeBusiness: true, reviewReports: true },
     biz,
     admin,
     getSession: async () => (await load()).session,
@@ -495,13 +505,15 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     reviewSummaries: async (ids) => summaries(await load(), ids),
     async reviewableBookings() {
       const { st, session } = await need();
-      return reviewable(st, session.userId).map((b) => b.id);
+      return isBlocked(st, session.userId) ? [] : reviewable(st, session.userId).map((b) => b.id);
     },
     async submitReview(bookingId, rating, body) {
       const { st, session } = await need();
       if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new AppError('invalid');
       const text = (body ?? '').trim();
       if (text.length > 500) throw new AppError('too_long');
+      if (!reviewTextOk(text)) throw new AppError('bad_words');
+      if (isBlocked(st, session.userId)) throw new AppError('not_reviewable');
       const all = ensureReviews(st);
       // As the server (0052): a booking that cannot be reviewed (not found, not the customer's, not over, a site visit, a
       // business that is not approved) is refused before a review already written is.
@@ -510,11 +522,41 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       if (!b) throw new AppError('not_reviewable');
       if (all.some((r) => r.bookingId === bookingId) || reviewed(st, b)) throw new AppError('already_reviewed');
       const svc = BUSINESSES.find((x) => x.id === b.businessId)?.services.find((x) => x.id === b.serviceId);
+      // A counter, not the length: a deleted review's number is never given again.
+      st.reviewSeq = (st.reviewSeq ?? all.length) + 1;
       all.push({
-        id: `41000000-0000-4000-8000-${String(all.length + 1).padStart(12, '0')}`, bookingId, businessId: b.businessId, authorId: session.userId,
+        id: `41000000-0000-4000-8000-${String(st.reviewSeq).padStart(12, '0')}`, bookingId, businessId: b.businessId, authorId: session.userId,
         author: firstName(profileOf(st).fullName), rating, body: text, serviceNameAr: svc?.nameAr ?? '',
         serviceNameEn: svc?.nameEn ?? '', reply: null, repliedAt: null, hidden: false, createdAt: now().toISOString(),
       });
+      await save(st);
+    },
+    async reportReview(reviewId, reason) {
+      const { st, session } = await need();
+      if (!(REVIEW_REPORT_REASONS as readonly string[]).includes(reason)) throw new AppError('invalid');
+      const r = ensureReviews(st).find((x) => x.id === reviewId);
+      if (!r || !canSeeReview(st, session.userId, r)) throw new AppError('not_found');
+      if (r.authorId === session.userId) throw new AppError('forbidden');
+      const reports = ensureReports(st);
+      if (reports.some((q) => q.reviewId === reviewId && q.reporterId === session.userId)) return; // again: nothing, also once handled
+      const since = now().getTime() - 24 * 3_600_000;
+      if (reports.filter((q) => q.reporterId === session.userId && Date.parse(q.createdAt) > since).length >= 20) throw new AppError('too_many_reports');
+      reports.push({ reviewId, reporterId: session.userId, reason: reason as ReviewReportReason, createdAt: now().toISOString(), handledAt: null });
+      await save(st);
+    },
+    async myReview(bookingId) {
+      const { st, session } = await need();
+      const b = st.bookings.find((x) => x.id === bookingId && x.userId === session.userId);
+      const r = b ? reviewOfBooking(st, session.userId, b) : undefined;
+      return r ? copy(toMyReview(r)) : null;
+    },
+    async deleteMyReview(reviewId) {
+      const { st, session } = await need();
+      const r = ensureReviews(st).find((x) => x.id === reviewId && x.authorId === session.userId);
+      if (!r) throw new AppError('not_found');
+      if (r.hidden) throw new AppError('forbidden'); // deleting it and writing it again would undo the admin's decision
+      st.reviews = ensureReviews(st).filter((x) => x.id !== reviewId);
+      st.reviewReports = reportsOf(st).filter((q) => q.reviewId !== reviewId);
       await save(st);
     },
     async myPackages() {
@@ -541,6 +583,9 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       st.biz = undefined;
       st.pushTokens = (st.pushTokens ?? []).filter((x) => x.userId !== session.userId);
       st.reviews = (st.reviews ?? []).filter((r) => r.authorId !== session.userId);
+      // A report stays without its reporter, unless its review went with its author; a block goes with the person.
+      st.reviewReports = reportsOf(st).filter((q) => st.reviews?.some((r) => r.id === q.reviewId)).map((q) => (q.reporterId === session.userId ? { ...q, reporterId: null } : q));
+      st.reviewBlocks = (st.reviewBlocks ?? []).filter((k) => k !== session.userId);
       const gone = new Set(petsOf(st).filter((p) => p.ownerId === session.userId).map((p) => p.id));
       st.petRecords = recordsOf(st).filter((r) => !gone.has(r.petId));
       st.pets = petsOf(st).filter((p) => p.ownerId !== session.userId);

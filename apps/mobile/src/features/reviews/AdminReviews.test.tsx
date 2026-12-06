@@ -22,7 +22,7 @@ test('an admin hides an abusive review and can show it again', async () => {
 test('older reviews are reached with "show more"', async () => {
   const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
   const row = (n: number) => ({ id: `r${n}`, businessId: 'b', businessNameAr: 'منشأة', businessNameEn: '', rating: 4, body: `تقييم ${n}`, author: 'سارة',
-    createdAt: '2026-11-20T10:00:00.000Z', reply: null, hidden: false, serviceNameAr: '', serviceNameEn: '' });
+    createdAt: '2026-11-20T10:00:00.000Z', reply: null, hidden: false, serviceNameAr: '', serviceNameEn: '', reports: 0, reasons: [], authorBlocked: false });
   jest.spyOn(backend.admin, 'listReviews').mockImplementation(async (_hidden, offset = 0) =>
     (offset === 0 ? Array.from({ length: 50 }, (_, i) => row(i)) : [row(99)]));
   await renderWithProviders(<AdminReviews />, { backend, signedIn: true });
@@ -33,7 +33,7 @@ test('older reviews are reached with "show more"', async () => {
 
 describe('review rows', () => {
   const row = (over: object) => ({ id: 'r1', businessId: 'b', businessNameAr: 'منشأة', businessNameEn: '', rating: 4, body: 'رائع', author: 'سارة',
-    createdAt: '2026-11-20T10:00:00.000Z', reply: null, hidden: false, serviceNameAr: '', serviceNameEn: '', ...over });
+    createdAt: '2026-11-20T10:00:00.000Z', reply: null, hidden: false, serviceNameAr: '', serviceNameEn: '', reports: 0, reasons: [], authorBlocked: false, ...over });
   const show = async (r: object) => {
     const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
     jest.spyOn(backend.admin, 'listReviews').mockResolvedValue([row(r)]);

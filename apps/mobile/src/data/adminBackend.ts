@@ -19,7 +19,19 @@ export interface AdminBackend {
   saveCity(input: CityInput): Promise<string>;
   /** Names only; the three categories are fixed. */
   saveCategory(slug: string, nameAr: string, nameEn: string): Promise<void>;
-  /** Newest first; `hidden` narrows to hidden or shown ones. */
-  listReviews(hidden?: boolean, offset?: number): Promise<AdminReview[]>;
+  /**
+   * Newest first; `hidden` narrows to hidden or shown ones; `reported` (0067) to those with an open report, the oldest report first.
+   */
+  listReviews(hidden?: boolean, offset?: number, reported?: boolean): Promise<AdminReview[]>;
+  /** Also marks the review's open reports handled. */
   setReviewHidden(id: string, hidden: boolean): Promise<void>;
+  /** The review stays as it is; its open reports are marked handled (0067). */
+  keepReview(id: string): Promise<void>;
+  /** Clears the business's reply, leaving the customer's review; marks the open reports handled (0067). */
+  removeReviewReply(id: string): Promise<void>;
+  /**
+   * Stops the review's author from writing reviews (and hides all they wrote), or lets them again; unblocking shows nothing by
+   * itself (0067). It takes the review, so the app never holds the author's id.
+   */
+  setReviewerBlocked(id: string, blocked: boolean): Promise<void>;
 }

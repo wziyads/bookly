@@ -27,15 +27,18 @@ async function code(p: Promise<unknown>): Promise<string> {
  * the live project once 0043 is there.
  * `filters`: the backend has the district, home-visit and rating filters (0045). Its case only reads, so it is safe on the
  * live project once 0045 is there.
+ * `reviewReports`: the backend has review reports (0067). Its case only reads, and tries what the database refuses, so it is safe on
+ * the live project once 0067 is there.
  */
 export function backendContract(name: string, make: () => Promise<Made>,
-  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; filters?: boolean } = {}): void {
+  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; filters?: boolean; reviewReports?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
   const venueTest = opts.venues ? test : test.skip;
   const visitTest = opts.visits ? test : test.skip;
   const filterTest = opts.filters ? test : test.skip;
+  const reportTest = opts.reviewReports ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -298,6 +301,19 @@ export function backendContract(name: string, make: () => Promise<Made>,
       expect(Array.isArray(await backend.myPackages())).toBe(true);
       expect(Array.isArray(await backend.reviewableBookings())).toBe(true);
       expect(await code(backend.submitReview('00000000-0000-4000-8000-000000000000', 5, ''))).toBe('not_reviewable');
+    });
+
+    reportTest('review reports and one\'s own review need sign-in; a wrong reason or a review that is not there is refused', async () => {
+      const { backend, signIn } = await make();
+      const none = '00000000-0000-4000-8000-000000000000';
+      expect(await code(backend.reportReview(none, 'other'))).toBe('auth_required');
+      expect(await code(backend.myReview(none))).toBe('auth_required');
+      expect(await code(backend.deleteMyReview(none))).toBe('auth_required');
+      await signIn();
+      expect(await code(backend.reportReview(none, 'spam' as never))).toBe('invalid');
+      expect(await code(backend.reportReview(none, 'other'))).toBe('not_found');
+      expect(await backend.myReview(none)).toBeNull();
+      expect(await code(backend.deleteMyReview(none))).toBe('not_found');
     });
 
     filterTest('district, home-visit and rating filters keep only what they promise', async () => {

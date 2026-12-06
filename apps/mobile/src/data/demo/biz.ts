@@ -17,6 +17,7 @@ import { buildSample } from './bizSample';
 import { createDemoVenueBiz } from './venueBiz';
 import { venueSample, type StoredBizVenueBooking } from './venueSeed';
 import { sortRecords, toPetRecord, writeRecord, type StoredPetRecord } from './petRecords';
+import { reviewTextOk } from './reviewWords';
 import { ensureReviews, sorted, toOwnerReview, type ReviewHost } from './reviews';
 
 const MIN = 60_000;
@@ -831,6 +832,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       const text = (reply ?? '').trim();
       if (!text) fail('invalid');
       if (text.length > 500) fail('too_long');
+      if (!reviewTextOk(text)) fail('bad_words');
       Object.assign(r, { reply: text, repliedAt: ctx.now().toISOString() });
       await ctx.save(st);
     },

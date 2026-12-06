@@ -9,7 +9,7 @@ import type { BusinessStatus } from '../bizTypes';
 import type { Category, City, Session } from '../types';
 import type { BizState } from './biz';
 import type { StoredBooking } from './rules';
-import { ensureReviews, sorted, toAdminReview, type ReviewHost } from './reviews';
+import { authorKey, ensureReports, ensureReviews, handleReports, openReports, sorted, toAdminReview, type ReviewHost } from './reviews';
 import { BUSINESSES, CATEGORIES, CITIES, ids } from './seed';
 
 /** Admin edits in demo mode. They outlive sign-out, like the real reference data. */
@@ -172,15 +172,56 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
       await ctx.save(st);
     },
 
-    async listReviews(hidden, offset = 0) {
+    async listReviews(hidden, offset = 0, reported) {
       const { st } = await open();
-      return copy(sorted(ensureReviews(st)).filter((r) => hidden === undefined || r.hidden === hidden).slice(offset, offset + 50).map(toAdminReview));
+      let list = sorted(ensureReviews(st)).filter((r) => hidden === undefined || r.hidden === hidden);
+      if (reported) {
+        // Only those with an open report, the oldest open report first (the sort is stable: newest review first among equals).
+        const first = (id: string) => openReports(st, id).map((q) => q.createdAt).sort()[0];
+        list = list.filter((r) => openReports(st, r.id).length > 0).sort((a, b) => first(a.id).localeCompare(first(b.id)));
+      }
+      return copy(list.slice(offset, offset + 50).map((r) => toAdminReview(r, st)));
     },
 
     async setReviewHidden(id, hidden) {
       const { st } = await open();
       const r = ensureReviews(st).find((x) => x.id === id) ?? fail('not_found');
       r.hidden = hidden;
+      handleReports(st, [id], ctx.now().toISOString());
+      await ctx.save(st);
+    },
+
+    async keepReview(id) {
+      const { st } = await open();
+      if (!ensureReviews(st).some((x) => x.id === id)) fail('not_found');
+      handleReports(st, [id], ctx.now().toISOString());
+      await ctx.save(st);
+    },
+
+    async removeReviewReply(id) {
+      const { st } = await open();
+      const r = ensureReviews(st).find((x) => x.id === id) ?? fail('not_found');
+      Object.assign(r, { reply: null, repliedAt: null });
+      handleReports(st, [id], ctx.now().toISOString());
+      await ctx.save(st);
+    },
+
+    async setReviewerBlocked(id, blocked) {
+      const { st } = await open();
+      if (typeof blocked !== 'boolean') fail('invalid');
+      const all = ensureReviews(st);
+      const key = authorKey(all.find((x) => x.id === id) ?? fail('not_found'));
+      ensureReports(st);
+      const blocks = new Set(st.reviewBlocks ?? []);
+      if (blocked) {
+        blocks.add(key);
+        const theirs = all.filter((x) => authorKey(x) === key);
+        for (const x of theirs) x.hidden = true;
+        handleReports(st, theirs.map((x) => x.id), ctx.now().toISOString());
+      } else {
+        blocks.delete(key); // shows nothing again by itself
+      }
+      st.reviewBlocks = [...blocks];
       await ctx.save(st);
     },
 

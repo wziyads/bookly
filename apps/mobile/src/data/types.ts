@@ -67,6 +67,11 @@ export interface BusinessDetail extends BusinessSummary { description: string; d
 export interface Review { id: string; rating: number; body: string; author: string; serviceNameAr: string; serviceNameEn: string; createdAt: string; reply: string | null; repliedAt: string | null }
 export interface OwnerReview extends Review { hidden: boolean }
 export interface ReviewSummary { average: number; reviews: number }
+/** Why a review is reported (0067). */
+export const REVIEW_REPORT_REASONS = ['offensive', 'false_info', 'private_info', 'other'] as const;
+export type ReviewReportReason = typeof REVIEW_REPORT_REASONS[number];
+/** The signed-in person's own review of a booking; `hidden`: the app team hid it (it can no longer be deleted). */
+export interface MyReview { id: string; rating: number; body: string; createdAt: string; reply: string | null; repliedAt: string | null; hidden: boolean }
 /** One of the signed-in person's open packages. */
 export interface MyPackage { id: string; businessId: string; businessNameAr: string; businessNameEn: string; serviceNameAr: string; serviceNameEn: string; sessionsTotal: number; sessionsLeft: number; expiresOn: string | null }
 export interface Slot { start: string; end: string; staffIds: string[] }
