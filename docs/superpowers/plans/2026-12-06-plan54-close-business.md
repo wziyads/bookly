@@ -63,6 +63,12 @@
 - **Admin.** A `closed` tab; a closed business's detail shows its status and no action buttons. Check that five tabs fit in Arabic and English.
 - **Demo backend.** The same rules, with the same error codes, covered by the shared contract tests.
 
+**Added after the review** (no critical findings)
+- A closed business takes on nothing new: a trigger refuses new `packages`, `staff` and `services` rows; the app hides those buttons, the hours and the settings.
+- An admin who owns a closed business cannot reopen it, or close it without `close_business`.
+- Account deletion also clears `packages.note`, `time_off`, and the business's address and description. `packages.phone` stays: `my_packages` finds a customer's packages by it.
+- An owner whose businesses are all closed can register a new one.
+
 ## Copy
 
 | Key (choose the fitting namespace) | Arabic | English |
@@ -81,7 +87,7 @@
 
 - Numbers go through the app's own digit helper. The count sits in brackets or after a colon, so no plural forms are needed.
 - Check every quoted screen name against the real labels in `ar.ts` and `en.ts`, and use the real ones.
-- Add one sentence to the delete-account dialog, with the gate on only: «وتبقى المنشأة المغلقة باسمها فقط في سجلات عملائها.» / "A closed business stays by name only in its customers' records."
+- Add one sentence to the delete-account dialog, for the owner of a closed business only (changed after seeing it on the simulator): «تُحذف بيانات منشأتك المغلقة، ويبقى اسمها في سجلات عملائها.» / "Your closed business's details are deleted. Its name stays in its customers' records."
 
 ## Global Constraints
 

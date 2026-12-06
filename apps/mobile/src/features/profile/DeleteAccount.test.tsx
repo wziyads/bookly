@@ -5,8 +5,10 @@ import { ar } from '@/i18n/ar';
 import { en } from '@/i18n/en';
 import { AppError } from '@/lib/errors';
 import { getDraft, setDraft } from '@/state/draft';
+import { demoOwner } from '@/test/biz';
 import { memoryStorage, renderWithProviders, TEST_NOW } from '@/test/render';
 
+import { DeleteAccount } from './DeleteAccount';
 import { Profile } from './Profile';
 
 const newBackend = () => createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
@@ -38,23 +40,41 @@ test('an owner is told to close the business first, and stays signed in', async 
   expect(screen.getByRole('button', { name: ar.profile.deleteAccount })).toBeTruthy();
 });
 
-test('before 0066 is live, an owner gets today\'s text and the dialog has no closed-business sentence', async () => {
+test('the refusal shows above the button: the button is last on the screen, so text below it would be out of sight', async () => {
+  const backend = newBackend();
+  jest.spyOn(backend, 'deleteAccount').mockRejectedValue(new AppError('owns_business'));
+  await renderWithProviders(<DeleteAccount />, { backend, signedIn: true });
+  await fireEvent.press(await screen.findByRole('button', { name: ar.profile.deleteAccount }));
+  await fireEvent.press(screen.getByRole('button', { name: ar.profile.deleteConfirm }));
+  await screen.findByText(ar.profile.ownsBusinessClose);
+  const page = JSON.stringify(screen.toJSON());
+  expect(page.indexOf(ar.profile.ownsBusinessClose)).toBeLessThan(page.lastIndexOf(ar.profile.deleteAccount));
+});
+
+test('before 0066 is live, an owner gets today\'s text', async () => {
   const backend = newBackend();
   withoutClosing(backend);
   jest.spyOn(backend, 'deleteAccount').mockRejectedValue(new AppError('owns_business'));
   await renderWithProviders(<Profile />, { backend, signedIn: true });
   await fireEvent.press(await screen.findByRole('button', { name: ar.profile.deleteAccount }));
   expect(screen.getByText(ar.profile.deleteBody)).toBeTruthy();
-  expect(screen.queryByText(ar.profile.deleteClosedNote)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: ar.profile.deleteConfirm }));
   expect(await screen.findByText(ar.errors.owns_business)).toBeTruthy();
   expect(screen.queryByText(ar.profile.ownsBusinessClose)).toBeNull();
 });
 
-test('with closing available, the dialog adds that a closed business stays by name only', async () => {
-  await renderWithProviders(<Profile />, { backend: newBackend(), signedIn: true });
-  await fireEvent.press(await screen.findByRole('button', { name: ar.profile.deleteAccount }));
+test('the dialog says what stays of a closed business, to its owner only', async () => {
+  const { backend, businessId } = await demoOwner();
+  await renderWithProviders(<Profile />, { backend });
+  await screen.findByRole('button', { name: ar.biz.open });
+  await fireEvent.press(screen.getByRole('button', { name: ar.profile.deleteAccount }));
   expect(screen.getByText(ar.profile.deleteBody)).toBeTruthy();
+  expect(screen.queryByText(ar.profile.deleteClosedNote)).toBeNull(); // still open: nothing to say yet
+  await screen.unmount();
+  await backend.biz.closeBusiness(businessId);
+  await renderWithProviders(<Profile />, { backend });
+  await screen.findByRole('button', { name: ar.biz.open });
+  await fireEvent.press(screen.getByRole('button', { name: ar.profile.deleteAccount }));
   expect(screen.getByText(ar.profile.deleteClosedNote)).toBeTruthy();
 });
 
@@ -63,7 +83,6 @@ test('in English the owner is told to close it first', async () => {
   jest.spyOn(backend, 'deleteAccount').mockRejectedValue(new AppError('owns_business'));
   await renderWithProviders(<Profile />, { backend, signedIn: true, lang: 'en' });
   await fireEvent.press(await screen.findByRole('button', { name: en.profile.deleteAccount }));
-  expect(screen.getByText(en.profile.deleteClosedNote)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: en.profile.deleteConfirm }));
   expect(await screen.findByText(en.profile.ownsBusinessClose)).toBeTruthy();
 });

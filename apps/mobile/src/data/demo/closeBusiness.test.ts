@@ -60,6 +60,12 @@ test('closing cancels the upcoming bookings, keeps the past ones, closes for goo
   const staff = (await backend.biz.listStaff(businessId))[0];
   expect(await code(backend.biz.addWalkIn({ serviceId: service.id, staffId: staff.id, start: new Date(NOW.getTime() + 3_600_000).toISOString(), name: 'x' }))).toBe('unavailable');
   expect(await backend.biz.closingSummary(businessId)).toEqual({ upcoming: 0, packages: 0 });
+  // nothing new is taken on (a package, a service, a team member); what is there can still be changed
+  expect(await code(backend.biz.savePackage(businessId, { phone: '+966500000203', name: 'x', serviceId: service.id, sessions: 2 }))).toBe('forbidden');
+  expect(await code(backend.biz.saveService(businessId, { ...service, id: undefined }))).toBe('forbidden');
+  expect(await code(backend.biz.saveStaff(businessId, { ...staff, id: undefined, phone: '' }))).toBe('forbidden');
+  expect(await code(backend.biz.saveStaff(businessId, { ...staff, title: 'سابقًا', phone: staff.phone ?? '' }))).toBe('resolved');
+  expect(await code(backend.biz.setStaffActive(staff.id, false))).toBe('resolved');
 });
 
 test('the admin sees it under closed, cannot change it, and never sets closed', async () => {

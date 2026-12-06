@@ -8,6 +8,7 @@ import { addDays, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { formatSar } from '@/lib/money';
 import { errorText } from '@/i18n/errorText';
+import { toAppError } from '@/lib/errors';
 import { localName } from '@/lib/names';
 import { useBackend } from '@/state/BackendProvider';
 import { bqk, useBizAction, useBizBookings, useBizSettings, useBizStaff } from '@/state/bizQueries';
@@ -83,20 +84,15 @@ export function More() {
     setError(null);
     try {
       await closeIt.mutateAsync(business.id);
-      setClosing(null);
-      // Customers stop seeing it and its bookings change: their search, its page, free times and their bookings read again.
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: qk.searchAll }),
-        qc.invalidateQueries({ queryKey: qk.business(business.id) }),
-        qc.invalidateQueries({ queryKey: qk.slots }),
-        qc.invalidateQueries({ queryKey: qk.myBookings }),
-        qc.invalidateQueries({ queryKey: qk.nextFreeAll }),
-      ]);
     } catch (e) {
-      setClosing(null);
-      setError(errorText(e));
-      void qc.invalidateQueries({ queryKey: bqk.mine }); // an owner whose screen was stale sees the real status
+      // Already closed, from another device: nothing went wrong, the screen only has to catch up.
+      if (toAppError(e).code !== 'invalid_transition') setError(errorText(e));
     }
+    setClosing(null);
+    // Customers stop seeing it and its bookings change: what they read is read again. After an error too: the answer may
+    // have been lost on the way back, and the owner then sees the real status.
+    await Promise.all([bqk.mine, qk.searchAll, qk.business(business.id), qk.venue(business.id), qk.reviewsAll, qk.slots, qk.myBookings, qk.nextFreeAll]
+      .map((queryKey) => qc.invalidateQueries({ queryKey })));
   };
 
   return (

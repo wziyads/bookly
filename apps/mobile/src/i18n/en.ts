@@ -148,7 +148,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     deleteTitle: 'Delete your account?',
     deleteBody: 'Your account, mobile number and details will be deleted, and your upcoming bookings cancelled. Businesses keep records of your past appointments without your name or number. A business you registered that was never approved or booked is deleted with it. This cannot be undone.',
     ownsBusinessClose: 'You have a business that is still open. Close it first in business mode: More, then "Close business permanently". Then delete your account.',
-    deleteClosedNote: "A closed business stays by name only in its customers' records.",
+    deleteClosedNote: "Your closed business's details are deleted. Its name stays in its customers' records.",
     deleteConfirm: 'Delete permanently',
     deleteKeep: 'Keep my account',
     signOut: 'Sign out',

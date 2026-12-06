@@ -3,8 +3,10 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ar } from '@/i18n/ar';
 import { en } from '@/i18n/en';
 import { AppError } from '@/lib/errors';
+import { bqk } from '@/state/bizQueries';
 import { qk } from '@/state/queries';
 import { businessSetup, renderAsStaff, renderInBusiness } from '@/test/biz';
+import { renderWithProviders } from '@/test/render';
 
 import { BizGate } from './BizGate';
 import { More } from './More';
@@ -70,7 +72,7 @@ test('confirming closes it: the closed banner and the owner\'s line show, the bu
   expect(screen.queryByText(ar.closeBiz.title)).toBeNull();
   expect((await backend.biz.myBusinesses()).find((b) => b.id === businessId)?.status).toBe('closed');
   const keys = invalidate.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
-  for (const k of [qk.searchAll, qk.business(businessId), qk.slots, qk.myBookings, qk.nextFreeAll]) expect(keys).toContain(JSON.stringify(k));
+  for (const k of [qk.searchAll, qk.business(businessId), qk.venue(businessId), qk.reviewsAll, qk.slots, qk.myBookings, qk.nextFreeAll]) expect(keys).toContain(JSON.stringify(k));
 });
 
 test('a summary that cannot be read shows the error and opens no dialog', async () => {
@@ -92,10 +94,35 @@ test('a refused closing shows the error and the dialog goes', async () => {
   expect(screen.queryByText(ar.closeBiz.title)).toBeNull();
 });
 
+test('a business closed on another device meanwhile: the screen catches up, with no error', async () => {
+  const { backend, businessId, queryClient } = await renderInBusiness(view());
+  await fireEvent.press(await screen.findByRole('button', { name: ar.closeBiz.button }));
+  await asked();
+  await backend.biz.closeBusiness(businessId); // the other device
+  const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+  await fireEvent.press(screen.getByRole('button', { name: ar.closeBiz.confirm }));
+  expect(await screen.findByText(ar.biz.closed)).toBeTruthy();
+  expect(screen.queryByText(ar.closeBiz.title)).toBeNull();
+  expect(screen.queryByText(ar.errors.invalid_transition)).toBeNull();
+  expect(screen.queryByRole('button', { name: ar.closeBiz.button })).toBeNull();
+  expect(invalidate.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey))).toContain(JSON.stringify(bqk.mine));
+});
+
 test('a team member never sees the button', async () => {
   await renderAsStaff(view());
   await screen.findByText(ar.biz.roleStaff);
   expect(screen.queryByRole('button', { name: ar.closeBiz.button })).toBeNull();
+});
+
+test('a team member of a closed business sees that it is closed, without the line about deleting the account, and can leave', async () => {
+  const { backend, businessId } = await businessSetup();
+  const [own] = await backend.biz.myBusinesses();
+  jest.spyOn(backend.biz, 'myBusinesses').mockResolvedValue([{ ...own, id: businessId, status: 'closed', role: 'staff', staffId: (await backend.biz.listStaff(businessId))[0].id }]);
+  await renderWithProviders(view(), { backend });
+  expect(await screen.findByText(ar.biz.closed)).toBeTruthy();
+  expect(screen.queryByText(ar.closeBiz.ownerLine)).toBeNull();
+  expect(screen.queryByRole('button', { name: ar.closeBiz.button })).toBeNull();
+  expect(screen.getByRole('button', { name: ar.biz.leave })).toBeTruthy();
 });
 
 test('without the capability (the live app before 0066) there is no button', async () => {

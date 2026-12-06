@@ -56,6 +56,15 @@ test('a venue shows its venue type in the list (Plan 17)', async () => {
 });
 
 describe('Plan 54: the closed tab', () => {
+  test('a closed business whose owner deleted the account has no empty owner line', async () => {
+    const { backend } = await adminWithClosedBusiness();
+    const rows = await backend.admin.listBusinesses('closed');
+    jest.spyOn(backend.admin, 'listBusinesses').mockResolvedValue(rows.map((b) => ({ ...b, ownerName: '' })));
+    await renderWithProviders(<AdminHome />, { backend });
+    expect(await screen.findByText(rows[0].nameAr)).toBeTruthy();
+    expect(screen.queryAllByText('')).toHaveLength(0);
+  });
+
   test('a fifth tab lists the businesses owners closed, and each tab is one radio', async () => {
     const { backend } = await adminWithClosedBusiness();
     await renderWithProviders(<AdminHome />, { backend, signedIn: true });

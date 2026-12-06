@@ -197,6 +197,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     if (biz.ownerId !== uid && !mine) fail('not_found');
     return { biz, owner: biz.ownerId === uid, mine };
   };
+  /** A closed business takes on nothing new: no package sold, no service or team member added (0066). */
+  const refuseClosed = (biz: Biz) => { if (biz.status === 'closed') fail('forbidden'); };
   const sectionOf = (biz: Biz, sectionId: string) => biz.sections.find((s) => s.id === sectionId) ?? fail('invalid');
 
   const dayShifts = (b: BizState, staffId: string, day: string): [number, number][] => {
@@ -502,6 +504,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         if (svc.sectionId !== input.sectionId) fail('forbidden');
         Object.assign(svc, fields, { homeVisit: input.homeVisit ?? svc.homeVisit ?? false });
       } else {
+        refuseClosed(biz);
         svc = { ...fields, homeVisit: input.homeVisit ?? false, id: newId(b)('d'), businessId, active: true };
         b.services.push(svc);
       }
@@ -564,6 +567,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         Object.assign(m, { name, title: (input.title ?? '').trim(), phone, showPhoto: input.showPhoto, serviceIds: [...asked, ...m.serviceIds.filter(isVisit)] });
         if (clinicGender) m.gender = clinicGender;
       } else {
+        refuseClosed(biz);
         m = {
           id: newId(b)('e'), businessId, sectionId: input.sectionId, name, title: (input.title ?? '').trim(), phone, gender: clinicGender ?? section.gender,
           showPhoto: input.showPhoto, photoPath: null, active: true, linked: false, serviceIds: asked,
@@ -841,7 +845,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
 
     async savePackage(id, input) {
       const { st, b, uid } = await open();
-      owned(b, id, uid);
+      const biz = owned(b, id, uid);
       const phone = normalizeSaPhone(input.phone ?? '');
       if (!phone) fail('invalid_phone');
       if (!b.services.some((s) => s.id === input.serviceId && s.businessId === id && !s.siteVisit)) fail('invalid');
@@ -849,6 +853,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (input.expiresOn && input.expiresOn < riyadhDay(ctx.now())) fail('invalid');
       const note = (input.note ?? '').trim();
       if (note.length > 200) fail('too_long');
+      refuseClosed(biz);
       const pkg: StoredPackage = { id: newId(b)('p'), businessId: id, phone, personName: (input.name ?? '').trim().slice(0, 80), serviceId: input.serviceId,
         sessionsTotal: input.sessions, sessionsUsed: 0, expiresOn: input.expiresOn ?? null, note, createdAt: ctx.now().toISOString(), closedAt: null, uses: [] };
       (b.packages ??= []).push(pkg);

@@ -44,7 +44,7 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
       <Txt variant="heading">{name}</Txt>
       {where ? <Txt variant="small" muted>{where}</Txt> : null}
       {venueType ? <Txt variant="small" muted>{venueType}</Txt> : null}
-      <Txt variant="small">{b.ownerName}</Txt>
+      {b.ownerName ? <Txt variant="small">{b.ownerName}</Txt> : null}
       {licence ? <Txt variant="small" muted>{licence}</Txt> : null}
       <Txt variant="small" muted>{registered}</Txt>
       {resubmitted ? <Txt variant="small" color={colors.accent}>{t('admin.resubmitted')}</Txt> : null}

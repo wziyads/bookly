@@ -18,12 +18,12 @@ import { Badge } from '../calendar/BizStatusBadge';
 import { StatusBanner } from '../StatusBanner';
 import { sectionLabel } from './SectionPicker';
 
-function Section({ title, onAdd, children }: { title: string; onAdd: () => void; children: ReactNode }) {
+function Section({ title, onAdd, children }: { title: string; onAdd?: () => void; children: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Txt variant="heading">{title}</Txt>
-        <Button label={t('bizEd.add')} variant="secondary" onPress={onAdd} />
+        {onAdd ? <Button label={t('bizEd.add')} variant="secondary" onPress={onAdd} /> : null}
       </View>
       {children}
     </View>
@@ -45,7 +45,10 @@ function Row({ title, detail, inactive, onPress }: { title: string; detail?: str
   );
 }
 
-/** The owner's list of what the business offers: services, team and rooms, each opening its editor. */
+/**
+ * The owner's list of what the business offers: services, team and rooms, each opening its editor. A closed business takes
+ * on nothing new and has no hours or settings to change (0066); its lists and photos stay, to look at or to clear.
+ */
 export function Manage() {
   const router = useRouter();
   const lang = currentLang();
@@ -65,19 +68,21 @@ export function Manage() {
   // A venue is set up as a venue (0041): no services, working hours, closures or rooms.
   const venue = settings.data?.categorySlug === VENUE;
   const showRooms = !venue && (settings.data?.categorySlug === 'spa' || both || (rooms.data?.length ?? 0) > 0 || (services.data ?? []).some((s) => s.needsRoom));
+  const closed = business.status === 'closed';
   const go = (pathname: '/biz/service/[id]' | '/biz/staff/[id]' | '/biz/room/[id]', id: string) => router.push({ pathname, params: { id } } as Href);
+  const add = (pathname: Parameters<typeof go>[0]) => (closed ? undefined : () => go(pathname, 'new'));
 
   return (
     <Screen scroll>
       <Banner title={t('biz.tabs.manage')} />
       <StatusBanner status={business.status} />
-      {venue ? (
+      {venue ? (closed ? null : (
         <View style={{ gap: space.sm }}>
           <Txt variant="heading">{t('bizVenue.section')}</Txt>
           <Row title={t('bizVenue.settingsRow')} detail={t('bizVenue.settingsHint')} inactive={false} onPress={() => router.push('/biz/venue')} />
         </View>
-      ) : (
-      <Section title={t('bizEd.services')} onAdd={() => go('/biz/service/[id]', 'new')}>
+      )) : (
+      <Section title={t('bizEd.services')} onAdd={add('/biz/service/[id]')}>
         {(services.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
         {(services.data ?? []).map((s) => (
           <Row key={s.id} title={localName(s.nameAr, s.nameEn, lang)} inactive={!s.active}
@@ -86,7 +91,7 @@ export function Manage() {
         ))}
       </Section>
       )}
-      <Section title={t('bizEd.staff')} onAdd={() => go('/biz/staff/[id]', 'new')}>
+      <Section title={t('bizEd.staff')} onAdd={add('/biz/staff/[id]')}>
         {(staff.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
         {(staff.data ?? []).map((m) => (
           <Row key={m.id} title={m.name} inactive={!m.active} detail={joinList([m.title, sectionOf(m.sectionId)].filter((x): x is string => Boolean(x)), lang)}
@@ -94,7 +99,7 @@ export function Manage() {
         ))}
       </Section>
       <View style={{ gap: space.sm }}>
-        {venue ? null : (
+        {venue || closed ? null : (
           <>
             <Txt variant="heading">{t('bizHours.title')}</Txt>
             {(staff.data ?? []).filter((m) => m.active).map((m) => (
@@ -103,11 +108,11 @@ export function Manage() {
             <Row title={t('bizHours.manageClosures')} inactive={false} onPress={() => router.push('/biz/closures' as Href)} />
           </>
         )}
-        <Row title={t('bizHours.manageSettings')} inactive={false} onPress={() => router.push('/biz/settings' as Href)} />
+        {closed ? null : <Row title={t('bizHours.manageSettings')} inactive={false} onPress={() => router.push('/biz/settings' as Href)} />}
         <Row title={t('bizPhotos.manage')} inactive={false} onPress={() => router.push('/biz/photos' as Href)} />
       </View>
       {showRooms ? (
-        <Section title={t('bizEd.rooms')} onAdd={() => go('/biz/room/[id]', 'new')}>
+        <Section title={t('bizEd.rooms')} onAdd={add('/biz/room/[id]')}>
           {(rooms.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
           {(rooms.data ?? []).map((r) => (
             <Row key={r.id} title={r.name} inactive={!r.active} detail={sectionOf(r.sectionId)} onPress={() => go('/biz/room/[id]', r.id)} />
