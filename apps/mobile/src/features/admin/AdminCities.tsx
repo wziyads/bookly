@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { currentLang, t } from '@/i18n';
+import { listText } from '@/i18n/listText';
 import { localName } from '@/lib/names';
 import { useAdminCities } from '@/state/adminQueries';
 import { Banner } from '@/theme/Banner';
@@ -23,7 +24,7 @@ export function AdminCities() {
           <Pressable
             key={c.id}
             accessibilityRole="button"
-            accessibilityLabel={`${localName(c.nameAr, c.nameEn, lang)}، ${c.slug}`}
+            accessibilityLabel={listText([localName(c.nameAr, c.nameEn, lang), c.slug])}
             onPress={() => router.push(`/admin/city/${c.id}`)}
             style={({ pressed }) => ({ padding: space.md, gap: 2, borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
             <Txt variant="heading">{localName(c.nameAr, c.nameEn, lang)}</Txt>

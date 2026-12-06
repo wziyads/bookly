@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import type { VenueBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { listText } from '@/i18n/listText';
 import { dualDate } from '@/lib/dates';
 import { localName } from '@/lib/names';
 import { useAuth } from '@/state/AuthProvider';
@@ -31,7 +32,7 @@ export function VenueBookingRow({ booking: b }: { booking: VenueBooking }) {
     <Pressable
       testID={`venue-booking-${b.id}`}
       accessibilityRole="button"
-      accessibilityLabel={[bookingOfText(b.venueType), name, session, date].join('، ')}
+      accessibilityLabel={listText([bookingOfText(b.venueType), name, session, date])}
       onPress={() => router.push(`/venue-booking/${b.id}`)}
       style={({ pressed }) => ({
         minHeight: minTouch, flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface,

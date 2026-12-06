@@ -8,6 +8,7 @@ import { SEED } from '@/data/demo/seed';
 import { AdminBusinessDetail } from '@/features/admin/AdminBusinessDetail';
 import { AdminHome } from '@/features/admin/AdminHome';
 import { ar } from '@/i18n/ar';
+import { isolateOther } from '@/lib/bidi';
 import { riyadhDay } from '@/lib/dates';
 import { DEMO_USER, demoOwner } from '@/test/biz';
 import { expectNoAutocorrect, memoryStorage, mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
@@ -197,7 +198,7 @@ describe('admin', () => {
     await renderWithProviders(<AdminHome />, { backend, signedIn: true });
     await fireEvent.press(await screen.findByRole('radio', { name: ar.admin.tabs.approved }));
     const card = await screen.findByRole('button', { name: /عيادة رفيق البيطرية/ });
-    expect(within(card).getByText(ar.admin.licenceLine.replace('{{licence}}', 'VET-2025/041'))).toBeTruthy();
+    expect(within(card).getByText(ar.admin.licenceLine.replace('{{licence}}', isolateOther('VET-2025/041', 'ar')))).toBeTruthy();
     expect(screen.getAllByText(/VET-/)).toHaveLength(1);
   });
 

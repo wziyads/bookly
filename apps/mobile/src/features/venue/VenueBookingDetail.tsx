@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import type { Gender, VenueBooking } from '@/data/types';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { listText } from '@/i18n/listText';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import { toAppError } from '@/lib/errors';
 import { hoursPhrase } from '@/lib/hoursPhrase';
@@ -86,7 +87,7 @@ function Body({ booking: b }: { booking: VenueBooking }) {
           <Txt>{isoRange(b.start, b.end)}</Txt>
           {isoEndsNextDay(b.start, b.end) ? <Txt variant="small" color={colors.accent}>{t('venue.nextDay')}</Txt> : null}
         </View>
-        <Fact label={t('venue.summary.sections')} value={bookedSections(b).map(sectionText).join('، ')} />
+        <Fact label={t('venue.summary.sections')} value={listText(bookedSections(b).map(sectionText))} />
         <Fact label={t('venue.summary.guests')} value={guestsText(b.guests)} />
         {b.notes ? <Fact label={t('bookings.notes')} value={b.notes} /> : null}
         <PriceLines lines={b.priceLines} total={b.total} />

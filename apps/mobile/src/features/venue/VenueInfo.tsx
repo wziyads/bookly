@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import type { BusinessDetail } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { listText } from '@/i18n/listText';
 import { localName } from '@/lib/names';
 import { useVenue } from '@/state/queries';
 import { radius, raised, space, useTheme } from '@/theme/tokens';
@@ -135,7 +136,7 @@ export function VenueInfo({ business }: { business: BusinessDetail }) {
         <View style={{ gap: space.sm }}>
           {business.venueType ? <Txt variant="heading" color={colors.primary}>{venueTypeText(business.venueType)}</Txt> : null}
           {amenities.length ? (
-            <View accessible accessibilityLabel={`${t('venue.amenities')}: ${amenities.map(amenityText).join('، ')}`} style={{ gap: space.xs }}>
+            <View accessible accessibilityLabel={`${t('venue.amenities')}: ${listText(amenities.map(amenityText))}`} style={{ gap: space.xs }}>
               <Txt variant="small" muted>{t('venue.amenities')}</Txt>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                 {amenities.map((a) => <Tag key={a} label={amenityText(a)} />)}

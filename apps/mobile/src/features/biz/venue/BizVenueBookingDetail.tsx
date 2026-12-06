@@ -11,6 +11,7 @@ import { bookedSections } from '@/features/venue/VenueBookingDetail';
 import { guestsText, isoEndsNextDay, isoRange, sectionText, termsVersionText } from '@/features/venue/venueText';
 import { currentLang, t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { listText } from '@/i18n/listText';
 import { addDays, dualDate, riyadhDay } from '@/lib/dates';
 import { toAppError, type AppError } from '@/lib/errors';
 import { localName } from '@/lib/names';
@@ -116,7 +117,7 @@ export function BizVenueBookingDetail() {
             <Txt style={{ writingDirection: 'ltr' }}>{b.personPhone}</Txt>
           </View>
         ) : null}
-        <Fact label={t('venue.summary.sections')} value={bookedSections(b).map(sectionText).join('، ')} />
+        <Fact label={t('venue.summary.sections')} value={listText(bookedSections(b).map(sectionText))} />
         <Fact label={t('venue.summary.guests')} value={guestsText(b.guests)} />
         {b.notes ? <Fact label={t('bizVenue.notes')} value={b.notes} /> : null}
         <PriceLines lines={b.priceLines} total={b.total} />

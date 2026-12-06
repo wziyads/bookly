@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
+import { isolateOther } from '@/lib/bidi';
 import { AppError } from '@/lib/errors';
 import { ownerWithStatus } from '@/test/biz';
 import { renderWithProviders, TEST_NOW } from '@/test/render';
@@ -107,7 +108,7 @@ describe('resubmitting a rejected business', () => {
     await view.rerender(ui('pending'));
     await view.rerender(ui('rejected'));
     expect(await screen.findByText(ar.biz.rejected)).toBeTruthy();
-    expect(screen.getByText(ar.biz.reason.replace('{{note}}', 'x'))).toBeTruthy();
+    expect(screen.getByText(ar.biz.reason.replace('{{note}}', isolateOther('x', 'ar')))).toBeTruthy();
     expect(screen.getByRole('button', { name: ar.biz.resubmit })).toBeTruthy();
   });
 });

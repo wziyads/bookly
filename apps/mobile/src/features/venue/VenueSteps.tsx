@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import type { VenueAvailabilityRow, VenueDetails, VenueType } from '@/data/types';
 import { currentLang, t } from '@/i18n';
+import { listText } from '@/i18n/listText';
 import { localName } from '@/lib/names';
 import { Icon } from '@/theme/Icon';
 import { Toggle } from '@/theme/Toggle';
@@ -75,17 +76,23 @@ export function SessionStep({ rows, sessionId, venueType, onSession }: {
         return (
           <Choice key={s.sessionId} testID={`session-${i}`} role="radio" selected={sessionId === s.sessionId} disabled={!open}
             label={t('venue.sessionA11y', { name: localName(s.nameAr, s.nameEn, lang), time })}
-            hint={s.rows.map((r) => t('venue.cellA11y', { section: sectionText(r.sectionGender), state: stateText(r), price: r.price === null ? priceKindText(r.priceKind) : sar(r.price) })).join('، ')}
+            hint={listText(s.rows.map((r) => t('venue.cellA11y', { section: sectionText(r.sectionGender), state: stateText(r), price: r.price === null ? priceKindText(r.priceKind) : sar(r.price) })))}
             onPress={() => onSession(s.sessionId)}>
             <Txt variant="heading">{localName(s.nameAr, s.nameEn, lang)}</Txt>
             <Txt>{time}</Txt>
             {endsNextDay(s.startTime, s.endTime) ? <Txt variant="small" color={colors.accent}>{t('venue.nextDay')}</Txt> : null}
             {s.rows.map((r) => (
-              <View key={r.sectionId} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, paddingTop: space.xs }}>
-                <Txt style={{ flexGrow: 1 }}>{sectionText(r.sectionGender)}</Txt>
-                <Txt variant="small" muted>{priceKindText(r.priceKind)}</Txt>
-                {r.price !== null ? <Txt>{sar(r.price)}</Txt> : null}
-                <Txt variant="small" color={r.free ? colors.primary : colors.danger}>{stateText(r)}</Txt>
+              // Two lines for every section: one line held all of it only when the words were short.
+              <View key={r.sectionId} style={{ paddingTop: space.xs }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.sm }}>
+                  <Txt>{sectionText(r.sectionGender)}</Txt>
+                  {r.price !== null ? <Txt>{sar(r.price)}</Txt> : null}
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.sm }}>
+                  <Txt variant="small" color={r.free ? colors.primary : colors.danger}>{stateText(r)}</Txt>
+                  {/* A closed section has no price: its state says so already. */}
+                  {r.priceKind !== 'closed' ? <Txt variant="small" muted>{priceKindText(r.priceKind)}</Txt> : null}
+                </View>
               </View>
             ))}
           </Choice>
@@ -106,7 +113,7 @@ export function SectionsStep({ rows, sessionId, sectionIds, onToggle }: {
       {free.map((r) => {
         const line = t('venue.sectionLine', { price: sar(r.price ?? 0), guests: guestsText(r.capacity) });
         return (
-          <Choice key={r.sectionId} role="checkbox" selected={sectionIds.includes(r.sectionId)} label={`${sectionText(r.sectionGender)}، ${line}`}
+          <Choice key={r.sectionId} role="checkbox" selected={sectionIds.includes(r.sectionId)} label={listText([sectionText(r.sectionGender), line])}
             onPress={() => onToggle(r.sectionId)}>
             <Txt variant="heading">{sectionText(r.sectionGender)}</Txt>
             <Txt muted>{line}</Txt>
@@ -150,7 +157,7 @@ export function AddonsStep({ venue, addonIds, guests, onToggle }: {
         const name = localName(a.nameAr, a.nameEn, lang);
         const price = addonPriceText(a.price, a.perGuest);
         return (
-          <Choice key={a.id} role="checkbox" selected={addonIds.includes(a.id)} label={`${name}، ${price}`} onPress={() => onToggle(a.id)}>
+          <Choice key={a.id} role="checkbox" selected={addonIds.includes(a.id)} label={listText([name, price])} onPress={() => onToggle(a.id)}>
             <Txt variant="heading">{name}</Txt>
             <Txt muted>{price}</Txt>
             {a.perGuest ? <Txt variant="small" muted>{t('venue.addonTotal', { amount: sar(Math.round(a.price * guests * 100) / 100), guests: guestsText(guests) })}</Txt> : null}

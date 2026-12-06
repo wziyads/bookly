@@ -17,12 +17,15 @@ async function openJanuary(lang: Lang) {
 
 test('the month title names the Hijri months in plain English letters', async () => {
   await openJanuary('en');
-  const title = screen.getByRole('header');
-  expect(title.props.children).toBe('January 2027 · Rajab – Shaban 1448 AH');
-  expect(title.props.children).not.toMatch(/[ʻʼ'‘’]/);
+  expect(screen.getByRole('header', { name: 'January 2027 · Rajab – Shaban 1448 AH' })).toBeTruthy();
+  // A line for each calendar.
+  expect(screen.getByText('January 2027')).toBeTruthy();
+  expect(screen.getByText('Rajab – Shaban 1448 AH')).toBeTruthy();
 });
 
-test('the Arabic month title uses «،» after the year, where «·» would look like a zero', async () => {
+test('the Arabic month title has a line for each calendar, and is read as one with «،»', async () => {
   await openJanuary('ar');
-  expect(screen.getByRole('header').props.children).toBe('يناير ٢٠٢٧، رجب – شعبان ١٤٤٨ هـ');
+  expect(screen.getByRole('header', { name: 'يناير ٢٠٢٧، رجب – شعبان ١٤٤٨ هـ' })).toBeTruthy();
+  expect(screen.getByText('يناير ٢٠٢٧')).toBeTruthy();
+  expect(screen.getByText('رجب – شعبان ١٤٤٨ هـ')).toBeTruthy();
 });

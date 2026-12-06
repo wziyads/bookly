@@ -5,6 +5,7 @@ import { createInstance, type TOptions } from 'i18next';
 import { useSyncExternalStore } from 'react';
 import { I18nManager, Platform, Settings } from 'react-native';
 
+import { isolateOther } from '@/lib/bidi';
 import { separateNumbers } from '@/lib/separator';
 
 import { ar } from './ar';
@@ -26,9 +27,18 @@ i18n.init({
   initAsync: false,
 });
 
+// i18next's own options among the values, not text to show.
+const OWN_OPTIONS = new Set(['lng', 'defaultValue']);
+
+/** The values put into a string: one in the other direction does not disturb the words around it (see isolateOther). */
+const values = (options: Record<string, unknown>): Record<string, unknown> => {
+  const lang: Lang = options.lng === 'en' || options.lng === 'ar' ? options.lng : currentLang();
+  return Object.fromEntries(Object.entries(options).map(([k, v]) => [k, typeof v === 'string' && !OWN_OPTIONS.has(k) ? isolateOther(v, lang) : v]));
+};
+
 /** A translated string; in Arabic a «·» that touches a number becomes «،» (see separateNumbers). */
 export const t = (key: string, options?: Record<string, unknown>): string =>
-  separateNumbers(i18n.t(key, (options ?? {}) as TOptions), currentLang());
+  separateNumbers(i18n.t(key, (options ? values(options) : {}) as TOptions), currentLang());
 
 export const currentLang = (): Lang => (i18n.language === 'en' ? 'en' : 'ar');
 

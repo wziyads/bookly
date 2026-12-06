@@ -12,11 +12,11 @@ import { BookingDetail } from './BookingDetail';
 
 const newBackend = () => createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
 
-async function open(list: MyBooking[], opts: { signedIn?: boolean; id?: string } = {}) {
+async function open(list: MyBooking[], opts: { signedIn?: boolean; id?: string; lang?: 'ar' | 'en' } = {}) {
   const backend = newBackend();
   const stubs = stubBookings(backend, list);
   setMockParams({ id: opts.id ?? 'bk-1' });
-  const r = await renderWithProviders(<BookingDetail />, { backend, signedIn: opts.signedIn ?? true });
+  const r = await renderWithProviders(<BookingDetail />, { backend, signedIn: opts.signedIn ?? true, lang: opts.lang });
   return { ...r, backend, ...stubs };
 }
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
@@ -362,6 +362,12 @@ test('a home visit counts the deadline from departure and says when the team mem
   await open([makeBooking({ atHome: true, busyFrom: riyadhAt(12), start: riyadhAt(13) })]);
   expect(await screen.findByText(until('اليوم ١٠:٠٠ ص'))).toBeTruthy();
   expect(screen.getByText(leaves('اليوم ١٢:٠٠ م'))).toBeTruthy();
+});
+
+test('in English "today" has no capital inside the sentence', async () => {
+  await open([makeBooking({ atHome: true, busyFrom: riyadhAt(12), start: riyadhAt(13) })], { lang: 'en' });
+  expect(await screen.findByText('Free cancellation until today 10:00 AM')).toBeTruthy();
+  expect(screen.getByText('The team member leaves for you today 12:00 PM')).toBeTruthy();
 });
 
 test('a home visit already on its way shows no departure line', async () => {
