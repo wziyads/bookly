@@ -29,6 +29,7 @@ In the order they hold things up:
 | Browsing without an account (5.1.1) | Yes. Sign-in is asked for only when booking. |
 | Deleting the account inside the app (5.1.1) | Yes. For business owners it needs the 0065 and 0066 live step. |
 | A way to report reviews, filter words and block people (1.2) | Built. It needs the 0067 live step. |
+| A way to report a business's page (1.2) | Built: a button at the end of every business page; the admins see the reported businesses and decide. It needs the 0068 live step, after 0067. |
 | A clear reason for each permission (5.1.1) | Yes, in Arabic and English. Corrected on 7 December: photos are for pets too, and the visiting team uses the location to find the customer. |
 | Location only for a feature that needs it (5.1.5) | Yes: only for a home visit, never in the background. |
 | The privacy policy inside the app (5.1.1) | The link is in Profile and while signing up. The text is still the placeholder. |
@@ -40,8 +41,6 @@ In the order they hold things up:
 ## 3. What Claude does next
 
 - [ ] Put the final privacy text, the email and the WhatsApp number in the app, once the owner sends them.
-- [ ] A "report this business" button. Today people can report reviews, not a business's photos or description. Every business is approved before it
-      appears, but its photos can change afterwards. Apple's rule covers all content that users add.
 - [ ] Set up the store build once the Apple account and the identifier exist.
 - [ ] Take the store pictures from the demo, in Arabic and English. The size of the iPhone 18 Pro simulator (1206 × 2622) is one Apple accepts.
 - [ ] Try a real build on a real iPhone, and open it once on an iPad.
