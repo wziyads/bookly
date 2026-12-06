@@ -16,7 +16,7 @@ never been run on an Android phone**, so the iPhone version should go first.
 | | What | Why | Notes |
 |---|---|---|---|
 | 1 | **A Google Play account in the company's name** | Without it there is no release. | It needs the same D-U-N-S number as Apple. Choose "organization", not "personal": a new personal account must first run a test with 12 people for 14 days. |
-| 2 | **Terms of use, checked by a lawyer** | People must accept rules on what they may post before they write a review or add photos. | Today sign-up asks only for the privacy policy. One page is enough. Claude can draft it for the lawyer who checks the policy. |
+| 2 | **Terms of use, checked by a lawyer** | People must accept rules on what they may post before they write a review or add photos. | Today sign-up asks only for the privacy policy. A draft is in `docs/terms-of-use-draft.md`, for the lawyer who checks the policy. |
 | 3 | **A "delete my account" page on the website** | Google wants a way to ask for deletion without installing the app again. | A third page beside support and the privacy policy. An email or WhatsApp message to the contact address is enough, if someone answers it. |
 | 4 | **A Firebase project** (free) | Android phones get notifications only through Google's own service. | The owner creates it with the company's Google account. Its key goes only into Expo's settings, never into the project or the chat. |
 | 5 | **An Android phone to try it on** | See above. | Any recent one. |
@@ -34,7 +34,7 @@ never been run on an Android phone**, so the iPhone version should go first.
 
 ## 3. What Claude does next
 
-- [ ] Draft the terms of use. Once the lawyer has approved them, ask for them at sign-up together with the privacy policy.
+- [ ] Once the lawyer has approved the terms of use, put them in the app and ask for them at sign-up together with the privacy policy.
 - [ ] Write the website's pages, once the owner has chosen its address.
 - [ ] With the first Android build:
   - set the permanent identifier (`android.package`); without it there is no build;
