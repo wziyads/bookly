@@ -9,7 +9,7 @@ import { Button, EmptyState, Screen } from '@/theme/ui';
 export function SignInPrompt({ returnTo, title, prompt = t('bookings.signInPrompt'), extra }: { returnTo: string; title: string; prompt?: string; extra?: ReactNode }) {
   const requireAuth = useRequireAuth();
   return (
-    <Screen>
+    <Screen scroll>
       <Banner title={title} />
       <EmptyState title={prompt} />
       {extra}

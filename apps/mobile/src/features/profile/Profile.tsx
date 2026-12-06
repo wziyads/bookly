@@ -21,6 +21,7 @@ import { ContactUs } from './ContactUs';
 import { DeleteAccount } from './DeleteAccount';
 import { NameAndGender } from './NameAndGender';
 import { NotificationsCard } from './NotificationsCard';
+import { PrivacyLink } from './PrivacyLink';
 
 const LANGS: { value: Lang; label: string }[] = [
   { value: 'ar', label: 'profile.arabic' },
@@ -85,7 +86,7 @@ export function Profile() {
 
   if (!ready) {
     return (
-      <SignInPrompt returnTo="/profile" title={t('profile.title')} prompt={t('profile.signInPrompt')} extra={<>{languagePicker}<ContactUs /></>} />
+      <SignInPrompt returnTo="/profile" title={t('profile.title')} prompt={t('profile.signInPrompt')} extra={<>{languagePicker}<ContactUs /><PrivacyLink /></>} />
     );
   }
 
@@ -115,6 +116,7 @@ export function Profile() {
       <AdminEntry />
       <BusinessEntry />
       <ContactUs />
+      <PrivacyLink />
       {error ? <ErrorText text={error} /> : null}
       <Button label={t('profile.signOut')} variant="secondary" onPress={() => setConfirmOut(true)} />
       <DeleteAccount />

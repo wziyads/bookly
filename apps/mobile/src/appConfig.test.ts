@@ -14,3 +14,16 @@ test('the photo-library permission is explained in Arabic and English; no camera
   expect(read('locales/ar.json').NSPhotoLibraryUsageDescription).toMatch(/صور/);
   expect(read('locales/en.json').NSPhotoLibraryUsageDescription).toMatch(/photos/);
 });
+
+test('each permission says everything it is for, and the same thing in app.json as in English', () => {
+  const expo = read('app.json').expo;
+  const options = (name: string) => expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === name)[1];
+  const en = read('locales/en.json');
+  expect(en.NSPhotoLibraryUsageDescription).toBe(options('expo-image-picker').photosPermission);
+  expect(en.NSLocationWhenInUseUsageDescription).toBe(options('expo-location').locationWhenInUsePermission);
+  // Photos are for a customer's pet too, not only for a business.
+  expect(en.NSPhotoLibraryUsageDescription).toMatch(/pet/);
+  expect(read('locales/ar.json').NSPhotoLibraryUsageDescription).toMatch(/حيوانك/);
+  // The app never asks for the exact-location upgrade; the plugin would add a text for it in English only.
+  expect(options('expo-location').locationFullAccuracyPermission).toBe(false);
+});
