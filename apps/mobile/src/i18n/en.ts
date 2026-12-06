@@ -176,6 +176,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     confirm: 'Confirm',
     resend: 'Resend code',
     resendIn: 'You can resend in {{seconds}} seconds',
+    changePhone: 'Change the mobile number',
     onboardingTitle: 'Complete your profile',
     fullName: 'Full name',
     gender: 'Gender',

@@ -176,6 +176,7 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     confirm: 'تأكيد',
     resend: 'إعادة إرسال الرمز',
     resendIn: 'يمكنك إعادة الإرسال بعد {{seconds}} ثانية',
+    changePhone: 'تغيير رقم الجوال',
     onboardingTitle: 'أكمل ملفك الشخصي',
     fullName: 'الاسم الكامل',
     gender: 'الجنس',

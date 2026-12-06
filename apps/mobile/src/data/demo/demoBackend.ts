@@ -540,7 +540,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       st.profile = null;
       st.biz = undefined;
       st.pushTokens = (st.pushTokens ?? []).filter((x) => x.userId !== session.userId);
-      st.reviews = (st.reviews ?? []).filter((r) => r.authorId !== session.userId);
+      st.reviews = ensureReviews(st).filter((r) => r.authorId !== session.userId);
       const gone = new Set(petsOf(st).filter((p) => p.ownerId === session.userId).map((p) => p.id));
       st.petRecords = recordsOf(st).filter((r) => !gone.has(r.petId));
       st.pets = petsOf(st).filter((p) => p.ownerId !== session.userId);

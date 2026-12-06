@@ -15,7 +15,7 @@ import { useBrowse } from '@/state/browse';
 import { useBusiness, useCategories, useCities, usePhotoUrls } from '@/state/queries';
 import { Cover } from '@/theme/Cover';
 import { Icon } from '@/theme/Icon';
-import { LightStatusBar } from '@/theme/LightStatusBar';
+import { LightStatusBar, useHeaderScroll } from '@/theme/LightStatusBar';
 import { minTouch, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, ErrorText, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
@@ -51,6 +51,7 @@ function Details({ business }: { business: BusinessDetail }) {
   const name = localName(business.nameAr, business.nameEn, lang);
   const description = localName(business.description, business.descriptionEn, lang);
   const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  const header = useHeaderScroll(HERO + top);
 
   // A pet clinic serves everyone alike: every service and team member, no section to choose.
   const petClinic = isPetClinic(business);
@@ -76,8 +77,8 @@ function Details({ business }: { business: BusinessDetail }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      <LightStatusBar />
+    <ScrollView {...header.scroll} contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <LightStatusBar on={header.under} />
       <Cover url={photos[0] ? urls[photos[0]] : null} categorySlug={business.categorySlug} height={HERO + top}>
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={{ position: 'absolute', start: 0, end: 0, bottom: 0, padding: space.lg, paddingTop: space.xxl, gap: space.xs }}>
           <Txt variant="title" heading color="#FFFFFF">{name}</Txt>

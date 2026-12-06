@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
 
 import { VENUE, type DistrictOption } from '@/data/types';
 import { VenueDatePicker } from '@/features/venue/VenueDatePicker';
@@ -11,7 +11,8 @@ import { useAuth } from '@/state/AuthProvider';
 import { useBrowse } from '@/state/browse';
 import { useClock } from '@/state/clock';
 import { useDistricts } from '@/state/queries';
-import { minTouch, radius, space, useTheme } from '@/theme/tokens';
+import { Toggle } from '@/theme/Toggle';
+import { radius, space, useTheme } from '@/theme/tokens';
 import { Button, Chip, ErrorState, ErrorText, Field, Loading, Txt } from '@/theme/ui';
 
 import { CityPicker } from './CityPicker';
@@ -71,7 +72,8 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('search.done')} onPress={onClose} style={{ flex: 1, backgroundColor: colors.text, opacity: 0.4 }} />
+        {/* The dim layer runs on behind the sheet's rounded corners. */}
+        <Pressable accessibilityRole="button" accessibilityLabel={t('search.done')} onPress={onClose} style={{ flex: 1, marginBottom: -radius.lg, backgroundColor: colors.text, opacity: 0.4 }} />
         <View
           accessibilityViewIsModal
           accessibilityLabel={t('search.filtersTitle')}
@@ -111,26 +113,10 @@ export function Filters({ visible, value, onChange, onClear, onClose }: {
               {value.day && !gender && dayNeedsGender(value.category) ? <ErrorText text={t('search.genderRequired')} variant="small" /> : null}
             </Group>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTouch }}>
-              <Txt style={{ flex: 1 }}>{t('search.femaleStaff')}</Txt>
-              <Switch
-                accessibilityLabel={t('search.femaleStaff')}
-                value={value.femaleStaff}
-                onValueChange={(v) => onChange({ femaleStaff: v })}
-                trackColor={{ true: colors.primary, false: colors.border }}
-              />
-            </View>
+            <Toggle label={t('search.femaleStaff')} value={value.femaleStaff} onChange={(v) => onChange({ femaleStaff: v })} />
 
             {homeVisitOffered(value.category) ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTouch }}>
-                <Txt style={{ flex: 1 }}>{t('search.homeVisit')}</Txt>
-                <Switch
-                  accessibilityLabel={t('search.homeVisit')}
-                  value={value.homeVisit}
-                  onValueChange={(v) => onChange({ homeVisit: v })}
-                  trackColor={{ true: colors.primary, false: colors.border }}
-                />
-              </View>
+              <Toggle label={t('search.homeVisit')} value={value.homeVisit} onChange={(v) => onChange({ homeVisit: v })} />
             ) : null}
 
             <Group label={t('search.rating')}>
