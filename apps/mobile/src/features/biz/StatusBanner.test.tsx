@@ -40,6 +40,13 @@ test.each(['rejected', 'suspended'] as const)('a %s business: staff see the head
   expect(screen.getByText(reason)).toBeTruthy();
 });
 
+test('a closed business says it is closed for good, with no reason and no button', async () => {
+  await renderWithProviders(<StatusBanner status="closed" note="" isOwner />);
+  expect(screen.getByText(ar.biz.closed)).toBeTruthy();
+  expect(screen.queryByText(ar.biz.suspended)).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
 describe('resubmitting a rejected business', () => {
   const rejected = async (isOwner: boolean) => {
     const { backend, businessId } = await ownerWithStatus('rejected');

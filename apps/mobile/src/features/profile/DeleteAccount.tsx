@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { toAppError } from '@/lib/errors';
 import { useBackend } from '@/state/BackendProvider';
 import { clearAllDrafts } from '@/state/draft';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
@@ -20,7 +21,8 @@ export function DeleteAccount() {
       await backend.deleteAccount();
       clearAllDrafts(); // the account is gone: its saved booking drafts must not outlive it
     } catch (e) {
-      setError(errorText(e));
+      // Where an owner can close a business in the app, the refusal says how.
+      setError(backend.capabilities.closeBusiness && toAppError(e).code === 'owns_business' ? t('profile.ownsBusinessClose') : errorText(e));
       setOpen(false);
     } finally {
       setBusy(false);
@@ -40,6 +42,7 @@ export function DeleteAccount() {
         onConfirm={() => void confirm()}
         onCancel={() => setOpen(false)}>
         <Txt>{t('profile.deleteBody')}</Txt>
+        {backend.capabilities.closeBusiness ? <Txt>{t('profile.deleteClosedNote')}</Txt> : null}
       </ConfirmDialog>
     </>
   );

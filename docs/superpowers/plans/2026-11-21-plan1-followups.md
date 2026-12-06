@@ -236,9 +236,10 @@ entry (photo hidden), and deletes the sign-in account with its profile, device t
 
 Still open:
 
-- An owner of an approved business, or of one with bookings, cannot delete the account; there is no way yet to close a
-  business or hand it over, and the message says "contact the app team" with no address: **the owner should give a
-  support email or WhatsApp number to show there.** (A registration never approved or booked goes with the account.)
+- ~~An owner of an approved business, or of one with bookings, cannot delete the account; there is no way yet to close a
+  business or hand it over, and the message says "contact the app team" with no address.~~ Done in Plan 54: the owner
+  closes the business for good in the app, then deletes the account. (A registration never approved or booked goes with the
+  account, as before. Handing a business over is still not possible.)
 - ~~Photo files of deleted staff links and deleted registrations are listed in `storage_cleanup`; a service-role job
   (an Edge Function or a script) must remove them from Storage.~~ Done in Plan 16 (0040, `storage-cleanup`; the owner's
   secrets are still to be set).
@@ -1199,3 +1200,46 @@ Minors left:
 - Leaked-password protection (advisor warning) does not apply: sign-in is by phone code only.
 
 Needs the 0064 live push (the owner's yes).
+
+## Plan 54 (2026-12-06): an owner can close their business, then delete their account
+
+Built:
+- Migration `0065_business_closed_status.sql`: the `closed` business status (alone, because Postgres cannot use a new enum value
+  in the transaction that adds it). `0066_close_business.sql`: `businesses.owner_id` nullable; `closing_summary(business)` (owner
+  only: upcoming bookings and hall bookings, a group once; packages with sessions left); `close_business(business)` (owner only,
+  from any status, `invalid_transition` once closed): locks the business row, sets it closed, cancels the upcoming `confirmed` and
+  `pending_payment` bookings and hall bookings as `cancelled_by_business`, so the existing triggers tell each customer once (push
+  and SMS); past and started bookings and all packages stay. `_guard_business` (copied from 0050) lets only `close_business`
+  set `closed` (through `app.close`), refuses every owner edit of a closed business, and lets `delete_my_account` clear its owner,
+  phone and location (through `app.close_clear`). `admin_set_business_status` (0052) refuses a closed business
+  (`invalid_transition`) and the value `closed` (`invalid`). `create_walk_in` (0048, not 0043) checks the status again under the
+  lock; `create_booking`, `create_group_booking` and `create_venue_booking` already check it after theirs.
+- `delete_my_account` (0061): `owns_business` now only for a business that is not closed and is approved or suspended or has a
+  booking. A closed business with a booking, hall booking or package stays by name only: no owner, phone, location, photos (files
+  queued), staff link, number or photo, no client notes, and no phone, notes or home address on its bookings; a closed business
+  with none of those goes with the account.
+- App: `capabilities.closeBusiness` from `CLOSE_BUSINESS_LIVE = false` (`src/data/supabase/closeBusiness.ts`). More has the
+  owner's last button, «إغلاق المنشأة نهائيًا», which reads `closingSummary` and then opens the dialog (body, upcoming count,
+  packages count); after closing, the closed banner, the owner's line, and the customer-side queries refreshed. `StatusBanner`
+  has a `closed` headline; Delete account shows "close it first" (and a sentence that a closed business stays by name only) with
+  the gate on; the admin has a `closed` tab (five tabs, labels shrink to fit on one line) and a closed business's detail has no
+  decision buttons. The demo backend has the same rules and codes; `biz.contract.ts` has a `closing` case (demo only: a live case
+  registers a business that can never be deleted).
+- Every use of `businesses.owner_id` was checked for a null owner (see the header of 0066).
+
+Minors left:
+- The owner of a closed business can still write to it through the other owner functions (services, staff, packages, notes) until
+  the account goes; only the business row itself is locked. Marking an ended visit completed or no-show still works.
+- A closed business keeps its name, English name, description, address, district, CR number and veterinary licence (not the owner's
+  or a customer's data, but the CR is the owner's company registration number). Clearing them is a decision for the owner.
+- A customer's own notes on a booking at a closed business go with the owner's account (the notes column is cleared for the
+  whole business, as the plan says).
+- The owner's phone number stays on the owner's profile until the account is deleted; the admin list shows an ownerless closed
+  business with an empty owner name.
+- A staff member of a closed business still sees it in business mode (with the closed banner); once the owner's account is gone
+  the staff link is cleared and it leaves their list.
+- The live contract case for closing is not run (see above); after the push, close one throwaway business once by hand.
+- The five admin tabs were measured, not seen on a device: IBM Plex Sans Arabic 16pt puts «Suspended» at 81pt and «Approved»
+  at 70pt against about 68pt a tab on a 390pt-wide phone, so the labels shrink (down to 75%).
+
+Needs the 0065 and 0066 live push, then `CLOSE_BUSINESS_LIVE = true` and regenerated types.

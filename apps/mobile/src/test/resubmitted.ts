@@ -20,3 +20,14 @@ export async function adminWithBusiness(state: 'rejected' | 'resubmitted') {
   if (state === 'resubmitted') await backend.biz.resubmit(id);
   return { backend, id };
 }
+
+/** A demo admin who also owns a business the owner closed for good (Plan 54). */
+export async function adminWithClosedBusiness() {
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+  await backend.verifyCode('+966500000001', '123456');
+  await backend.updateProfile({ fullName: 'تجربة', gender: 'male', consentedAt: '2026-11-01T00:00:00Z' });
+  const cities = await backend.listCities();
+  const id = await backend.biz.registerBusiness({ ...BARBER, cityId: cities[0].id });
+  await backend.biz.closeBusiness(id);
+  return { backend, id };
+}
