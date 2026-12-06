@@ -3,7 +3,7 @@
 Checked on 7 December 2026 against Apple's [review guidelines](https://developer.apple.com/app-store/review/guidelines/), its pages on
 [account deletion](https://developer.apple.com/support/offering-account-deletion-in-your-app/) and
 [app privacy](https://developer.apple.com/app-store/app-privacy-details/), and its
-[upcoming requirements](https://developer.apple.com/news/upcoming-requirements/). Google Play is not covered yet.
+[upcoming requirements](https://developer.apple.com/news/upcoming-requirements/). For Google Play see `docs/google-play-checklist.md`.
 
 **In short:** the app itself is close. Most of what is missing is accounts, legal text and real businesses, and only the owner can arrange those.
 
@@ -17,7 +17,7 @@ In the order they hold things up:
 | 2 | **An Apple Developer account in the company's name** | Without it there are no test builds on real phones and no release. | Apple charges a yearly fee and asks for a D-U-N-S number, which is free and can take a while. The name must match the commercial registration. |
 | 3 | **The privacy policy, checked by a lawyer** | Apple rejects placeholder text, and the app shows one today. | A full draft is in `docs/privacy-policy-draft.md`, with questions for the lawyer. The most important: customers' data is stored in India. |
 | 4 | **A contact email and WhatsApp number** | Apple asks for a public contact in apps with reviews. | Business ones, not personal. The buttons in Profile are built and appear once the values are set. |
-| 5 | **A small website** with a support page and the privacy policy | The store listing needs a link to each. | Two simple pages are enough. Claude can write them; the owner chooses the address. |
+| 5 | **A small website** with a support page and the privacy policy | The store listing needs a link to each. | Two simple pages are enough for Apple. Google also wants a "delete my account" page. Claude can write them; the owner chooses the address. |
 | 6 | **Text messages (Unifonic)** | Real customers cannot sign in without them. | `docs/sms-setup.md` |
 | 7 | **Real businesses in the live app** | A reviewer who opens an empty app rejects it. | A few approved businesses with services, photos and free times. |
 | 8 | **The app's permanent identifier** | It can never change after the first upload. | Today it would be `com.wziyas.mobile`. Better one that carries the company's web address. Customers hardly see it. |
