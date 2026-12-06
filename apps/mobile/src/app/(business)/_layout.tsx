@@ -5,6 +5,7 @@ import { t } from '@/i18n';
 import type { IconName } from '@/theme/Icon';
 import { TabIcon } from '@/theme/motion';
 import { useTheme } from '@/theme/tokens';
+import { AboveTabs } from '@/theme/ui';
 
 const ICONS: Record<BizTab, IconName> = { calendar: 'calendar', clients: 'people', manage: 'briefcase', more: 'more' };
 
@@ -15,19 +16,21 @@ function BizTabs() {
   // The route on screen, so a tab's icon can pop when its tab becomes current (see TabIcon).
   const path = usePathname();
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted, tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border } }}>
-      {(['calendar', 'clients', 'manage', 'more'] as const).map((name) => (
-        <Tabs.Screen
-          key={name}
-          name={name}
-          options={{
-            title: t(`biz.tabs.${name}`),
-            href: visible.includes(name) ? undefined : null,
-            tabBarIcon: ({ color, focused }) => <TabIcon name={ICONS[name]} color={color} focused={focused} current={path.startsWith(`/${name}`)} />,
-          }}
-        />
-      ))}
-    </Tabs>
+    <AboveTabs value>
+      <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted, tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border } }}>
+        {(['calendar', 'clients', 'manage', 'more'] as const).map((name) => (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title: t(`biz.tabs.${name}`),
+              href: visible.includes(name) ? undefined : null,
+              tabBarIcon: ({ color, focused }) => <TabIcon name={ICONS[name]} color={color} focused={focused} current={path.startsWith(`/${name}`)} />,
+            }}
+          />
+        ))}
+      </Tabs>
+    </AboveTabs>
   );
 }
 
