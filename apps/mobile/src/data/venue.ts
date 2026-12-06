@@ -42,7 +42,7 @@ const DAY_MS = 86_400_000;
 const HOLDING: readonly BookingStatus[] = ['pending_payment', 'confirmed', 'completed'];
 const UPCOMING: readonly BookingStatus[] = ['pending_payment', 'confirmed'];
 /** Control and direction characters (the database refuses them in names that go into SMS). */
-const CONTROL = /[\u0001-\u001f\u007f-\u009f‪-‮⁦-⁩]/;
+const CONTROL = /[\u0001-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
 const fail = (code: AppErrorCode): never => { throw new AppError(code); };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const isCents = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;

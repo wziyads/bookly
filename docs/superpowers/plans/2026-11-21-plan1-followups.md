@@ -144,7 +144,8 @@ Still open:
   titles are; check the corner in a development build, where the gear is not shown.
 - Not seen on the simulator: a booking card in my bookings (the demo customer has none, and tapping through a
   booking needs screen control), and typing in the name field (the screenshots used a link; the tests cover typing).
-- Idea: the time step opens with no day chosen; it could open on the day of the earliest free time the card showed.
+- ~~Idea: the time step opens with no day chosen; it could open on the day of the earliest free time the card showed.~~
+  Done in Plan 49 (it opens on the first day with a free time).
 - ~~Search has no link parameter for a typed name (`/search?q=`)~~ Done in Plan 44.
 
 ## Plan 4a — admin mode inside the app (2026-11-22)
@@ -966,7 +967,8 @@ Built:
   language fixed once, and an account already sent for gets nothing more.
 
 Minors left:
-- `Loading` inside the categories section keeps its large padding; it is not restyled for the section.
+- ~~`Loading` inside the categories section keeps its large padding; it is not restyled for the section.~~ Done in the small
+  fixes of 2026-12-06 (`Loading compact`).
 - ~~Cities and categories share one error and one retry, so a cities failure also hides categories that did load (and
   the other way round for the city chips).~~ Done in Plan 48.
 - ~~A `q` that arrives while Search is already open (a link opened on the same screen) is not applied; only the first value is.~~ Done in Plan 48.
@@ -1050,7 +1052,8 @@ Built:
 
 Minors left:
 - The venue flow has its own calendar and is unchanged.
-- The day chip row does not scroll to a selected chip that is off screen; the date heading under it names the day.
+- ~~The day chip row does not scroll to a selected chip that is off screen; the date heading under it names the day.~~
+  Done in the small fixes of 2026-12-06.
 - A fully booked business costs up to 14 requests per opening.
 - The found day is requested twice: once by the probe, then again by `useSlots` on mount, because the default
   `staleTime` is 0. No visible effect; a longer `staleTime` on the probe would risk a stale "has slots" answer.
@@ -1145,6 +1148,22 @@ Minors left:
 - In English the district chips sort by the label shown, so districts with no English text (shown in Arabic) come last.
 
 Needs the 0063 live push, then `EN_TEXT_LIVE = true` and regenerated types.
+
+## Small fixes (2026-12-06)
+
+Built:
+- Home's English greeting says "Good afternoon" from noon to 17:00 Riyadh (it said "Good evening" from noon); Arabic keeps
+  «مساء الخير» from noon. Lost from `keep-going-1127` (7ec589e), ported again.
+- `DayChips` scrolls a day chosen for the customer (the first free day of Plan 49, or one kept when coming back from a
+  later step) to the middle of the row, kept within the row's ends. A chip the customer taps is already in view, so the
+  row does not move under the finger. Right to left uses the layout's x as it is: on iOS the layout and `scrollTo` count
+  from the same edge. Checked on the iPhone simulator in Arabic (Release demo build): a first try that turned the offset
+  around for right to left scrolled to the row's far end, so it was taken out.
+- `Loading compact` (a smaller vertical padding, no stretching) for a spinner inside a section; Home's categories and
+  «متاح اليوم» use it. Screens keep the full-screen one.
+
+Minors left:
+- Android right to left is not run on a device (no emulator).
 
 ## Plan 53 (2026-12-06): signed-in-only functions closed to visitors
 

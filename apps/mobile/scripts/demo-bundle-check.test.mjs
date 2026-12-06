@@ -60,6 +60,7 @@ test('empty known values are ignored rather than matching everything', () => {
 });
 
 test('a legacy anon key (JWT) is found', () => {
+  // nosemgrep: detected-jwt-token -- a made-up key (no project, anon role) to test the detector itself
   const jwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJhbm9uIn0.sig';
   const dir = bundleDir({ '_expo/static/js/ios/entry.js': `key:"${jwt}"` });
   assert.match(findLiveValues(dir).found[0], /Supabase key \(JWT\)/);

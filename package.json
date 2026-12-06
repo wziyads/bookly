@@ -17,6 +17,7 @@
     "test:functions": "node --test supabase/functions/_shared/*.test.ts",
     "test:scripts": "node --test \"apps/mobile/scripts/*.test.mjs\"",
     "test": "npm run test:db && npm run test:core && npm run test:functions && npm run test:scripts && npm run test:mobile",
-    "test:mobile": "npm test -w apps/mobile"
+    "test:mobile": "npm test -w apps/mobile",
+    "scan:security": "semgrep scan --metrics off --config p/default --config p/secrets --config p/typescript --config p/react --error"
   }
 }

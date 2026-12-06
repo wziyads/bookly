@@ -71,6 +71,7 @@ test("the walk-in's name is not autocorrected", async () => {
 
 describe('a walk-in at a clinic is priced by size', () => {
   const CLINIC = { nameAr: 'عيادة التجربة', nameEn: 'Trial Clinic', categorySlug: 'pet_clinic', serves: 'both' as const, vetLicence: 'VET-2024/118' };
+  // nosemgrep: detect-non-literal-regexp -- built from our own fixed copy, not from input
   const sizeChip = (size: 'small' | 'medium' | 'large') => screen.getByRole('button', { name: new RegExp(ar.pets.sizeOf[size]) });
 
   test('Save waits for a size, the chips show the prices, and the chosen size is sent', async () => {
