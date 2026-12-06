@@ -86,9 +86,9 @@ export async function expectCode(promise, code) {
 }
 
 // Plan 53: a visitor calling a signed-in-only function is refused at the door (EXECUTE revoked from anon),
-// before the function's own auth_required check can run.
+// before the function's own auth_required check can run (that check is tested for every one in 40-function-grants).
 export async function expectVisitorRefused(promise) {
-  await assert.rejects(promise, e => /permission denied/.test(e.message));
+  await assert.rejects(promise, e => /permission denied for function/.test(e.message));
 }
 
 export const ry = local => `${local.replace(' ', 'T')}:00+03:00`;

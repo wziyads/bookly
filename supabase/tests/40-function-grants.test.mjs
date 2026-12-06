@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as } from './helpers.mjs';
+import { makeDb, as, expectVisitorRefused as raises } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 53: which public functions the visitor (anon) and a signed-in user (authenticated) may execute.
@@ -32,8 +32,6 @@ const SIGNED_IN_ONLY = `
   set_booking_status set_venue_booking_status set_client_note set_service_staff set_staff_services
   set_staff_shifts owner_reviews reply_to_review publish_venue_terms save_venue_addon save_venue_override
   delete_venue_override save_venue_prices save_venue_section save_venue_session set_site_visits`.trim().split(/\s+/);
-
-const raises = p => assert.rejects(p, e => /permission denied/.test(e.message));
 
 test('function privileges match the matrix exactly', async () => {
   // Functions an extension installed (btree_gist's operator support) are not ours to decide.
@@ -71,4 +69,28 @@ test('a visitor is refused at the door; a signed-in user still gets through', as
   assert.ok((await as(db, F.ADMIN, 'select * from admin_businesses(null)')).rows.length >= 0);
   // browsing stays open to visitors
   assert.ok((await as(db, null, 'select * from search_districts($1)', [F.BURAYDAH])).rows.length >= 0);
+});
+
+// The second layer, now that a visitor never gets this far: every function's own check still refuses a call with no user.
+// As the authenticated role with no uid, so the grant lets the call in and only the function can refuse it.
+test('behind the door, each signed-in-only function still refuses a call with no user', async () => {
+  const sigs = (await db.query(`
+    select p.proname n, array(select format_type(t, null) from unnest(p.proargtypes) with ordinality u(t, i) order by i) args
+      from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+     where s.nspname = 'public' and p.proname = any($1)`, [SIGNED_IN_ONLY])).rows;
+  assert.equal(sigs.length, SIGNED_IN_ONLY.length);
+  const got = {};
+  for (const { n, args } of sigs) {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); set role authenticated`);
+    try {
+      await db.query(`select * from ${n}(${args.map(t => `null::${t}`).join(', ')})`);
+      got[n] = 'no error';
+    } catch (e) {
+      got[n] = e.message;
+    } finally {
+      await db.exec('reset role');
+    }
+  }
+  const wrong = Object.entries(got).filter(([, m]) => !m.includes('APP:auth_required'));
+  assert.deepEqual(wrong, []);
 });

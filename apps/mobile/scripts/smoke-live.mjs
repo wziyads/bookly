@@ -40,13 +40,14 @@ async function main() {
 
   const anon = await db.rpc('create_booking', { p_service_id: SERVICE, p_start: slots[0].slot_start });
   // Plan 53: a visitor is refused at the door (permission denied); the function's own APP:auth_required is the second line.
+  // The printed message says which one answered: "permission denied" once 0064 is live.
   const refused = (e) => !!e && /permission denied|APP:auth_required/.test(e.message);
   if (!refused(anon.error)) fail(`signed-out create_booking: ${anon.error?.message ?? 'no error'}`);
-  ok('signed-out create_booking is refused (permission denied)');
+  ok(`signed-out create_booking is refused (${anon.error.message})`);
 
   const anonBiz = await db.rpc('my_businesses');
   if (!refused(anonBiz.error)) fail(`signed-out my_businesses: ${anonBiz.error?.message ?? 'no error'}`);
-  ok('signed-out my_businesses is refused (permission denied)');
+  ok(`signed-out my_businesses is refused (${anonBiz.error.message})`);
 
   let sent = await db.auth.signInWithOtp({ phone: PHONE });
   if (sent.error) { await sleep(2000); sent = await db.auth.signInWithOtp({ phone: PHONE }); }

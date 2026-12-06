@@ -24,6 +24,7 @@
   - Close a helper only if you prove that no policy reachable by `anon` calls it. If in doubt, keep it.
 
 **Close to visitors.** Each needs a signed-in user and already raises without one.
+- **Changed while building:** `unregister_push_token` (listed under Customer below) stays OPEN to visitors. A session that expired before sign-out must still let the device remove its own token (0027). So 53 functions are closed, not 54.
 - **Admin:** `admin_businesses`, `admin_reviews`, `admin_save_category`, `admin_save_city`, `admin_set_business_status`, `admin_set_period`, `admin_set_review_hidden`.
 - **Customer:** `create_booking`, `create_group_booking`, `create_venue_booking`, `delete_my_account`, `my_bookings`, `my_venue_bookings`, `my_packages`, `my_pet_records`, `save_pet_record`, `delete_pet_record`, `my_reviewable_bookings`, `submit_review`, `register_push_token`, `unregister_push_token`, `set_my_photo_visible`.
 - **Staff:** `my_staff_invites`, `answer_staff_invite`, `leave_staff`.
