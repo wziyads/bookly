@@ -6,12 +6,20 @@ import type { AppErrorCode } from '@/lib/errors';
 import { shownOpacity } from '@/test/render';
 
 import { space } from './tokens';
-import { Button, ErrorState, ErrorText, Field, Loading, Segmented, Txt } from './ui';
+import { AboveTabs, Button, ErrorState, ErrorText, Field, Loading, Screen, Segmented, Txt } from './ui';
 
 // The app's own direction (Arabic sets it right-to-left), which can differ from the phone's language.
 let appIsRTL = false;
 Object.defineProperty(I18nManager, 'isRTL', { configurable: true, get: () => appIsRTL });
 afterEach(() => { appIsRTL = false; });
+
+test('a screen keeps clear of the phone\'s bottom bar, except above the tabs: the tab bar already does', async () => {
+  const edges = () => screen.toJSON()!.props.edges;
+  await render(<Screen><Txt>x</Txt></Screen>);
+  expect(edges()).toMatchObject({ top: 'additive', bottom: 'additive' });
+  await render(<AboveTabs value><Screen><Txt>x</Txt></Screen></AboveTabs>);
+  expect(edges()).toMatchObject({ top: 'additive', bottom: 'off' });
+});
 
 test('a loading button cannot be pressed', async () => {
   const onPress = jest.fn();

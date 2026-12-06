@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -24,11 +24,18 @@ import type { AppErrorCode } from '@/lib/errors';
 
 import { minTouch, radius, raised, space, type, useTheme, type TypeName } from './tokens';
 
+/**
+ * True for the screens over a tab bar (the two tab layouts set it). The tab bar already keeps clear of the phone's bottom bar;
+ * a screen that did so too left an empty strip above the tabs, where its content was cut off.
+ */
+export const AboveTabs = createContext(false);
+
 export function Screen({ children, scroll = false }: { children: ReactNode; scroll?: boolean }) {
   const { colors } = useTheme();
+  const aboveTabs = useContext(AboveTabs);
   const padding = { padding: space.lg, gap: space.lg };
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={aboveTabs ? ['top', 'left', 'right'] : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       {scroll ? (
         <ScrollView
           contentContainerStyle={padding}
