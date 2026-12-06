@@ -72,7 +72,7 @@ function AvailableToday() {
   const search = useSearch(gender ? { cityId: cityId ?? undefined, gender, day, limit: 10 } : null);
   if (!gender) return <Txt muted>{t('home.pickGender')}</Txt>;
   if (search.isLoadingError) return <ErrorState code={search.error.code} onRetry={() => search.refetch()} />;
-  if (!search.data) return <Loading />;
+  if (!search.data) return <Loading compact />;
   if (search.data.length === 0) return <Txt muted>{t('home.noneToday')}</Txt>;
   return <BusinessList businesses={search.data} />;
 }
@@ -117,7 +117,7 @@ export function Home() {
         </View>
         <View style={{ padding: space.lg, gap: space.xl }}>
           <Section title={t('home.categories')}>
-            {ref.categoriesLoading ? <Loading /> : ref.categoriesError ? <ErrorState code={ref.categoriesError} onRetry={ref.retryCategories} /> : <CategoryTiles categories={ref.categories} />}
+            {ref.categoriesLoading ? <Loading compact /> : ref.categoriesError ? <ErrorState code={ref.categoriesError} onRetry={ref.retryCategories} /> : <CategoryTiles categories={ref.categories} />}
           </Section>
           <Section title={t('home.availableToday')} action={{ label: t('home.seeAll'), onPress: () => router.push('/search?today=1') }}>
             <AvailableToday />

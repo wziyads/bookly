@@ -347,10 +347,13 @@ export function ErrorState({ code, onRetry }: { code: AppErrorCode; onRetry?: ()
   );
 }
 
-export function Loading() {
+/** A spinner. The default fills a screen; `compact` sits inside a section (a smaller padding, no stretching). */
+export function Loading({ compact = false }: { compact?: boolean }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl }}>
+    <View style={compact
+      ? { alignItems: 'center', justifyContent: 'center', paddingVertical: space.lg }
+      : { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl }}>
       <ActivityIndicator size="large" color={colors.primary} accessibilityLabel={t('common.loading')} />
     </View>
   );

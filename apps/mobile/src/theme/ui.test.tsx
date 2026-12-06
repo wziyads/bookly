@@ -5,7 +5,8 @@ import { ar } from '@/i18n/ar';
 import type { AppErrorCode } from '@/lib/errors';
 import { shownOpacity } from '@/test/render';
 
-import { Button, ErrorState, ErrorText, Field, Segmented, Txt } from './ui';
+import { space } from './tokens';
+import { Button, ErrorState, ErrorText, Field, Loading, Segmented, Txt } from './ui';
 
 // The app's own direction (Arabic sets it right-to-left), which can differ from the phone's language.
 let appIsRTL = false;
@@ -17,6 +18,16 @@ test('a loading button cannot be pressed', async () => {
   await render(<Button label="x" onPress={onPress} loading />);
   await fireEvent.press(screen.getByRole('button'));
   expect(onPress).not.toHaveBeenCalled();
+});
+
+test('a compact Loading sits inside a section: it does not stretch and its padding is smaller than a screen one', async () => {
+  const box = () => StyleSheet.flatten(screen.getByLabelText(ar.common.loading).parent!.props.style);
+  await render(<Loading />);
+  expect(box()).toMatchObject({ flex: 1, padding: space.xxl });
+  await render(<Loading compact />);
+  expect(box().flex).toBeUndefined();
+  expect(box().padding).toBeUndefined();
+  expect(box().paddingVertical).toBe(space.lg);
 });
 
 test('ErrorState shows the translated message for its code', async () => {

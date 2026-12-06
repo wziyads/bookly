@@ -966,7 +966,8 @@ Built:
   language fixed once, and an account already sent for gets nothing more.
 
 Minors left:
-- `Loading` inside the categories section keeps its large padding; it is not restyled for the section.
+- ~~`Loading` inside the categories section keeps its large padding; it is not restyled for the section.~~ Done in the small
+  fixes of 2026-12-06 (`Loading compact`).
 - ~~Cities and categories share one error and one retry, so a cities failure also hides categories that did load (and
   the other way round for the city chips).~~ Done in Plan 48.
 - ~~A `q` that arrives while Search is already open (a link opened on the same screen) is not applied; only the first value is.~~ Done in Plan 48.
@@ -1157,6 +1158,8 @@ Built:
   row does not move under the finger. Right to left uses the layout's x as it is: on iOS the layout and `scrollTo` count
   from the same edge. Checked on the iPhone simulator in Arabic (Release demo build): a first try that turned the offset
   around for right to left scrolled to the row's far end, so it was taken out.
+- `Loading compact` (a smaller vertical padding, no stretching) for a spinner inside a section; Home's categories and
+  «متاح اليوم» use it. Screens keep the full-screen one.
 
 Minors left:
 - Android right to left is not run on a device (no emulator).
