@@ -2,7 +2,7 @@ import { useInfiniteQuery, type InfiniteData, useMutation, useQuery, useQueryCli
 
 import { MY_BOOKINGS_PAGE, type Backend } from '@/data/backend';
 import type {
-  BookingInput, BusinessSummary, DistrictOption, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, MyReview, Pet, PetRecord, Review, ReviewReportReason, ReviewSummary, SearchFilters, SlotQuery,
+  BookingInput, BusinessReportReason, BusinessSummary, DistrictOption, Gender, GroupBookingInput, GroupQuery, MyBooking, MyPackage, MyReview, Pet, PetRecord, Review, ReviewReportReason, ReviewSummary, SearchFilters, SlotQuery,
   VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
 } from '@/data/types';
 import { toAppError, type AppError } from '@/lib/errors';
@@ -266,6 +266,11 @@ export function useMyReview(bookingId: string, enabled: boolean) {
 export function useReportReview() {
   const b = useBackend();
   return useMutation<void, AppError, { reviewId: string; reason: ReviewReportReason }>({ mutationFn: (v) => run(() => b.reportReview(v.reviewId, v.reason)) });
+}
+
+export function useReportBusiness() {
+  const b = useBackend();
+  return useMutation<void, AppError, { businessId: string; reason: BusinessReportReason }>({ mutationFn: (v) => run(() => b.reportBusiness(v.businessId, v.reason)) });
 }
 
 /** Deleting refreshes everything about reviews: the business's list, its summaries, the bookings that can be rated. */

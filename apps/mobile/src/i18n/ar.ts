@@ -832,6 +832,16 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     allow: 'السماح له بالتقييم',
     count: { one: 'تقييم واحد', two: 'تقييمان', few: '{{n}} تقييمات', many: '{{n}} تقييمًا', other: '{{n}} تقييم' },
   },
+  // Reporting a business (0068); the reasons offensive, false_info and other are the ones under `reviews.reason`.
+  businessReport: {
+    button: 'الإبلاغ عن المنشأة',
+    title: 'لماذا تبلّغ عن هذه المنشأة؟',
+    photos: 'صور غير لائقة',
+    own: 'لا يمكنك الإبلاغ عن منشأتك.',
+    adminHeading: 'منشآت عليها بلاغات',
+    keep: 'إبقاء المنشأة',
+    openPage: 'عرض صفحتها للعملاء',
+  },
   pets: {
     mine: 'حيواناتي',
     signInPrompt: 'سجّل الدخول لعرض حيواناتك وسجلاتها الصحية.',

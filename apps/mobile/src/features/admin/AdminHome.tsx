@@ -2,20 +2,22 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { isResubmitted, type AdminBusiness } from '@/data/adminTypes';
+import { isResubmitted, type AdminBusiness, type AdminBusinessReport } from '@/data/adminTypes';
 import type { BusinessStatus } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
 import { joinList } from '@/lib/separator';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
-import { useAdminBusinesses } from '@/state/adminQueries';
+import { useAdminBusinesses, useAdminBusinessReports } from '@/state/adminQueries';
 import { useBackend } from '@/state/BackendProvider';
 import { useAuth } from '@/state/AuthProvider';
 import { useCategories, useCities } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { radius, raised, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
+
+import { reportsLine } from './reportsLine';
 
 const TABS: BusinessStatus[] = ['pending', 'approved', 'suspended', 'rejected'];
 /** The closed tab exists only where owners can close a business (0066). */
@@ -53,6 +55,25 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
   );
 }
 
+/** A reported business: its name, how many reports and why; it opens the business. */
+function ReportedRow({ r }: { r: AdminBusinessReport }) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const lang = currentLang();
+  const name = localName(r.nameAr, r.nameEn, lang);
+  const line = reportsLine(r, lang);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}، ${line}`}
+      onPress={() => router.push(`/admin/business/${r.businessId}`)}
+      style={({ pressed }) => ({ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
+      <Txt variant="heading">{name}</Txt>
+      <Txt variant="small" color={colors.accent}>{line}</Txt>
+    </Pressable>
+  );
+}
+
 /** The admin panel's first screen: businesses by status (waiting first) and the reference data. */
 export function AdminHome() {
   const router = useRouter();
@@ -61,6 +82,8 @@ export function AdminHome() {
   const [status, setStatus] = useState<BusinessStatus>('pending');
   const list = useAdminBusinesses(status);
   const waiting = useAdminBusinesses('pending').data?.length ?? 0;
+  // Only while the gate is on (the query is not asked otherwise); a failure here leaves the rest of the screen as it is.
+  const reported = useAdminBusinessReports().data ?? [];
 
   const body = () => {
     if (list.isPending) return <Loading />;
@@ -73,6 +96,12 @@ export function AdminHome() {
     <Screen scroll>
       <Button label={t('admin.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} />
       <Banner title={t('admin.title')} subtitle={waiting > 0 ? t('admin.waiting', { count: localDigits(String(waiting), lang) }) : undefined} />
+      {reported.length > 0 ? (
+        <View style={{ gap: space.md }}>
+          <Txt variant="heading" heading>{t('businessReport.adminHeading')}</Txt>
+          {reported.map((r) => <ReportedRow key={r.businessId} r={r} />)}
+        </View>
+      ) : null}
       <Segmented<BusinessStatus>
         label={t('admin.title')}
         fit={tabs.length > 4}

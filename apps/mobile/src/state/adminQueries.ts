@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 
-import type { AdminBusiness, AdminCity, AdminPeriod, AdminReview } from '@/data/adminTypes';
+import type { AdminBusiness, AdminBusinessReport, AdminCity, AdminPeriod, AdminReview } from '@/data/adminTypes';
 import type { BusinessStatus } from '@/data/bizTypes';
 import { toAppError, type AppError } from '@/lib/errors';
 
@@ -20,11 +20,20 @@ export const aqk = {
   businesses: (status?: BusinessStatus) => ['admin', 'businesses', status ?? 'all'] as const,
   periods: ['admin', 'periods'] as const,
   cities: ['admin', 'cities'] as const,
+  businessReports: ['admin', 'businessReports'] as const,
 };
 
 export function useAdminBusinesses(status?: BusinessStatus) {
   const b = useBackend();
   return useQuery<AdminBusiness[], AppError>({ queryKey: aqk.businesses(status), queryFn: () => run(() => b.admin.listBusinesses(status)) });
+}
+
+/** The approved businesses with open reports (0068); asked only while the gate is on, so the live app calls nothing before 0068. */
+export function useAdminBusinessReports() {
+  const b = useBackend();
+  return useQuery<AdminBusinessReport[], AppError>({
+    queryKey: aqk.businessReports, queryFn: () => run(() => b.admin.listBusinessReports()), enabled: b.capabilities.businessReports,
+  });
 }
 
 export function useAdminPeriods() {

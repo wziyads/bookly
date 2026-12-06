@@ -15,9 +15,10 @@ async function code(p: Promise<unknown>): Promise<string> {
   }
 }
 
-/** `reviewReports`: the backend has 0067. Its case only reads, and tries what the database refuses. */
-export function adminContract(name: string, make: () => Promise<Made>, opts: { reviewReports?: boolean } = {}): void {
+/** `reviewReports`: the backend has 0067; `businessReports`: 0068. Their cases only read, and try what the database refuses. */
+export function adminContract(name: string, make: () => Promise<Made>, opts: { reviewReports?: boolean; businessReports?: boolean } = {}): void {
   const reportTest = opts.reviewReports ? test : test.skip;
+  const businessReportTest = opts.businessReports ? test : test.skip;
   describe(`${name} admin backend contract`, () => {
     reportTest('the review tools: a customer is refused, a review that is not there is not_found, the reported list is a list', async () => {
       const { backend, nonAdmin } = await make();
@@ -33,6 +34,19 @@ export function adminContract(name: string, make: () => Promise<Made>, opts: { r
       const reported = await backend.admin.listReviews(undefined, 0, true);
       expect(reported.every((r) => r.reports > 0)).toBe(true);
       for (const r of await backend.admin.listReviews()) expect(r).toEqual(expect.objectContaining({ reports: expect.any(Number), reasons: expect.any(Array), authorBlocked: expect.any(Boolean) }));
+    });
+
+    businessReportTest('the business tools: a customer is refused, a business that is not there is not_found, the reported list is a list', async () => {
+      const { backend, nonAdmin } = await make();
+      const other = await nonAdmin();
+      const none = '00000000-0000-4000-8000-000000000000';
+      expect(await code(other.admin.keepBusiness(none))).toBe('forbidden');
+      expect(await code(other.admin.listBusinessReports())).toBe('forbidden');
+      expect(await code(backend.admin.keepBusiness(none))).toBe('not_found');
+      for (const r of await backend.admin.listBusinessReports()) {
+        expect(r).toEqual({ businessId: expect.any(String), nameAr: expect.any(String), nameEn: expect.any(String), reports: expect.any(Number), reasons: expect.any(Array) });
+        expect(r.reports).toBeGreaterThan(0);
+      }
     });
 
     test('a customer who is not an admin is refused', async () => {

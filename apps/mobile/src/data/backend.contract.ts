@@ -29,9 +29,11 @@ async function code(p: Promise<unknown>): Promise<string> {
  * live project once 0045 is there.
  * `reviewReports`: the backend has review reports (0067). Its case only reads, and tries what the database refuses, so it is safe on
  * the live project once 0067 is there.
+ * `businessReports`: the backend has business reports (0068). Its case only reads, and tries what the database refuses, so it is safe on
+ * the live project once 0068 is there.
  */
 export function backendContract(name: string, make: () => Promise<Made>,
-  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; filters?: boolean; reviewReports?: boolean } = {}): void {
+  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; filters?: boolean; reviewReports?: boolean; businessReports?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
@@ -39,6 +41,7 @@ export function backendContract(name: string, make: () => Promise<Made>,
   const visitTest = opts.visits ? test : test.skip;
   const filterTest = opts.filters ? test : test.skip;
   const reportTest = opts.reviewReports ? test : test.skip;
+  const businessReportTest = opts.businessReports ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -314,6 +317,15 @@ export function backendContract(name: string, make: () => Promise<Made>,
       expect(await code(backend.reportReview(none, 'other'))).toBe('not_found');
       expect(await backend.myReview(none)).toBeNull();
       expect(await code(backend.deleteMyReview(none))).toBe('not_found');
+    });
+
+    businessReportTest('reporting a business needs sign-in; a wrong reason or a business that is not there is refused', async () => {
+      const { backend, signIn } = await make();
+      const none = '00000000-0000-4000-8000-000000000000';
+      expect(await code(backend.reportBusiness(none, 'other'))).toBe('auth_required');
+      await signIn();
+      expect(await code(backend.reportBusiness(none, 'spam' as never))).toBe('invalid');
+      expect(await code(backend.reportBusiness(none, 'other'))).toBe('not_found');
     });
 
     filterTest('district, home-visit and rating filters keep only what they promise', async () => {

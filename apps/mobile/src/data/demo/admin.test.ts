@@ -13,7 +13,7 @@ async function signedIn(admin = true) {
   return backend;
 }
 
-adminContract('demo', async () => ({ backend: await signedIn(), nonAdmin: () => signedIn(false) }), { reviewReports: true });
+adminContract('demo', async () => ({ backend: await signedIn(), nonAdmin: () => signedIn(false) }), { reviewReports: true, businessReports: true });
 
 test('the demo user is an admin unless told otherwise', async () => {
   expect((await (await signedIn()).getProfile()).isAdmin).toBe(true);

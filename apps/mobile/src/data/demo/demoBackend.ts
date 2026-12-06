@@ -11,7 +11,7 @@ import { normalizeSaPhone } from '@/lib/phone';
 import { MY_BOOKINGS_PAGE, PUSH_TOKEN, type Backend } from '../backend';
 import { cleanPet, PET_LIMITS, petProblem, priceFor, RECORD_LIMITS, recordProblem } from '../pets';
 import {
-  isPetClinic, isVenue, REVIEW_REPORT_REASONS, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type Profile, type ReviewReportReason, type SearchFilters,
+  BUSINESS_REPORT_REASONS, isPetClinic, isVenue, REVIEW_REPORT_REASONS, type BookingInput, type BusinessDetail, type BusinessSummary, type MyBooking, type Pet, type BusinessReportReason, type Profile, type ReviewReportReason, type SearchFilters,
   type Session, type VenueBooking,
 } from '../types';
 import { applyVenueStatus, checkVenueBooking, currentTerms, isVenueDay, venueAvailability, withFromPrice, type VenueModel } from '../venue';
@@ -21,6 +21,7 @@ import {
 } from './rules';
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
+import { businessReportsOf, ensureBusinessReports, type StoredBusinessReport } from './businessReports';
 import { seedOwnerRecords, sortRecords, toPetRecord, writeRecord, type StoredPetRecord } from './petRecords';
 import { reviewTextOk } from './reviewWords';
 import { ensureReports, ensureReviews, isBlocked, reportsOf, summaries, toMyReview, toReview, visibleFor, type StoredReport, type StoredReview } from './reviews';
@@ -48,6 +49,8 @@ interface State {
   session: Session | null; profile: Profile | null; bookings: StoredBooking[]; biz?: BizState; admin?: AdminState;
   pushTokens?: { token: string; platform: 'ios' | 'android'; userId: string }[];
   reviews?: StoredReview[]; reviewSeq?: number; reviewReports?: StoredReport[]; reviewBlocks?: string[];
+  /** Missing until first read: the demo starts with one open report on a sample business. */
+  businessReports?: StoredBusinessReport[];
   /** Missing until first read: the demo customer starts with two pets. */
   pets?: StoredPet[]; petSeq?: number;
   /** Missing until first read: the demo pets start with a few records. */
@@ -74,7 +77,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       const p = raw ? (JSON.parse(raw) as Partial<State>) : {};
       return {
         session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens,
-        reviews: p.reviews, reviewSeq: p.reviewSeq, reviewReports: p.reviewReports, reviewBlocks: p.reviewBlocks, pets: p.pets, petSeq: p.petSeq, petRecords: p.petRecords, recordSeq: p.recordSeq,
+        reviews: p.reviews, reviewSeq: p.reviewSeq, reviewReports: p.reviewReports, reviewBlocks: p.reviewBlocks, businessReports: p.businessReports, pets: p.pets, petSeq: p.petSeq, petRecords: p.petRecords, recordSeq: p.recordSeq,
         venueBookings: p.venueBookings, venueSeq: p.venueSeq,
       };
     } catch {
@@ -213,7 +216,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
 
   const api: Backend = {
     mode: 'demo',
-    capabilities: { enText: true, closeBusiness: true, reviewReports: true },
+    capabilities: { enText: true, closeBusiness: true, reviewReports: true, businessReports: true },
     biz,
     admin,
     getSession: async () => (await load()).session,
@@ -544,6 +547,21 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       reports.push({ reviewId, reporterId: session.userId, reason: reason as ReviewReportReason, createdAt: now().toISOString(), handledAt: null });
       await save(st);
     },
+    async reportBusiness(businessId, reason) {
+      const { st, session } = await need();
+      if (!(BUSINESS_REPORT_REASONS as readonly string[]).includes(reason)) throw new AppError('invalid');
+      // As the database: only an approved business is found, and its owner and linked staff cannot report it.
+      const own = st.biz?.businesses.find((x) => x.id === businessId);
+      const approved = own ? own.status === 'approved' : BUSINESSES.some((x) => x.id === businessId) && !hiddenSeedIds(st).has(businessId);
+      if (!approved) throw new AppError('not_found');
+      if (own && (own.ownerId === session.userId || st.biz?.staff.some((s) => s.businessId === businessId && s.profileId === session.userId && s.active))) throw new AppError('forbidden');
+      const reports = ensureBusinessReports(st);
+      if (reports.some((q) => q.businessId === businessId && q.reporterId === session.userId && q.handledAt === null)) return; // again while open: nothing
+      const since = now().getTime() - 24 * 3_600_000;
+      if (reports.filter((q) => q.reporterId === session.userId && Date.parse(q.createdAt) > since).length >= 20) throw new AppError('too_many_reports');
+      reports.push({ businessId, reporterId: session.userId, reason: reason as BusinessReportReason, createdAt: now().toISOString(), handledAt: null });
+      await save(st);
+    },
     async myReview(bookingId) {
       const { st, session } = await need();
       const b = st.bookings.find((x) => x.id === bookingId && x.userId === session.userId);
@@ -586,6 +604,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       // A report stays without its reporter, unless its review went with its author; a block goes with the person.
       st.reviewReports = reportsOf(st).filter((q) => st.reviews?.some((r) => r.id === q.reviewId)).map((q) => (q.reporterId === session.userId ? { ...q, reporterId: null } : q));
       st.reviewBlocks = (st.reviewBlocks ?? []).filter((k) => k !== session.userId);
+      // A business report stays without its reporter; the person's own businesses go with them, and their reports with those.
+      st.businessReports = businessReportsOf(st).filter((q) => BUSINESSES.some((b) => b.id === q.businessId)).map((q) => (q.reporterId === session.userId ? { ...q, reporterId: null } : q));
       const gone = new Set(petsOf(st).filter((p) => p.ownerId === session.userId).map((p) => p.id));
       st.petRecords = recordsOf(st).filter((r) => !gone.has(r.petId));
       st.pets = petsOf(st).filter((p) => p.ownerId !== session.userId);

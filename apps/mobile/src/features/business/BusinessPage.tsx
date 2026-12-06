@@ -25,6 +25,7 @@ import { VenueInfo } from '@/features/venue/VenueInfo';
 import { HoursTable } from './HoursTable';
 import { ServiceList } from './ServiceList';
 import { PhotoStrip } from './PhotoStrip';
+import { ReportBusiness } from './ReportBusiness';
 import { StaffList } from './StaffList';
 
 const HERO = 230;
@@ -161,6 +162,8 @@ function Details({ business }: { business: BusinessDetail }) {
         ) : null}
         {linkFailed ? <ErrorText text={t('business.linkFailed')} /> : null}
       </Section>
+
+      <ReportBusiness businessId={business.id} />
       </View>
     </ScrollView>
     </View>

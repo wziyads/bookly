@@ -193,8 +193,9 @@ test('the comparison covered every notification kind, with rows and with no row,
       group by 1`)).rows;
   const kinds = (await db.query(`select unnest(enum_range(null::notification_kind))::text k`)).rows.map(r => r.k);
   assert.ok(kinds.length >= 14);
-  // Kinds added after 0062 (review_reported, 0067) have no 0061 text to compare with; 61-review-reports covers them.
-  for (const k of kinds.filter(k => k !== 'review_reported')) {
+  // Kinds added after 0062 (review_reported, 0067; business_reported, 0068) have no 0061 text to compare with; 61-review-reports and
+  // 62-business-reports cover them.
+  for (const k of kinds.filter(k => !['review_reported', 'business_reported'].includes(k))) {
     const s = stats.find(r => r.kind === k);
     assert.ok(s && s.rows > 0 && s.empty > 0, `${k}: needs cases with a row and with no row (${JSON.stringify(s)})`);
   }

@@ -70,6 +70,9 @@ export interface ReviewSummary { average: number; reviews: number }
 /** Why a review is reported (0067). */
 export const REVIEW_REPORT_REASONS = ['offensive', 'false_info', 'private_info', 'other'] as const;
 export type ReviewReportReason = typeof REVIEW_REPORT_REASONS[number];
+/** Why a business is reported (0068). */
+export const BUSINESS_REPORT_REASONS = ['photos', 'offensive', 'false_info', 'other'] as const;
+export type BusinessReportReason = typeof BUSINESS_REPORT_REASONS[number];
 /** The signed-in person's own review of a booking; `hidden`: the app team hid it (it can no longer be deleted). */
 export interface MyReview { id: string; rating: number; body: string; createdAt: string; reply: string | null; repliedAt: string | null; hidden: boolean }
 /** One of the signed-in person's open packages. */

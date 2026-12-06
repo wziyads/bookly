@@ -1355,4 +1355,27 @@ Minors left:
 - Nothing reports a business's photos or description, only reviews. Businesses are approved before they appear, but photos can change afterwards (guideline 1.2).
 - The app has no notice for a changed privacy policy; `profiles.consented_at` records when someone agreed, not to which version.
 - The live database is in Mumbai (`ap-south-1`): the lawyer decides whether it may stay. Moving means a new Supabase project in another region.
-- Google Play's rules are not checked yet.
+- ~~Google Play's rules are not checked yet.~~ Done the same night: `docs/google-play-checklist.md`.
+
+## Plan 56 — reporting a business (2026-12-07)
+
+Built:
+- Database (`0068_business_reports.sql`, tests in `62-business-reports.test.mjs`): the table `business_reports` (closed to clients; one open report
+  per person and business, and a person may report again once theirs was handled), `report_business` (not the owner or linked staff, only an
+  approved business, 20 a day, `too_many_reports`; the business row is locked `for share`, then an advisory lock on the business, then one on the
+  person), one `business_reported` push per admin for a business's first open report (`_notif_text` is 0067's plus one branch: it renders only while
+  the business is approved, has an open report and the recipient is an admin), and for the admins `admin_business_reports`, `admin_keep_business`;
+  `admin_set_business_status` (0066's plus one statement) marks the open reports handled, so any decision answers them. No function returns a reporter.
+- App: `capabilities.businessReports` from `BUSINESS_REPORTS_LIVE = false` (`src/data/supabase/businessReports.ts`). The reasons dialog is now
+  `features/reports/ReportButton.tsx`, used by `ReportReview` (unchanged tests) and by `ReportBusiness` at the end of the business page. Admin home: the reported
+  businesses above the status tabs; admin business: the card with the keep button, and «عرض صفحتها للعملاء» for an approved business. The demo
+  backend has the same rules and codes (one open report is seeded, on the spa), covered by the shared contract tests.
+
+Minors left:
+- The app hides the report button from an owner or linked staff only when their businesses were already loaded for business mode (no new request);
+  otherwise the server's `forbidden` is shown as «لا يمكنك الإبلاغ عن منشأتك.».
+- The admin's «عرض صفحتها للعملاء» button is shown only while the gate is on, so the live app looks as today until 0068 is live.
+- The live contract cases for business reports only read and try what the server refuses; they run once the gate is on (they are not switched on in `live.contract.test.ts` and `admin.live.test.ts` yet).
+- A report has no text of its own (four reasons), so the admins judge from the page; there is no way to ask the reporter anything.
+
+Needs the 0068 live push after 0067, then `BUSINESS_REPORTS_LIVE = true` (and the two live contract cases switched on).

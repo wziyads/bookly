@@ -13,7 +13,7 @@ import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { toAppError } from '@/lib/errors';
 import { localName } from '@/lib/names';
-import { aqk, useAdminAction, useAdminBusinesses } from '@/state/adminQueries';
+import { aqk, useAdminAction, useAdminBusinesses, useAdminBusinessReports } from '@/state/adminQueries';
 import { useAuth } from '@/state/AuthProvider';
 import { useBackend } from '@/state/BackendProvider';
 import { useCategories, useCities } from '@/state/queries';
@@ -21,6 +21,8 @@ import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { useTheme } from '@/theme/tokens';
 import { Button, Card, ErrorState, ErrorText, Field, Loading, Screen, Txt } from '@/theme/ui';
+
+import { reportsLine } from './reportsLine';
 
 function Fact({ label, value, ltr }: { label: string; value: string; ltr?: boolean }) {
   return (
@@ -47,6 +49,9 @@ export function AdminBusinessDetail() {
   const decide = useAdminAction((v: { status: AdminStatus; note?: string; seen?: ReviewedDetails }) => (v.seen
     ? backend.admin.setBusinessStatus(String(id), v.status, v.note, v.seen)
     : backend.admin.setBusinessStatus(String(id), v.status, v.note)));
+  // 0068: the open reports of this business, and keeping it as it is.
+  const reports = useAdminBusinessReports().data?.find((r) => r.businessId === id);
+  const keep = useAdminAction(() => backend.admin.keepBusiness(String(id)));
   const [dialog, setDialog] = useState<'rejected' | 'suspended' | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +81,14 @@ export function AdminBusinessDetail() {
       setError(message(e));
       // Show what the owner changed, to decide on that: here and in the home tabs (as a decision's success refreshes them).
       if (toAppError(e).code === 'details_changed') void qc.invalidateQueries({ queryKey: aqk.all });
+    }
+  };
+  const keepAsIs = async () => {
+    setError(null);
+    try {
+      await keep.mutateAsync(undefined);
+    } catch (e) {
+      setError(message(e));
     }
   };
   const open = (kind: 'rejected' | 'suspended') => {
@@ -123,6 +136,16 @@ export function AdminBusinessDetail() {
         {b.statusNote ? <Fact label={t(resubmitted ? 'admin.earlierReason' : 'admin.noteLabel')} value={b.statusNote} /> : null}
       </Card>
 
+      {reports ? (
+        <Card>
+          <Txt color={colors.accent}>{reportsLine(reports, lang)}</Txt>
+          <Button label={t('businessReport.keep')} variant="secondary" loading={keep.isPending} onPress={() => void keepAsIs()} />
+        </Card>
+      ) : null}
+      {/* The screen shows only how many photos there are: an approved business is also seen as customers see it. */}
+      {b.status === 'approved' && backend.capabilities.businessReports ? (
+        <Button label={t('businessReport.openPage')} variant="secondary" onPress={() => router.push(`/business/${b.id}`)} />
+      ) : null}
       {b.status === 'pending' || b.status === 'rejected' ? (
         <Button label={t('admin.approve')} loading={decide.isPending && dialog === null} onPress={() => void approve()} />
       ) : null}
