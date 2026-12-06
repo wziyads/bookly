@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as Location from 'expo-location';
+import { Linking } from 'react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup, DEMO_USER, ownerWithStatus } from '@/test/biz';
@@ -110,6 +112,85 @@ test('a bad latitude is refused', async () => {
   await press(ar.bizSet.save);
   expect(await screen.findByText(ar.bizSet.latRange)).toBeTruthy();
   expect(update).not.toHaveBeenCalled();
+});
+
+describe('the location on the map', () => {
+  const at = (latitude: number, longitude: number, accuracy: number | null) =>
+    jest.mocked(Location.getCurrentPositionAsync).mockResolvedValueOnce({ coords: { latitude, longitude, accuracy }, timestamp: 0 } as never);
+  const value = (label: string) => screen.getByLabelText(label).props.value;
+
+  test('at the business, a tap fills both numbers, which can be checked on the map and are saved only with the rest', async () => {
+    const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    const { businessId, update } = await open();
+    expect(screen.queryByRole('button', { name: ar.bizSet.showMap })).toBeNull(); // nowhere to show yet
+    at(26.33512345678, 43.98, 12);
+    await press(ar.bizSet.useHere);
+    expect(await screen.findByText(ar.bizSet.hereSet)).toBeTruthy();
+    expect([value(ar.bizSet.lat), value(ar.bizSet.lng)]).toEqual(['26.335123', '43.98']);
+    expect(update).not.toHaveBeenCalled();
+    await press(ar.bizSet.showMap);
+    expect(openUrl).toHaveBeenCalledWith(expect.stringContaining('26.335123,43.98'));
+    await press(ar.bizSet.save);
+    expect(await screen.findByText(ar.bizSet.saved)).toBeTruthy();
+    expect(update).toHaveBeenCalledWith(businessId, expect.objectContaining({ lat: 26.335123, lng: 43.98 }));
+    openUrl.mockRestore();
+  });
+
+  test('what was typed while the phone looked for the location stays', async () => {
+    let found: (v: unknown) => void = () => {};
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(new Promise((r) => { found = r; }) as never);
+    await open();
+    await press(ar.bizSet.useHere);
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.address), 'شارع الملك');
+    found({ coords: { latitude: 26.3, longitude: 43.9, accuracy: 10 }, timestamp: 0 });
+    expect(await screen.findByText(ar.bizSet.hereSet)).toBeTruthy();
+    expect(value(ar.bizSet.address)).toBe('شارع الملك');
+  });
+
+  test('an approximate location is not good enough for a business', async () => {
+    await open();
+    at(26.3, 43.9, 5000);
+    await press(ar.bizSet.useHere);
+    expect(await screen.findByText(ar.bizSet.hereRough)).toBeTruthy();
+    expect([value(ar.bizSet.lat), value(ar.bizSet.lng)]).toEqual(['', '']);
+    expect(screen.queryByText(ar.bizSet.hereSet)).toBeNull();
+  });
+
+  test('refused: the settings are offered, and the numbers can still be typed', async () => {
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({ status: 'denied', granted: false, canAskAgain: false } as never);
+    const settings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    await open();
+    await press(ar.bizSet.useHere);
+    expect(await screen.findByText(ar.bizSet.hereDenied)).toBeTruthy();
+    await press(ar.booking.openSettings);
+    expect(settings).toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.lat), '26.33');
+    expect(value(ar.bizSet.lat)).toBe('26.33');
+    settings.mockRestore();
+  });
+
+  test('a location that cannot be found is explained', async () => {
+    jest.mocked(Location.getCurrentPositionAsync).mockRejectedValueOnce(new Error('off'));
+    await open();
+    await press(ar.bizSet.useHere);
+    expect(await screen.findByText(ar.booking.locationFailed)).toBeTruthy();
+  });
+
+  test('both numbers pasted into one field fill both', async () => {
+    await open();
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.lng), '26.335, 43.98');
+    expect([value(ar.bizSet.lat), value(ar.bizSet.lng)]).toEqual(['26.335', '43.98']);
+    expect(screen.getByRole('button', { name: ar.bizSet.showMap })).toBeTruthy();
+  });
+
+  test('numbers changed by hand are no longer "your location"', async () => {
+    await open();
+    at(26.3, 43.9, 10);
+    await press(ar.bizSet.useHere);
+    await screen.findByText(ar.bizSet.hereSet);
+    await fireEvent.changeText(screen.getByLabelText(ar.bizSet.lat), '26.4');
+    expect(screen.queryByText(ar.bizSet.hereSet)).toBeNull();
+  });
 });
 
 describe('home visits', () => {

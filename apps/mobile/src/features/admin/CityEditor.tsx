@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import type { AdminCity, CityInput } from '@/data/adminTypes';
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
+import { pastedPair } from '@/lib/coords';
 import { toLatinDigits } from '@/lib/digits';
 import { useAdminAction, useAdminCities } from '@/state/adminQueries';
 import { useBackend } from '@/state/BackendProvider';
@@ -29,6 +30,11 @@ function Form({ existing }: { existing: AdminCity | null }) {
   const [error, setError] = useState<string | null>(null);
   const save = useAdminAction((input: CityInput) => backend.admin.saveCity(input));
   const back = () => (router.canGoBack() ? router.back() : router.replace('/admin/cities'));
+  /** Both numbers pasted into one field fill both. */
+  const coord = (before: string, v: string, set: (v: string) => void) => {
+    const pair = pastedPair(before, v);
+    if (pair) { setLat(pair[0]); setLng(pair[1]); } else set(v);
+  };
 
   const submit = async () => {
     setError(null);
@@ -63,8 +69,8 @@ function Form({ existing }: { existing: AdminCity | null }) {
           <Txt variant="small" muted>{t('admin.city.slugHint')}</Txt>
         </>
       )}
-      <Field label={t('admin.city.lat')} value={lat} onChangeText={setLat} keyboardType="decimal-pad" style={{ writingDirection: 'ltr' }} />
-      <Field label={t('admin.city.lng')} value={lng} onChangeText={setLng} keyboardType="decimal-pad" style={{ writingDirection: 'ltr' }} />
+      <Field label={t('admin.city.lat')} value={lat} onChangeText={(v) => coord(lat, v, setLat)} keyboardType="decimal-pad" style={{ writingDirection: 'ltr' }} />
+      <Field label={t('admin.city.lng')} value={lng} onChangeText={(v) => coord(lng, v, setLng)} keyboardType="decimal-pad" style={{ writingDirection: 'ltr' }} />
       <Txt variant="small" muted>{t('admin.city.coordsHint')}</Txt>
       {error ? <ErrorText text={error} /> : null}
       {save.isPending ? <Txt muted>{t('admin.city.saving')}</Txt> : null}

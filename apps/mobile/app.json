@@ -58,7 +58,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "The app uses your location only when you choose a home visit, to check that the business reaches your area and so its team can find you.",
+          "locationWhenInUsePermission": "The app uses your location only when you choose a home visit, to check that the business reaches your area and so its team can find you, or when you set your own business's location.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "locationFullAccuracyPermission": false,

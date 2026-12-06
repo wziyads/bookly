@@ -38,6 +38,14 @@ test('a new city with Arabic digits is saved and listed', async () => {
   expect((await backend.listCities()).some((c) => c.nameAr === 'البكيرية')).toBe(true);
 });
 
+test('both numbers pasted into one field fill both', async () => {
+  setMockParams({ id: 'new' });
+  await renderWithProviders(<CityEditor />, { signedIn: true });
+  await fireEvent.changeText(await screen.findByLabelText(ar.admin.city.lat), '26.14, 43.66');
+  expect(screen.getByLabelText(ar.admin.city.lat).props.value).toBe('26.14');
+  expect(screen.getByLabelText(ar.admin.city.lng).props.value).toBe('43.66');
+});
+
 test('coordinates outside Saudi Arabia show the error and stay on the form', async () => {
   setMockParams({ id: 'new' });
   await renderWithProviders(<CityEditor />, { signedIn: true });
