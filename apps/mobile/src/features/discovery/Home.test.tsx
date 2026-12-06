@@ -118,6 +118,21 @@ test('in English the afternoon is "Good afternoon", not "Good evening"; Arabic k
   expect(await screen.findByText(ar.home.evening)).toBeTruthy();
 });
 
+test('the greeting changes at noon and at 17:00 Riyadh time', async () => {
+  const at = (iso: string) => () => new Date(iso);
+  const cases: [string, string][] = [
+    ['2026-11-22T08:59:00Z', 'Good morning'], // 11:59
+    ['2026-11-22T09:00:00Z', 'Good afternoon'], // 12:00
+    ['2026-11-22T13:59:00Z', 'Good afternoon'], // 16:59
+    ['2026-11-22T14:00:00Z', 'Good evening'], // 17:00
+  ];
+  for (const [iso, text] of cases) {
+    const { unmount } = await renderWithProviders(<Home />, { lang: 'en', now: at(iso) });
+    expect(await screen.findByText(text)).toBeTruthy();
+    unmount();
+  }
+});
+
 test('the earliest free times refresh every minute while Home stays open', async () => {
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
   try {

@@ -29,7 +29,8 @@ export function centerOffset(x: number, width: number, viewport: number, content
 
 /**
  * The bookable days (today first) as chips. A day chosen for the customer (the first free day, or one kept from a later
- * step) is scrolled into view; a chip the customer taps is already in view, so the row does not move under the finger.
+ * step) is scrolled into view, once: a later layout does not pull the row back from where the customer scrolled it. A chip
+ * the customer taps is left where it is, so the row does not move under the finger.
  */
 export function DayChips({ maxDaysAhead, day, onDay }: { maxDaysAhead: number; day: string | null; onDay: (day: string) => void }) {
   const lang = currentLang();
@@ -38,10 +39,19 @@ export function DayChips({ maxDaysAhead, day, onDay }: { maxDaysAhead: number; d
   const boxes = useRef<Record<string, { x: number; width: number }>>({});
   const size = useRef({ viewport: 0, content: 0 });
   const tapped = useRef<string | null>(null);
+  const revealed = useRef<string | null>(null);
   const reveal = useCallback(() => {
-    const box = day === null || day === tapped.current ? undefined : boxes.current[day];
+    if (day === null) {
+      tapped.current = null;
+      revealed.current = null;
+      return;
+    }
+    const box = day === tapped.current || day === revealed.current ? undefined : boxes.current[day];
     const { viewport, content } = size.current;
-    if (box && viewport > 0 && content > 0) scroll.current?.scrollTo({ x: centerOffset(box.x, box.width, viewport, content), animated: true });
+    if (box && viewport > 0 && content > 0) {
+      scroll.current?.scrollTo({ x: centerOffset(box.x, box.width, viewport, content), animated: true });
+      revealed.current = day;
+    }
   }, [day]);
   useEffect(reveal, [reveal]);
   const label = (d: string) => {

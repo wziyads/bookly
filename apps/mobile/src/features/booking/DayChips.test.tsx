@@ -56,12 +56,33 @@ test('coming back with a day already chosen scrolls to it once the row is measur
   expect(scrollTo).toHaveBeenLastCalledWith({ x: (DAYS.length * 100 - 10) - 300, animated: true });
 });
 
-test('right to left, the row scrolls by the same numbers (iOS counts layout and scroll from the same edge)', async () => {
+// A guard against turning the offset around for right to left: DayChips does not read isRTL, so this passes only while it
+// keeps not doing so. The behaviour itself was checked on the iOS simulator in Arabic.
+test('right to left, the row scrolls by the same numbers, not turned around', async () => {
   jest.replaceProperty(I18nManager, 'isRTL', true);
   await renderWithProviders(<Harness onSetter={keep} />);
   await layOut();
   await act(async () => choose(DAYS[8]));
   expect(scrollTo).toHaveBeenLastCalledWith({ x: 8 * 100 + 45 - 150, animated: true });
+});
+
+test('the chosen day scrolls once: a later layout does not pull the row back', async () => {
+  await renderWithProviders(<Harness onSetter={keep} />);
+  await layOut();
+  await act(async () => choose(DAYS[8]));
+  expect(scrollTo).toHaveBeenCalledTimes(1);
+  await layOut();
+  expect(scrollTo).toHaveBeenCalledTimes(1);
+});
+
+test('a tapped day chosen again for the customer after the day was cleared scrolls to it', async () => {
+  await renderWithProviders(<Harness onSetter={keep} />);
+  await layOut();
+  await fireEvent.press(within(screen.getByTestId(`day-${DAYS[9]}`)).getByRole('button'));
+  expect(scrollTo).not.toHaveBeenCalled();
+  await act(async () => choose(null));
+  await act(async () => choose(DAYS[9]));
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 9 * 100 + 45 - 150, animated: true });
 });
 
 test('centerOffset keeps the row within its ends', () => {
