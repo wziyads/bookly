@@ -192,6 +192,8 @@ test('a group is cancelled whole, counted once, and its booker is told once', as
   for (const p of people) assert.equal(await statusOf(p), 'cancelled_by_business');
   const groupPush = await rows(`select 1 from notifications where booking_id = any($1) and kind = 'cancelled_by_business' and channel = 'push' and user_id = $2`, [people, CUST3]);
   assert.equal(groupPush.length, 1);
+  const groupSms = await rows(`select phone from notifications where booking_id = any($1) and kind = 'cancelled_by_business' and channel = 'sms'`, [people]);
+  assert.deepEqual(groupSms, [{ phone: '+966500001003' }]);
   assert.equal((await told(single, 'push')).length, 1);
 });
 
@@ -216,9 +218,17 @@ test('each customer is told once by push and once by SMS, with the text built fo
   }
   // nobody else is told, and no walk-in or owner notice about a cancellation by the customer
   assert.equal((await rows(`select 1 from notifications where kind = 'cancelled_by_customer'`)).length, 0);
-  // running the jobs after the closing tells no one twice
+});
+
+test('reminders queued before the closing are not sent after it', async () => {
+  const s = await shop();
+  const id = await book(s, { by: CUST2, name: 'Customer Two', phone: '+966500001002' });
+  const reminders = () => rows(`select channel, status, last_error from notifications where booking_id = $1 and kind::text like 'reminder%' order by kind, channel`, [id]);
+  assert.deepEqual((await reminders()).map(r => r.status), ['queued', 'queued', 'queued', 'queued']);
+  await close(s.owner, s.biz);
+  await db.query(`update notifications set send_after = now() - interval '1 minute' where booking_id = $1`, [id]);
   await db.query('select dispatch_notifications()');
-  assert.equal((await told(a, 'push')).length, 1);
+  assert.deepEqual((await reminders()).map(r => `${r.status}:${r.last_error}`), Array(4).fill('skipped:not_current'));
 });
 
 test('an owner with a walk-in only, or nothing upcoming, closes with no notice', async () => {
@@ -274,6 +284,52 @@ test('a closed business is not found, takes no booking, walk-in, group or hall b
   await call(F.ADMIN, `select admin_set_business_status($1, 'approved')`, [s2.biz]);
   assert.equal((await one('select status::text s from businesses where id = $1', [s2.biz])).s, 'approved');
   await expectCode(call(s.owner, 'select resubmit_business($1)', [s.biz]), 'invalid');
+});
+
+test('a closed business sells no package and takes on no service or team member; its old ones stay as they are', async () => {
+  const s = await shop();
+  const open = await shop(); // the control
+  const member = await user('Team Member', '+966500001050');
+  await db.query('update staff set profile_id = $1 where id = $2', [member, s.staff]);
+  const sell = x => call(x.owner, `select save_package($1, '0500001055', 'Package Customer', $2, 4) as id`, [x.biz, x.service]);
+  const addStaff = x => call(x.owner, `insert into staff (business_id, section_id, name, gender, phone) values ($1, $2, 'New', 'male', '0500001051')`, [x.biz, x.section]);
+  const addService = x => call(x.owner, `insert into services (business_id, section_id, name_ar, duration_min, price) values ($1, $2, 'جديدة', 30, 10)`, [x.biz, x.section]);
+  const before = (await sell(s)).rows[0].id;
+  await close(s.owner, s.biz);
+  for (const add of [sell, addStaff, addService]) {
+    await expectCode(add(s), 'forbidden');
+    await add(open);
+  }
+  // what was there can still be put right: a package ended, a team member taken off, and one who leaves
+  await call(s.owner, 'select close_package($1)', [before]);
+  await call(s.owner, 'update staff set active = false where id = $1', [s.staff]);
+  await call(member, 'select leave_staff($1)', [s.staff]);
+  assert.deepEqual(await one('select active, profile_id from staff where id = $1', [s.staff]), { active: false, profile_id: null });
+});
+
+test('an admin who owns a business closes it like any owner: not directly, and for good', async () => {
+  const boss = await user('Admin Owner');
+  await db.query('update profiles set is_admin = true where id = $1', [boss]);
+  const s = await shop({ owner: boss });
+  const id = await book(s);
+  await expectCode(call(boss, `update businesses set status = 'closed' where id = $1`, [s.biz]), 'forbidden');
+  assert.equal((await close(boss, s.biz)).rows[0].n, 1);
+  assert.equal(await statusOf(id), 'cancelled_by_business');
+  for (const st of ['approved', 'pending', 'suspended']) {
+    await expectCode(call(boss, `update businesses set status = $2::business_status where id = $1`, [s.biz, st]), 'forbidden');
+  }
+  // the leave to close ends with the call, also inside a longer transaction
+  const other = await shop({ owner: boss });
+  const third = await shop({ owner: boss });
+  await db.exec('begin');
+  await close(boss, other.biz);
+  assert.equal((await one(`select current_setting('app.close', true) v`)).v, '');
+  await db.exec('commit');
+  await expectCode(call(boss, `update businesses set status = 'closed' where id = $1`, [third.biz]), 'forbidden');
+  // the account goes like any owner's
+  await close(boss, third.biz);
+  await call(boss, 'select delete_my_account()');
+  assert.equal((await one('select owner_id from businesses where id = $1', [s.biz])).owner_id, null);
 });
 
 test('the admin list shows closed businesses and a closed filter', async () => {
@@ -362,7 +418,9 @@ test('what stays and what is cleared when the owner of a closed, booked business
   const past1 = await book(s, { at: past(), status: 'completed', notes: 'حساسية', home: true });
   const inProgress = await book(s, { at: new Date(Date.now() - 10 * 60000), minutes: 60, by: CUST2, name: 'Customer Two', phone: '+966500001002', notes: 'ملاحظة' });
   const upcoming = await book(s);
-  await db.query(`insert into packages (business_id, phone, person_name, service_id, sessions_total) values ($1, '+966500001001', 'Customer One', $2, 4)`, [s.biz, s.service]);
+  await db.query(`insert into packages (business_id, phone, person_name, service_id, sessions_total, note) values ($1, '+966500001001', 'Customer One', $2, 4, 'دفع نقدًا')`, [s.biz, s.service]);
+  await db.query(`insert into time_off (business_id, staff_id, starts_at, ends_at, reason) values ($1, $2, now(), now() + interval '1 day', 'إجازة مرضية')`, [s.biz, s.staff]);
+  await db.query(`update businesses set address = 'شارع ٥', description = 'اتصل بنا 0555000111', description_en = 'Call 0555000111' where id = $1`, [s.biz]);
   const v = await venue();
   const hallBizOwner = v.owner;
   const hallPast = await hall(v, { status: 'completed', start: new Date(Date.now() - 3 * 86400000), notes: 'حفلة' });
@@ -375,9 +433,12 @@ test('what stays and what is cleared when the owner of a closed, booked business
   // the account is gone
   assert.equal(await one('select 1 x from auth.users where id = $1', [o]), undefined);
   assert.equal(await one('select 1 x from profiles where id = $1', [o]), undefined);
-  // the business stays, closed, by name, with no owner, phone or location
-  const b = await one('select owner_id, status::text s, name_ar, name_en, phone, lat, lng from businesses where id = $1', [s.biz]);
-  assert.deepEqual(b, { owner_id: null, s: 'closed', name_ar: 'صالون الإغلاق', name_en: 'Closing Salon', phone: null, lat: null, lng: null });
+  // the business stays, closed, by name, with no owner, phone, address, location or text of the owner's
+  const b = await one('select owner_id, status::text s, name_ar, name_en, phone, lat, lng, address, description, description_en from businesses where id = $1', [s.biz]);
+  assert.deepEqual(b, { owner_id: null, s: 'closed', name_ar: 'صالون الإغلاق', name_en: 'Closing Salon', phone: null, lat: null, lng: null,
+    address: '', description: '', description_en: '' });
+  // the team's time off, with its reasons, is gone
+  assert.equal((await rows('select 1 from time_off where business_id = $1', [s.biz])).length, 0);
   // photos and staff data are cleared; the files are queued for removal
   assert.equal((await rows('select 1 from business_photos where business_id = $1', [s.biz])).length, 0);
   const queued = (await rows('select path from storage_cleanup order by path')).map(r => r.path);
@@ -402,8 +463,9 @@ test('what stays and what is cleared when the owner of a closed, booked business
   }
   assert.equal(await statusOf(past1), 'completed');
   assert.equal(await statusOf(inProgress), 'confirmed');
-  // packages (the customers' record) stay
-  assert.equal((await rows('select 1 from packages where business_id = $1', [s.biz])).length, 1);
+  // packages (the customers' record, found by their number) stay, without the owner's note
+  assert.deepEqual(await rows('select phone, person_name, note from packages where business_id = $1', [s.biz]),
+    [{ phone: '+966500001001', person_name: 'Customer One', note: '' }]);
   // another business is untouched
   assert.equal((await one('select phone from businesses where id = $1', [v.biz])).phone, '+966555000222');
   assert.equal((await one('select notes from venue_bookings where id = $1', [hallPast])).notes, 'حفلة');

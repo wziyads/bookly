@@ -14,6 +14,7 @@
 --  4. delete_my_account (0061): an owner whose businesses are all closed may delete the account. A closed business with a
 --     booking, hall booking or package stays by name only, ownerless (businesses.owner_id becomes nullable), and its personal
 --     data goes; a closed one without any goes with the account.
+--  5. A closed business takes on nothing new: no package is sold and no service or team member added (_refuse_when_closed).
 --
 -- Every use of businesses.owner_id was checked for a null owner (see the Plan 54 follow-up notes): the policies and
 -- is_business_owner compare with = (null never matches); the notification triggers read it into a variable that _queue skips
@@ -52,6 +53,13 @@ begin
     if new.category_slug = 'pet_clinic' then new.serves := 'both'; end if;
   end if;
 
+  -- Closing goes through close_business and is permanent, for an admin who owns the business too.
+  if tg_op = 'UPDATE' and auth.uid() is not null and new.status is distinct from old.status
+     and (old.status = 'closed'
+          or (new.status = 'closed' and current_setting('app.close', true) is distinct from old.id::text)) then
+    raise exception 'APP:forbidden';
+  end if;
+
   if auth.uid() is null or is_admin() then
     return new;
   end if;
@@ -74,7 +82,7 @@ begin
   elsif old.status = 'closed' and new.status = 'closed' and new.owner_id is null
      and old.owner_id = auth.uid()
      and current_setting('app.close_clear', true) = old.id::text then
-    null; -- the closed business's owner deleting the account, from delete_my_account: the owner and the phone and location go
+    null; -- the closed business's owner deleting the account, from delete_my_account: the owner, the phone, the address and the owner's text go
   elsif old.status = 'closed' then
     raise exception 'APP:forbidden'; -- a closed business cannot be edited or reopened
   elsif new.status is distinct from old.status
@@ -93,6 +101,23 @@ begin
   end if;
   return new;
 end $$;
+
+-- The row is read with the lock the foreign key takes anyway, so an insert that meets a closing waits for it and is refused.
+create function _refuse_when_closed() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_status business_status;
+begin
+  if auth.uid() is null then return new; end if;
+  select status into v_status from businesses where id = new.business_id for key share;
+  if v_status = 'closed' then raise exception 'APP:forbidden'; end if;
+  return new;
+end $$;
+create trigger refuse_when_closed before insert on packages
+  for each row execute function _refuse_when_closed();
+create trigger refuse_when_closed before insert on staff
+  for each row execute function _refuse_when_closed();
+create trigger refuse_when_closed before insert on services
+  for each row execute function _refuse_when_closed();
 
 create or replace function admin_set_business_status(p_business_id uuid, p_status business_status, p_note text default '',
                                           p_name_ar text default null, p_cr_number text default null,
@@ -274,9 +299,10 @@ begin
   if v_phone is not null then update staff set phone = null where phone = v_phone; end if;
 
   -- A closed business that was booked or sold a package stays, so its customers keep their own history: by name only,
-  -- with no owner, phone or location, no photo, no staff link, number or photo, no private note about a client, and no
-  -- phone, note or home address on its bookings (the person's name stays: the customer's own list shows it). Staff and photo
-  -- files are queued for removal. The business row goes last: its guard allows this one change from this function only.
+  -- with no owner, phone, address, location or description, no photo, no staff link, number, photo or time off, no private
+  -- note about a client or on a package, and no phone, note or home address on its bookings (the person's name stays: the
+  -- customer's own list shows it; a package keeps its number, which is how its customer finds it). Staff and photo files are
+  -- queued for removal. The business row goes last: its guard allows this one change from this function only.
   for r in select b.id from businesses b
             where b.owner_id = v_uid and b.status = 'closed'
               and (exists (select 1 from bookings k where k.business_id = b.id)
@@ -289,12 +315,15 @@ begin
     on conflict (path) do nothing;
     delete from business_photos where business_id = r.id;
     update staff set profile_id = null, phone = null, photo_path = null, show_photo = false where business_id = r.id;
+    delete from time_off where business_id = r.id;
     delete from client_notes where business_id = r.id;
+    update packages set note = '' where business_id = r.id;
     update bookings set person_phone = null, notes = '', home_lat = null, home_lng = null, home_address = null
      where business_id = r.id;
     update venue_bookings set person_phone = null, notes = '' where business_id = r.id;
     perform set_config('app.close_clear', r.id::text, true);
-    update businesses set owner_id = null, phone = null, lat = null, lng = null where id = r.id;
+    update businesses set owner_id = null, phone = null, lat = null, lng = null, address = '', description = '', description_en = ''
+     where id = r.id;
     perform set_config('app.close_clear', '', true);
   end loop;
 
@@ -374,6 +403,7 @@ end $$;
 -- ---------------------------------------------------------------- privileges
 -- The new functions are for a signed-in owner only. The replaced ones keep theirs (create or replace); 0064 took anon off
 -- create_walk_in, admin_set_business_status and delete_my_account, and stays.
+revoke all on function _refuse_when_closed() from public, anon, authenticated;
 revoke all on function closing_summary(uuid) from public, anon, authenticated;
 revoke all on function close_business(uuid) from public, anon, authenticated;
 grant execute on function closing_summary(uuid) to authenticated;
