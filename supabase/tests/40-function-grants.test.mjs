@@ -33,7 +33,7 @@ const SIGNED_IN_ONLY = `
   set_staff_shifts owner_reviews reply_to_review publish_venue_terms save_venue_addon save_venue_override
   delete_venue_override save_venue_prices save_venue_section save_venue_session set_site_visits
   close_business closing_summary report_review my_review delete_my_review admin_keep_review admin_remove_reply
-  admin_set_reviewer_blocked`.trim().split(/\s+/);
+  admin_set_reviewer_blocked report_business admin_business_reports admin_keep_business`.trim().split(/\s+/);
 
 test('function privileges match the matrix exactly', async () => {
   // Functions an extension installed (btree_gist's operator support) are not ours to decide.
