@@ -27,14 +27,14 @@ export function LightStatusBar({ on = true }: { on?: boolean }) {
 
 /**
  * For a page whose dark header scrolls with it: `under` is whether the header is still behind the clock. `scroll` goes on the
- * ScrollView, and `onHeaderLayout` on the header unless its height is given.
+ * ScrollView, and `onHeaderLayout` on the header.
  */
-export function useHeaderScroll(fixedHeight?: number) {
+export function useHeaderScroll() {
   const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const [under, setUnder] = useState(true);
   const height = useRef(Infinity);
   const y = useRef(0);
-  const update = () => setUnder(y.current < (fixedHeight ?? height.current) - top / 2);
+  const update = () => setUnder(y.current < height.current - top / 2);
   return {
     under,
     onHeaderLayout: (e: LayoutChangeEvent) => { height.current = e.nativeEvent.layout.height; update(); },

@@ -46,8 +46,8 @@ export function GroupSummary({ data }: { data: GroupSummaryData }) {
       <View style={{ gap: space.sm }}>
         <Txt variant="small" muted>{t('bookings.people')}</Txt>
         {people.map((p) => (
-          <View key={p.key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
-            <View style={{ flex: 1, gap: 2 }}>
+          <View key={p.key} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.md }}>
+            <View style={{ flex: 1, minWidth: '45%', gap: 2 }}>
               <Txt variant="heading">{p.label}</Txt>
               <Txt>{localName(p.service.nameAr, p.service.nameEn, lang)}</Txt>
               <Txt variant="small" muted>{t('business.duration', { minutes: localDigits(String(p.service.durationMin), lang) })}</Txt>

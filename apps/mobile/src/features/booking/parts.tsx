@@ -14,7 +14,7 @@ export function StepHeader({ title, n, total, onBack }: { title: string; n: numb
   const lang = currentLang();
   return (
     <View style={{ gap: space.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('booking.back')}
@@ -77,7 +77,7 @@ export function HomePrice({ price, fee, labels }: {
 }) {
   const lang = currentLang();
   const line = (label: string, amount: number) => (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.md }}>
       <Txt muted>{label}</Txt>
       <Txt>{formatSar(amount, lang)}</Txt>
     </View>

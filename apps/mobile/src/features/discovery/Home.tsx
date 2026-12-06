@@ -16,7 +16,7 @@ import { useHeaderScroll } from '@/theme/LightStatusBar';
 import { IconTile } from '@/theme/IconTile';
 import { Appear } from '@/theme/motion';
 import { SearchBar } from '@/theme/SearchBar';
-import { minTouch, space, useTheme } from '@/theme/tokens';
+import { minTouch, space, useTextGrowth, useTheme } from '@/theme/tokens';
 import { Chip, ErrorState, Loading, Txt } from '@/theme/ui';
 
 import { BusinessList } from './BusinessList';
@@ -25,12 +25,14 @@ import { GenderPicker } from './GenderPicker';
 import { useReferenceData } from './useReferenceData';
 
 const OVERLAP = 26;
+/** The narrowest a category tile gets at the normal text size. */
+const TILE = 96;
 
 function Section({ title, action, children }: { title: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ gap: space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md }}>
         <Txt variant="heading" heading>{title}</Txt>
         {action ? (
           <Pressable accessibilityRole="link" onPress={action.onPress} hitSlop={8} style={{ minHeight: minTouch, justifyContent: 'center' }}>
@@ -44,16 +46,17 @@ function Section({ title, action, children }: { title: string; action?: { label:
 }
 
 /**
- * Three to a row with full names; a shorter last row stretches its tiles to fill it (five categories: three, then
- * two halves). Each tile comes in a moment after the one before.
+ * Three to a row with full names, fewer with large text so a name keeps its words whole; a shorter last row stretches its
+ * tiles to fill it (five categories: three, then two halves). Each tile comes in a moment after the one before.
  */
 function CategoryTiles({ categories }: { categories: Category[] }) {
   const { isDark } = useTheme();
   const lang = currentLang();
+  const minWidth = TILE * useTextGrowth('small');
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
       {categories.map((c, i) => (
-        <Appear key={c.slug} index={i} style={{ flexBasis: '30%', flexGrow: 1 }}>
+        <Appear key={c.slug} index={i} style={{ flexBasis: '30%', flexGrow: 1, minWidth }}>
           <IconTile
             label={localName(c.nameAr, c.nameEn, lang)}
             icon={categoryIcon(c.slug)}

@@ -152,7 +152,7 @@ function ServiceCalendar() {
             accessibilityLabel={t('bizCal.walkIn')}
             onPress={() => router.push('/biz/walk-in')}
             style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm,
-              paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: colors.gold, opacity: pressed ? 0.85 : 1 })}>
+              paddingVertical: space.xs, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: colors.gold, opacity: pressed ? 0.85 : 1 })}>
             <Icon name="add" color={colors.onGold} />
             <Txt color={colors.onGold} style={{ fontFamily: 'IBMPlexSansArabic_600SemiBold' }}>{t('bizCal.walkIn')}</Txt>
           </Pressable>

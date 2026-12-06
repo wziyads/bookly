@@ -1183,7 +1183,7 @@ Built:
   their baselines; the layout engine made it about 7 points too tall, and now it makes it about 1.
 
 Minors left:
-- With the phone's largest accessibility text sizes (more than about twice the normal size) the dots can be cut again.
+- ~~With the phone's largest accessibility text sizes (more than about twice the normal size) the dots can be cut again.~~ Text now stops growing before that ("Large text" below).
 
 ## Small fixes (2026-12-06)
 
@@ -1314,6 +1314,29 @@ Minors left:
 - The report dialog has no copy for "choose a reason", so the send button stays off until one is chosen.
 - The word list is data (`review_words`); changing it is one SQL statement, and the demo list in `reviewWords.ts` is a copy to keep in step.
 - The live contract cases for reports and the admin tools only read and try what the server refuses; they run once the gate is on.
-- Seen on the simulator with the largest text sizes: Home's category names are cut («خدما / ت ال…») and «عرض الكل» touches its section's title.
+- ~~Seen on the simulator with the largest text sizes: Home's category names are cut («خدما / ت ال…») and «عرض الكل» touches its section's title.~~ Fixed ("Large text" below).
 
 Needs the 0067 live push, then `REVIEW_REPORTS_LIVE = true`; the owner decides which contact to publish (`CONTACT` in `src/lib/contact.ts`).
+
+## Large text (2026-12-06)
+
+The owner's choice at the 2026-12-06 check-in: go through the main screens with the phone's largest text sizes.
+
+Built:
+- `maxGrowth` (tokens): how far each text grows with the phone's setting. Titles 2 times, headings 2.2, body 2.5, small 2.75. React Native
+  grew everything by the same factor, up to 3.1, so Home's headline filled the first screen, a word per line. `Txt` and `Field` apply it;
+  a text can pass its own `maxFontSizeMultiplier` where a column is narrow (the venue calendar's weekdays, the date tile).
+- `useTextGrowth(variant)`: how large that text is now, for layouts that change with it. Home's categories go from three to a row to two,
+  then one. `Segmented` gives each choice the width of its words and wraps. A cover's icon steps aside for the text on it.
+- The business page's cover grows with the name, which slid under the clock and the back button.
+- Rows with a title and a button, or a label and an amount, wrap instead of running off the screen.
+- Buttons, chips and switches keep a little room above and below their letters.
+- Jest's window has double-size text; `jest.setupAfterEnv.js` sets the normal size, and `src/theme/largeText.test.tsx` covers the large one.
+
+Checked on the iPhone simulator in Arabic and English, customer, business and admin screens, at five sizes. At the normal size ten screens were
+compared with the version before, pixel by pixel: only the words in the two-way switches moved, by less than a point.
+
+Minors left:
+- The tab bar's labels do not grow. The iPhone's own tab bars do not either: they show a large version while a tab is held.
+- A field's hint text is shrunk by iOS to fit one line, so it is smaller than the text typed into it.
+- Not looked at on Android, whose largest setting is 2 times.

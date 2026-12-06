@@ -1,4 +1,4 @@
-import { Platform, useColorScheme } from 'react-native';
+import { Platform, useColorScheme, useWindowDimensions } from 'react-native';
 
 const light = {
   bg: '#FAF7F2',
@@ -103,6 +103,21 @@ export const type = {
   small: { fontSize: 13, lineHeight: 18, fontFamily: fonts.regular },
 } as const;
 export type TypeName = keyof typeof type;
+
+/**
+ * How many times its size each text may grow with the phone's text size setting. React Native grows every text by the
+ * same factor (up to 3.1), which put one word of a title on each line. As in the iPhone's own styles, a bigger text
+ * grows less. Keep each at 2 or more: text that can double in size is what accessibility rules ask for.
+ */
+export const maxGrowth: Record<TypeName, number> = { title: 2, heading: 2.2, body: 2.5, small: 2.75 };
+
+/**
+ * How many times its size a `variant` text is right now, for a size or a layout that has to follow it.
+ * A row that only needs a second line for its text wraps instead (`flexWrap`).
+ */
+export function useTextGrowth(variant: TypeName): number {
+  return Math.min(useWindowDimensions().fontScale, maxGrowth[variant]);
+}
 
 /**
  * Room for Arabic letters that reach past their line. A text cuts off whatever leaves its box, and this font's letters

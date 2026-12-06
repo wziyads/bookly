@@ -463,6 +463,9 @@ test('the clock is light over the photo and dark again once the page has scrolle
   setMockParams({ id: ids.barber });
   await renderWithProviders(<><Clock /><BusinessPage /></>);
   const name = await screen.findByRole('header', { name: 'صالون الأناقة للرجال' });
+  await fireEvent(name, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 500 } } });
+  expect(screen.getByText('clock light')).toBeTruthy();
+  await fireEvent.scroll(name, { nativeEvent: { contentOffset: { y: 400 } } });
   expect(screen.getByText('clock light')).toBeTruthy();
   await fireEvent.scroll(name, { nativeEvent: { contentOffset: { y: 600 } } });
   expect(screen.getByText('clock auto')).toBeTruthy();

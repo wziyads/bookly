@@ -22,7 +22,7 @@ import { t } from '@/i18n';
 import { PressableScale } from './motion';
 import type { AppErrorCode } from '@/lib/errors';
 
-import { letterRoom, minTouch, radius, raised, space, type, useTheme, type TypeName } from './tokens';
+import { letterRoom, maxGrowth, minTouch, radius, raised, space, type, useTextGrowth, useTheme, type TypeName } from './tokens';
 
 /**
  * True for the screens over a tab bar (the two tab layouts set it). The tab bar already keeps clear of the phone's bottom bar;
@@ -56,7 +56,7 @@ type TxtProps = TextProps & { variant?: TypeName; muted?: boolean; color?: strin
 export function Txt({ variant = 'body', muted, color, heading, style, ...rest }: TxtProps) {
   const { colors } = useTheme();
   const base: TextStyle = { ...type[variant], ...letterRoom, color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto' };
-  return <Text {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]} />;
+  return <Text maxFontSizeMultiplier={maxGrowth[variant]} {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]} />;
 }
 
 /**
@@ -110,6 +110,8 @@ export function Button({
       onPress={onPress}
       style={{
         minHeight: minTouch,
+        // Only matters once the text is as tall as the button: large text, or two lines.
+        paddingVertical: space.xs,
         paddingHorizontal: space.xl,
         borderRadius: radius.lg,
         borderWidth: 1,
@@ -158,6 +160,7 @@ export function Field({
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
+        maxFontSizeMultiplier={maxGrowth.body}
         {...(noAutocorrect ? { autoCorrect: false, spellCheck: false } : null)}
         {...rest}
         accessibilityHint={error || rest.accessibilityHint}
@@ -237,6 +240,7 @@ export function Chip({ label, selected, onPress, tone = 'default' }: { label: st
       scaleTo={0.94}
       style={{
         minHeight: minTouch,
+        paddingVertical: space.xs,
         paddingHorizontal: space.lg,
         borderRadius: radius.lg,
         borderWidth: hero ? 0 : 1,
@@ -288,17 +292,20 @@ export function Segmented<T extends string | number>({
   label?: string;
   tone?: 'default' | 'hero';
   disabled?: boolean;
-  /** Many options: each label stays on one line and shrinks (to 75%) rather than breaking a word across lines. */
+  /** Many options: each label stays on one line and shrinks (to 75%) rather than breaking a word across lines. In large text they wrap. */
   fit?: boolean;
 }) {
   const { colors } = useTheme();
   const hero = tone === 'hero';
+  // In large text an equal share can be narrower than a word: each is as wide as its label, on as many rows as they need.
+  const rows = useTextGrowth('body') > 1.3;
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
       style={{
         flexDirection: 'row',
+        flexWrap: rows ? 'wrap' : 'nowrap',
         borderRadius: radius.lg,
         padding: 3,
         gap: 3,
@@ -315,8 +322,9 @@ export function Segmented<T extends string | number>({
             disabled={disabled}
             onPress={() => onChange(o.value)}
             style={{
-              flex: 1,
+              ...(rows ? { flexGrow: 1, paddingHorizontal: space.md } : { flex: 1 }),
               minHeight: minTouch,
+              paddingVertical: space.xs,
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: radius.lg - 3,
@@ -325,7 +333,8 @@ export function Segmented<T extends string | number>({
             }}>
             <Txt
               color={selected ? (hero ? colors.onGold : colors.onPrimary) : hero ? colors.onHero : colors.text}
-              {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : null)}>
+              style={{ textAlign: 'center' }}
+              {...(fit && !rows ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : null)}>
               {o.label}
             </Txt>
           </Pressable>

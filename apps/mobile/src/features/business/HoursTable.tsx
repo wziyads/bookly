@@ -33,9 +33,10 @@ export function HoursTable({ business }: { business: Pick<BusinessDetail, 'shift
             testID={`hours-row-${day}`}
             style={{
               flexDirection: 'row',
+              flexWrap: 'wrap',
               alignItems: 'flex-start',
               justifyContent: 'space-between',
-              gap: space.md,
+              columnGap: space.md,
               paddingVertical: space.sm,
               paddingHorizontal: space.md,
               borderRadius: radius.sm,

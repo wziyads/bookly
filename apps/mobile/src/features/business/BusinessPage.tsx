@@ -51,7 +51,7 @@ function Details({ business }: { business: BusinessDetail }) {
   const name = localName(business.nameAr, business.nameEn, lang);
   const description = localName(business.description, business.descriptionEn, lang);
   const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
-  const header = useHeaderScroll(HERO + top);
+  const header = useHeaderScroll();
 
   // A pet clinic serves everyone alike: every service and team member, no section to choose.
   const petClinic = isPetClinic(business);
@@ -79,8 +79,9 @@ function Details({ business }: { business: BusinessDetail }) {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <ScrollView {...header.scroll} contentContainerStyle={{ paddingBottom: space.xxl }}>
       <LightStatusBar on={header.under} />
-      <Cover url={photos[0] ? urls[photos[0]] : null} categorySlug={business.categorySlug} height={HERO + top}>
-        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={{ position: 'absolute', start: 0, end: 0, bottom: 0, padding: space.lg, paddingTop: space.xxl, gap: space.xs }}>
+      <Cover url={photos[0] ? urls[photos[0]] : null} categorySlug={business.categorySlug} height={HERO + top} onLayout={header.onHeaderLayout}>
+        {/* Starts below the back button, however tall the text gets. */}
+        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={{ marginTop: top + space.sm + minTouch, padding: space.lg, paddingTop: space.xxl, gap: space.xs }}>
           <Txt variant="title" heading color="#FFFFFF">{name}</Txt>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {where.flatMap((part, i) => [

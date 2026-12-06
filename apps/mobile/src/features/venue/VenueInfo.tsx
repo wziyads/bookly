@@ -70,7 +70,7 @@ export function VenueInfo({ business }: { business: BusinessDetail }) {
         {offered.length ? (
           <Block title={t('venue.sections')}>
             {offered.map((s) => (
-              <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
+              <View key={s.id} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.md }}>
                 <Txt>{sectionText(s.gender)}</Txt>
                 <Txt muted>{t('venue.holds', { guests: guestsText(s.capacity as number) })}</Txt>
               </View>
@@ -100,8 +100,8 @@ export function VenueInfo({ business }: { business: BusinessDetail }) {
         {addons.length ? (
           <Block title={t('venue.addons')}>
             {addons.map((a) => (
-              <View key={a.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
-                <Txt style={{ flex: 1 }}>{localName(a.nameAr, a.nameEn, lang)}</Txt>
+              <View key={a.id} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.md }}>
+                <Txt style={{ flex: 1, minWidth: '45%' }}>{localName(a.nameAr, a.nameEn, lang)}</Txt>
                 <Txt muted>{addonPriceText(a.price, a.perGuest)}</Txt>
               </View>
             ))}

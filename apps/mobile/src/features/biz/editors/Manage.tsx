@@ -21,7 +21,7 @@ import { sectionLabel } from './SectionPicker';
 function Section({ title, onAdd, children }: { title: string; onAdd?: () => void; children: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
         <Txt variant="heading">{title}</Txt>
         {onAdd ? <Button label={t('bizEd.add')} variant="secondary" onPress={onAdd} /> : null}
       </View>
