@@ -7,6 +7,7 @@ import type { BizBooking, BizVenueBooking } from '@/data/bizTypes';
 import { bookedSections } from '@/features/venue/VenueBookingDetail';
 import { guestsText, isoRange, sar, sectionText } from '@/features/venue/venueText';
 import { currentLang, t } from '@/i18n';
+import { listText } from '@/i18n/listText';
 import { addDays, dualDate, formatTime, riyadhDay } from '@/lib/dates';
 import { toAppError } from '@/lib/errors';
 import { localName } from '@/lib/names';
@@ -35,10 +36,10 @@ export function VenueBookingCard({ b, owner, onPress }: { b: BizVenueBooking; ow
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   const who = (owner ? b.personName : null) || b.personFirstName;
   const line = t('bizVenue.cardLine', { session: localName(b.sessionNameAr, b.sessionNameEn, lang), time: isoRange(b.start, b.end) });
-  const guests = t('bizVenue.cardGuests', { guests: guestsText(b.guests), sections: bookedSections(b).map(sectionText).join('، ') });
+  const guests = t('bizVenue.cardGuests', { guests: guestsText(b.guests), sections: listText(bookedSections(b).map(sectionText)) });
   const date = dualDate(b.day, lang, hijriFirst);
   return (
-    <Pressable testID={`venue-booking-${b.id}`} accessibilityRole="button" accessibilityLabel={[date, line, who, guests, t(`bizCal.status.${b.status}`)].join('، ')}
+    <Pressable testID={`venue-booking-${b.id}`} accessibilityRole="button" accessibilityLabel={listText([date, line, who, guests, t(`bizCal.status.${b.status}`)])}
       onPress={onPress}
       style={({ pressed }) => ({ minHeight: minTouch, padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface,
         opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
@@ -65,7 +66,7 @@ function VisitCard({ b, onPress }: { b: BizBooking; onPress: () => void }) {
   const date = dualDate(riyadhDay(new Date(b.start)), lang, hijriFirst);
   return (
     <Pressable testID={`visit-booking-${b.id}`} accessibilityRole="button"
-      accessibilityLabel={[date, title, time, who, b.staffName, t(`bizCal.status.${b.status}`), b.conflict ? t('bizCal.attention') : ''].filter(Boolean).join('، ')}
+      accessibilityLabel={listText([date, title, time, who, b.staffName, t(`bizCal.status.${b.status}`), b.conflict ? t('bizCal.attention') : ''])}
       onPress={onPress}
       style={({ pressed }) => ({ minHeight: minTouch, padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface,
         opacity: pressed ? 0.85 : 1, ...raised(colors), ...(b.conflict ? { borderWidth: 1.5, borderColor: colors.danger } : null) })}>

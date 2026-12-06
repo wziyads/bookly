@@ -23,8 +23,8 @@ const daysIn = (first: string) => {
 };
 const weekdayOf = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
 
-/** "نوفمبر ٢٠٢٦، جمادى الآخرة – رجب ١٤٤٨": the month in both calendars (Gregorian alone where the engine has no Hijri). */
-function monthTitle(first: string, lang: Lang): string {
+/** «نوفمبر ٢٠٢٦» and «جمادى الآخرة – رجب ١٤٤٨ هـ»: the month in both calendars (no Hijri where the engine has none). */
+function monthTitle(first: string, lang: Lang): { greg: string; hijri: string | null } {
   const tag = lang === 'ar' ? 'ar-SA' : 'en-GB';
   const noon = (d: string) => new Date(`${d}T12:00:00Z`);
   const tidy = (s: string) => s.replace(/[،,]/g, '').replace(/\s+/g, ' ').trim();
@@ -32,9 +32,9 @@ function monthTitle(first: string, lang: Lang): string {
   try {
     greg = tidy(new Intl.DateTimeFormat(`${tag}-u-ca-gregory`, { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(noon(first)));
   } catch {
-    return first.slice(0, 7);
+    return { greg: first.slice(0, 7), hijri: null };
   }
-  if (!hijriSupported()) return greg;
+  if (!hijriSupported()) return { greg, hijri: null };
   try {
     const last = `${first.slice(0, 8)}${String(daysIn(first)).padStart(2, '0')}`;
     let a: string, b: string, year: string;
@@ -49,9 +49,9 @@ function monthTitle(first: string, lang: Lang): string {
       b = hijriMonthEn(hijriParts(last).month);
       year = `${hijriParts(last).year} AH`;
     }
-    return t('venue.monthTitle', { greg, hijri: `${a === b ? a : `${a} – ${b}`} ${year}` });
+    return { greg, hijri: `${a === b ? a : `${a} – ${b}`} ${year}` };
   } catch {
-    return greg;
+    return { greg, hijri: null };
   }
 }
 
@@ -72,6 +72,7 @@ export function VenueDatePicker({ maxDaysAhead, day, onDay }: { maxDaysAhead: nu
   const first = addDays(today, 1);
   const last = addDays(today, maxDaysAhead);
   const [month, setMonth] = useState(() => firstOfMonth(day ?? first));
+  const title = monthTitle(month, lang);
   const canBack = month > firstOfMonth(first);
   const canNext = monthsAfter(month, 1) <= last;
   const lead = weekdayOf(month);
@@ -91,7 +92,11 @@ export function VenueDatePicker({ maxDaysAhead, day, onDay }: { maxDaysAhead: nu
     <View style={{ gap: space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         {arrow(t('venue.prevMonth'), 'chevron-back', canBack, () => setMonth(monthsAfter(month, -1)))}
-        <Txt variant="heading" heading style={{ flex: 1, textAlign: 'center' }}>{monthTitle(month, lang)}</Txt>
+        {/* A line for each calendar: on one line the title broke in the middle of a month's name. */}
+        <View accessible accessibilityRole="header" accessibilityLabel={title.hijri ? t('venue.monthTitle', title) : title.greg} style={{ flex: 1 }}>
+          <Txt variant="heading" style={{ textAlign: 'center' }}>{title.greg}</Txt>
+          {title.hijri ? <Txt variant="small" muted style={{ textAlign: 'center' }}>{title.hijri}</Txt> : null}
+        </View>
         {arrow(t('venue.nextMonth'), 'chevron-forward', canNext, () => setMonth(monthsAfter(month, 1)))}
       </View>
       <View style={{ flexDirection: 'row' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>

@@ -9,6 +9,7 @@ import { currentLang, t } from '@/i18n';
 import { joinList } from '@/lib/separator';
 import { countText } from '@/i18n/count';
 import { errorText } from '@/i18n/errorText';
+import { listText } from '@/i18n/listText';
 import { dualDate, formatTime, riyadhDay } from '@/lib/dates';
 import { localName } from '@/lib/names';
 import { joinParts, speciesText } from '@/features/pets/petText';
@@ -99,7 +100,7 @@ function Detail({ phone, name, visits, noShows, note: initialNote, visitor, hist
       {pets.length > 0 ? (
         <View style={{ gap: space.xs }}>
           <Txt variant="small" muted>{t('bizClients.pets')}</Txt>
-          <Txt>{pets.join('، ')}</Txt>
+          <Txt>{listText(pets)}</Txt>
         </View>
       ) : null}
       <Button label={t('bizClients.call')} variant="secondary" onPress={() => open(`tel:${phone}`)} />

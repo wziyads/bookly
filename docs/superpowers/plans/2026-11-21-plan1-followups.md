@@ -1366,6 +1366,9 @@ Built:
 - Dark mode: the filters have a border and dim the page behind; the back arrow on a business's cover is dark green in both themes.
 - A name in the other direction no longer moves the numbers beside it (`src/lib/bidi.ts`, used by `t()` for the values put into a string and by `joinList`):
   in English «ريم · 26 Jumada al-Akhirah» was drawn as "Jumada al-Akhirah 26 · ريم". Seen on the reviews in the simulator, and checked there.
+- Lists take the comma of the app's language (`listText`): a hall's sections were "Men's section، Women's section" in English.
+- Booking a hall: an unbooked section says "Available" in English (it said "Free" beside its price), each section has two fixed lines in the session step,
+  and the calendar's title has a line for each calendar (one line broke inside a month's name). Walked through in the simulator up to the summary in English, and to the session step in Arabic.
 
 Minors left:
 - A push is written by the database and starts with the client's name for a new booking. In English with an Arabic name iOS may draw it in the wrong order

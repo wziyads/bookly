@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { isResubmitted, type AdminBusiness, type AdminBusinessReport } from '@/data/adminTypes';
 import type { BusinessStatus } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
+import { listText } from '@/i18n/listText';
 import { joinList } from '@/lib/separator';
 import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
@@ -40,7 +41,7 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, where, venueType, b.ownerName, licence, registered, resubmitted ? t('admin.resubmitted') : null, b.statusNote ? (resubmitted ? t('admin.earlierNote', { note: b.statusNote }) : b.statusNote) : null].filter(Boolean).join('، ')}
+      accessibilityLabel={listText([name, where, venueType, b.ownerName, licence, registered, resubmitted ? t('admin.resubmitted') : null, b.statusNote ? (resubmitted ? t('admin.earlierNote', { note: b.statusNote }) : b.statusNote) : null])}
       onPress={() => router.push(`/admin/business/${b.id}`)}
       style={({ pressed }) => ({ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
       <Txt variant="heading">{name}</Txt>
@@ -65,7 +66,7 @@ function ReportedRow({ r }: { r: AdminBusinessReport }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}، ${line}`}
+      accessibilityLabel={listText([name, line])}
       onPress={() => router.push(`/admin/business/${r.businessId}`)}
       style={({ pressed }) => ({ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
       <Txt variant="heading">{name}</Txt>
