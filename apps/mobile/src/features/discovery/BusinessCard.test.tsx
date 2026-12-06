@@ -1,8 +1,10 @@
 import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import type { BusinessSummary } from '@/data/types';
 import { ar } from '@/i18n/ar';
 import { renderWithProviders } from '@/test/render';
+import { colors } from '@/theme/tokens';
 
 import { BusinessCard } from './BusinessCard';
 
@@ -56,7 +58,10 @@ test('the earliest free time is named in the accessible label', async () => {
 
 test('a business with reviews shows its rating', async () => {
   await renderWithProviders(<BusinessCard business={base} onPress={jest.fn()} rating={{ average: 4.6, reviews: 12 }} />);
-  expect(await screen.findByText('★ ٤٫٦ (١٢)')).toBeTruthy();
+  // The number is in the ordinary text colour; only the star is gold.
+  const number = await screen.findByText('٤٫٦ (١٢)');
+  expect(StyleSheet.flatten(number.props.style).color).toBe(colors.light.text);
+  expect(StyleSheet.flatten(screen.getByText('★').props.style).color).toBe(colors.light.gold);
 });
 
 test('a pet clinic shows neither who it serves nor a female staff tag', async () => {
