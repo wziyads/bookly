@@ -1369,6 +1369,8 @@ Built:
 - Lists take the comma of the app's language (`listText`): a hall's sections were "Men's section، Women's section" in English.
 - Booking a hall: an unbooked section says "Available" in English (it said "Free" beside its price), each section has two fixed lines in the session step,
   and the calendar's title has a line for each calendar (one line broke inside a month's name). Walked through in the simulator up to the summary in English, and to the session step in Arabic.
+- A date in both calendars breaks between them, not inside one (`dualDate`): it was "… 1448 AH · 7 / December 2026" on the English time step, and the year stood
+  alone on booking cards. Only up to 1.5 times the normal text size: in larger text a whole date can be wider than its card.
 
 Minors left:
 - A push is written by the database and starts with the client's name for a new booking. In English with an Arabic name iOS may draw it in the wrong order

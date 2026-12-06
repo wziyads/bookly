@@ -1,3 +1,5 @@
+import { PixelRatio } from 'react-native';
+
 import { addDays, addMonths, dayChips, dualDate, formatTime, formatWallTime, relativeDayKey, riyadhDay, riyadhWeekday } from './dates';
 
 const now = new Date('2026-11-21T21:30:00Z'); // 00:30 on 22 Nov in Riyadh
@@ -40,9 +42,11 @@ test('formatTime', () => {
   expect(formatTime('2026-11-22T12:00:00+03:00', 'en')).toBe('12:00 PM');
 });
 test('dualDate', () => {
-  expect(dualDate('2026-11-22', 'en', false)).toBe('22 November 2026 · 12 Jumada al-Akhirah 1448 AH');
-  expect(dualDate('2026-05-02', 'en', true)).toBe('15 Dhu al-Qadah 1447 AH · 2 May 2026');
-  expect(dualDate('2026-11-22', 'ar', true)).toBe('١٢ جمادى الآخرة ١٤٤٨ هـ، ٢٢ نوفمبر ٢٠٢٦');
+  // Where it may break is below.
+  const plain = (...args: Parameters<typeof dualDate>) => dualDate(...args).replace(/\u00a0/g, ' ');
+  expect(plain('2026-11-22', 'en', false)).toBe('22 November 2026 · 12 Jumada al-Akhirah 1448 AH');
+  expect(plain('2026-05-02', 'en', true)).toBe('15 Dhu al-Qadah 1447 AH · 2 May 2026');
+  expect(plain('2026-11-22', 'ar', true)).toBe('١٢ جمادى الآخرة ١٤٤٨ هـ، ٢٢ نوفمبر ٢٠٢٦');
 });
 test('relativeDayKey', () => {
   expect(relativeDayKey('2026-11-22', now)).toBe('today');
@@ -66,4 +70,23 @@ test('formatWallTime formats an HH:MM wall-clock time', () => {
   expect(formatWallTime('12:05', 'en')).toBe('12:05 PM');
   expect(formatWallTime('16:00', 'ar')).toBe('٤:٠٠ م');
   expect(formatWallTime('01:00', 'ar')).toBe('١:٠٠ ص');
+});
+
+describe('where a date may break', () => {
+  // ~ stands for a space that does not break.
+  const shown = (day: string, lang: 'ar' | 'en', hijriFirst: boolean) => dualDate(day, lang, hijriFirst).replace(/\u00a0/g, '~');
+  const scale = jest.spyOn(PixelRatio, 'getFontScale');
+  afterAll(() => scale.mockRestore());
+
+  test('the Gregorian date stays whole, the Hijri day keeps its month and the year its «هـ»', () => {
+    scale.mockReturnValue(1);
+    expect(shown('2026-11-22', 'en', true)).toBe('12~Jumada al-Akhirah 1448~AH · 22~November~2026');
+    expect(shown('2026-11-22', 'en', false)).toBe('22~November~2026 · 12~Jumada al-Akhirah 1448~AH');
+    expect(shown('2026-11-22', 'ar', true)).toBe('١٢~جمادى الآخرة ١٤٤٨~هـ، ٢٢~نوفمبر~٢٠٢٦');
+  });
+
+  test('in large text a whole date can be wider than the screen, so it breaks anywhere, as before', () => {
+    scale.mockReturnValue(1.6);
+    expect(shown('2026-11-22', 'en', true)).toBe('12 Jumada al-Akhirah 1448 AH · 22 November 2026');
+  });
 });

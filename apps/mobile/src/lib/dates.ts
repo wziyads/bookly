@@ -1,4 +1,5 @@
 import { formatDualDate } from '@app/core';
+import { PixelRatio } from 'react-native';
 
 import type { Lang } from '@/i18n';
 
@@ -73,8 +74,17 @@ export function formatWallTime(hhmm: string, lang: Lang): string {
   return `${time} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
+const NBSP = '\u00a0';
+/** Larger than this, a whole date can be wider than its card, and iOS would cut it inside a word. */
+const WHOLE_UP_TO = 1.5;
+
+/** One calendar's date with spaces that do not break: all of a Gregorian one; in a longer Hijri one the day with its month and the year with its «هـ». */
+const keepWhole = (date: string) => (/(AH|هـ)$/.test(date) ? date.replace(/^(\S+) /, `$1${NBSP}`).replace(/ (\S+)$/, `${NBSP}$1`) : date.replace(/ /g, NBSP));
+
+/** The date in both calendars. On two lines it breaks between them where it can, not inside one: "… · 7 / December 2026". */
 export function dualDate(isoDay: string, lang: Lang, hijriFirst: boolean): string {
-  return formatDualDate(isoDay, lang, hijriFirst);
+  const text = formatDualDate(isoDay, lang, hijriFirst);
+  return PixelRatio.getFontScale() > WHOLE_UP_TO ? text : text.split(/( · |، )/).map((part, i) => (i % 2 ? part : keepWhole(part))).join('');
 }
 
 export function relativeDayKey(isoDay: string, now: Date): 'today' | 'tomorrow' | null {
