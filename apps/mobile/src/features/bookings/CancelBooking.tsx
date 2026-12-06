@@ -23,14 +23,17 @@ export const cancelFrom = (b: Pick<MyBooking, 'atHome' | 'busyFrom' | 'start'>):
 /** The last moment cancelling is still free: `hours` before `from` (see cancelFrom, or a group's first start). */
 export const freeCancelUntil = (from: string, hours: number): number => Date.parse(from) - hours * 3_600_000;
 
-/** A moment as «اليوم ٤:٠٠ م» / «غدًا …», or with its full date further out (venue bookings can be months ahead). */
+/**
+ * A moment as «اليوم ٤:٠٠ م» / «غدًا …», or with its full date further out (venue bookings can be months ahead). It goes inside a
+ * sentence, so in English "today" and "tomorrow" have no capital.
+ */
 export function useWhenText(): (iso: string, now: Date) => string {
   const lang = currentLang();
   const hijriFirst = useAuth().profile?.hijriFirst ?? true;
   return (iso, now) => {
     const day = riyadhDay(new Date(iso));
     const rel = relativeDayKey(day, now);
-    return `${rel ? t(`booking.${rel}`) : dualDate(day, lang, hijriFirst)} ${formatTime(iso, lang)}`;
+    return `${rel ? t(`booking.${rel}`).toLowerCase() : dualDate(day, lang, hijriFirst)} ${formatTime(iso, lang)}`;
   };
 }
 
