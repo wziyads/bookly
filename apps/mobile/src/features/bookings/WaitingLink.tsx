@@ -14,13 +14,14 @@ import { SignInPrompt } from './SignInPrompt';
 
 /**
  * Fills the service's draft with the waiting day's choices, as the customer had them (the day, the staff member, the place and
- * who), and clears the slot. What the draft already holds for the rest (a guest's details, the pet, the address) stays.
+ * who), and clears the slot. What the draft already holds for the rest (the pet, the address, a guest's details) stays, but not
+ * a guest of the other gender: that is someone else, and the times shown would not be the ones waited for.
  */
 function fillDraft(w: MyWaiting) {
   const d = getDraft(w.serviceId);
   setDraft(w.serviceId, {
     day: w.day, slot: null, staffId: w.staffId ?? 'any', where: w.atHome ? 'home' : 'shop', who: w.forSelf ? 'me' : 'guest',
-    guest: { ...d.guest, gender: d.guest.gender ?? w.gender },
+    ...(w.forSelf ? null : { guest: d.guest.gender === null || d.guest.gender === w.gender ? { ...d.guest, gender: w.gender } : { name: '', phone: '', gender: w.gender } }),
   });
 }
 
@@ -29,7 +30,8 @@ function Lookup({ id }: { id: string }) {
   const waiting = useMyWaiting(gate);
   const found = waiting.data?.find((w) => w.id === id) ?? null;
   const done = useRef(false);
-  const settled = waiting.isSuccess && !waiting.isFetching;
+  // A refresh that failed still leaves the request as it was last known: good enough to open its day.
+  const settled = !waiting.isFetching;
   useEffect(() => {
     if (!found || !settled || done.current) return;
     done.current = true;

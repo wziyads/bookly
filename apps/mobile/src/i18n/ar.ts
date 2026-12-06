@@ -832,18 +832,22 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     allow: 'السماح له بالتقييم',
     count: { one: 'تقييم واحد', two: 'تقييمان', few: '{{n}} تقييمات', many: '{{n}} تقييمًا', other: '{{n}} تقييم' },
   },
-  // Reporting a business (0068); the reasons offensive, false_info and other are the ones under `reviews.reason`.
+  // Waiting for a full day (0069).
   waiting: {
     button: 'أبلغني إذا توفّر موعد',
     hint: 'نرسل لك إشعارًا، والموعد لمن يحجزه أولًا.',
     asked: 'سنبلغك إذا توفّر موعد في هذا اليوم.',
     stop: 'إيقاف التنبيه',
+    remove: 'إزالة',
     notifOff: 'الإشعارات متوقفة على هذا الجهاز. تجد المواعيد التي تتوفّر في صفحة حجوزاتي.',
     heading: 'أيام تنتظر فيها موعدًا',
+    bookings: 'حجوزاتك القادمة',
     waiting: 'بانتظار موعد',
     opened: 'توفّر موعد',
+    choose: 'اختر الوقت',
     notFound: 'لم يعد هذا الطلب قائمًا',
   },
+  // Reporting a business (0068); the reasons offensive, false_info and other are the ones under `reviews.reason`.
   businessReport: {
     button: 'الإبلاغ عن المنشأة',
     title: 'لماذا تبلّغ عن هذه المنشأة؟',

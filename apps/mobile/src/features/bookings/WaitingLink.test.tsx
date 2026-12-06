@@ -1,9 +1,13 @@
 import { screen, waitFor, fireEvent } from '@testing-library/react-native';
+import { useState } from 'react';
+import { Text } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { SEED } from '@/data/demo/seed';
 import { ar } from '@/i18n/ar';
+import { AppError } from '@/lib/errors';
 import { getDraft, setDraft } from '@/state/draft';
+import { useMyWaiting } from '@/state/queries';
 import { mockRouter, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
 import { fullDays } from '@/test/waitingDays';
 
@@ -43,11 +47,43 @@ test('a request found: the draft takes its day, staff member, place and who, wit
 });
 
 test('a request for a guest keeps the guest details, the pet and the address the draft already holds', async () => {
-  setDraft(SERVICE, { guest: { name: 'ليلى', gender: 'female', phone: '0551234567' }, petId: 'pet-1', home: { lat: 1, lng: 2, address: 'شارع ١' } });
+  setDraft(SERVICE, { guest: { name: 'سالم', gender: 'male', phone: '0551234567' }, petId: 'pet-1', home: { lat: 1, lng: 2, address: 'شارع ١' } });
   await setup({ ask: (b) => b.waitForDay({ ...Q, forSelf: false }) });
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith(BOOK));
   expect(getDraft(SERVICE)).toMatchObject({ who: 'guest', day: DAY, staffId: 'any', petId: 'pet-1',
-    guest: { name: 'ليلى', gender: 'female', phone: '0551234567' }, home: { lat: 1, lng: 2, address: 'شارع ١' } });
+    guest: { name: 'سالم', gender: 'male', phone: '0551234567' }, home: { lat: 1, lng: 2, address: 'شارع ١' } });
+});
+
+test('a guest of the other gender in the draft is someone else: their details go', async () => {
+  setDraft(SERVICE, { guest: { name: 'ليلى', gender: 'female', phone: '0551234567' } });
+  await setup({ ask: (b) => b.waitForDay({ ...Q, forSelf: false }) });
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith(BOOK));
+  expect(getDraft(SERVICE).guest).toEqual({ name: '', gender: 'male', phone: '' });
+});
+
+test('a request for the customer leaves a guest in the draft alone', async () => {
+  setDraft(SERVICE, { guest: { name: 'ليلى', gender: 'female', phone: '0551234567' } });
+  await setup({ ask: (b) => b.waitForDay({ ...Q, forSelf: true }) });
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith(BOOK));
+  expect(getDraft(SERVICE)).toMatchObject({ who: 'me', guest: { name: 'ليلى', gender: 'female', phone: '0551234567' } });
+});
+
+test('a refresh that fails does not keep the page loading: the request as last known opens', async () => {
+  const known = { id: 'w-1', businessId: BUSINESS, businessNameAr: 'أ', businessNameEn: '', serviceId: SERVICE, serviceNameAr: 'ب', serviceNameEn: '',
+    staffId: null, staffName: null, day: DAY, gender: 'male' as const, atHome: false, forSelf: true, told: true };
+  const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: await fullDays([DAY]) });
+  const mine = jest.spyOn(backend, 'myWaiting').mockResolvedValueOnce([known]).mockRejectedValue(new AppError('network'));
+  setMockParams({ id: 'w-1' });
+  // My bookings has loaded the requests; the page it opens loads them again.
+  function FromMyBookings() {
+    const [open, setOpen] = useState(false);
+    const loaded = useMyWaiting(true).data?.length === 1;
+    return open ? <WaitingLink /> : loaded ? <Text onPress={() => setOpen(true)}>open</Text> : null;
+  }
+  await renderWithProviders(<FromMyBookings />, { backend, signedIn: true });
+  await fireEvent.press(await screen.findByText('open'));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith(BOOK));
+  expect(mine).toHaveBeenCalledTimes(2);
 });
 
 test('a guest without details yet gets the gender the request was made for', async () => {

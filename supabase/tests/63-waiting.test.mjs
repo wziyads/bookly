@@ -296,25 +296,34 @@ test('the limit takes turns: the choice looked at longest ago comes first', asyn
   assert.deepEqual((await rows('select day::text from waiting_days where checked_at > $1 order by day', [before])).map(r => r.day), [days[0], sunday(3)]);
 });
 
-test('a choice that fails does not stop the next; it is looked at again later', async () => {
+/** _queue fails for one person. Returns what puts it back. */
+async function brokenQueueFor(user) {
+  const def = (await one(`select pg_get_functiondef('_queue(notification_kind, text, uuid, text, uuid, uuid, timestamptz, jsonb)'::regprocedure) d`)).d;
+  await db.exec(`create or replace function _queue(p_kind notification_kind, p_channel text, p_user uuid, p_phone text, p_booking uuid,
+      p_business uuid, p_after timestamptz, p_data jsonb default '{}') returns void
+    language plpgsql security definer set search_path = public as $$
+    begin if p_user = '${user}' then raise exception 'queue is down'; end if;
+      insert into notifications (kind, channel, user_id, business_id, data) values (p_kind, p_channel, p_user, p_business, p_data); end $$`);
+  return () => db.exec(def);
+}
+
+test('a day that cannot be worked out does not stop the next; it is looked at again later', async () => {
   const a = await fill(sunday(0));
   const b = await fill(sunday(1));
   await waitId(REP, sunday(0));
   await waitId(REP2, sunday(1));
   await cancel([a.s2, b.s2]);
-  const def = (await one(`select pg_get_functiondef('_queue(notification_kind, text, uuid, text, uuid, uuid, timestamptz, jsonb)'::regprocedure) d`)).d;
-  await db.exec(`create or replace function _queue(p_kind notification_kind, p_channel text, p_user uuid, p_phone text, p_booking uuid,
-      p_business uuid, p_after timestamptz, p_data jsonb default '{}') returns void
-    language plpgsql security definer set search_path = public as $$
-    begin if p_user = '${REP}' then raise exception 'queue is down'; end if;
-      insert into notifications (kind, channel, user_id, business_id, data) values (p_kind, p_channel, p_user, p_business, p_data); end $$`);
+  const def = (await one(`select pg_get_functiondef('_day_state(uuid, date, gender, uuid, boolean)'::regprocedure) d`)).d;
+  await db.exec(`create or replace function _day_state(p_service_id uuid, p_day date, p_person_gender gender, p_staff_id uuid, p_at_home boolean)
+    returns text language plpgsql stable security definer set search_path = public as $$
+    begin if p_day = '${sunday(0)}' then raise exception 'this day fails'; end if; return 'open'; end $$`);
   try {
     assert.equal(await run(), 1);
   } finally {
     await db.exec(def);
   }
   assert.deepEqual((await pushes()).map(p => p.user_id), [REP2]);
-  assert.equal(await open(), 1); // REP is still waiting: the failed choice rolled back
+  assert.equal((await one('select count(*)::int n from waiting_days where told_at is null and checked_at is not null')).n, 1); // at the back of the line
   assert.equal(await run(), 1);
   assert.deepEqual((await pushes(REP)).length, 1);
 });
@@ -322,7 +331,28 @@ test('a choice that fails does not stop the next; it is looked at again later', 
 test('a second run at the same time does nothing: the job takes a lock that is not waited for', async () => {
   const def = (await one(`select pg_get_functiondef('tell_waiting(int)'::regprocedure) d`)).d.replace(/--.*$/gm, '');
   assert.match(def, /if not pg_try_advisory_xact_lock\(/);
-  assert.match(def, /where w\.told_at is null and w\.service_id = c\.service_id/);
+});
+
+test('it works the days out before it changes a row, so nobody\'s "stop" waits for the whole run', async () => {
+  const def = (await one(`select pg_get_functiondef('tell_waiting(int)'::regprocedure) d`)).d.replace(/--.*$/gm, '');
+  const first = def.search(/(update|delete from|insert into) waiting_days/);
+  assert.ok(first > 0 && def.lastIndexOf('_day_state(') < first);
+});
+
+test('one person who cannot be told does not stop the others waiting for the same day', async () => {
+  const a = await fill(sunday(0));
+  await waitId(REP, sunday(0));
+  await waitId(REP2, sunday(0));
+  await cancel([a.s2]);
+  const restore = await brokenQueueFor(REP);
+  try {
+    assert.equal(await run(), 1);
+  } finally {
+    await restore();
+  }
+  assert.deepEqual((await pushes()).map(p => p.user_id), [REP2]);
+  assert.equal(await run(), 1);
+  assert.deepEqual((await pushes()).map(p => p.user_id).sort(), [REP, REP2].sort());
 });
 
 test('one run over forty full days', async () => {

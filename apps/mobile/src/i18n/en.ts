@@ -832,18 +832,22 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     allow: 'Let this person review again',
     count: { one: '1 review', two: '{{n}} reviews', few: '{{n}} reviews', many: '{{n}} reviews', other: '{{n}} reviews' },
   },
-  // Reporting a business (0068); the reasons offensive, false_info and other are the ones under `reviews.reason`.
+  // Waiting for a full day (0069).
   waiting: {
     button: 'Tell me if a time opens',
     hint: "We'll send a notification. The time goes to whoever books it first.",
     asked: "We'll tell you if a time opens on this day.",
     stop: 'Stop telling me',
+    remove: 'Remove',
     notifOff: 'Notifications are off on this phone. My bookings shows when a time opens.',
     heading: 'Days you are waiting for',
+    bookings: 'Your upcoming bookings',
     waiting: 'Waiting',
     opened: 'A time opened',
+    choose: 'Choose a time',
     notFound: 'This request is over',
   },
+  // Reporting a business (0068); the reasons offensive, false_info and other are the ones under `reviews.reason`.
   businessReport: {
     button: 'Report this business',
     title: 'Why are you reporting this business?',

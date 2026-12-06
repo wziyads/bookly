@@ -63,20 +63,37 @@ test('a card opens the day; stopping removes it and only it', async () => {
 });
 
 test('a day where a time opened says so in words', async () => {
-  const { backend } = await setup({ mine: true });
+  const { backend, ids: made } = await setup({ mine: true });
   await backend.cancelBooking(`full-${D2}-${ids.barberStaff1}`);
   await backend.cancelBooking(`full-${D2}-${ids.barberStaff2}`);
   await act(async () => { await backend.myWaiting(); });
   await screen.findByText(ar.waiting.heading);
+  expect(screen.getByRole('header', { name: ar.waiting.bookings })).toBeTruthy(); // the bookings below have their own heading
   await fireEvent(screen.getByTestId('bookings-list'), 'refresh');
   expect(await screen.findByText(ar.waiting.opened)).toBeTruthy();
   expect(screen.getAllByText(ar.waiting.waiting).length).toBe(1);
+  expect(screen.getAllByText(ar.waiting.choose).length).toBe(1);
+  await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${ar.waiting.choose}`) }));
+  expect(mockRouter.push).toHaveBeenCalledWith(`/waiting/${made[0]}`);
+  // Nothing is left to stop on that one; the other still has its stop button.
+  expect(screen.getAllByText(ar.waiting.remove).length).toBe(1);
+  expect(screen.getAllByText(ar.waiting.stop).length).toBe(1);
+});
+
+test('a stop that fails is said on its card, which stays', async () => {
+  const { stop } = await setup();
+  stop.mockRejectedValueOnce(new AppError('network'));
+  await fireEvent.press((await screen.findAllByRole('button', { name: new RegExp(`^${ar.waiting.stop}`) }))[0]);
+  expect(await screen.findByText(ar.errors.network)).toBeTruthy();
+  expect(screen.getAllByRole('alert').length).toBe(1);
+  expect(screen.getAllByText(ar.waiting.waiting).length).toBe(2);
 });
 
 test('they show when there is no booking at all, and not under the past list', async () => {
   await setup();
   expect(await screen.findByText(ar.waiting.heading)).toBeTruthy();
   expect(screen.getByText(ar.bookings.emptyUpcomingTitle)).toBeTruthy();
+  expect(screen.queryByText(ar.waiting.bookings)).toBeNull();
   await fireEvent.press(screen.getByRole('radio', { name: ar.bookings.past }));
   expect(screen.queryByText(ar.waiting.heading)).toBeNull();
 });

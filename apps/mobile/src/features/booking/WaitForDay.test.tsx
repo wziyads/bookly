@@ -91,6 +91,15 @@ test('coming back to the day shows that the customer is waiting, and stopping gi
   expect(screen.queryByText(ar.waiting.asked)).toBeNull();
 });
 
+test('back with notifications off (refused before the app was last started): it says so and offers to turn them on', async () => {
+  mockPush = { state: 'off', enable: jest.fn(async () => {}) };
+  await renderTime({ before: async (b) => { await b.waitForDay({ serviceId: SERVICE, gender: 'male', day: DAY, forSelf: true }); } });
+  expect(await screen.findByText(ar.waiting.notifOff)).toBeTruthy();
+  expect(mockPush.enable).not.toHaveBeenCalled(); // only from a tap
+  await fireEvent.press(screen.getByRole('button', { name: ar.notify.enable }));
+  expect(mockPush.enable).toHaveBeenCalledTimes(1);
+});
+
 test('a request for someone else is not the customer\'s own: the guest has the button on their own day', async () => {
   await renderTime({ before: async (b) => { await b.waitForDay({ serviceId: SERVICE, gender: 'male', day: DAY, forSelf: false }); } });
   expect(await screen.findByRole('button', { name: ar.waiting.button })).toBeTruthy();

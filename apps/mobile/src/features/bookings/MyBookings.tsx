@@ -95,6 +95,7 @@ function List() {
   ) : held.fetch.ordinary || held.fetch.venue ? (
     <Button label={t('bookings.more')} onPress={fetchMore} loading={past.isFetchingNextPage || venuePast.isFetchingNextPage} variant="secondary" />
   ) : null;
+  const items: ListItem[] = upcoming ? merge(byGroup(split.up), venueUp.data ?? [], true) : merge(byGroup(held.rows), held.venue, false);
   return (
     <Screen>
       <Banner title={t('bookings.title')} />
@@ -110,16 +111,14 @@ function List() {
       ) : (
         <FlatList<ListItem>
           testID="bookings-list"
-          data={upcoming
-            ? merge(byGroup(split.up), venueUp.data ?? [], true)
-            : merge(byGroup(held.rows), held.venue, false)}
+          data={items}
           keyExtractor={(item) => (item.kind === 'venue' ? `venue-${item.booking.id}` : itemKey(item))}
           renderItem={({ item }) => (item.kind === 'venue' ? <VenueBookingRow booking={item.booking} />
             : item.kind === 'single' ? <BookingRow booking={item.booking} /> : <GroupRow rows={item.rows} />)}
           contentContainerStyle={{ gap: space.md, flexGrow: 1 }}
           refreshing={refreshing}
           onRefresh={() => void refresh()}
-          ListHeaderComponent={upcoming && waiting.data && waiting.data.length > 0 ? <WaitingDays rows={waiting.data} /> : undefined}
+          ListHeaderComponent={upcoming && waiting.data && waiting.data.length > 0 ? <WaitingDays rows={waiting.data} bookingsBelow={items.length > 0} /> : undefined}
           ListFooterComponent={footer ?? undefined}
           ListEmptyComponent={
             <EmptyState

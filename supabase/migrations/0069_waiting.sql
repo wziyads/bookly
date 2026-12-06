@@ -210,50 +210,53 @@ $$;
 -- Looks at the p_limit choices (service, staff member, day, who, at home) looked at longest ago, and tells the people waiting
 -- for each one that has a free time. Returns how many were told. A second run at the same time does nothing, so a slow run
 -- cannot pile up, and nobody is told twice.
+-- It looks first and changes after: working out a full day takes a while, and a row changed before that would keep its
+-- customer's "stop" waiting until the last day was done.
 create function tell_waiting(p_limit int default 40) returns int
 language plpgsql security definer set search_path = public as $$
 declare
   v_today date := (now() at time zone 'Asia/Riyadh')::date;
+  v_seen uuid[] := '{}';
+  v_open uuid[] := '{}';
   v_told int := 0;
+  v_id uuid;
   c record;
   r record;
 begin
   if not pg_try_advisory_xact_lock(hashtextextended('tell_waiting', 0)) then return 0; end if;
-  delete from waiting_days where day < v_today;
   for c in
-    select w.service_id, w.staff_id, w.day, w.person_gender, w.at_home
+    select w.service_id, w.staff_id, w.day, w.person_gender, w.at_home, array_agg(w.id order by w.created_at, w.id) as ids
       from waiting_days w
-     where w.told_at is null
+     where w.told_at is null and w.day >= v_today
      group by w.service_id, w.staff_id, w.day, w.person_gender, w.at_home
      order by min(coalesce(w.checked_at, '-infinity'::timestamptz)), w.day, w.service_id
      limit greatest(1, coalesce(p_limit, 40))
   loop
-    -- Marked before it is looked at, outside the block below: a choice that fails goes to the back of the line.
-    update waiting_days w set checked_at = now()
-     where w.told_at is null and w.service_id = c.service_id and w.staff_id is not distinct from c.staff_id
-       and w.day = c.day and w.person_gender = c.person_gender and w.at_home = c.at_home;
+    v_seen := v_seen || c.ids;
     begin
-      if _day_state(c.service_id, c.day, c.person_gender, c.staff_id, c.at_home) = 'open' then
-        -- Someone who booked it meanwhile is not told, and the request goes.
-        delete from waiting_days w
-         where w.told_at is null and w.service_id = c.service_id and w.staff_id is not distinct from c.staff_id
-           and w.day = c.day and w.person_gender = c.person_gender and w.at_home = c.at_home
-           and _waiting_booked(w.user_id, w.service_id, w.day, w.for_self);
-        for r in
-          with t as (
-            update waiting_days w set told_at = now()
-             where w.told_at is null and w.service_id = c.service_id and w.staff_id is not distinct from c.staff_id
-               and w.day = c.day and w.person_gender = c.person_gender and w.at_home = c.at_home
-            returning w.id, w.user_id)
-          select t.id, t.user_id, (select sv.business_id from services sv where sv.id = c.service_id) as business_id from t
-        loop
-          perform _queue('waiting_open', 'push', r.user_id, null, null, r.business_id, now(), jsonb_build_object('waiting', r.id));
-          v_told := v_told + 1;
-        end loop;
+      if _day_state(c.service_id, c.day, c.person_gender, c.staff_id, c.at_home) = 'open' then v_open := v_open || c.ids; end if;
+    exception when others then
+      -- One choice must not stop the others. It is marked as looked at like the rest, so it goes to the back of the line.
+      raise warning 'tell_waiting % %: %', c.service_id, c.day, sqlerrm;
+    end;
+  end loop;
+
+  delete from waiting_days where day < v_today;
+  update waiting_days set checked_at = now() where id = any(v_seen) and told_at is null;
+  -- Someone who booked it meanwhile is not told, and the request goes.
+  delete from waiting_days w
+   where w.id = any(v_open) and w.told_at is null and _waiting_booked(w.user_id, w.service_id, w.day, w.for_self);
+  foreach v_id in array v_open loop
+    begin
+      update waiting_days w set told_at = now() where w.id = v_id and w.told_at is null
+      returning w.user_id, (select sv.business_id from services sv where sv.id = w.service_id) as business_id into r;
+      if found then
+        perform _queue('waiting_open', 'push', r.user_id, null, null, r.business_id, now(), jsonb_build_object('waiting', v_id));
+        v_told := v_told + 1;
       end if;
     exception when others then
-      -- One choice must not stop the others.
-      raise warning 'tell_waiting % %: %', c.service_id, c.day, sqlerrm;
+      -- Nor one person the others: this one is still waiting, and is looked at again later.
+      raise warning 'tell_waiting request %: %', v_id, sqlerrm;
     end;
   end loop;
   return v_told;
