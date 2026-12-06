@@ -103,7 +103,7 @@ export function AdminBusinessDetail() {
       <Card>
         {/* The Arabic name is what an approval pins; the banner shows the English one in English. */}
         {lang === 'en' && b.nameEn.trim() ? <Fact label={t('admin.nameAr')} value={b.nameAr} /> : null}
-        <Fact label={t('admin.owner')} value={b.ownerName} />
+        {b.ownerName ? <Fact label={t('admin.owner')} value={b.ownerName} /> : null}
         {b.ownerPhone ? <Fact label={t('admin.ownerPhone')} value={b.ownerPhone} ltr /> : null}
         {b.phone ? <Fact label={t('admin.businessPhone')} value={b.phone} ltr /> : null}
         <Fact label={t('admin.cr')} value={b.crNumber} ltr />

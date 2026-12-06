@@ -8,7 +8,7 @@ import { en } from '@/i18n/en';
 import { AppError } from '@/lib/errors';
 import { aqk } from '@/state/adminQueries';
 import { memoryStorage, renderWithProviders, setMockParams, TEST_NOW } from '@/test/render';
-import { adminWithBusiness, NOTE } from '@/test/resubmitted';
+import { adminWithBusiness, adminWithClosedBusiness, NOTE } from '@/test/resubmitted';
 
 import { AdminBusinessDetail } from './AdminBusinessDetail';
 
@@ -254,4 +254,14 @@ test('shows the district in both languages (Plan 52)', async () => {
   expect(await screen.findByText(/حي الصفراء/)).toBeTruthy();
   expect(screen.getByText(ar.bizSet.districtEn)).toBeTruthy();
   expect(screen.getByText('Al Safra')).toBeTruthy();
+});
+
+test('a closed business shows its status and no decision buttons (Plan 54)', async () => {
+  const { backend, id } = await adminWithClosedBusiness();
+  setMockParams({ id });
+  await renderWithProviders(<AdminBusinessDetail />, { backend, signedIn: true });
+  expect(await screen.findByText(ar.admin.tabs.closed)).toBeTruthy();
+  for (const label of [ar.admin.approve, ar.admin.reinstate, ar.admin.suspend, ar.admin.reject]) {
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
+  }
 });

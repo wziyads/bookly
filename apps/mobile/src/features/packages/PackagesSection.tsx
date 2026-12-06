@@ -120,19 +120,20 @@ function AddPackage({ phone, name, onDone }: { phone: string; name: string; onDo
   );
 }
 
-/** The client page's packages: sessions left, ending one, and recording a new one (owner). */
+/** The client page's packages: sessions left, ending one, and recording a new one (owner; not in a closed business). */
 export function PackagesSection({ phone, name }: { phone: string; name: string }) {
   const { business, isOwner } = useBiz();
   const packages = useBizPackages(business.id, phone);
   const [adding, setAdding] = useState(false);
+  const canAdd = isOwner && business.status !== 'closed';
   return (
     <View style={{ gap: space.sm }}>
       <Txt variant="heading" heading>{t('packages.title')}</Txt>
       <Txt variant="small" muted>{t('packages.hint')}</Txt>
       {packages.data && packages.data.length === 0 ? <Txt muted>{t('packages.none')}</Txt> : null}
       {packages.data?.map((p) => <PackageCard key={p.id} p={p} canClose={isOwner} />)}
-      {isOwner && !adding ? <Button label={t('packages.add')} variant="secondary" onPress={() => setAdding(true)} /> : null}
-      {isOwner && adding ? <AddPackage phone={phone} name={name} onDone={() => setAdding(false)} /> : null}
+      {canAdd && !adding ? <Button label={t('packages.add')} variant="secondary" onPress={() => setAdding(true)} /> : null}
+      {canAdd && adding ? <AddPackage phone={phone} name={name} onDone={() => setAdding(false)} /> : null}
     </View>
   );
 }

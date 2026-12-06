@@ -13,7 +13,11 @@ export const cleanLicence = (s: string | null | undefined): string => toLatinDig
 /** What a cleaned licence must look like (pet clinics only): letters, digits, - and /, 3 to 30. */
 export const VET_LICENCE = /^[A-Za-z0-9/-]{3,30}$/;
 
-export type BusinessStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
+/** `closed`: the owner closed it for good (0066); nothing changes it afterwards. */
+export type BusinessStatus = 'pending' | 'approved' | 'rejected' | 'suspended' | 'closed';
+
+/** What closing a business would do (the owner's confirmation): its upcoming bookings (a group once, hall bookings too) and packages with sessions left. */
+export interface ClosingSummary { upcoming: number; packages: number }
 export type BizRole = 'owner' | 'staff';
 
 /** `categorySlug`: the business's category, so business mode knows a venue at once; null when it could not be read. */

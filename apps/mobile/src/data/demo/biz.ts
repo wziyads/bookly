@@ -30,6 +30,8 @@ const HOME_DEFAULTS = { homeVisits: false, homeRadiusKm: 10, homeFee: 0, homeTra
 const GROUP_DEFAULTS = { groupBookings: false };
 const GROUP_CATEGORY = 'event_service';
 const ACTIVE: BookingStatus[] = ['pending_payment', 'confirmed', 'completed', 'no_show'];
+/** What closing a business cancels, when it starts later (as close_business). */
+const CLOSABLE: BookingStatus[] = ['pending_payment', 'confirmed'];
 
 export interface StoredBizBooking {
   id: string; businessId: string; serviceId: string; staffId: string; roomId: string | null;
@@ -169,6 +171,17 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
   const newId = (b: BizState) => (kind: string) => `20000000-0000-4000-8000-${kind}${String(++b.seq).padStart(11, '0')}`;
 
   const findBiz = (b: BizState, id: string) => b.businesses.find((x) => x.id === id);
+  /** As closing_summary: upcoming bookings (a group once) and hall bookings, and the packages with sessions left. */
+  const closing = (b: BizState, id: string) => {
+    const now = ctx.now().getTime();
+    const today = riyadhDay(ctx.now());
+    const upcoming = (k: { businessId: string; status: BookingStatus; start: string }) =>
+      k.businessId === id && CLOSABLE.includes(k.status) && Date.parse(k.start) > now;
+    return {
+      upcoming: new Set(b.bookings.filter(upcoming).map((k) => k.groupId ?? k.id)).size + (b.venueBookings ?? []).filter(upcoming).length,
+      packages: (b.packages ?? []).filter((p) => p.businessId === id && !p.closedAt && p.sessionsUsed < p.sessionsTotal && (!p.expiresOn || p.expiresOn >= today)).length,
+    };
+  };
   const myStaffRow = (b: BizState, businessId: string, uid: string) =>
     b.staff.find((s) => s.businessId === businessId && s.profileId === uid && s.active);
   /** Owner only; a business the user cannot see is not_found. */
@@ -184,6 +197,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     if (biz.ownerId !== uid && !mine) fail('not_found');
     return { biz, owner: biz.ownerId === uid, mine };
   };
+  /** A closed business takes on nothing new: no package sold, no service or team member added (0066). */
+  const refuseClosed = (biz: Biz) => { if (biz.status === 'closed') fail('forbidden'); };
   const sectionOf = (biz: Biz, sectionId: string) => biz.sections.find((s) => s.id === sectionId) ?? fail('invalid');
 
   const dayShifts = (b: BizState, staffId: string, day: string): [number, number][] => {
@@ -390,6 +405,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     async updateSettings(id, patch) {
       const { st, b, uid } = await open();
       const biz = owned(b, id, uid);
+      if (biz.status === 'closed') fail('forbidden'); // as the guard: a closed business cannot be edited
       const next = { ...HOME_DEFAULTS, ...GROUP_DEFAULTS, ...biz, ...patch };
       if (!isInt(next.prayerMinutes, 10, 60) || !isInt(next.jumuahMinutes, 30, 120) || !SLOT_INTERVALS.includes(next.slotIntervalMin)
         || !isInt(next.minNoticeMin, 0) || !isInt(next.maxDaysAhead, 1) || !isInt(next.cancelFreeHours, 0)) fail('invalid');
@@ -417,6 +433,30 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       Object.assign(biz, next);
       await ctx.save(st);
       return publicSettings(biz);
+    },
+
+    async closingSummary(id) {
+      const { b, uid } = await open();
+      owned(b, id, uid);
+      return closing(b, id);
+    },
+
+    async closeBusiness(id) {
+      const { st, b, uid } = await open();
+      const biz = owned(b, id, uid);
+      if (biz.status === 'closed') fail('invalid_transition');
+      // As close_business: the count first (a group once, hall bookings too), then closed for good and the upcoming ones cancelled.
+      const cancelled = closing(b, id).upcoming;
+      const at = ctx.now().toISOString();
+      biz.status = 'closed';
+      biz.statusNote = '';
+      biz.statusChangedAt = at;
+      const now = ctx.now().getTime();
+      for (const k of [...b.bookings.filter((x) => x.businessId === id), ...(b.venueBookings ?? []).filter((x) => x.businessId === id)]) {
+        if (CLOSABLE.includes(k.status) && Date.parse(k.start) > now) { k.status = 'cancelled_by_business'; k.cancelledAt = at; }
+      }
+      await ctx.save(st);
+      return cancelled;
     },
 
     async resubmit(id) {
@@ -464,6 +504,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         if (svc.sectionId !== input.sectionId) fail('forbidden');
         Object.assign(svc, fields, { homeVisit: input.homeVisit ?? svc.homeVisit ?? false });
       } else {
+        refuseClosed(biz);
         svc = { ...fields, homeVisit: input.homeVisit ?? false, id: newId(b)('d'), businessId, active: true };
         b.services.push(svc);
       }
@@ -526,6 +567,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         Object.assign(m, { name, title: (input.title ?? '').trim(), phone, showPhoto: input.showPhoto, serviceIds: [...asked, ...m.serviceIds.filter(isVisit)] });
         if (clinicGender) m.gender = clinicGender;
       } else {
+        refuseClosed(biz);
         m = {
           id: newId(b)('e'), businessId, sectionId: input.sectionId, name, title: (input.title ?? '').trim(), phone, gender: clinicGender ?? section.gender,
           showPhoto: input.showPhoto, photoPath: null, active: true, linked: false, serviceIds: asked,
@@ -803,7 +845,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
 
     async savePackage(id, input) {
       const { st, b, uid } = await open();
-      owned(b, id, uid);
+      const biz = owned(b, id, uid);
       const phone = normalizeSaPhone(input.phone ?? '');
       if (!phone) fail('invalid_phone');
       if (!b.services.some((s) => s.id === input.serviceId && s.businessId === id && !s.siteVisit)) fail('invalid');
@@ -811,6 +853,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
       if (input.expiresOn && input.expiresOn < riyadhDay(ctx.now())) fail('invalid');
       const note = (input.note ?? '').trim();
       if (note.length > 200) fail('too_long');
+      refuseClosed(biz);
       const pkg: StoredPackage = { id: newId(b)('p'), businessId: id, phone, personName: (input.name ?? '').trim().slice(0, 80), serviceId: input.serviceId,
         sessionsTotal: input.sessions, sessionsUsed: 0, expiresOn: input.expiresOn ?? null, note, createdAt: ctx.now().toISOString(), closedAt: null, uses: [] };
       (b.packages ??= []).push(pkg);

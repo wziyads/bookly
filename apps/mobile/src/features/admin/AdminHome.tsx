@@ -10,6 +10,7 @@ import { dualDate, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { localName } from '@/lib/names';
 import { useAdminBusinesses } from '@/state/adminQueries';
+import { useBackend } from '@/state/BackendProvider';
 import { useAuth } from '@/state/AuthProvider';
 import { useCategories, useCities } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
@@ -17,6 +18,8 @@ import { radius, raised, space, useTheme } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Segmented, Txt } from '@/theme/ui';
 
 const TABS: BusinessStatus[] = ['pending', 'approved', 'suspended', 'rejected'];
+/** The closed tab exists only where owners can close a business (0066). */
+const TABS_WITH_CLOSED: BusinessStatus[] = [...TABS, 'closed'];
 
 function BusinessCard({ b }: { b: AdminBusiness }) {
   const router = useRouter();
@@ -41,7 +44,7 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
       <Txt variant="heading">{name}</Txt>
       {where ? <Txt variant="small" muted>{where}</Txt> : null}
       {venueType ? <Txt variant="small" muted>{venueType}</Txt> : null}
-      <Txt variant="small">{b.ownerName}</Txt>
+      {b.ownerName ? <Txt variant="small">{b.ownerName}</Txt> : null}
       {licence ? <Txt variant="small" muted>{licence}</Txt> : null}
       <Txt variant="small" muted>{registered}</Txt>
       {resubmitted ? <Txt variant="small" color={colors.accent}>{t('admin.resubmitted')}</Txt> : null}
@@ -54,6 +57,7 @@ function BusinessCard({ b }: { b: AdminBusiness }) {
 export function AdminHome() {
   const router = useRouter();
   const lang = currentLang();
+  const tabs = useBackend().capabilities.closeBusiness ? TABS_WITH_CLOSED : TABS;
   const [status, setStatus] = useState<BusinessStatus>('pending');
   const list = useAdminBusinesses(status);
   const waiting = useAdminBusinesses('pending').data?.length ?? 0;
@@ -71,7 +75,8 @@ export function AdminHome() {
       <Banner title={t('admin.title')} subtitle={waiting > 0 ? t('admin.waiting', { count: localDigits(String(waiting), lang) }) : undefined} />
       <Segmented<BusinessStatus>
         label={t('admin.title')}
-        options={TABS.map((s) => ({ value: s, label: t(`admin.tabs.${s}`) }))}
+        fit={tabs.length > 4}
+        options={tabs.map((s) => ({ value: s, label: t(`admin.tabs.${s}`) }))}
         value={status}
         onChange={setStatus}
       />

@@ -115,3 +115,13 @@ test('ending that fails shows why and keeps the dialog open; trying again ends i
   expect(await screen.findByText(ar.packages.closed)).toBeTruthy();
   expect(screen.queryByText(ar.errors.network)).toBeNull();
 });
+
+test('a closed business sells no package; one it sold can still be ended', async () => {
+  const { backend, businessId } = await businessSetup();
+  const [service] = (await backend.biz.listServices(businessId)).filter((s) => s.active);
+  await backend.biz.savePackage(businessId, { phone: PHONE, name: 'عميل', serviceId: service.id, sessions: 4 });
+  await backend.biz.closeBusiness(businessId);
+  await renderWithProviders(<BizGate><PackagesSection phone={PHONE} name="عميل" /></BizGate>, { backend });
+  expect(await screen.findByRole('button', { name: ar.packages.close })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: ar.packages.add })).toBeNull();
+});

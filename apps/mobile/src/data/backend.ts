@@ -12,8 +12,10 @@ export interface Backend {
   /**
    * What this backend can store. `enText`: a business's district and description in English (0063). The live backend has it
    * only once 0063 is pushed (EN_TEXT_LIVE); the settings form shows the English fields only when it is true.
+   * `closeBusiness`: an owner can close a business for good (0065 and 0066; CLOSE_BUSINESS_LIVE); only then does the app show the
+   * close button, the admin's closed tab and the "close it first" text.
    */
-  readonly capabilities: { readonly enText: boolean };
+  readonly capabilities: { readonly enText: boolean; readonly closeBusiness: boolean };
   /** Business mode (owners and linked staff). */
   readonly biz: BusinessBackend;
   /** Admin mode (admin accounts only). */

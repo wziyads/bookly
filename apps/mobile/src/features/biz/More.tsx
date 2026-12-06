@@ -1,16 +1,20 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
+import type { ClosingSummary } from '@/data/bizTypes';
 import { currentLang, t } from '@/i18n';
 import { addDays, riyadhDay } from '@/lib/dates';
 import { localDigits } from '@/lib/digits';
 import { formatSar } from '@/lib/money';
 import { errorText } from '@/i18n/errorText';
+import { toAppError } from '@/lib/errors';
 import { localName } from '@/lib/names';
 import { useBackend } from '@/state/BackendProvider';
-import { useBizAction, useBizBookings, useBizSettings, useBizStaff } from '@/state/bizQueries';
+import { bqk, useBizAction, useBizBookings, useBizSettings, useBizStaff } from '@/state/bizQueries';
 import { useClock } from '@/state/clock';
 import { useMode } from '@/state/mode';
+import { qk } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { ConfirmDialog } from '@/theme/ConfirmDialog';
 import { Toggle } from '@/theme/Toggle';
@@ -26,9 +30,15 @@ export function More() {
   const backend = useBackend();
   const { business, isOwner } = useBiz();
   const { leaveBusiness } = useMode();
+  const qc = useQueryClient();
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // What closing would do, read when the owner presses the button; the dialog opens once it is in.
+  const [closing, setClosing] = useState<ClosingSummary | null>(null);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const leave = useBizAction(business.id, (staffId: string) => backend.biz.leaveStaff(staffId));
+  const closeIt = useBizAction(business.id, (id: string) => backend.biz.closeBusiness(id));
+  const canClose = isOwner && backend.capabilities.closeBusiness && business.status !== 'closed';
   const lang = currentLang();
   const today = riyadhDay(useClock()());
   const monthStart = `${today.slice(0, 8)}01`;
@@ -58,10 +68,38 @@ export function More() {
     }
   };
 
+  const askClose = async () => {
+    setError(null);
+    setReading(true);
+    try {
+      setClosing(await backend.biz.closingSummary(business.id));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const doClose = async () => {
+    setError(null);
+    try {
+      await closeIt.mutateAsync(business.id);
+    } catch (e) {
+      // Already closed, from another device: nothing went wrong, the screen only has to catch up.
+      if (toAppError(e).code !== 'invalid_transition') setError(errorText(e));
+    }
+    setClosing(null);
+    // Customers stop seeing it and its bookings change: what they read is read again. After an error too: the answer may
+    // have been lost on the way back, and the owner then sees the real status.
+    await Promise.all([bqk.mine, qk.searchAll, qk.business(business.id), qk.venue(business.id), qk.reviewsAll, qk.slots, qk.myBookings, qk.nextFreeAll]
+      .map((queryKey) => qc.invalidateQueries({ queryKey })));
+  };
+
   return (
     <Screen scroll>
       <Banner title={t('biz.tabs.more')} />
       <StatusBanner status={business.status} note={business.statusNote} businessId={business.id} isOwner={isOwner} />
+      {isOwner && business.status === 'closed' ? <Txt>{t('closeBiz.ownerLine')}</Txt> : null}
       <Card>
         <Txt variant="heading">{localName(business.nameAr, business.nameEn, lang)}</Txt>
         <Txt muted>{isOwner ? t('biz.roleOwner') : t('biz.roleStaff')}</Txt>
@@ -84,6 +122,7 @@ export function More() {
       {!isOwner && business.staffId ? (
         <Button label={t('biz.leave')} variant="secondary" onPress={() => setConfirmLeave(true)} />
       ) : null}
+      {canClose ? <Button label={t('closeBiz.button')} variant="danger" loading={reading} onPress={() => void askClose()} /> : null}
       <ConfirmDialog
         visible={confirmLeave}
         title={t('biz.leaveTitle')}
@@ -94,6 +133,19 @@ export function More() {
         onConfirm={() => void doLeave()}
         onCancel={() => setConfirmLeave(false)}>
         <Txt>{t('biz.leaveBody')}</Txt>
+      </ConfirmDialog>
+      <ConfirmDialog
+        visible={closing !== null}
+        title={t('closeBiz.title')}
+        confirmLabel={t('closeBiz.confirm')}
+        cancelLabel={t('closeBiz.keep')}
+        destructive
+        loading={closeIt.isPending}
+        onConfirm={() => void doClose()}
+        onCancel={() => setClosing(null)}>
+        <Txt>{t('closeBiz.body')}</Txt>
+        {closing && closing.upcoming > 0 ? <Txt>{t('closeBiz.upcoming', { count: localDigits(String(closing.upcoming), lang) })}</Txt> : null}
+        {closing && closing.packages > 0 ? <Txt>{t('closeBiz.packages', { count: localDigits(String(closing.packages), lang) })}</Txt> : null}
       </ConfirmDialog>
     </Screen>
   );

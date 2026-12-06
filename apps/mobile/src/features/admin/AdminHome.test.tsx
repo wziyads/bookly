@@ -5,7 +5,8 @@ import { createDemoBackend } from '@/data/demo/demoBackend';
 import { PENDING_SAMPLE } from '@/data/demo/admin';
 import { ar } from '@/i18n/ar';
 import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
-import { adminWithBusiness, NOTE } from '@/test/resubmitted';
+import { en } from '@/i18n/en';
+import { adminWithBusiness, adminWithClosedBusiness, NOTE } from '@/test/resubmitted';
 
 import { AdminGate } from './AdminGate';
 import { AdminHome } from './AdminHome';
@@ -52,6 +53,43 @@ test('a venue shows its venue type in the list (Plan 17)', async () => {
   expect(screen.getByText(ar.admin.venueTypeLine.replace('{{type}}', ar.venue.type.hall))).toBeTruthy();
   // Other businesses have none.
   expect(screen.getAllByText(new RegExp(ar.admin.venueTypeLine.replace('{{type}}', '')))).toHaveLength(1);
+});
+
+describe('Plan 54: the closed tab', () => {
+  test('a closed business whose owner deleted the account has no empty owner line', async () => {
+    const { backend } = await adminWithClosedBusiness();
+    const rows = await backend.admin.listBusinesses('closed');
+    jest.spyOn(backend.admin, 'listBusinesses').mockResolvedValue(rows.map((b) => ({ ...b, ownerName: '' })));
+    await renderWithProviders(<AdminHome />, { backend });
+    expect(await screen.findByText(rows[0].nameAr)).toBeTruthy();
+    expect(screen.queryAllByText('')).toHaveLength(0);
+  });
+
+  test('a fifth tab lists the businesses owners closed, and each tab is one radio', async () => {
+    const { backend } = await adminWithClosedBusiness();
+    await renderWithProviders(<AdminHome />, { backend, signedIn: true });
+    expect(await screen.findAllByRole('radio')).toHaveLength(5);
+    await fireEvent.press(screen.getByRole('radio', { name: ar.admin.tabs.closed }));
+    expect(await screen.findByText('صالون التجربة')).toBeTruthy();
+    expect(screen.queryByText(PENDING_SAMPLE.nameAr)).toBeNull();
+    await fireEvent.press(screen.getByRole('radio', { name: ar.admin.tabs.approved }));
+    await waitFor(() => expect(screen.queryByText('صالون التجربة')).toBeNull());
+  });
+
+  test('in English all five tabs are there', async () => {
+    await renderWithProviders(<AdminHome />, { signedIn: true, lang: 'en' });
+    for (const label of [en.admin.tabs.pending, en.admin.tabs.approved, en.admin.tabs.suspended, en.admin.tabs.rejected, en.admin.tabs.closed]) {
+      expect(await screen.findByRole('radio', { name: label })).toBeTruthy();
+    }
+  });
+
+  test('before 0066 is live there is no closed tab', async () => {
+    const backend = createDemoBackend({ now: () => new Date(TEST_NOW), storage: memoryStorage() });
+    (backend as { capabilities: { enText: boolean; closeBusiness: boolean } }).capabilities = { enText: true, closeBusiness: false };
+    await renderWithProviders(<AdminHome />, { backend, signedIn: true });
+    expect(await screen.findAllByRole('radio')).toHaveLength(4);
+    expect(screen.queryByRole('radio', { name: ar.admin.tabs.closed })).toBeNull();
+  });
 });
 
 describe('Plan 26: resubmissions in the list', () => {

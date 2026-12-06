@@ -272,6 +272,7 @@ export function Segmented<T extends string | number>({
   label,
   tone = 'default',
   disabled = false,
+  fit = false,
 }: {
   options: { value: T; label: string }[];
   value: T;
@@ -279,6 +280,8 @@ export function Segmented<T extends string | number>({
   label?: string;
   tone?: 'default' | 'hero';
   disabled?: boolean;
+  /** Many options: each label stays on one line and shrinks (to 75%) rather than breaking a word across lines. */
+  fit?: boolean;
 }) {
   const { colors } = useTheme();
   const hero = tone === 'hero';
@@ -312,7 +315,11 @@ export function Segmented<T extends string | number>({
               backgroundColor: selected ? (hero ? colors.gold : colors.primary) : 'transparent',
               ...(selected ? raised(colors) : null),
             }}>
-            <Txt color={selected ? (hero ? colors.onGold : colors.onPrimary) : hero ? colors.onHero : colors.text}>{o.label}</Txt>
+            <Txt
+              color={selected ? (hero ? colors.onGold : colors.onPrimary) : hero ? colors.onHero : colors.text}
+              {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : null)}>
+              {o.label}
+            </Txt>
           </Pressable>
         );
       })}

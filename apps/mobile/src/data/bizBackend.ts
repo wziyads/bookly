@@ -1,7 +1,7 @@
 import type { Amenity, OwnerReview, PetRecord, PetRecordInput, VenueType } from './types';
 import type {
   BizVenueBooking, VenueAddonInput, VenueConfig, VenueOverrideInput, VenueSessionInput,
-  BizBooking, BizClient, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness, NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput, StaffInvite, TimeOff, WalkInInput, BizPhoto, ClientPackage, PackageInput,
+  BizBooking, BizClient, ClosingSummary, BizRoom, BizService, BizSettings, BizStaff, BizStatus, BookingsOptions, MyBusiness, NewBusiness, RoomInput, Schedule, ServiceInput, SettingsPatch, ShiftOverride, ShiftRow, ShiftTimes, StaffInput, StaffInvite, TimeOff, WalkInInput, BizPhoto, ClientPackage, PackageInput,
   SiteVisitInput, SiteVisitSettings,
 } from './bizTypes';
 
@@ -13,6 +13,17 @@ export interface BusinessBackend {
   updateSettings(businessId: string, patch: SettingsPatch): Promise<BizSettings>;
   /** The owner sends a rejected business back for review (it becomes pending); anything else is `invalid`. */
   resubmit(businessId: string): Promise<void>;
+  /**
+   * Owner only ('forbidden' for anyone else). What closing would cancel and leave open: upcoming bookings (confirmed or
+   * awaiting payment, starting later; a group once; hall bookings too) and packages with sessions left.
+   */
+  closingSummary(businessId: string): Promise<ClosingSummary>;
+  /**
+   * Owner only: closes the business for good, from any status ('invalid_transition' when already closed, 'forbidden' for anyone
+   * else). Its upcoming bookings are cancelled and each customer told; resolves to how many were cancelled (as closingSummary
+   * counts). Nothing reopens it: it can no longer be edited, and an admin cannot change it.
+   */
+  closeBusiness(businessId: string): Promise<number>;
 
   /** The business's services; a venue's site visits (0043) are never among them. */
   listServices(businessId: string): Promise<BizService[]>;
