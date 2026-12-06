@@ -47,7 +47,7 @@ function PersonCard({ n, person, errors, show, business, me, canRemove, onChange
   return (
     <View testID={`person-${n}`}>
       <Card style={{ gap: space.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
           <Txt variant="heading" heading>{t('group.person', { n: number })}</Txt>
           {canRemove ? (
             <Pressable

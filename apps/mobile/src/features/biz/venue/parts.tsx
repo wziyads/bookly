@@ -22,7 +22,7 @@ export function RadioList<T extends string>({ label, options, value, onChange, d
           return (
             <Pressable key={o.value} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected, disabled }} disabled={disabled}
               onPress={() => onChange(o.value)}
-              style={{ minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.md,
+              style={{ minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs, paddingHorizontal: space.md, borderRadius: radius.md,
                 borderWidth: selected ? 2 : 1, borderColor: selected ? colors.primary : colors.border, backgroundColor: colors.surface }}>
               <Icon name={selected ? 'check-circle' : 'time'} size={18} color={selected ? colors.primary : colors.border} />
               <Txt style={{ flex: 1 }}>{o.label}</Txt>
@@ -55,8 +55,8 @@ export function SettingsRow({ title, details = [], inactive = false, onPress, a1
 export function Block({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
-        <Txt variant="heading" heading style={{ flex: 1 }}>{title}</Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
+        <Txt variant="heading" heading style={{ flex: 1, minWidth: '45%' }}>{title}</Txt>
         {action}
       </View>
       {hint ? <Txt variant="small" muted>{hint}</Txt> : null}
@@ -70,7 +70,7 @@ export function CheckChip({ label, checked, onPress }: { label: string; checked:
   const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={label} onPress={onPress}
-      style={{ minHeight: minTouch, paddingHorizontal: space.lg, borderRadius: radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+      style={{ minHeight: minTouch, paddingVertical: space.xs, paddingHorizontal: space.lg, borderRadius: radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
         borderColor: checked ? colors.primary : colors.border, backgroundColor: checked ? colors.primary : colors.surface }}>
       <Txt color={checked ? colors.onPrimary : colors.text}>{label}</Txt>
     </Pressable>

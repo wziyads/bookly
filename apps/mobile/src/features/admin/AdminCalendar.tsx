@@ -26,7 +26,7 @@ function Step({ label, text, onPress, disabled }: { label: string; text: string;
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => ({ minHeight: minTouch, paddingHorizontal: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: disabled ? colors.border : colors.primary,
+      style={({ pressed }) => ({ minHeight: minTouch, paddingVertical: space.xs, paddingHorizontal: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: disabled ? colors.border : colors.primary,
         alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
       <Txt variant="small" color={disabled ? colors.muted : colors.primary}>{text}</Txt>
     </Pressable>

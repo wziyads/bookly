@@ -66,7 +66,7 @@ export function MyPets() {
   return (
     <Card>
       <View accessibilityLabel={t('pets.mine')} style={{ gap: space.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.sm }}>
           <Txt variant="heading" heading>{t('pets.mine')}</Txt>
           {list.length > 0 ? <Txt variant="small" muted>{countText('pets.count', list.length)}</Txt> : null}
         </View>

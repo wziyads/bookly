@@ -96,7 +96,8 @@ export function VenueDatePicker({ maxDaysAhead, day, onDay }: { maxDaysAhead: nu
       </View>
       <View style={{ flexDirection: 'row' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {[0, 1, 2, 3, 4, 5, 6].map((w) => (
-          <Txt key={w} variant="small" muted style={{ flex: 1, textAlign: 'center' }}>{t(`venue.wd.${w}`)}</Txt>
+          // Seven to a row: a name that grew further would break across lines.
+          <Txt key={w} variant="small" muted maxFontSizeMultiplier={1.4} style={{ flex: 1, textAlign: 'center' }}>{t(`venue.wd.${w}`)}</Txt>
         ))}
       </View>
       {weeks.map((week, i) => (

@@ -26,8 +26,8 @@ export function PriceLines({ lines, total }: { lines: VenuePriceLine[]; total: n
     <View style={{ gap: space.xs }}>
       <Txt variant="small" muted>{t('venue.summary.lines')}</Txt>
       {lines.map((l) => (
-        <View key={l.type === 'section' ? `s-${l.sectionId}` : `a-${l.addonId}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
-          <Txt style={{ flex: 1 }} muted>{lineLabel(l)}</Txt>
+        <View key={l.type === 'section' ? `s-${l.sectionId}` : `a-${l.addonId}`} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.md }}>
+          <Txt style={{ flex: 1, minWidth: '45%' }} muted>{lineLabel(l)}</Txt>
           <Txt>{sar(l.amount)}</Txt>
         </View>
       ))}

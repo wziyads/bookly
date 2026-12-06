@@ -3,7 +3,7 @@ import { I18nManager, Text, View } from 'react-native';
 import type { BookingStatus } from '@/data/types';
 import { t } from '@/i18n';
 import { Icon, type IconName } from '@/theme/Icon';
-import { letterRoom, radius, space, useTheme } from '@/theme/tokens';
+import { letterRoom, maxGrowth, radius, space, useTheme } from '@/theme/tokens';
 import { Txt } from '@/theme/ui';
 
 const icons: Record<BookingStatus, IconName> = {
@@ -21,7 +21,7 @@ export function Badge({ icon, label, color }: { icon: IconName; label: string; c
     <View style={{ alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: space.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: color }}>
       {/* Read as the label, not the icon font's character. The mark sets the line's direction on Android, which takes it
           from the first strong character (the icon's counts as left to right); writingDirection does it on iOS. */}
-      <Text accessibilityLabel={label} style={{ ...letterRoom, writingDirection: I18nManager.isRTL ? 'rtl' : 'ltr' }}>
+      <Text maxFontSizeMultiplier={maxGrowth.small} accessibilityLabel={label} style={{ ...letterRoom, writingDirection: I18nManager.isRTL ? 'rtl' : 'ltr' }}>
         {I18nManager.isRTL ? '\u200F' : '\u200E'}
         <Icon name={icon} size={14} color={color} />
         {'\u2009'}

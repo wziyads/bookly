@@ -140,13 +140,13 @@ export function Search() {
   return (
     <Screen scroll>
       <Button label={t('search.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
         <Txt variant="title">{t('search.title')}</Txt>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('search.filters')}
           onPress={() => setSheetOpen(true)}
-          style={{ minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.primary }}>
+          style={{ minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs, paddingHorizontal: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.primary }}>
           <Icon name="filter" color={colors.primary} />
           <Txt color={colors.primary}>{t('search.filters')}</Txt>
         </Pressable>

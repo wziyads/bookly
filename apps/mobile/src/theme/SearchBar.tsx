@@ -13,11 +13,11 @@ export function SearchBar({ placeholder, onPress }: { placeholder: string; onPre
       accessibilityLabel={placeholder}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: minTouch + 4, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg,
+        minHeight: minTouch + 4, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs, paddingHorizontal: space.lg,
         borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.9 : 1, ...raised(colors, 2),
       })}>
       <Icon name="search" size={20} color={colors.muted} />
-      <Txt muted>{placeholder}</Txt>
+      <Txt muted style={{ flexShrink: 1 }}>{placeholder}</Txt>
     </Pressable>
   );
 }
