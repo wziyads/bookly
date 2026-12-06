@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -19,7 +19,7 @@ const notesOf = async (id) => (await db.query('select notes from bookings where 
 const exists = async (sql, params) => (await db.query(sql, params)).rows.length > 0;
 
 test('signed out, nothing is deleted', async () => {
-  await expectCode(as(db, null, 'select delete_my_account()'), 'auth_required');
+  await expectVisitorRefused(as(db, null, 'select delete_my_account()'));
 });
 
 test('a business owner cannot delete the account', async () => {

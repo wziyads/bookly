@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -53,7 +53,7 @@ test('nobody else can accept, and inactive rows are not offered', async () => {
     await db.query('update staff set active = false where id = $1', [F.S1]);
     assert.deepEqual(await invites(F.STAFF_USER), []);
     await expectCode(answer(F.STAFF_USER, F.S1, true), 'not_found');
-    await expectCode(answer(null, F.S1, true), 'auth_required');
+    await expectVisitorRefused(answer(null, F.S1, true));
     assert.equal(await linkOf(F.S1), null);
   } finally { await reset(); }
 });

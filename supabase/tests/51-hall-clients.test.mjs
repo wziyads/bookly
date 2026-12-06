@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 33 (0055): a venue's hall customers (venue_bookings) are its clients. business_clients counts their hall bookings
@@ -204,8 +204,8 @@ test('client_venue_history is the owner\'s: a linked staff member, another owner
   await expectCode(history(V2_OWNER, V, H_PHONE), 'forbidden');
   await expectCode(history(HALL, V, H_PHONE), 'forbidden');
   await expectCode(history(V_OWNER, uid(999), H_PHONE), 'forbidden');
-  await expectCode(history(null, V, H_PHONE), 'auth_required');
-  await expectCode(history(null, uid(999), H_PHONE), 'auth_required');
+  await expectVisitorRefused(history(null, V, H_PHONE));
+  await expectVisitorRefused(history(null, uid(999), H_PHONE));
 });
 
 test('business_clients: the search finds a hall-only customer by name and digits; the order and pages are as before', async () => {
@@ -243,7 +243,7 @@ test('one of each function, with the same result, grants and settings', async ()
             p.provolatile, p.proconfig
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname = $1`, [name])).rows;
-  const ACL = ['anon=X/postgres', 'authenticated=X/postgres', 'postgres=X/postgres'];
+  const ACL = ['authenticated=X/postgres', 'postgres=X/postgres'];
   const clients = await fn('business_clients');
   assert.equal(clients.length, 1);
   assert.equal(clients[0].sig, 'business_clients(uuid,text,integer,integer)');

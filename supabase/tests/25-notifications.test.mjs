@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -215,7 +215,7 @@ test('privacy: nobody reads notifications or tokens; tokens belong to whoever re
       await assert.rejects(as(db, uid, `select * from ${table}`), /permission denied/);
     }
   }
-  await expectCode(as(db, null, 'select register_push_token($1, $2)', [TOKEN_A, 'ios']), 'auth_required');
+  await expectVisitorRefused(as(db, null, 'select register_push_token($1, $2)', [TOKEN_A, 'ios']));
   await expectCode(as(db, F.CUST_M, 'select register_push_token($1, $2)', ['not-a-token', 'ios']), 'invalid');
   await expectCode(as(db, F.CUST_M, 'select register_push_token($1, $2)', [TOKEN_A, 'windows']), 'invalid');
   await as(db, F.CUST_M, 'select register_push_token($1, $2)', [TOKEN_A, 'ios']);

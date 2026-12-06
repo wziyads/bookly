@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -48,7 +48,7 @@ test('anyone picks the least busy', async () => {
 });
 
 test('anon cannot book', async () => {
-  await expectCode(book(null, F.HAIRCUT, ry('2030-01-06 09:00'), F.S1), 'auth_required');
+  await expectVisitorRefused(book(null, F.HAIRCUT, ry('2030-01-06 09:00'), F.S1));
 });
 
 test('no gender on profile', async () => {

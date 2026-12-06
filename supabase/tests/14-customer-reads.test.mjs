@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -90,6 +90,6 @@ test('my_bookings: names survive deactivation and suspension; own rows only', as
   } finally { await clear(); }
 });
 
-test('my_bookings: signed-out call gets auth_required', async () => {
-  await expectCode(as(db, null, 'select * from my_bookings()'), 'auth_required');
+test('my_bookings: a signed-out call is refused', async () => {
+  await expectVisitorRefused(as(db, null, 'select * from my_bookings()'));
 });

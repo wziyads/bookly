@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 17 (0041): venues (spec §1, §3 anti-goal 3, §7 venues, §8.4 mode 4, §8.5). Halls, istirahas and chalets with
@@ -137,7 +137,7 @@ test('venues: the category, and a venue type and amenities on venues only', asyn
 });
 
 test('capacity: venue sections only, 1 to 5000 guests, saved by the owner', async () => {
-  await expectCode(call(null, 'select save_venue_section($1, 10)', [MEN]), 'auth_required');
+  await expectVisitorRefused(call(null, 'select save_venue_section($1, 10)', [MEN]));
   await expectCode(call(V_OWNER, 'select save_venue_section($1, 10)', [uid(999)]), 'not_found');
   await expectCode(call(V2_OWNER, 'select save_venue_section($1, 10)', [MEN]), 'forbidden');
   await expectCode(call(F.OWNER, 'select save_venue_section($1, 10)', [F.BARBER_SECTION]), 'invalid');
@@ -154,7 +154,7 @@ test('sessions: named by the owner, whole minutes, ending the next day when the 
   const save = (who, biz, ar, en, a, b, active = true, id = null) =>
     call(who, 'select save_venue_session($1, $2, $3, $4, $5, $6, $7) as id', [biz, ar, en, a, b, active, id]);
   try {
-    await expectCode(save(null, V, 'ظهرية', '', '12:00', '18:00'), 'auth_required');
+    await expectVisitorRefused(save(null, V, 'ظهرية', '', '12:00', '18:00'));
     await expectCode(save(V2_OWNER, V, 'ظهرية', '', '12:00', '18:00'), 'forbidden');
     await expectCode(save(V_STAFF, V, 'ظهرية', '', '12:00', '18:00'), 'forbidden');
     await expectCode(save(F.OWNER, F.BARBER, 'ظهرية', '', '12:00', '18:00'), 'invalid');
@@ -182,7 +182,7 @@ test('sessions: named by the owner, whole minutes, ending the next day when the 
 });
 
 test('prices: per session and section, a weekday and a weekend price of 0 to 1,000,000 SAR; removable', async () => {
-  await expectCode(price(EARLY, MEN, 1, 1, null), 'auth_required');
+  await expectVisitorRefused(price(EARLY, MEN, 1, 1, null));
   await expectCode(price(uid(999), MEN, 1, 1), 'not_found');
   await expectCode(price(EARLY, MEN, 1, 1, V2_OWNER), 'forbidden');
   await expectCode(price(EARLY, V2_MEN, 1, 1), 'invalid');
@@ -202,7 +202,7 @@ test('prices: per session and section, a weekday and a weekend price of 0 to 1,0
 
 test('overrides: a date range, one session or all, one section or all, a price or closed; one scope never overlaps itself', async () => {
   const o = { from: '2030-03-01', price: 1 };
-  await expectCode(override(o, null), 'auth_required');
+  await expectVisitorRefused(override(o, null));
   await expectCode(override(o, V2_OWNER), 'forbidden');
   await expectCode(override({ ...o, biz: F.BARBER }, F.OWNER), 'invalid');
   await expectCode(override({ ...o, id: uid(999) }), 'not_found');
@@ -224,7 +224,7 @@ test('overrides: a date range, one session or all, one section or all, a price o
     `select starts_on::text as s, ends_on::text as e, session_id, section_id, closed, price::float8 as price, label
        from venue_price_overrides where id = $1`, [a]),
     { s: '2030-01-17', e: '2030-01-17', session_id: EVENING, section_id: MEN, closed: false, price: 16500, label: 'ذروة' });
-  await expectCode(call(null, 'select delete_venue_override($1)', [a]), 'auth_required');
+  await expectVisitorRefused(call(null, 'select delete_venue_override($1)', [a]));
   await expectCode(call(V2_OWNER, 'select delete_venue_override($1)', [a]), 'not_found');
   await call(V_OWNER, 'select delete_venue_override($1)', [a]);
   await expectCode(call(V_OWNER, 'select delete_venue_override($1)', [a]), 'not_found');
@@ -234,7 +234,7 @@ test('add-ons: named and priced by the owner, once per booking or per guest; at 
   const save = (who, biz, ar, en, p, perGuest, active = true, id = null) =>
     call(who, 'select save_venue_addon($1, $2, $3, $4, $5, $6, $7) as id', [biz, ar, en, p, perGuest, active, id]);
   try {
-    await expectCode(save(null, V, 'كوشة', '', 100, false), 'auth_required');
+    await expectVisitorRefused(save(null, V, 'كوشة', '', 100, false));
     await expectCode(save(V2_OWNER, V, 'كوشة', '', 100, false), 'forbidden');
     await expectCode(save(F.OWNER, F.BARBER, 'كوشة', '', 100, false), 'invalid');
     await expectCode(save(V_OWNER, V, 'كوشة', '', 100, false, true, uid(999)), 'not_found');
@@ -256,7 +256,7 @@ test('add-ons: named and priced by the owner, once per booking or per guest; at 
 });
 
 test('terms: published by the owner as numbered versions; the newest is current and no version ever changes', async () => {
-  await expectCode(call(null, 'select publish_venue_terms($1, $2)', [V, 'x']), 'auth_required');
+  await expectVisitorRefused(call(null, 'select publish_venue_terms($1, $2)', [V, 'x']));
   await expectCode(call(V2_OWNER, 'select publish_venue_terms($1, $2)', [V, 'x']), 'forbidden');
   await expectCode(call(F.OWNER, 'select publish_venue_terms($1, $2)', [F.BARBER, 'x']), 'invalid');
   await expectCode(call(V_OWNER, 'select publish_venue_terms($1, $2)', [V, '  ']), 'body_required');
@@ -362,7 +362,7 @@ test('venue_availability: each session’s offered sections with the date’s pr
 // ------------------------------------------------------------------ booking
 test('create_venue_booking: sign-in, the inputs, the venue, the session, the date and the sections come first', async () => {
   try {
-    await expectCode(book(null), 'auth_required');
+    await expectVisitorRefused(book(null));
     for (const o of [{ date: null }, { session: null }, { sections: null }, { sections: [] }, { sections: [MEN, MEN] },
       { guests: 0 }, { guests: null }, { addons: { a: 1 } }, { addons: [1] }, { addons: ['not-a-uuid'] },
       { addons: [SOUND, SOUND] }]) {
@@ -657,7 +657,7 @@ test('create_venue_booking locks the venue row first, then the account', async (
 // ------------------------------------------------------------------ reads
 test('my_venue_bookings: the caller’s own bookings, upcoming by date, or past', async () => {
   try {
-    await expectCode(call(null, 'select * from my_venue_bookings()'), 'auth_required');
+    await expectVisitorRefused(call(null, 'select * from my_venue_bookings()'));
     const b9 = await book(F.CUST_M, { date: '2030-01-09', addons: [SOUND], notes: 'عقد قران' });
     const b8 = await book(F.CUST_M, { date: '2030-01-08' });
     await book(F.CUST_F, { date: '2030-01-10' });
@@ -697,7 +697,7 @@ test('business_venue_bookings: the owner sees the name, number and notes; staff 
     assert.deepEqual([s.id, s.person_first_name, s.person_name, s.person_phone, s.notes, s.guests],
       [id, 'نورة', null, null, null, 200]);
     assert.deepEqual((await list(V_OWNER, undefined, undefined, true)).rows.map(r => r.status), ['confirmed', 'cancelled_by_customer']);
-    await expectCode(list(null), 'auth_required');
+    await expectVisitorRefused(list(null));
     await expectCode(list(F.CUST_F), 'forbidden');
     await expectCode(list(V2_OWNER), 'forbidden');
     await db.query('update staff set active = false where id = $1', [staffId]);
@@ -715,7 +715,7 @@ test('business_venue_bookings: the owner sees the name, number and notes; staff 
 test('the customer cancels before the start; inside the venue’s free-cancel hours it is a late cancellation', async () => {
   try {
     const far = await book(F.CUST_M, { date: await dayPlus(5) });
-    await expectCode(status(null, far, 'cancelled_by_customer'), 'auth_required');
+    await expectVisitorRefused(status(null, far, 'cancelled_by_customer'));
     await expectCode(status(F.CUST_M, uid(999), 'cancelled_by_customer'), 'not_found');
     await expectCode(status(F.CUST_F, far, 'cancelled_by_customer'), 'forbidden');
     await expectCode(status(V_OWNER, far, 'cancelled_by_customer'), 'forbidden');
@@ -921,7 +921,7 @@ test('account deletion: upcoming venue bookings are cancelled and every venue bo
 });
 
 // ------------------------------------------------------------------ privileges
-test('privileges: venue helpers are internal; client functions are callable (anon only to be told to sign in)', async () => {
+test('privileges: venue helpers are internal; client functions are callable (a visitor only for browsing, Plan 53)', async () => {
   const internal = ['_guard_venue_business()', '_guard_section_capacity()', '_freeze_venue_terms()', '_notify_venue_booking()',
     '_venue_times(date,time,time)', '_venue_price(uuid,uuid,date)', '_venue_section_free(uuid,timestamptz,timestamptz)',
     '_queue_venue(notification_kind,text,uuid,text,uuid,uuid,timestamptz)', '_venue_for_owner(uuid)'];
@@ -942,10 +942,10 @@ test('privileges: venue helpers are internal; client functions are callable (ano
   const can = async (role, sig) => (await one(`select has_function_privilege($1, $2::regprocedure, 'execute') as ok`, [role, sig])).ok;
   for (const sig of internal) for (const role of ['anon', 'authenticated', 'public']) assert.equal(await can(role, sig), false, `${role} ${sig}`);
   for (const [sig, probe] of Object.entries(clients)) {
-    assert.deepEqual([await can('anon', sig), await can('authenticated', sig), await can('public', sig)], [true, true, false], sig);
+    assert.deepEqual([await can('anon', sig), await can('authenticated', sig), await can('public', sig)], [!probe, true, false], sig); // browsing (no probe) stays open; the rest is signed-in only (Plan 53)
     const def = await one(`select prosecdef, proconfig from pg_proc where oid = $1::regprocedure`, [sig]);
     assert.deepEqual([def.prosecdef, def.proconfig], [true, ['search_path=public']], sig);
-    if (probe) await expectCode(call(null, probe), 'auth_required');
+    if (probe) await expectVisitorRefused(call(null, probe));
   }
   assert.ok((await avail(null, V, '2030-01-08')).length > 0); // public
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 12 (0036): a home visit's cancel window counts from when the staff member leaves; a client's history leaves out
@@ -157,10 +157,10 @@ test('my_bookings ends each row with busy_from: the departure for a home visit, 
     assert.equal(byId[home].busy_from.getTime(), byId[home].starts_at.getTime() - 30 * 60_000);
     assert.equal(byId[shop].busy_from.getTime(), byId[shop].starts_at.getTime());
     // the grants are as before
-    await expectCode(as(db, null, 'select * from my_bookings()'), 'auth_required');
+    await expectVisitorRefused(as(db, null, 'select * from my_bookings()'));
     const g = (await db.query(`select has_function_privilege('anon', 'my_bookings(boolean, int, int)', 'execute') a,
       has_function_privilege('authenticated', 'my_bookings(boolean, int, int)', 'execute') u`)).rows[0];
-    assert.deepEqual(g, { a: true, u: true });
+    assert.deepEqual(g, { a: false, u: true });
   } finally { await reset(); }
 });
 
@@ -194,7 +194,7 @@ test('a client\'s history leaves out group guests: the booker\'s own row only (R
     assert.deepEqual(clients.map(c => [c.phone, c.upcoming]), [[BOOKER_PHONE, 2]]);
     // the result columns and the owner-only rule are as before
     await expectCode(as(db, F.STAFF_USER, 'select * from client_history($1, $2)', [F.SALON, BOOKER_PHONE]), 'forbidden');
-    await expectCode(as(db, null, 'select * from client_history($1, $2)', [F.SALON, BOOKER_PHONE]), 'auth_required');
+    await expectVisitorRefused(as(db, null, 'select * from client_history($1, $2)', [F.SALON, BOOKER_PHONE]));
     const r = await as(db, F.OWNER2, 'select * from client_history($1, $2)', [F.SALON, BOOKER_PHONE]);
     // 0037 adds the visit's pet at the end (34-pets)
     assert.deepEqual(r.fields.map(f => f.name), [

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode, ry } from './helpers.mjs';
+import { makeDb, as, expectCode, ry, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
@@ -150,7 +150,7 @@ test('my_businesses lists owned businesses, then linked staff rows', async () =>
     assert.deepEqual(linked.map(r => [r.business_id, r.role, r.staff_id]), [[F.BARBER, 'staff', F.S1]]);
     await db.query('update staff set active = false where id = $1', [F.S1]);
     assert.equal((await as(db, F.STAFF_USER, 'select * from my_businesses()')).rows.length, 0);
-    await expectCode(as(db, null, 'select * from my_businesses()'), 'auth_required');
+    await expectVisitorRefused(as(db, null, 'select * from my_businesses()'));
   } finally {
     await db.query('update staff set profile_id = null, active = true where id = $1', [F.S1]);
   }

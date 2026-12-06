@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDb, as, expectCode } from './helpers.mjs';
+import { makeDb, as, expectCode, expectVisitorRefused } from './helpers.mjs';
 import { seedFixture } from './fixture.mjs';
 
 // Plan 35 (0056): a guest's SMS is capped at 3 bookings per booker per 24 hours; a service's or staff member's links are
@@ -100,8 +100,8 @@ test('a foreign id is invalid and nothing changes (including a staff and service
 
 test('only the business\'s owner: signed out, another owner, a customer and staff; an unknown id is forbidden', async () => {
   const before = await links('service', F.HAIRCUT);
-  await expectCode(call(null, 'select set_service_staff($1, $2::uuid[])', [F.HAIRCUT, []]), 'auth_required');
-  await expectCode(call(null, 'select set_staff_services($1, $2::uuid[])', [F.S1, []]), 'auth_required');
+  await expectVisitorRefused(call(null, 'select set_service_staff($1, $2::uuid[])', [F.HAIRCUT, []]));
+  await expectVisitorRefused(call(null, 'select set_staff_services($1, $2::uuid[])', [F.S1, []]));
   for (const who of [F.OWNER2, F.CUST_M, F.STAFF_USER]) {
     await expectCode(call(who, 'select set_service_staff($1, $2::uuid[])', [F.HAIRCUT, []]), 'forbidden');
     await expectCode(call(who, 'select set_staff_services($1, $2::uuid[])', [F.S1, []]), 'forbidden');
@@ -136,13 +136,13 @@ test('a site visit: its staff are refused here, and a staff member\'s visit link
   assert.deepEqual(await links('staff', sup), [VISIT]);
 });
 
-test('privileges: clients and anon may execute both functions, public may not, and there are no overloads', async () => {
+test('privileges: clients may execute both functions, anon and public may not (Plan 53), and there are no overloads', async () => {
   for (const fn of ['set_service_staff', 'set_staff_services']) {
     const r = await one(
       `select count(*)::int n, bool_and(has_function_privilege('anon', p.oid, 'execute')) a, bool_and(has_function_privilege('authenticated', p.oid, 'execute')) u,
               bool_and(prosecdef) d, bool_and(coalesce(proconfig::text, '') like '%search_path=public%') s
          from pg_proc p where proname = $1 and pronamespace = 'public'::regnamespace`, [fn]);
-    assert.deepEqual([r.n, r.a, r.u, r.d, r.s], [1, true, true, true, true], fn);
+    assert.deepEqual([r.n, r.a, r.u, r.d, r.s], [1, false, true, true, true], fn);
     const pub = await one(`select exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
                             where p.proname = $1 and a.grantee = 0) as x`, [fn]);
     assert.equal(pub.x, false, fn);

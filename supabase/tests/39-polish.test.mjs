@@ -380,7 +380,7 @@ test('privileges: the Hijri helper is internal; the redefined functions keep the
   for (const sig of ['set_booking_status(uuid,booking_status)', 'set_venue_booking_status(uuid,booking_status)',
     'create_venue_booking(uuid,date,uuid,uuid[],int,jsonb,uuid,text,numeric)', 'my_venue_bookings(boolean,int,int)',
     'business_venue_bookings(uuid,timestamptz,timestamptz,boolean)']) {
-    assert.deepEqual([await can('anon', sig), await can('authenticated', sig), await can('public', sig)], [true, true, false], sig);
+    assert.deepEqual([await can('anon', sig), await can('authenticated', sig), await can('public', sig)], [false, true, false], sig);
   }
   assert.deepEqual((await one(`select proconfig from pg_proc where oid = '_hijri_parts(date)'::regprocedure`)).proconfig,
     ['search_path=public']);
