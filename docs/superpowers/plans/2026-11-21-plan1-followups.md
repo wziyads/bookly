@@ -1398,3 +1398,24 @@ Minors left:
 - A report has no text of its own (four reasons), so the admins judge from the page; there is no way to ask the reporter anything.
 
 Needs the 0068 live push after 0067, then `BUSINESS_REPORTS_LIVE = true` (and the two live contract cases switched on).
+
+## Plan 57 — waiting for a full day (2026-12-07)
+
+Built:
+- Database (`0069_waiting.sql`, tests in `63-waiting.test.mjs`): the table `waiting_days` (closed to clients; one open request per person and choice),
+  `day_is_full` (visitors too), `wait_for_day` (`times_open`, `not_full`, `too_many_waiting` at ten), `stop_waiting`, `my_waiting`, and the job
+  `tell_waiting(40)`, every five minutes from 08:00 to 23:55 Riyadh. It looks at the choices looked at longest ago, works out all their days first and
+  changes rows after, so that a customer's "stop" never waits for the whole run, and sends one `waiting_open` push to each person. A request that was told
+  stays until the day is over. `_notif_text` is 0068's plus one branch. Forty full days took about 1.2 s on the test database.
+- App: `capabilities.waiting` from `WAITING_LIVE = false` (`src/data/supabase/waiting.ts`). The button under the empty time list (`WaitForDay`), the cards at
+  the top of My bookings (`WaitingDays`), and the page `/waiting/<id>` that a push opens, which fills the booking and goes on to the times. The demo backend
+  has the same rules and codes, covered by the shared contract tests. Walked through in the simulator: asking, cancelling a booking on that day, the card that
+  says a time opened, and booking it.
+
+Minors left:
+- The push says a time opened, not which one; another person may take it first.
+- A person with notifications off still has the request; the app says so and does not tell them by other means.
+- The group flow and halls have no waiting.
+- The live contract cases for waiting are not switched on in `live.contract.test.ts` yet.
+
+Needs the 0069 live push after 0068, then `WAITING_LIVE = true`.

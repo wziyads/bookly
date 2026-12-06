@@ -2,7 +2,7 @@ import type { AdminBackend } from './adminBackend';
 import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, DistrictOption, Gender, BusinessSummary, Category, City, GroupBookingInput, GroupQuery, MyBooking, Profile, ProfilePatch,
-  BusinessReportReason, MyPackage, MyReview, Pet, PetInput, PetRecord, PetRecordInput, Review, ReviewReportReason, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
+  BusinessReportReason, MyPackage, MyWaiting, MyReview, Pet, PetInput, PetRecord, PetRecordInput, Review, ReviewReportReason, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
   VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
 } from './types';
 
@@ -18,8 +18,10 @@ export interface Backend {
    * only then does the app show the report button, the author's own review, the rule under the form, and the admin's report tools.
    * `businessReports`: a business's page can be reported and the admins decide (0068; BUSINESS_REPORTS_LIVE); only then does the app
    * show the report button on the business page and the admin's reported list, card and "see its page" button.
+   * `waiting`: a customer can ask to be told when a time opens on a full day (0069; WAITING_LIVE); only then does the app show the
+   * button on the time step and the waiting days in My bookings.
    */
-  readonly capabilities: { readonly enText: boolean; readonly closeBusiness: boolean; readonly reviewReports: boolean; readonly businessReports: boolean };
+  readonly capabilities: { readonly enText: boolean; readonly closeBusiness: boolean; readonly reviewReports: boolean; readonly businessReports: boolean; readonly waiting: boolean };
   /** Business mode (owners and linked staff). */
   readonly biz: BusinessBackend;
   /** Admin mode (admin accounts only). */
@@ -74,6 +76,21 @@ export interface Backend {
    * changes nothing; once it was handled, a new report counts. The admins are told once; nobody learns who reported.
    */
   reportBusiness(businessId: string, reason: BusinessReportReason): Promise<void>;
+  /**
+   * Is every start of that day taken by a booking (and not closed for another reason)? For visitors too: it says no more than an
+   * empty slot list does.
+   */
+  dayIsFull(q: SlotQuery): Promise<boolean>;
+  /**
+   * Asks to be told when a time opens on a full day; resolves to the request's id (the same one when it is already open). 'invalid'
+   * for a staff member who does not offer the service, 'times_open' when the day has times (load them again), 'not_full' when the
+   * day is closed for another reason, 'too_many_waiting' past ten days. Asking again after being told is a new request.
+   */
+  waitForDay(q: SlotQuery & { forSelf: boolean }): Promise<string>;
+  /** Stops waiting; someone else's request, or one that is gone, does nothing. */
+  stopWaiting(id: string): Promise<void>;
+  /** The signed-in person's own requests from today on, the soonest day first; a day they booked meanwhile is not listed. */
+  myWaiting(): Promise<MyWaiting[]>;
   /** The signed-in person's own review of that booking (a group's review from any of its people), or null. */
   myReview(bookingId: string): Promise<MyReview | null>;
   /** Deletes the signed-in person's own review and the reply to it: 'not_found' for anyone else's, 'forbidden' once the app team hid it. */

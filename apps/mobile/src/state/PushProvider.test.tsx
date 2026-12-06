@@ -28,6 +28,19 @@ test("tapping a pet's due reminder opens that pet's page (0039 sends /pet/<id>),
   expect(JSON.parse((await AsyncStorage.getItem('mode')) ?? '{}').businessId).toBeUndefined();
 });
 
+test('tapping "a time opened" (0069 sends /waiting/<id>, with the business) opens that page in customer mode, with no query', async () => {
+  await renderWithProviders(<Text>app</Text>, { signedIn: true });
+  const listener = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls.at(-1)![0];
+  const path = '/waiting/33000000-0000-4000-8000-000000000001';
+  await act(async () => {
+    listener({ notification: { request: { content: { data: { open: path } } } } } as never);
+  });
+  expect(mockRouter.push).toHaveBeenCalledWith(path);
+  expect(JSON.parse((await AsyncStorage.getItem('mode')) ?? '{}').businessId).toBeUndefined();
+  listener({ notification: { request: { content: { data: { open: `${path}?day=2026-11-23` } } } } } as never);
+  expect(mockRouter.push).toHaveBeenCalledTimes(1); // the app follows only plain paths
+});
+
 test('tapping the admin push for a business waiting for review opens its admin screen, not business mode (0053)', async () => {
   await renderWithProviders(<Text>app</Text>, { signedIn: true });
   const listener = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls.at(-1)![0];

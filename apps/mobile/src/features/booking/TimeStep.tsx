@@ -17,6 +17,7 @@ import { Button, Chip, ChipRow, EmptyState, ErrorState, Loading, Txt } from '@/t
 
 import { Notice } from './parts';
 import { useFirstFreeDay } from './useFirstFreeDay';
+import { WaitForDay } from './WaitForDay';
 
 /**
  * Where a horizontal row scrolls so a chip from `x` to `x + width` (as its layout gives it) sits in its middle, kept within
@@ -104,12 +105,14 @@ export function TimeChips<T extends { start: string }>({ slots, selected, onPick
 }
 
 /** A day chip, then a time from that day's free slots (for a home visit, slots that leave room for the travel). */
-export function TimeStep({ business, service, gender, staffId, atHome, day, slot, notice, onDay, onSlot, onSlotStale, onContinue }: {
+export function TimeStep({ business, service, gender, staffId, atHome, forSelf, day, slot, notice, onDay, onSlot, onSlotStale, onContinue }: {
   business: BusinessDetail;
   service: Service;
   gender: Gender;
   staffId: string | 'any';
   atHome: boolean;
+  /** Who the booking is for as the database counts it: the customer themselves, not a guest or a pet. */
+  forSelf: boolean;
   day: string | null;
   slot: Slot | null;
   notice: AppErrorCode | null;
@@ -160,7 +163,10 @@ export function TimeStep({ business, service, gender, staffId, atHome, day, slot
           ) : slots.isLoadingError ? (
             <ErrorState code={slots.error.code} onRetry={() => void slots.refetch()} />
           ) : slots.data.length === 0 ? (
-            <EmptyState title={t('booking.noSlotsTitle')} hint={t('booking.noSlotsHint')} />
+            <>
+              <EmptyState title={t('booking.noSlotsTitle')} hint={t('booking.noSlotsHint')} />
+              <WaitForDay query={{ ...rest, day }} forSelf={forSelf} returnTo={`/book/${service.id}?businessId=${business.id}&step=confirm`} />
+            </>
           ) : (
             <TimeChips slots={slots.data} selected={slot?.start ?? null} onPick={onSlot} />
           )}

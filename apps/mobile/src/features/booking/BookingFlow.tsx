@@ -193,6 +193,7 @@ function Flow({ business, service, openOnConfirm, visit }: { business: BusinessD
           gender={slotGender}
           staffId={draft.staffId}
           atHome={atHome}
+          forSelf={!forPet && (visit || draft.who === 'me')}
           day={current.day}
           slot={current.slot}
           notice={notice}

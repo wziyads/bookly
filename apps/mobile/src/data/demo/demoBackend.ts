@@ -17,7 +17,7 @@ import {
 import { applyVenueStatus, checkVenueBooking, currentTerms, isVenueDay, venueAvailability, withFromPrice, type VenueModel } from '../venue';
 import {
   endOf, eligibleStaff, findService, groupServices, groupSlotsFor, groupStarts, homeTravel, isSiteVisit, leastBusy, offeredTo, overlaps, personKey,
-  planGroup, slotsFor, startProblem, visitProblem, type StoredBooking, type VenueCalendar,
+  planGroup, slotsFor, staffWho, startProblem, visitProblem, type StoredBooking, type VenueCalendar,
 } from './rules';
 import { createDemoAdmin, customerCategories, customerCities, hiddenSeedIds, type AdminState } from './admin';
 import { createDemoBiz, type BizState } from './biz';
@@ -26,6 +26,7 @@ import { seedOwnerRecords, sortRecords, toPetRecord, writeRecord, type StoredPet
 import { reviewTextOk } from './reviewWords';
 import { ensureReports, ensureReviews, isBlocked, reportsOf, summaries, toMyReview, toReview, visibleFor, type StoredReport, type StoredReview } from './reviews';
 import { BUSINESSES, DEMO_PETS, SEED } from './seed';
+import { dayState, listWaiting, MAX_WAITING, waitingOf, type StoredWaiting } from './waiting';
 import { demoVenueModel, othersVenueBookings, type StoredBizVenueBooking } from './venueSeed';
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
@@ -57,6 +58,8 @@ interface State {
   petRecords?: StoredPetRecord[]; recordSeq?: number;
   /** The customer's venue bookings at the demo venue (state saved before venues has none). */
   venueBookings?: StoredBizVenueBooking[]; venueSeq?: number;
+  /** The days the customer waits for a time on (0069). */
+  waiting?: StoredWaiting[]; waitingSeq?: number;
 }
 
 const summary = (b: BusinessDetail): BusinessSummary => ({
@@ -78,7 +81,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       return {
         session: p.session ?? null, profile: p.profile ?? null, bookings: p.bookings ?? [], biz: p.biz, admin: p.admin, pushTokens: p.pushTokens,
         reviews: p.reviews, reviewSeq: p.reviewSeq, reviewReports: p.reviewReports, reviewBlocks: p.reviewBlocks, businessReports: p.businessReports, pets: p.pets, petSeq: p.petSeq, petRecords: p.petRecords, recordSeq: p.recordSeq,
-        venueBookings: p.venueBookings, venueSeq: p.venueSeq,
+        venueBookings: p.venueBookings, venueSeq: p.venueSeq, waiting: p.waiting, waitingSeq: p.waitingSeq,
       };
     } catch {
       return { session: null, profile: null, bookings: [] };
@@ -216,7 +219,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
 
   const api: Backend = {
     mode: 'demo',
-    capabilities: { enText: true, closeBusiness: true, reviewReports: true, businessReports: true },
+    capabilities: { enText: true, closeBusiness: true, reviewReports: true, businessReports: true, waiting: true },
     biz,
     admin,
     getSession: async () => (await load()).session,
@@ -323,6 +326,53 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       return copy(b);
     },
     async slotsOnDate(q) { validDay(q.day); const st = await load(); return slotsFor(q, st.bookings, now(), venueCalendar(st)); },
+    async dayIsFull(q) { validDay(q.day); const st = await load(); return dayState(q, st.bookings, now(), venueCalendar(st)) === 'full'; },
+    async waitForDay(q) {
+      const { st, session: { userId } } = await need();
+      // As wait_for_day: invalid for a day, gender or who that is not there, or a staff member who does not offer the service.
+      const found = findService(q.serviceId);
+      if (!isDay(q.day) || !found || (q.gender !== 'male' && q.gender !== 'female') || typeof q.forSelf !== 'boolean'
+        || (q.staffId && !staffWho(found.business, found.service).some((m) => m.id === q.staffId))) throw new AppError('invalid');
+      const staffId = q.staffId ?? null;
+      const atHome = q.atHome ?? false;
+      const rows = waitingOf(st);
+      const same = (w: StoredWaiting) => w.userId === userId && w.serviceId === q.serviceId && w.staffId === staffId && w.day === q.day
+        && w.gender === q.gender && w.atHome === atHome && w.forSelf === q.forSelf;
+      const open = rows.find((w) => same(w) && !w.told);
+      if (open) return open.id;
+      const state = dayState(q, st.bookings, now(), venueCalendar(st));
+      if (state === 'open') throw new AppError('times_open');
+      if (state === 'closed') throw new AppError('not_full');
+      const today = riyadhDay(now());
+      if (rows.filter((w) => w.userId === userId && !w.told && w.day >= today).length >= MAX_WAITING) throw new AppError('too_many_waiting');
+      st.waitingSeq = (st.waitingSeq ?? 0) + 1;
+      const id = `33000000-0000-4000-8000-${String(st.waitingSeq).padStart(12, '0')}`;
+      // An earlier request for the same choice that was told: this one replaces it.
+      st.waiting = [...rows.filter((w) => !same(w)),
+        { id, userId, serviceId: q.serviceId, staffId, day: q.day, gender: q.gender, atHome, forSelf: q.forSelf, createdAt: now().toISOString(), told: false }];
+      await save(st);
+      return id;
+    },
+    async stopWaiting(id) {
+      const { st, session: { userId } } = await need();
+      st.waiting = waitingOf(st).filter((w) => !(w.id === id && w.userId === userId));
+      await save(st);
+    },
+    async myWaiting() {
+      const { st, session: { userId } } = await need();
+      const hidden = hiddenSeedIds(st);
+      const rows = listWaiting(st, userId, now(), venueCalendar(st), (w) => {
+        const found = findService(w.serviceId);
+        if (!found || hidden.has(found.business.id)) return null;
+        const member = w.staffId ? found.business.staff.find((m) => m.id === w.staffId) : null;
+        if (w.staffId && !member) return null;
+        const { business, service } = found;
+        return { businessId: business.id, businessNameAr: business.nameAr, businessNameEn: business.nameEn, serviceId: service.id, serviceNameAr: service.nameAr,
+          serviceNameEn: service.nameEn, staffId: member?.id ?? null, staffName: member?.name ?? null };
+      });
+      await save(st);
+      return copy(rows);
+    },
     async createBooking(input: BookingInput) {
       const { st, session: { userId } } = await need();
       const profile = profileOf(st);
@@ -597,6 +647,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
       // Demo keeps one person's data: it all goes.
       st.bookings = [];
       st.venueBookings = [];
+      st.waiting = waitingOf(st).filter((w) => w.userId !== session.userId);
       st.profile = null;
       st.biz = undefined;
       st.pushTokens = (st.pushTokens ?? []).filter((x) => x.userId !== session.userId);

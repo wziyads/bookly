@@ -37,6 +37,8 @@ const MATRIX = {
   review_words:     { anon: [], authenticated: [] },
   // reports of a business (0068): closed too
   business_reports: { anon: [], authenticated: [] },
+  // days a person waits for (0069): closed too
+  waiting_days:     { anon: [], authenticated: [] },
   // venues (0041): the config is public to read, written only through the owner's functions; venue bookings are closed
   venue_sessions:        { anon: S, authenticated: S },
   venue_prices:          { anon: S, authenticated: S },

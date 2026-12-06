@@ -832,6 +832,21 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     allow: 'Let this person review again',
     count: { one: '1 review', two: '{{n}} reviews', few: '{{n}} reviews', many: '{{n}} reviews', other: '{{n}} reviews' },
   },
+  // Waiting for a full day (0069).
+  waiting: {
+    button: 'Tell me if a time opens',
+    hint: "We'll send a notification. The time goes to whoever books it first.",
+    asked: "We'll tell you if a time opens on this day.",
+    stop: 'Stop telling me',
+    remove: 'Remove',
+    notifOff: 'Notifications are off on this phone. My bookings shows when a time opens.',
+    heading: 'Days you are waiting for',
+    bookings: 'Your upcoming bookings',
+    waiting: 'Waiting',
+    opened: 'A time opened',
+    choose: 'Choose a time',
+    notFound: 'This request is over',
+  },
   // Reporting a business (0068); the reasons offensive, false_info and other are the ones under `reviews.reason`.
   businessReport: {
     button: 'Report this business',
@@ -1235,6 +1250,9 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     already_reviewed: 'You already rated this visit.',
     bad_words: 'The text has an offensive word. Change it, then send.',
     too_many_reports: 'You have sent many reports today. Try again tomorrow.',
+    too_many_waiting: 'You can wait for up to 10 days. Stop one of them first.',
+    times_open: 'Times are open on this day.',
+    not_full: 'There are no working hours on this day.',
     reply_locked: 'The app team removed your reply to this review, so it cannot be answered again.',
     owns_business: 'You own a business that is approved or has bookings, so the account cannot be deleted in the app. Contact the app team to close it or hand it over.',
     auth_required: 'Please sign in first, then continue booking.',

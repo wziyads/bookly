@@ -46,6 +46,8 @@
 
 **إن قيّمت زيارة أو أبلغت عن تقييم:** عدد النجوم ونص التقييم، أو سبب البلاغ.
 
+**إن طلبت أن نخبرك عند توفر وقت:** المنشأة والخدمة واليوم الذي طلبته (والموظف إن اخترته). نحتفظ بالطلب حتى ينتهي اليوم.
+
 **إن فعّلت الإشعارات:** رمز جهازك الذي تصل إليه الإشعارات، ونوع نظامه.
 
 **إن كنت صاحب منشأة أو موظفًا فيها:** بيانات المنشأة (الاسم والسجل التجاري والترخيص البيطري إن وُجد والجوال والعنوان والموقع والصور)، وأسماء الفريق ومسمياتهم وأرقامهم وصورهم وساعات عملهم. لا تظهر صورة الموظف للعملاء إلا إذا اختار هو ذلك.
@@ -137,6 +139,8 @@ This policy says what data Bookly collects, why, who sees it, and how you delete
 
 **If you rate a visit or report a review:** the stars and the text, or the reason for the report.
 
+**If you ask to be told when a time opens:** the business, service and day you asked about (and the team member, if you chose one). We keep the request until the day is over.
+
 **If you turn on notifications:** the code your device receives notifications on, and whether it is an iPhone or an Android phone.
 
 **If you own a business or work in one:** the business's details (name, commercial registration, veterinary licence if it has one, phone, address, location and photos), and the team's names, job titles, numbers, photos and working hours. Customers see a team member's photo only if that person chooses so.
@@ -210,6 +214,8 @@ If we change this policy in an important way, we will tell you in the app before
 
 ## ما يجب أن يطابقه التطبيق — Before this is published
 
+- **0069 على قاعدة البيانات الحية.** الانتظار ليوم ممتلئ موصوف هنا، ولم يصل إلى التطبيق الحي بعد.
+  Waiting for a full day is described here and is not live yet.
 - **0065 و0066 و0067 على قاعدة البيانات الحية.** إغلاق المنشأة والإبلاغ عن تقييم موصوفان هنا، ولم يصلا إلى التطبيق الحي بعد.
   Closing a business and reporting a review are described here and are not live yet.
 - **حذف الصور.** حذف ملفات الصور نهائيًا يعمل بعد إكمال `docs/storage-cleanup.md`.

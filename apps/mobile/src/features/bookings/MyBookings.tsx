@@ -5,7 +5,8 @@ import { t } from '@/i18n';
 import type { MyBooking, VenueBooking } from '@/data/types';
 import { VenueBookingRow } from '@/features/venue/VenueBookingRow';
 import { useAuth } from '@/state/AuthProvider';
-import { useMyBookings, useMyPastBookings, useMyPastVenueBookings, useMyVenueBookings } from '@/state/queries';
+import { useBackend } from '@/state/BackendProvider';
+import { useMyBookings, useMyPastBookings, useMyPastVenueBookings, useMyVenueBookings, useMyWaiting } from '@/state/queries';
 import { Banner } from '@/theme/Banner';
 import { space } from '@/theme/tokens';
 import { Button, EmptyState, ErrorState, Loading, Screen, Segmented } from '@/theme/ui';
@@ -14,6 +15,7 @@ import { BookingRow, GroupRow } from './BookingRow';
 import { byGroup, itemKey, type BookingItem } from './groups';
 import { holdPast } from './pastPages';
 import { SignInPrompt } from './SignInPrompt';
+import { WaitingDays } from './WaitingDays';
 
 /** A list item: a booking, a group, or a venue booking. */
 type ListItem = BookingItem | { kind: 'venue'; booking: VenueBooking };
@@ -56,12 +58,15 @@ function List() {
   const venueUp = useMyVenueBookings(true);
   const venuePast = useMyPastVenueBookings();
   const venue = upcoming ? venueUp : venuePast;
+  // The days waited for (0069) sit above the upcoming bookings. They never hold the list back, and their failure is not shown.
+  const gate = useBackend().capabilities.waiting;
+  const waiting = useMyWaiting(gate);
   const [refreshing, setRefreshing] = useState(false);
   // Pulling down refreshes both lists, so a booking that moved between them shows up in the right one.
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([up.refetch(), past.refetch(), venueUp.refetch(), venuePast.refetch()]);
+      await Promise.all([up.refetch(), past.refetch(), venueUp.refetch(), venuePast.refetch(), ...(gate ? [waiting.refetch()] : [])]);
     } finally {
       setRefreshing(false);
     }
@@ -90,6 +95,7 @@ function List() {
   ) : held.fetch.ordinary || held.fetch.venue ? (
     <Button label={t('bookings.more')} onPress={fetchMore} loading={past.isFetchingNextPage || venuePast.isFetchingNextPage} variant="secondary" />
   ) : null;
+  const items: ListItem[] = upcoming ? merge(byGroup(split.up), venueUp.data ?? [], true) : merge(byGroup(held.rows), held.venue, false);
   return (
     <Screen>
       <Banner title={t('bookings.title')} />
@@ -105,15 +111,14 @@ function List() {
       ) : (
         <FlatList<ListItem>
           testID="bookings-list"
-          data={upcoming
-            ? merge(byGroup(split.up), venueUp.data ?? [], true)
-            : merge(byGroup(held.rows), held.venue, false)}
+          data={items}
           keyExtractor={(item) => (item.kind === 'venue' ? `venue-${item.booking.id}` : itemKey(item))}
           renderItem={({ item }) => (item.kind === 'venue' ? <VenueBookingRow booking={item.booking} />
             : item.kind === 'single' ? <BookingRow booking={item.booking} /> : <GroupRow rows={item.rows} />)}
           contentContainerStyle={{ gap: space.md, flexGrow: 1 }}
           refreshing={refreshing}
           onRefresh={() => void refresh()}
+          ListHeaderComponent={upcoming && waiting.data && waiting.data.length > 0 ? <WaitingDays rows={waiting.data} bookingsBelow={items.length > 0} /> : undefined}
           ListFooterComponent={footer ?? undefined}
           ListEmptyComponent={
             <EmptyState

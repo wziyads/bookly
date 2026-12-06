@@ -14,7 +14,7 @@ const F = await seedFixture(db);
 // evaluating a visitor's query (a policy needs EXECUTE on every function it calls).
 const OPEN_TO_VISITORS = `
   search_businesses search_districts available_slots slots_on_date next_free_slots group_slots venue_availability
-  business_reviews review_summaries
+  business_reviews review_summaries day_is_full
   is_admin is_business_owner is_business_staff is_business_visible staff_business_id
   photo_readable photo_insertable photo_writable pet_photo_writable
   normalize_phone
@@ -33,7 +33,8 @@ const SIGNED_IN_ONLY = `
   set_staff_shifts owner_reviews reply_to_review publish_venue_terms save_venue_addon save_venue_override
   delete_venue_override save_venue_prices save_venue_section save_venue_session set_site_visits
   close_business closing_summary report_review my_review delete_my_review admin_keep_review admin_remove_reply
-  admin_set_reviewer_blocked report_business admin_business_reports admin_keep_business`.trim().split(/\s+/);
+  admin_set_reviewer_blocked report_business admin_business_reports admin_keep_business
+  wait_for_day stop_waiting my_waiting`.trim().split(/\s+/);
 
 test('function privileges match the matrix exactly', async () => {
   // Functions an extension installed (btree_gist's operator support) are not ours to decide.
