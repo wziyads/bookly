@@ -22,7 +22,7 @@ import { t } from '@/i18n';
 import { PressableScale } from './motion';
 import type { AppErrorCode } from '@/lib/errors';
 
-import { minTouch, radius, raised, space, type, useTheme, type TypeName } from './tokens';
+import { letterRoom, minTouch, radius, raised, space, type, useTheme, type TypeName } from './tokens';
 
 export function Screen({ children, scroll = false }: { children: ReactNode; scroll?: boolean }) {
   const { colors } = useTheme();
@@ -48,7 +48,7 @@ type TxtProps = TextProps & { variant?: TypeName; muted?: boolean; color?: strin
 
 export function Txt({ variant = 'body', muted, color, heading, style, ...rest }: TxtProps) {
   const { colors } = useTheme();
-  const base: TextStyle = { ...type[variant], color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto' };
+  const base: TextStyle = { ...type[variant], ...letterRoom, color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto' };
   return <Text {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]} />;
 }
 

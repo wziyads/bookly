@@ -1149,6 +1149,18 @@ Minors left:
 
 Needs the 0063 live push, then `EN_TEXT_LIVE = true` and regenerated types.
 
+## Arabic letters cut at the edge of a text (2026-12-06)
+
+Built:
+- `letterRoom` (`src/theme/tokens.ts`), on every `Txt` and on the status badge's line: 6 points of vertical padding and
+  the same negative margin. A text cuts off whatever leaves its box, and IBM Plex Sans Arabic's letters use more than the
+  height the font declares, so the dots under a final «ي» («الملف الشخصي», «العتيبي») and the damma of «أُلغي» were cut. Raising
+  the line heights enough would have made every text 15 to 25% taller; this moves nothing.
+- Text typed into a field was never cut.
+
+Minors left:
+- With the phone's largest accessibility text sizes (more than about twice the normal size) the dots can be cut again.
+
 ## Small fixes (2026-12-06)
 
 Built:

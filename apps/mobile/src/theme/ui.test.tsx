@@ -5,7 +5,7 @@ import { ar } from '@/i18n/ar';
 import type { AppErrorCode } from '@/lib/errors';
 import { shownOpacity } from '@/test/render';
 
-import { space } from './tokens';
+import { letterRoom, space, type, type TypeName } from './tokens';
 import { Button, ErrorState, ErrorText, Field, Loading, Segmented, Txt } from './ui';
 
 // The app's own direction (Arabic sets it right-to-left), which can differ from the phone's language.
@@ -131,4 +131,23 @@ test('ErrorText keeps the small variant', async () => {
   await render(<><ErrorText text="خطأ" variant="small" /><Txt variant="small">عادي</Txt></>);
   const size = (name: string) => StyleSheet.flatten(screen.getByText(name).props.style).fontSize;
   expect(size('خطأ')).toBe(size('عادي'));
+});
+
+// IBM Plex Sans Arabic, in parts of the font size (measured in its 700 weight, the tallest). The font declares less than
+// its letters use: «ي» after «ص» hangs 0.521 below the baseline, and the damma of «أُ» stands 1.268 above it.
+const FONT = { ascent: 1.085, descent: 0.415, deepest: 0.521, tallest: 1.268 };
+
+test.each(Object.keys(type) as TypeName[])('%s text has room for the dots under «ي» and the mark over «أُ», and takes no more space', async (variant) => {
+  await render(<Txt variant={variant}>الملف الشخصي</Txt>);
+  const style = StyleSheet.flatten(screen.getByText('الملف الشخصي').props.style);
+  const { fontSize, lineHeight, paddingVertical, marginVertical } = style;
+  // iOS puts the letters at the bottom of a line shorter than the font's own, and in the middle of a taller one.
+  const spare = Math.max(0, lineHeight - (FONT.ascent + FONT.descent) * fontSize) / 2;
+  const below = FONT.descent * fontSize + spare;
+  expect(below + paddingVertical).toBeGreaterThanOrEqual(FONT.deepest * fontSize);
+  // Half a point short at the top of the biggest size: too little to see.
+  expect(lineHeight - below + paddingVertical).toBeGreaterThanOrEqual(FONT.tallest * fontSize - 0.5);
+  expect(paddingVertical + marginVertical).toBe(0);
+  // The same for every size: rows that line texts up by their baseline do not count the padding.
+  expect(style).toMatchObject(letterRoom);
 });

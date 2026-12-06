@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 const light = {
   bg: '#FAF7F2',
@@ -103,6 +103,16 @@ export const type = {
   small: { fontSize: 13, lineHeight: 18, fontFamily: fonts.regular },
 } as const;
 export type TypeName = keyof typeof type;
+
+/**
+ * Room for Arabic letters that reach past their line. A text cuts off whatever leaves its box, and this font's letters
+ * use more than the height it declares: the dots under a final «ي» and the damma of «أُ» were cut. The padding gives
+ * them room to be drawn and the equal negative margin gives the space back, so nothing on the screen moves.
+ * - One size for every text: rows that line texts up by their baseline do not count the padding.
+ * - A browser does not cut the letters, and there the padding would show part of a line hidden by `numberOfLines`.
+ * - A text that sets its own vertical padding or margin loses this: put that spacing on a View around it.
+ */
+export const letterRoom = Platform.OS === 'web' ? {} : { paddingVertical: 6, marginVertical: -6 };
 
 export function useTheme(): { colors: Colors; isDark: boolean } {
   const isDark = useColorScheme() === 'dark';
