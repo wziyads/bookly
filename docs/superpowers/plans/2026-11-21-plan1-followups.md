@@ -67,7 +67,7 @@ Migration files were renumbered at the end of Plan 1: `0001_reference` … `0012
   Plan 6 (0030).
 - Add the two-connection race test for the booking lock and the exclusion-error mapping (real Postgres).
 - ~~Add a district filter to search.~~ Done in Plan 20.
-- Replace the draft privacy text (`legal.privacyDraft`) with lawyer-checked text.
+- Replace the draft privacy text (`legal.privacyDraft`) with lawyer-checked text. A full draft for the lawyer is in `docs/privacy-policy-draft.md` (2026-12-07).
 - Before the pilot: delete the `[DEMO]` rows (ids starting `de300000`) and the test sign-in numbers
   (`+966500000101`, `+966500000102`, code `123456`) from the live project, and replace the placeholder SMS
   provider with a real Saudi one (waits on the commercial registration and SMS sender name, spec §13).
@@ -1340,3 +1340,19 @@ Minors left:
 - The tab bar's labels do not grow. The iPhone's own tab bars do not either: they show a large version while a tab is held.
 - A field's hint text is shrunk by iOS to fit one line, so it is smaller than the text typed into it.
 - Not looked at on Android, whose largest setting is 2 times.
+
+## App Store check (2026-12-07)
+
+Built:
+- `docs/app-store-checklist.md`: what Apple asks for, what is ready, what the owner arranges, and drafts of the privacy answers, the reviewer's notes
+  and the store listing. `docs/privacy-policy-draft.md`: the policy in Arabic and English, from what the code does, with questions for the lawyer.
+- Profile links to the privacy policy, signed in or not; before, only the sign-up form did. The policy page has a back button (it had none).
+- Permission texts: photos are also for a pet, and the visiting team uses the location to find the customer. `app.json` and `locales/en.json` are kept equal by a
+  test. The exact-location upgrade, which the app never asks for, is off (`locationFullAccuracyPermission`), and the encryption question is answered.
+- The signed-out Bookings and Profile pages scroll, so the sign-in button can be reached in large text.
+
+Minors left:
+- Nothing reports a business's photos or description, only reviews. Businesses are approved before they appear, but photos can change afterwards (guideline 1.2).
+- The app has no notice for a changed privacy policy; `profiles.consented_at` records when someone agreed, not to which version.
+- The live database is in Mumbai (`ap-south-1`): the lawyer decides whether it may stay. Moving means a new Supabase project in another region.
+- Google Play's rules are not checked yet.

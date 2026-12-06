@@ -8,7 +8,10 @@
     "scheme": "appmobile",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -47,7 +50,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "The app uses your photos so you can add pictures of your business and team.",
+          "photosPermission": "The app uses your photos so you can add a picture of your pet, your business or your team.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -55,9 +58,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "The app uses your location only when you choose a home visit, to check that you are within the business's service area.",
+          "locationWhenInUsePermission": "The app uses your location only when you choose a home visit, to check that the business reaches your area and so its team can find you.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
+          "locationFullAccuracyPermission": false,
           "motionUsagePermission": false,
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
