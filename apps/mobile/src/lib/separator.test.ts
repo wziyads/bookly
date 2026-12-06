@@ -14,7 +14,7 @@ test('a «·» between words stays', () => {
 
 test('Latin digits and bidi marks next to the «·» count as a number too', () => {
   expect(separateNumbers('مجموعة · 3', 'ar')).toBe('مجموعة، 3');
-  expect(separateNumbers('العميل · ⁦+966501234567⁩', 'ar')).toBe('العميل، ⁦+966501234567⁩');
+  expect(separateNumbers('العميل · \u2066+966501234567\u2069', 'ar')).toBe('العميل، \u2066+966501234567\u2069');
 });
 
 test('English keeps «·»: Latin digits are not confused with it', () => {

@@ -179,6 +179,7 @@ describe('demo business backend', () => {
     // demo has one user, so link the row to someone else directly in the stored state
     const raw = JSON.parse((await storage.getItem('demo-state'))!);
     const row = raw.biz.staff[0];
+    // nosemgrep: insecure-object-assign -- test-only change to stored demo state
     Object.assign(row, { profileId: '00000000-0000-4000-8000-0000000000ee', showPhoto: true });
     await storage.setItem('demo-state', JSON.stringify(raw));
     const backend = createDemoBackend({ now: () => NOW, storage });
