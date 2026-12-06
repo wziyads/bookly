@@ -1,8 +1,9 @@
 import { isRunningInExpoGo } from 'expo';
 import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Platform, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 // How many dark headers are in front right now: more than one for a moment while one screen replaces another.
 let inFront = 0;
@@ -10,15 +11,38 @@ const listeners = new Set<() => void>();
 const add = (n: number) => { inFront += n; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
-/** A light clock and battery over a dark header, only while its screen is in front (Home stays mounted under pushed screens). */
-export function LightStatusBar() {
-  const focused = useIsFocused();
+/**
+ * A light clock and battery over a dark header, only while its screen is in front (Home stays mounted under pushed screens).
+ * `on` is false once the header has scrolled away from under the clock (`useHeaderScroll`).
+ */
+export function LightStatusBar({ on = true }: { on?: boolean }) {
+  const light = useIsFocused() && on;
   useEffect(() => {
-    if (!focused) return;
+    if (!light) return;
     add(1);
     return () => add(-1);
-  }, [focused]);
-  return focused ? <StatusBar style="light" /> : null;
+  }, [light]);
+  return light ? <StatusBar style="light" /> : null;
+}
+
+/**
+ * For a page whose dark header scrolls with it: `under` is whether the header is still behind the clock. `scroll` goes on the
+ * ScrollView, and `onHeaderLayout` on the header unless its height is given.
+ */
+export function useHeaderScroll(fixedHeight?: number) {
+  const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  const [under, setUnder] = useState(true);
+  const height = useRef(Infinity);
+  const y = useRef(0);
+  const update = () => setUnder(y.current < (fixedHeight ?? height.current) - top / 2);
+  return {
+    under,
+    onHeaderLayout: (e: LayoutChangeEvent) => { height.current = e.nativeEvent.layout.height; update(); },
+    scroll: {
+      onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => { y.current = e.nativeEvent.contentOffset.y; update(); },
+      scrollEventThrottle: 16,
+    },
+  };
 }
 
 /**

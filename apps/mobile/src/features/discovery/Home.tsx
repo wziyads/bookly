@@ -12,6 +12,7 @@ import { useBrowse } from '@/state/browse';
 import { useClock } from '@/state/clock';
 import { useSearch } from '@/state/queries';
 import { HeroHeader } from '@/theme/HeroHeader';
+import { useHeaderScroll } from '@/theme/LightStatusBar';
 import { IconTile } from '@/theme/IconTile';
 import { Appear } from '@/theme/motion';
 import { SearchBar } from '@/theme/SearchBar';
@@ -95,11 +96,12 @@ export function Home() {
   const { ready } = useBrowse();
   const ref = useReferenceData();
   const greeting = useGreeting();
+  const header = useHeaderScroll();
   if (!ready) return <Loading />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-        <HeroHeader overlap={OVERLAP}>
+      <ScrollView {...header.scroll} contentContainerStyle={{ paddingBottom: space.xxl }}>
+        <HeroHeader overlap={OVERLAP} under={header.under} onLayout={header.onHeaderLayout}>
           <Txt variant="small" color={colors.onHero} style={{ opacity: 0.85 }}>{greeting}</Txt>
           <Txt variant="title" heading color={colors.onHero}>{t('home.headline')}</Txt>
           {ref.citiesError ? (

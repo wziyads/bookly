@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking } from 'react-native';
+import { Linking, Text } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { SEED } from '@/data/demo/seed';
@@ -8,6 +8,7 @@ import type { BusinessDetail } from '@/data/types';
 import { ar } from '@/i18n/ar';
 import { en } from '@/i18n/en';
 import { mockRouter, renderWithProviders, setMockParams } from '@/test/render';
+import { useStatusBarOptions } from '@/theme/LightStatusBar';
 
 import { BusinessPage } from './BusinessPage';
 
@@ -454,4 +455,17 @@ describe('the district and description in English', () => {
     expect(await screen.findByText('Al Safra')).toBeTruthy();
     expect(screen.queryByText(AR_DISTRICT)).toBeNull();
   });
+});
+
+test('the clock is light over the photo and dark again once the page has scrolled past it', async () => {
+  jest.spyOn(jest.requireMock('expo'), 'isRunningInExpoGo').mockReturnValue(false);
+  const Clock = () => <Text>{`clock ${useStatusBarOptions().statusBarStyle}`}</Text>;
+  setMockParams({ id: ids.barber });
+  await renderWithProviders(<><Clock /><BusinessPage /></>);
+  const name = await screen.findByRole('header', { name: 'صالون الأناقة للرجال' });
+  expect(screen.getByText('clock light')).toBeTruthy();
+  await fireEvent.scroll(name, { nativeEvent: { contentOffset: { y: 600 } } });
+  expect(screen.getByText('clock auto')).toBeTruthy();
+  await fireEvent.scroll(name, { nativeEvent: { contentOffset: { y: 0 } } });
+  expect(screen.getByText('clock light')).toBeTruthy();
 });

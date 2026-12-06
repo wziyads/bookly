@@ -33,3 +33,9 @@ test('a customer is signed out and their data is gone', async () => {
   await b.verifyCode('+966500000101', '123456');
   expect((await b.getProfile()).fullName).toBe('');
 });
+
+test("deleting an account leaves other people's reviews", async () => {
+  const b = await signedIn();
+  await b.deleteAccount();
+  expect((await b.businessReviews(SEED.ids.barber)).length).toBeGreaterThan(0);
+});

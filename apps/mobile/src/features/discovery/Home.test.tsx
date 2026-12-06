@@ -1,11 +1,12 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { createDemoBackend } from '@/data/demo/demoBackend';
 import { AppError } from '@/lib/errors';
 import { ar } from '@/i18n/ar';
 import { memoryStorage, mockRouter, renderWithProviders, TEST_NOW } from '@/test/render';
+import { useStatusBarOptions } from '@/theme/LightStatusBar';
 
 import { Home } from './Home';
 
@@ -190,4 +191,18 @@ test('a cities failure keeps the categories; the hero shows the error and a retr
   expect(screen.queryByText(ar.errors.network)).toBeNull();
   expect((backend.listCities as jest.Mock).mock.calls.length).toBe(2);
   expect(categories.mock.calls.length).toBe(categoriesCalls);
+});
+
+test('the clock is light over the green header and dark again once the page has scrolled past it', async () => {
+  const expoGo = jest.spyOn(jest.requireMock('expo'), 'isRunningInExpoGo').mockReturnValue(false);
+  const Clock = () => <Text>{`clock ${useStatusBarOptions().statusBarStyle}`}</Text>;
+  await renderWithProviders(<><Clock /><Home /></>);
+  const headline = await screen.findByText(ar.home.headline);
+  await fireEvent(headline, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 300 } } });
+  expect(screen.getByText('clock light')).toBeTruthy();
+  await fireEvent.scroll(headline, { nativeEvent: { contentOffset: { y: 200 } } });
+  expect(screen.getByText('clock light')).toBeTruthy();
+  await fireEvent.scroll(headline, { nativeEvent: { contentOffset: { y: 400 } } });
+  expect(screen.getByText('clock auto')).toBeTruthy();
+  expoGo.mockRestore();
 });
