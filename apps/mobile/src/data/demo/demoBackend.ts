@@ -203,7 +203,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
 
   const api: Backend = {
     mode: 'demo',
-    capabilities: { enText: true },
+    capabilities: { enText: true, closeBusiness: true },
     biz,
     admin,
     getSession: async () => (await load()).session,
@@ -532,7 +532,8 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
     },
     async deleteAccount() {
       const { st, session } = await need();
-      if (st.biz?.businesses.some((x) => x.ownerId === session.userId)) throw new AppError('owns_business');
+      // A closed business no longer holds the account back (0066); the demo, which keeps one person's data, removes it with the rest.
+      if (st.biz?.businesses.some((x) => x.ownerId === session.userId && x.status !== 'closed')) throw new AppError('owns_business');
       // Demo keeps one person's data: it all goes.
       st.bookings = [];
       st.venueBookings = [];

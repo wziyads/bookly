@@ -23,19 +23,38 @@ const HOUR = 3_600_000;
  * `records`: the backend has pet records (0039). Its case only reads and tries what the database refuses.
  * `venues`: the backend has venues (0041). Its case only reads and tries what the database refuses of a business that is not a venue.
  * `visits`: the backend has site visits (0043). Its case only reads and tries what the database refuses of a business that is not a venue.
+ * `closing`: the backend has close_business (0066). Its case registers a business of its own and closes it: the owner's business is never touched.
  */
 export function bizContract(name: string, make: () => Promise<Made>,
-  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean } = {}): void {
+  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; closing?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
   const venueTest = opts.venues ? test : test.skip;
   const visitTest = opts.visits ? test : test.skip;
+  const closingTest = opts.closing ? test : test.skip;
   describe(`${name} business backend contract`, () => {
     test('the owner sees their business with the owner role', async () => {
       const { backend, businessId } = await make();
       const mine = await backend.biz.myBusinesses();
       expect(mine.find((b) => b.id === businessId)).toMatchObject({ role: 'owner', staffId: null });
+    });
+
+    closingTest('closing a business is for good: it counts what it cancels, then refuses every change and a second closing', async () => {
+      const { backend } = await make();
+      const city = (await backend.listCities())[0];
+      const id = await backend.biz.registerBusiness({
+        nameAr: 'منشأة للإغلاق', nameEn: '', categorySlug: 'barber', cityId: city.id, serves: 'men', crNumber: '1010999911', district: '', address: '', phone: '',
+      });
+      const before = await backend.biz.closingSummary(id);
+      expect(before).toEqual({ upcoming: expect.any(Number), packages: expect.any(Number) });
+      expect(await backend.biz.closeBusiness(id)).toBe(before.upcoming);
+      expect((await backend.biz.myBusinesses()).find((b) => b.id === id)).toMatchObject({ status: 'closed', statusNote: '' });
+      expect(await code(backend.biz.closeBusiness(id))).toBe('invalid_transition');
+      expect(await code(backend.biz.updateSettings(id, { prayerMinutes: 20 }))).toBe('forbidden');
+      expect(await code(backend.biz.resubmit(id))).toBe('invalid');
+      // the owner's other business is not touched
+      expect((await backend.biz.myBusinesses()).find((b) => b.status === 'closed' && b.id !== id)).toBeUndefined();
     });
 
     test('settings round-trip, and out-of-range values are invalid', async () => {

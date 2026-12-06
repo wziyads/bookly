@@ -47,9 +47,10 @@ function one<T>(rows: T[]): T {
 /**
  * The live business backend. It uses the untyped client: rows are described by the interfaces in bizMappers
  * (checked by bizMappers.test.ts) rather than by generated types. `enText`: the database has a business's district and
- * description in English (0063).
+ * description in English (0063). `closing`: it has close_business and closing_summary (0066); without them those two methods
+ * refuse (`unavailable`) and never reach the server.
  */
-export function createSupabaseBusinessBackend(client: Client, userId: () => Promise<string>, enText = false): BusinessBackend {
+export function createSupabaseBusinessBackend(client: Client, userId: () => Promise<string>, enText = false, closing = false): BusinessBackend {
   const db = client as unknown as SupabaseClient;
   const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
     await userId(); // signed out → auth_required, before the server answers with a permission error
@@ -261,6 +262,18 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
 
     async resubmit(id) {
       await rpc('resubmit_business', { p_business_id: id });
+    },
+
+    async closingSummary(id) {
+      if (!closing) throw new AppError('unavailable');
+      const rows = await rpc<{ upcoming: number; packages: number }[]>('closing_summary', { p_business_id: id });
+      const r = rows[0];
+      return { upcoming: r?.upcoming ?? 0, packages: r?.packages ?? 0 };
+    },
+
+    async closeBusiness(id) {
+      if (!closing) throw new AppError('unavailable');
+      return Number(await rpc<number>('close_business', { p_business_id: id }));
     },
 
     async listServices(id) {

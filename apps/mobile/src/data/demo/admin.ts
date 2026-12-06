@@ -129,6 +129,8 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
     async setBusinessStatus(id, status: AdminStatus, note = '', seen) {
       const { st, a, session } = await open();
       const current = rows(st, a, session).find((b) => b.id === id) ?? fail('not_found');
+      // As 0066: a closed business cannot be changed, and closing is the owner's act: the admin never sets it.
+      if (current.status === 'closed') fail('invalid_transition');
       if (!['approved', 'rejected', 'suspended'].includes(status)) fail('invalid');
       if (current.status === status) fail('invalid_transition');
       let text = (note ?? '').trim();

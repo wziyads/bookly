@@ -8,6 +8,7 @@ import { cleanPet, cleanRecord, petProblem, recordProblem } from '../pets';
 import { isPetClinic, isVenue, type Profile, type Session } from '../types';
 import { isVenueDay } from '../venue';
 import { createSupabaseBusinessBackend } from './biz';
+import { CLOSE_BUSINESS_LIVE } from './closeBusiness';
 import { EN_TEXT_LIVE } from './enText';
 import { pgError } from './bizMappers';
 import { createSupabaseAdminBackend } from './admin';
@@ -68,9 +69,10 @@ const toSession = (u: { id: string; phone?: string | null }): Session => ({
   phone: u.phone ? (u.phone.startsWith('+') ? u.phone : `+${u.phone}`) : '',
 });
 
-/** `client` and `opts` are for tests only: they replace the real client and the 0063 gate (EN_TEXT_LIVE). */
-export function createSupabaseBackend(url: string, key: string, client?: Client, opts: { enText?: boolean } = {}): Backend {
+/** `client` and `opts` are for tests only: they replace the real client and the gates (0063: EN_TEXT_LIVE; 0066: CLOSE_BUSINESS_LIVE). */
+export function createSupabaseBackend(url: string, key: string, client?: Client, opts: { enText?: boolean; closeBusiness?: boolean } = {}): Backend {
   const enText = opts.enText ?? EN_TEXT_LIVE;
+  const closeBusiness = opts.closeBusiness ?? CLOSE_BUSINESS_LIVE;
   const db = client ?? createSupabaseClient(url, key);
   // Untyped, for what the generated types do not have until 0037 is live: pets, size prices, p_pet_id.
   const raw = db as unknown as SupabaseClient;
@@ -110,8 +112,8 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
 
   const api: Backend = {
     mode: 'live',
-    capabilities: { enText },
-    biz: createSupabaseBusinessBackend(db, userId, enText),
+    capabilities: { enText, closeBusiness },
+    biz: createSupabaseBusinessBackend(db, userId, enText, closeBusiness),
     admin: createSupabaseAdminBackend(db, userId),
 
     getSession: () => guard(async () => {
