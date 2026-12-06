@@ -44,7 +44,8 @@ declare
 begin
   if v_uid is null then raise exception 'APP:auth_required'; end if;
   if p_reason is null or p_reason not in ('photos', 'offensive', 'false_info', 'other') then raise exception 'APP:invalid'; end if;
-  -- Shared, not for update: a booking or the owner's edit must not wait for a report, only for a decision.
+  -- A shared lock: bookings and other reports go on. A decision or an owner's edit at the same moment waits for this short
+  -- transaction, so a report never lands on a business that has just been suspended.
   select * into b from businesses where id = p_business_id for share;
   if not found or b.status <> 'approved' then raise exception 'APP:not_found'; end if;
   if coalesce(is_business_owner(b.id), false) or coalesce(is_business_staff(b.id), false) then raise exception 'APP:forbidden'; end if;

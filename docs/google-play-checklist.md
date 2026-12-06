@@ -27,7 +27,7 @@ never been run on an Android phone**, so the iPhone version should go first.
 |---|---|
 | Built for Android 16 (API level 36) or later | Yes, from the tools the app is built with. |
 | Deleting the account inside the app | Yes. For business owners it needs the 0065 and 0066 live step. |
-| Reporting content, and acting on it | Reviews: built, needs the 0067 live step. Businesses: being built (Plan 56). |
+| Reporting content, and acting on it | Built, for reviews and for businesses. It needs the 0067 and 0068 live steps. |
 | Blocking people | The admins can stop someone from reviewing and can suspend a business. Customers cannot message each other, so nobody needs a block list of their own. |
 | Location only while the app is open | Yes: only for a home visit, never in the background. |
 | Choosing a photo without access to all photos | Yes, through the phone's own picker. |

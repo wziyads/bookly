@@ -1355,7 +1355,7 @@ Minors left:
 - Nothing reports a business's photos or description, only reviews. Businesses are approved before they appear, but photos can change afterwards (guideline 1.2).
 - The app has no notice for a changed privacy policy; `profiles.consented_at` records when someone agreed, not to which version.
 - The live database is in Mumbai (`ap-south-1`): the lawyer decides whether it may stay. Moving means a new Supabase project in another region.
-- Google Play's rules are not checked yet.
+- ~~Google Play's rules are not checked yet.~~ Done the same night: `docs/google-play-checklist.md`.
 
 ## Plan 56 — reporting a business (2026-12-07)
 
