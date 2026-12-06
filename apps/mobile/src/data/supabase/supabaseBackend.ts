@@ -12,6 +12,7 @@ import { CLOSE_BUSINESS_LIVE } from './closeBusiness';
 import { EN_TEXT_LIVE } from './enText';
 import { pgError } from './bizMappers';
 import { createSupabaseAdminBackend } from './admin';
+import { BUSINESS_REPORTS_LIVE } from './businessReports';
 import { REVIEW_REPORTS_LIVE } from './reviewReports';
 import { toMyReview, toReview, type MyReviewRow, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
@@ -70,11 +71,12 @@ const toSession = (u: { id: string; phone?: string | null }): Session => ({
   phone: u.phone ? (u.phone.startsWith('+') ? u.phone : `+${u.phone}`) : '',
 });
 
-/** `client` and `opts` are for tests only: they replace the real client and the gates (0063: EN_TEXT_LIVE; 0066: CLOSE_BUSINESS_LIVE; 0067: REVIEW_REPORTS_LIVE). */
-export function createSupabaseBackend(url: string, key: string, client?: Client, opts: { enText?: boolean; closeBusiness?: boolean; reviewReports?: boolean } = {}): Backend {
+/** `client` and `opts` are for tests only: they replace the real client and the gates (0063: EN_TEXT_LIVE; 0066: CLOSE_BUSINESS_LIVE; 0067: REVIEW_REPORTS_LIVE; 0068: BUSINESS_REPORTS_LIVE). */
+export function createSupabaseBackend(url: string, key: string, client?: Client, opts: { enText?: boolean; closeBusiness?: boolean; reviewReports?: boolean; businessReports?: boolean } = {}): Backend {
   const enText = opts.enText ?? EN_TEXT_LIVE;
   const closeBusiness = opts.closeBusiness ?? CLOSE_BUSINESS_LIVE;
   const reviewReports = opts.reviewReports ?? REVIEW_REPORTS_LIVE;
+  const businessReports = opts.businessReports ?? BUSINESS_REPORTS_LIVE;
   const db = client ?? createSupabaseClient(url, key);
   // Untyped, for what the generated types do not have until 0037 is live: pets, size prices, p_pet_id.
   const raw = db as unknown as SupabaseClient;
@@ -114,9 +116,9 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
 
   const api: Backend = {
     mode: 'live',
-    capabilities: { enText, closeBusiness, reviewReports },
+    capabilities: { enText, closeBusiness, reviewReports, businessReports },
     biz: createSupabaseBusinessBackend(db, userId, enText, closeBusiness),
-    admin: createSupabaseAdminBackend(db, userId, undefined, reviewReports),
+    admin: createSupabaseAdminBackend(db, userId, undefined, reviewReports, businessReports),
 
     getSession: () => guard(async () => {
       const { data, error } = await db.auth.getSession();
@@ -371,6 +373,13 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       if (!reviewReports) throw new AppError('unavailable');
       await userId();
       ok(await raw.rpc('report_review', { p_review_id: reviewId, p_reason: reason }));
+    }),
+
+    // 0068: untyped like the review ones above; refused before the server while it is not live.
+    reportBusiness: (businessId, reason) => guard(async () => {
+      if (!businessReports) throw new AppError('unavailable');
+      await userId();
+      ok(await raw.rpc('report_business', { p_business_id: businessId, p_reason: reason }));
     }),
 
     myReview: (bookingId) => guard(async () => {

@@ -2,7 +2,7 @@ import type { AdminBackend } from './adminBackend';
 import type { BusinessBackend } from './bizBackend';
 import type {
   BookingInput, BusinessDetail, DistrictOption, Gender, BusinessSummary, Category, City, GroupBookingInput, GroupQuery, MyBooking, Profile, ProfilePatch,
-  MyPackage, MyReview, Pet, PetInput, PetRecord, PetRecordInput, Review, ReviewReportReason, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
+  BusinessReportReason, MyPackage, MyReview, Pet, PetInput, PetRecord, PetRecordInput, Review, ReviewReportReason, ReviewSummary, SearchFilters, Session, Slot, SlotQuery,
   VenueAvailabilityRow, VenueBooking, VenueBookingInput, VenueDetails, VenueTerms,
 } from './types';
 
@@ -16,8 +16,10 @@ export interface Backend {
    * close button, the admin's closed tab and the "close it first" text.
    * `reviewReports`: reviews can be reported, deleted by their author, and decided on by the admins (0067; REVIEW_REPORTS_LIVE);
    * only then does the app show the report button, the author's own review, the rule under the form, and the admin's report tools.
+   * `businessReports`: a business's page can be reported and the admins decide (0068; BUSINESS_REPORTS_LIVE); only then does the app
+   * show the report button on the business page and the admin's reported list, card and "see its page" button.
    */
-  readonly capabilities: { readonly enText: boolean; readonly closeBusiness: boolean; readonly reviewReports: boolean };
+  readonly capabilities: { readonly enText: boolean; readonly closeBusiness: boolean; readonly reviewReports: boolean; readonly businessReports: boolean };
   /** Business mode (owners and linked staff). */
   readonly biz: BusinessBackend;
   /** Admin mode (admin accounts only). */
@@ -66,6 +68,12 @@ export interface Backend {
    * same review again resolves and changes nothing. The admins are told; nobody learns who reported.
    */
   reportReview(reviewId: string, reason: ReviewReportReason): Promise<void>;
+  /**
+   * Reports an approved business's page. 'invalid' for another reason, 'not_found' unless the business is approved, 'forbidden' for its
+   * owner and linked staff, 'too_many_reports' past 20 in 24 hours. Reporting again while the earlier report is open resolves and
+   * changes nothing; once it was handled, a new report counts. The admins are told once; nobody learns who reported.
+   */
+  reportBusiness(businessId: string, reason: BusinessReportReason): Promise<void>;
   /** The signed-in person's own review of that booking (a group's review from any of its people), or null. */
   myReview(bookingId: string): Promise<MyReview | null>;
   /** Deletes the signed-in person's own review and the reply to it: 'not_found' for anyone else's, 'forbidden' once the app team hid it. */

@@ -8,6 +8,7 @@ import { ADMIN_LIMITS, reviewedDetails, type AdminBusiness, type AdminCity, type
 import type { BusinessStatus } from '../bizTypes';
 import type { Category, City, Session } from '../types';
 import type { BizState } from './biz';
+import { handleBusinessReports, listBusinessReports, type BusinessReportHost } from './businessReports';
 import type { StoredBooking } from './rules';
 import { authorKey, ensureReports, ensureReviews, handleReports, openReports, sorted, toAdminReview, type ReviewHost } from './reviews';
 import { BUSINESSES, CATEGORIES, CITIES, ids } from './seed';
@@ -20,7 +21,7 @@ export interface AdminState {
   categories: Category[];
   seq: number;
 }
-interface Host extends ReviewHost { admin?: AdminState; biz?: BizState; bookings: StoredBooking[]; profile: { fullName: string } | null }
+interface Host extends ReviewHost, BusinessReportHost { admin?: AdminState; biz?: BizState; bookings: StoredBooking[]; profile: { fullName: string } | null }
 export interface DemoAdminContext {
   now(): Date;
   load(): Promise<Host>;
@@ -149,6 +150,8 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
       } else {
         a.status[id] = { status, note: text, changedAt: ctx.now().toISOString() };
       }
+      // As 0068: any decision answers the open reports.
+      handleBusinessReports(st, id, ctx.now().toISOString());
       await ctx.save(st);
     },
 
@@ -222,6 +225,23 @@ export function createDemoAdmin(ctx: DemoAdminContext): AdminBackend {
         blocks.delete(key); // shows nothing again by itself
       }
       st.reviewBlocks = [...blocks];
+      await ctx.save(st);
+    },
+
+    async listBusinessReports() {
+      const { st, a, session } = await open();
+      // Only an approved business is listed (a seed one unless the admin took it off; a registered one by its own status).
+      const named = (id: string) => {
+        const row = rows(st, a, session).find((b) => b.id === id);
+        return row && row.status === 'approved' ? { nameAr: row.nameAr, nameEn: row.nameEn } : null;
+      };
+      return copy(listBusinessReports(st, named));
+    },
+
+    async keepBusiness(id) {
+      const { st, a, session } = await open();
+      if (!rows(st, a, session).some((b) => b.id === id)) fail('not_found');
+      handleBusinessReports(st, id, ctx.now().toISOString());
       await ctx.save(st);
     },
 

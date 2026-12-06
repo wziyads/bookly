@@ -1,4 +1,4 @@
-import type { AdminBusiness, AdminCity, AdminPeriod, AdminReview, AdminStatus, CityInput, ReviewedDetails } from './adminTypes';
+import type { AdminBusiness, AdminBusinessReport, AdminCity, AdminPeriod, AdminReview, AdminStatus, CityInput, ReviewedDetails } from './adminTypes';
 import type { BusinessStatus } from './bizTypes';
 
 /** Admin mode (accounts with profiles.is_admin). Every call by anyone else is 'forbidden'; signed out, 'auth_required'. */
@@ -34,4 +34,8 @@ export interface AdminBackend {
    * itself (0067). It takes the review, so the app never holds the author's id.
    */
   setReviewerBlocked(id: string, blocked: boolean): Promise<void>;
+  /** Approved businesses with open reports, the oldest open report first (0068; BUSINESS_REPORTS_LIVE). */
+  listBusinessReports(): Promise<AdminBusinessReport[]>;
+  /** The business stays as it is; its open reports are marked handled (0068). 'not_found' for no such business. A status decision also handles them. */
+  keepBusiness(id: string): Promise<void>;
 }

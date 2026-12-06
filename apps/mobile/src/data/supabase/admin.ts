@@ -5,9 +5,9 @@ import { riyadhDay } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 
 import type { AdminBackend } from '../adminBackend';
-import type { AdminBusiness, AdminCity, AdminPeriod, AdminReview, PeriodKind } from '../adminTypes';
+import type { AdminBusiness, AdminBusinessReport, AdminCity, AdminPeriod, AdminReview, PeriodKind } from '../adminTypes';
 import type { BusinessStatus } from '../bizTypes';
-import { REVIEW_REPORT_REASONS, type ReviewReportReason, type Serves, type VenueType } from '../types';
+import { BUSINESS_REPORT_REASONS, REVIEW_REPORT_REASONS, type BusinessReportReason, type ReviewReportReason, type Serves, type VenueType } from '../types';
 import { pgError } from './bizMappers';
 import type { Client } from './client';
 
@@ -35,6 +35,13 @@ export const toAdminReview = (r: AdminReviewRow): AdminReview => ({
   serviceNameAr: r.service_name_ar ?? '', serviceNameEn: r.service_name_en ?? '',
   reports: r.reports ?? 0, reasons: (r.reasons ?? []).filter((x): x is ReviewReportReason => (REVIEW_REPORT_REASONS as readonly string[]).includes(x)),
   authorBlocked: r.author_blocked === true,
+});
+
+/** 0068: one approved business with open reports; no reporter in it. */
+export interface AdminBusinessReportRow { business_id: string; name_ar: string; name_en: string; reports: number; reasons: string[] | null }
+export const toAdminBusinessReport = (r: AdminBusinessReportRow): AdminBusinessReport => ({
+  businessId: r.business_id, nameAr: r.name_ar, nameEn: r.name_en, reports: r.reports,
+  reasons: (r.reasons ?? []).filter((x): x is BusinessReportReason => (BUSINESS_REPORT_REASONS as readonly string[]).includes(x)),
 });
 
 export interface AdminBusinessRow {
@@ -66,8 +73,9 @@ const toAdminCity = (r: CityRow): AdminCity => ({ id: r.id, slug: r.slug, nameAr
 /**
  * The live admin backend: admin_* database functions; plain reads check is_admin() first so non-admins get 'forbidden'.
  * `reports`: the database has 0067; without it the three report tools refuse (`unavailable`) and p_reported is never sent.
+ * `businessReports`: the database has 0068; without it the two business tools refuse (`unavailable`).
  */
-export function createSupabaseAdminBackend(client: Client, userId: () => Promise<string>, now: () => Date = () => new Date(), reports = false): AdminBackend {
+export function createSupabaseAdminBackend(client: Client, userId: () => Promise<string>, now: () => Date = () => new Date(), reports = false, businessReports = false): AdminBackend {
   const db = client as unknown as SupabaseClient;
   const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
     await userId();
@@ -140,6 +148,14 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
     async setReviewerBlocked(id, blocked) {
       if (!reports) throw new AppError('unavailable');
       await rpc('admin_set_reviewer_blocked', { p_review_id: id, p_blocked: blocked });
+    },
+    async listBusinessReports() {
+      if (!businessReports) throw new AppError('unavailable');
+      return (await rpc<AdminBusinessReportRow[]>('admin_business_reports', {})).map(toAdminBusinessReport);
+    },
+    async keepBusiness(id) {
+      if (!businessReports) throw new AppError('unavailable');
+      await rpc('admin_keep_business', { p_business_id: id });
     },
   };
 }
