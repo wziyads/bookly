@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { useContext, useEffect, type ReactNode } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { radius, space, useTheme } from './tokens';
 import { Button, Txt } from './ui';
@@ -33,6 +34,7 @@ export function ConfirmDialog({
   confirmDisabled?: boolean;
 }) {
   const { colors } = useTheme();
+  const insets = useContext(SafeAreaInsetsContext);
   useEffect(() => {
     // Android moves focus into a Modal by itself; iOS needs the title announced.
     if (visible && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(title);
@@ -42,8 +44,10 @@ export function ConfirmDialog({
       {/* A text field in the dialog (a reason, say) must not hide the buttons under the keyboard. */}
       <KeyboardAvoidingView testID="confirm-dialog-keyboard" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <View
+        testID="confirm-dialog-scrim"
         accessibilityViewIsModal
-        style={{ flex: 1, justifyContent: 'center', padding: space.xl, backgroundColor: colors.scrim }}>
+        style={{ flex: 1, justifyContent: 'center', paddingHorizontal: space.xl, paddingTop: Math.max(space.xl, insets?.top ?? 0),
+          paddingBottom: Math.max(space.xl, insets?.bottom ?? 0), backgroundColor: colors.scrim }}>
         <View
           style={{
             flexShrink: 1,

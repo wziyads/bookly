@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -47,4 +48,16 @@ test('long content scrolls inside the dialog; the buttons stay outside it, alway
   expect(body.getByText('long')).toBeTruthy();
   expect(body.getByText('t')).toBeTruthy();
   expect(body.queryByRole('button', { name: 'ok' })).toBeNull();
+});
+
+test('a tall dialog stays clear of the clock and the home bar; a label on two lines is centred', async () => {
+  await render(
+    <SafeAreaInsetsContext value={{ top: 62, bottom: 34, left: 0, right: 0 }}>
+      <ConfirmDialog visible title="t" confirmLabel="ok" cancelLabel="no" onConfirm={() => {}} onCancel={() => {}} />
+    </SafeAreaInsetsContext>,
+  );
+  const around = StyleSheet.flatten(screen.getByTestId('confirm-dialog-scrim').props.style);
+  expect(around.paddingTop).toBeGreaterThanOrEqual(62);
+  expect(around.paddingBottom).toBeGreaterThanOrEqual(34);
+  expect(StyleSheet.flatten(screen.getByText('ok').props.style).textAlign).toBe('center');
 });

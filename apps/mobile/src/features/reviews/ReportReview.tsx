@@ -68,11 +68,11 @@ export function ReportReview({ reviewId, author, returnTo }: { reviewId: string;
                 accessibilityLabel={t(`reviews.reason.${x}`)}
                 accessibilityState={{ selected }}
                 onPress={() => { setReason(x); setError(null); }}
-                style={{ minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.md,
+                style={{ minHeight: minTouch, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md,
                   borderWidth: 1, borderColor: selected ? colors.primary : colors.border }}>
                 {/* The mark, not only the border colour, says which is chosen; a screen reader hears the selected state instead. */}
                 <Txt color={colors.primary}>{selected ? '✓' : ' '}</Txt>
-                <Txt>{t(`reviews.reason.${x}`)}</Txt>
+                <Txt style={{ flexShrink: 1 }}>{t(`reviews.reason.${x}`)}</Txt>
               </Pressable>
             );
           })}
