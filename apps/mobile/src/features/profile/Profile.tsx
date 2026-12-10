@@ -98,7 +98,7 @@ export function Profile() {
       <NameAndGender />
       <View style={{ gap: space.xs }}>
         <Txt variant="small" muted>{t('profile.phone')}</Txt>
-        <Txt style={{ writingDirection: 'ltr' }}>{profile.phone ?? ''}</Txt>
+        <Txt ltr>{profile.phone ?? ''}</Txt>
       </View>
       {languagePicker}
       <View style={{ gap: space.xs }}>

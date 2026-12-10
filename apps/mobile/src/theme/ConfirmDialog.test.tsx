@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { setMockFocused } from '@/test/render';
@@ -42,6 +42,15 @@ test('while loading neither button can be pressed', async () => {
 test('the dialog moves up with the keyboard, so a text field in it never hides the buttons', async () => {
   await render(<ConfirmDialog visible title="t" confirmLabel="ok" cancelLabel="no" onConfirm={() => {}} onCancel={() => {}} />);
   expect(screen.getByTestId('confirm-dialog-keyboard')).toBeTruthy();
+});
+
+test('on Android too: drawn under the system bars, the dialog is no longer shrunk for the keyboard by the system', async () => {
+  const os = jest.replaceProperty(Platform, 'OS', 'android');
+  const draw = jest.spyOn(KeyboardAvoidingView.prototype, 'render');
+  await render(<ConfirmDialog visible title="t" confirmLabel="ok" cancelLabel="no" onConfirm={() => {}} onCancel={() => {}} />);
+  expect((draw.mock.contexts.at(-1) as KeyboardAvoidingView).props.behavior).toBe('padding');
+  draw.mockRestore();
+  os.restore();
 });
 
 test('long content scrolls inside the dialog; the buttons stay outside it, always reachable', async () => {

@@ -60,7 +60,7 @@ export function Clients() {
               style={{ padding: space.md, gap: space.xs, borderRadius: radius.lg, backgroundColor: colors.surface, ...raised(colors) }}>
               <Txt variant="heading">{c.name}</Txt>
               {c.visitor ? <Badge icon="pin" label={t('bizClients.visitor')} color={colors.primary} /> : null}
-              <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{c.phone}</Txt>
+              <Txt muted ltr style={{ alignSelf: 'flex-start' }}>{c.phone}</Txt>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
                 <Txt variant="small">{countText(venue ? 'bizClients.doneN' : 'bizClients.visitsN', c.visits)}</Txt>
                 {c.upcoming ? <Txt variant="small">{t('bizClients.upcoming', { count: count(c.upcoming) })}</Txt> : null}

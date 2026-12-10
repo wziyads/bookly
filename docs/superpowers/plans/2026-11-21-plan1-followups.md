@@ -1348,8 +1348,27 @@ Read through without an Android tool on the Mac:
   step back, like the link on the page (`StepHeader` in `src/features/booking/parts.tsx`). Covered by tests only.
 - Already handled: the notification channel, `geo:` links, live regions, dialogs that close with back, dates without the Hijri calendar.
 
-To look at on the first run: the keyboard over the fields at the end of a form and in a dialog (Android 15 and later draw the app under the system bars, so the
-window may no longer shrink for it), and the back button inside a booking.
+First run (2026-12-10), the demo build without live keys (`assembleRelease`, arm64) on an Android 16 emulator, in Arabic:
+- The build refused the permission texts in `locales/*.json`: they are Info.plist keys, and Android's lint stops at translations with no default. They now sit
+  under `"ios"`, which Expo writes only to the iPhone (checked with its own `getResolvedLocalesAsync`: the iPhone gets the same texts, Android none).
+- `android.blockedPermissions` leaves out drawing over other apps and the storage access; `android.allowBackup: false` keeps the stored sign-in out of phone backups.
+  The badge permissions in the build come from `expo-notifications`.
+- Phone numbers showed as "966500000101+": `writingDirection` is read on iOS only. `Txt` has `ltr`, which on Android wraps the text in an LTR isolate; used
+  wherever a phone number or a city's code is shown.
+- The keyboard covered the field being typed in, on a page (the booking's notes) and in a dialog (the reason for a rejection): Android 15 and later draw the app
+  under the system bars, and the window no longer shrinks for the keyboard. `Screen` and `ConfirmDialog` make room for it themselves on Android
+  (`KeyboardAvoidingView` with `padding`). Seen fixed on the emulator.
+- A label sized to its own text could lose its last word: the pet type chip «حيوان آخر» showed «حيوان», the booking's button «تغيير إلى: لم يحضر» showed
+  «تغيير إلى: لم». Android's default line breaking ('highQuality') moved the last word to a second line the label had no room for, when the width was just
+  enough. `Txt` (and the status badge) use `textBreakStrategy="simple"`, which iOS ignores. Seen fixed, and long paragraphs still wrap as before.
+- Also fine: choosing a photo (Android's own picker; the app sees only the picture chosen), registering a business, and business mode's calendar, clients,
+  manage, more and a booking's details.
+- Fine as they were: right to left, the font, the home screen, a business, a hall, the pet clinic, search, sign-in and the profile form, a whole booking,
+  my bookings, the profile, the admin panel with its five tabs, and the back button inside a booking (step 2 to step 1, then out).
+
+Left for the first real phone: notifications, maps and call links, large text, and the keyboard on Android 14 or older (the review's one open question:
+if the system still shrinks the window there, the room made for the keyboard could be doubled).
+Minors: a text field's own direction on Android (a business phone typed with "+" in the settings) still follows the page; `TextInput` has no `writingDirection` there.
 
 ## App Store check (2026-12-07)
 

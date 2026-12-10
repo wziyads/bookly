@@ -114,7 +114,7 @@ export function BizVenueBookingDetail() {
         {b.personPhone ? (
           <View style={{ gap: 2 }}>
             <Txt variant="small" muted>{t('bizVenue.phone')}</Txt>
-            <Txt style={{ writingDirection: 'ltr' }}>{b.personPhone}</Txt>
+            <Txt ltr>{b.personPhone}</Txt>
           </View>
         ) : null}
         <Fact label={t('venue.summary.sections')} value={listText(bookedSections(b).map(sectionText))} />

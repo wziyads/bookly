@@ -28,7 +28,7 @@ export function AdminCities() {
             onPress={() => router.push(`/admin/city/${c.id}`)}
             style={({ pressed }) => ({ padding: space.md, gap: 2, borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1, ...raised(colors) })}>
             <Txt variant="heading">{localName(c.nameAr, c.nameEn, lang)}</Txt>
-            <Txt variant="small" muted style={{ writingDirection: 'ltr' }}>{c.slug}</Txt>
+            <Txt variant="small" muted ltr>{c.slug}</Txt>
           </Pressable>
         ))}
       </View>
