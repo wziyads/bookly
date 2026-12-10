@@ -432,3 +432,9 @@ test('no notification, no row; and the helpers are not for clients', async () =>
     assert.deepEqual(r, { a: false, u: false }, f);
   }
 });
+
+test('the four functions pin search_path, as every function here does (0038)', async () => {
+  const r = await db.query(`select proname, proconfig from pg_proc where proname in ('_notif_text', '_notif_words', '_bidi_iso', '_bidi_line') order by proname`);
+  assert.equal(r.rows.length, 4);
+  for (const row of r.rows) assert.deepEqual(row.proconfig, ['search_path=public'], row.proname);
+});

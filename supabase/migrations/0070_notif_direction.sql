@@ -27,7 +27,7 @@ set lock_timeout = '5s';
 -- The letters are the app's (bidi.ts): Arabic U+0620-U+064A, U+066E-U+06D3, U+0750-U+077F, U+FB50-U+FDFF, U+FE70-U+FEFC;
 -- Latin A-Z, a-z and U+00C0-U+024F.
 create or replace function _bidi_iso(p_text text, p_en boolean) returns text
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select case
     when p_text is null then null
     when p_text ~ ('[' || case when p_en
@@ -39,7 +39,7 @@ language sql immutable as $$
 $$;
 
 create or replace function _bidi_line(p_text text, p_en boolean) returns text
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select case
     when p_text is null then null
     -- the first letter of the text, of either language; marks, isolates, digits and signs are passed over
