@@ -5,6 +5,8 @@ import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 await db.query(`update profiles set full_name = 'سارة العتيبي', phone = '+966500000044' where id = $1`, [F.CUST_M]);
 await db.exec(`create or replace function _http_post(p_url text, p_body jsonb) returns bigint language sql as $$ select 1::bigint $$;`);
 
@@ -85,7 +87,7 @@ test('completing a visit asks for a review two hours later, unless it was review
   const delay = (new Date(n[0].send_after).getTime() - Date.now()) / 60_000;
   assert.ok(delay > 110 && delay < 130, String(delay));
   const text = async () => (await db.query('select * from _notif_text($1, now())', [n[0].id])).rows[0];
-  assert.equal((await text()).body, 'كيف كانت زيارتك لدى Barber؟ شاركنا تقييمك.');
+  assert.equal(bare((await text()).body), 'كيف كانت زيارتك لدى Barber؟ شاركنا تقييمك.');
   assert.equal((await text()).open, `/booking/${b}`);
   await submit(F.CUST_M, b, 5);
   assert.equal(await text(), undefined);

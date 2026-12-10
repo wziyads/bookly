@@ -9,6 +9,8 @@ import { seedFixture } from './fixture.mjs';
 // the day through the notifications outbox.
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const VET_OWNER = uid(50); // owns clinic A
 const VET2_OWNER = uid(51); // owns clinic B
@@ -106,7 +108,10 @@ const reminders = async () => (await db.query(
   `select pet_record_id, kind::text, channel, user_id, phone, booking_id, business_id, data, status
      from notifications where pet_record_id is not null`)).rows
   .sort((x, y) => (`${x.pet_record_id}${x.kind}${x.channel}` < `${y.pet_record_id}${y.kind}${y.channel}` ? -1 : 1));
-const text = async (id, now) => (await db.query('select title, body, open from _notif_text($1, $2)', [id, now])).rows[0];
+const text = async (id, now) => {
+  const r = (await db.query('select title, body, open from _notif_text($1, $2)', [id, now])).rows[0];
+  return r && { ...r, body: bare(r.body) };
+};
 const rowOf = async (rec, kind, channel = 'push') => (await one(
   `select id from notifications where pet_record_id = $1 and kind::text = $2 and channel = $3`, [rec, kind, channel]))?.id;
 
@@ -634,10 +639,11 @@ test('dispatch sends the reminder push with the pet page and records the SMS; a 
   const reqs = (await db.query('select url, body from fake_requests')).rows;
   assert.equal(reqs.length, 1);
   assert.equal(reqs[0].url, 'https://exp.host/--/api/v2/push/send');
-  assert.deepEqual(reqs[0].body, [{
+  assert.deepEqual(reqs[0].body.map(m => ({ ...m, body: bare(m.body) })), [{
     to: TOKEN, title: 'تذكير بموعد تطعيم', body: 'موعد داء الكلب لـMisho بعد ٧ أيام', sound: 'default', data: { open: `/pet/${CAT}` },
   }]);
-  assert.deepEqual(await one(`select status, body from notifications where pet_record_id = $1 and channel = 'sms'`, [r]),
+  const smsRow = await one(`select status, body from notifications where pet_record_id = $1 and channel = 'sms'`, [r]);
+  assert.deepEqual({ ...smsRow, body: bare(smsRow.body) },
     { status: 'recorded', body: 'موعد تطعيم Misho بعد ٧ أيام' });
   assert.deepEqual((await db.query(`select status, last_error from notifications where pet_record_id = $1`, [moved])).rows,
     [{ status: 'skipped', last_error: 'not_current' }, { status: 'skipped', last_error: 'not_current' }]);

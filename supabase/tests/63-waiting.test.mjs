@@ -7,6 +7,8 @@ import { seedFixture } from './fixture.mjs';
 // for that choice once, and nothing is held for anyone. No client function returns another person's request or a count.
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const one = async (sql, p = []) => (await db.query(sql, p)).rows[0];
 const rows = async (sql, p = []) => (await db.query(sql, p)).rows;
@@ -64,7 +66,7 @@ const run = async (limit) => (await one(limit ? 'select tell_waiting($1) n' : 's
 const pushes = (user) => rows(`select id, user_id, channel, business_id, data from notifications where kind = 'waiting_open'
   ${user ? 'and user_id = $1' : ''} order by user_id, created_at`, user ? [user] : []);
 const open = async () => (await rows('select count(*)::int n from waiting_days where told_at is null'))[0].n;
-const text = (nid, now = '2030-01-05T09:00:00Z') => rows('select title, body, open from _notif_text($1, $2)', [nid, now]);
+const text = async (nid, now = '2030-01-05T09:00:00Z') => (await rows('select title, body, open from _notif_text($1, $2)', [nid, now])).map(r => ({ ...r, body: bare(r.body) }));
 const today = async () => (await one(`select (now() at time zone 'Asia/Riyadh')::date::text d`)).d;
 
 beforeEach(async () => {

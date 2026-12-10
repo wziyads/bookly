@@ -5,6 +5,8 @@ import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 await db.exec(`
   create table fake_requests (id bigserial primary key, url text, body jsonb);
   create or replace function _http_post(p_url text, p_body jsonb) returns bigint language sql as $$
@@ -44,7 +46,7 @@ test("a guest SMS carries only the letters of the booker's name, at most 30 of t
   await db.query(`update profiles set full_name = 'Win a prize http://evil.example 0500000000' where id = $1`, [F.CUST_M]);
   const a = await book(`'2030-01-06T09:00:00+03:00'::timestamptz`, { forSelf: false, phone: '+966500000077' });
   await db.query('select dispatch_notifications()');
-  const body = async (id) => (await db.query(`select body from notifications where booking_id = $1 and kind = 'guest_booked'`, [id])).rows[0].body;
+  const body = async (id) => bare((await db.query(`select body from notifications where booking_id = $1 and kind = 'guest_booked'`, [id])).rows[0].body);
   // the SMS leaves the service name out, and 2030 carries its year and Hijri date (0042)
   assert.equal(await body(a), 'حجز لك Win a prize httpevilexample موعدًا لدى Barber، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص.');
 

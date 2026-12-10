@@ -6,6 +6,8 @@ import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 
 // Stand-ins for the live project's pg_net and Vault, so the real _sms_post, _http_response and _secret run:
 // net.http_post records each request, net._http_response holds the replies a test sets, vault.decrypted_secrets the keys.
@@ -60,7 +62,7 @@ test('without the Unifonic key, booking SMS is recorded exactly as before and no
   await dispatch();
   const r = await sms(id);
   assert.equal(r.status, 'recorded');
-  assert.equal(r.body, TEXT);
+  assert.equal(bare(r.body), TEXT);
   assert.ok(r.sent_at);
   assert.equal(r.sms_request, null);
   assert.equal(r.last_error, null);
@@ -86,12 +88,12 @@ test('with the key, a booking SMS goes to Unifonic as Bookly and waits for the r
   await dispatch();
   const sent = await posts();
   assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0].params, { AppSid: KEY, SenderID: 'Bookly', Recipient: '966512345678', Body: TEXT, responseType: 'JSON' });
+  assert.deepEqual({ ...sent[0].params, Body: bare(sent[0].params.Body) }, { AppSid: KEY, SenderID: 'Bookly', Recipient: '966512345678', Body: TEXT, responseType: 'JSON' });
   assert.equal(sent[0].headers.Accept, 'application/json');
   const r = await sms(id);
   assert.equal(r.status, 'sending');
   assert.equal(r.sms_request, Number(sent[0].id));
-  assert.equal(r.body, TEXT);
+  assert.equal(bare(r.body), TEXT);
 
   await dispatch();
   assert.equal((await posts()).length, 1, 'nothing is sent twice');
@@ -197,7 +199,7 @@ test('a request pg_net cannot take is tried again in five minutes, three attempt
       assert.equal(r.attempts, i);
       assert.equal(r.status, i < 3 ? 'queued' : 'failed');
       assert.equal(r.last_error, 'sms_post_failed');
-      assert.equal(r.body, TEXT);
+      assert.equal(bare(r.body), TEXT);
     }
   } finally {
     await db.exec(FAKE_POST);

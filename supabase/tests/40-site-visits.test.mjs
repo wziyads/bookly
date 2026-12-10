@@ -12,6 +12,8 @@ import { seedFixture } from './fixture.mjs';
 // counted against a package, and never shown where services are listed.
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const V_OWNER = uid(90); // owns the hall (both sections)
 const V2_OWNER = uid(91); // owns the istiraha (men only)
@@ -86,7 +88,7 @@ const raw = async (svc, sec, st, by, start, minutes = 30) => (await one(
      $6::timestamptz + make_interval(mins => $7), $6::timestamptz + make_interval(mins => $7), 0, 'confirmed') returning id`,
   [V, sec, svc, st, by, start, minutes])).id;
 const clean = () => db.exec('delete from notifications; delete from bookings;');
-const text = async (id, now) => (await rows('select title, body, open from _notif_text($1, $2)', [id, now]))[0];
+const text = async (id, now) => (await rows('select title, body, open from _notif_text($1, $2)', [id, now])).map(r => ({ ...r, body: bare(r.body) }))[0];
 const note = async (booking, kind, channel, user) => (await one(
   `select id from notifications where booking_id = $1 and kind = $2 and channel = $3 and ($4::uuid is null or user_id = $4)`,
   [booking, kind, channel, user ?? null]))?.id;

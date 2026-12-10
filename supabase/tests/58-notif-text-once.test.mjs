@@ -180,7 +180,8 @@ test('0062 _notif_text returns exactly what 0061 did, for every kind, locale, ch
     `select n.kind::text, n.channel, c.p_now, o, w from cases c join notifications n on n.id = c.nid,
        lateral (select coalesce(jsonb_agg(to_jsonb(t)), '[]') o from _notif_text_0061(c.nid, c.p_now) t) a,
        lateral (select coalesce(jsonb_agg(to_jsonb(t)), '[]') w from _notif_text(c.nid, c.p_now) t) b
-      where o is distinct from w limit 5`)).rows;
+      -- Plan 58 (0070): the text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; take them out.
+      where o::text is distinct from translate(w::text, chr(8206) || chr(8207) || chr(8296) || chr(8297), '') limit 5`)).rows;
   assert.deepEqual(diffs, [], 'a notification text differs from 0061');
 });
 

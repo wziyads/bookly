@@ -9,6 +9,8 @@ import { seedFixture } from './fixture.mjs';
 // booked under; a business cannot cancel a booking that has ended.
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const one = async (sql, p = []) => (await db.query(sql, p)).rows[0];
 const rows = async (sql, p = []) => (await db.query(sql, p)).rows;
@@ -33,7 +35,7 @@ const book = async (start, o = {}) => (await one(
    o.phone ?? '+966500000044', start, o.group ?? null, o.source ?? 'app'])).id;
 const note = async (where, kind, channel, p) => (await one(
   `select id from notifications where ${where} = $1 and kind = $2 and channel = $3`, [p, kind, channel])).id;
-const text = async (id, now) => (await rows('select title, body, open from _notif_text($1, $2)', [id, now]))[0];
+const text = async (id, now) => (await rows('select title, body, open from _notif_text($1, $2)', [id, now])).map(r => ({ ...r, body: bare(r.body) }))[0];
 const locale = l => db.query('update profiles set locale = $2 where id = $1', [F.CUST_M, l]);
 
 // ------------------------------------------------------------------ a venue and a pet

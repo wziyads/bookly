@@ -9,6 +9,8 @@ import { seedFixture } from './fixture.mjs';
 // count, add-ons and the current terms, and no section can hold two bookings for overlapping times.
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const V_OWNER = uid(60); // owns the hall
 const V2_OWNER = uid(61); // owns the istiraha
@@ -777,7 +779,7 @@ test('notifications: the confirmation, a reminder the day before and the owner�
       order by kind, channel`, [id]));
   const text = async (id, kind, channel, when = null) => (await rows(
     `select t.* from notifications n, _notif_text(n.id, coalesce($4::timestamptz, now())) t
-      where n.venue_booking_id = $1 and n.kind = $2 and n.channel = $3`, [id, kind, channel, when]))[0];
+      where n.venue_booking_id = $1 and n.kind = $2 and n.channel = $3`, [id, kind, channel, when])).map(r => ({ ...r, body: bare(r.body) }))[0];
   try {
     const id = await book(F.CUST_M, { date: await dayPlus(5) });
     const k = await vb(id);
@@ -832,7 +834,7 @@ test('a venue SMS never carries the owner-written session name; the push keeps t
   const SPAM = 'للدفع واتساب 0551234567 wa.me/x';
   const text = async (id, kind, channel, when = null) => (await rows(
     `select t.* from notifications n, _notif_text(n.id, coalesce($4::timestamptz, now())) t
-      where n.venue_booking_id = $1 and n.kind = $2 and n.channel = $3`, [id, kind, channel, when]))[0];
+      where n.venue_booking_id = $1 and n.kind = $2 and n.channel = $3`, [id, kind, channel, when])).map(r => ({ ...r, body: bare(r.body) }))[0];
   try {
     const id = await book(F.CUST_M, { date: await dayPlus(5) });
     const k = await vb(id);
