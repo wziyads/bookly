@@ -1203,7 +1203,7 @@ Built:
 - A card's rating number is in the ordinary text colour (gold on white was 2:1), with the gold star before it in Arabic too.
 
 Minors left:
-- Android right to left is not run on a device (no emulator).
+- ~~Android right to left is not run on a device (no emulator).~~ Run on the Android 16 emulator (2026-12-10): fine.
 - In Expo Go on iPhone the status bar stays black on the green headers: Expo Go's own settings do not let an app change it.
 
 ## Plan 53 (2026-12-06): signed-in-only functions closed to visitors
@@ -1285,7 +1285,8 @@ Minors left:
   the staff link is cleared and it leaves their list.
 - The live contract case for closing is not run (see above); after the push, close one throwaway business once by hand.
 - The five admin tabs were measured, not seen on a device: IBM Plex Sans Arabic 16pt puts «Suspended» at 81pt and «Approved»
-  at 70pt against about 68pt a tab on a 390pt-wide phone, so the labels shrink (down to 75%).
+  at 70pt against about 68pt a tab on a 390pt-wide phone, so the labels shrink (down to 75%). Seen on the Android emulator (2026-12-10/11): in Arabic
+  they fit; in English they shrink as measured and stay readable; at the largest text they wrap to two rows.
 
 Needs the 0065 and 0066 live push, then `CLOSE_BUSINESS_LIVE = true` and regenerated types.
 
@@ -1338,8 +1339,9 @@ compared with the version before, pixel by pixel: only the words in the two-way 
 
 Minors left:
 - The tab bar's labels do not grow. The iPhone's own tab bars do not either: they show a large version while a tab is held.
-- A field's hint text is shrunk by iOS to fit one line, so it is smaller than the text typed into it.
-- Not looked at on Android, whose largest setting is 2 times.
+- A field's hint text is shrunk by iOS to fit one line, so it is smaller than the text typed into it. Android cuts it with «…» instead
+  (the search box in English at the largest text: «Type a salon, spa or busin…»). The field's label above it says what to type.
+- ~~Not looked at on Android, whose largest setting is 2 times.~~ Looked at on the emulator (2026-12-11): see "Android, before the first run".
 
 ## Android, before the first run (2026-12-07)
 
@@ -1366,9 +1368,28 @@ First run (2026-12-10), the demo build without live keys (`assembleRelease`, arm
 - Fine as they were: right to left, the font, the home screen, a business, a hall, the pet clinic, search, sign-in and the profile form, a whole booking,
   my bookings, the profile, the admin panel with its five tabs, and the back button inside a booking (step 2 to step 1, then out).
 
-Left for the first real phone: notifications, maps and call links, large text, and the keyboard on Android 14 or older (the review's one open question:
+Large text (2026-12-11), the emulator at its largest setting (2 times; Android 14 and later grow big letters less than small ones, so body text is about 1.76 times):
+- Labels sized to their own text still lost their end: «ذكر» showed «ذك», «حيوان آخر» showed «حيوان». The cause under the line breaking above: apps that
+  target Android 15 or later get TextViews that size text by the ink of its letters (`useBoundsForWidth`), while React Native measures each Text by the
+  letters' spacing. A final «ر» has a tail that reaches past its spacing, so the drawn text did not fit the measured width and its end moved to a hidden line.
+  React Native 0.88 does not set it either way (`TextLayoutManager` has the method but never calls it). The app's config plugin
+  `plugins/withAndroidTextBounds.js` gives the theme a text style with `android:useBoundsForWidth` false, so drawing uses the same widths as measuring;
+  Android 14 and older ignore it. Measured on the emulator: the same widths before and after, now with every letter; the tails are not clipped.
+- The tab names ran into the phone's gesture bar: Android grows them with the text size (iOS keeps them one size and shows them magnified on a
+  long press), but React Navigation keeps the bar 49 points tall. `useTabBarStyle` (`src/theme/tabBar.ts`) grows both tab bars with the names on Android.
+- An amount could break across lines, «٣٠» at the end of one and «ر.س» on the next: `formatSar` joins them with a no-break space.
+- Also fine at that size: home, a business, a booking's first step, my bookings, the profile, search, a new pet, the admin panel and its categories,
+  registering a business, and business mode's calendar, clients, manage, more, walk-in, settings, closures, reviews and photos. At the normal size
+  nothing changed. The customer screens in English at that size were fine too.
+
+Names for TalkBack (2026-12-11): on 24 screens (customer, admin and business, with a booking's, a client's and a service's details) every element
+that can be pressed has a name, its own or its text's (read from the screen's accessibility tree with uiautomator).
+
+Left for the first real phone: notifications, maps and call links, and the keyboard on Android 14 or older (the review's one open question:
 if the system still shrinks the window there, the room made for the keyboard could be doubled).
-Minors: a text field's own direction on Android (a business phone typed with "+" in the settings) still follows the page; `TextInput` has no `writingDirection` there.
+Minors: ~~a text field's own direction on Android (a business phone typed with "+" in the settings) still follows the page; `TextInput` has no `writingDirection` there.~~
+Tried 2026-12-11 on the emulator: «+966500000101» typed into the business phone shows in order, focused or not. React Native's Android `TextInput` indeed reads
+no `writingDirection`, but Android lays the field out right; nothing to fix. Check it again on the first real phone.
 
 ## App Store check (2026-12-07)
 
