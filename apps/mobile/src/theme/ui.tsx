@@ -65,7 +65,9 @@ export function Txt({ variant = 'body', muted, color, heading, ltr, style, child
   const { colors } = useTheme();
   const base: TextStyle = { ...type[variant], ...letterRoom, color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto', ...(ltr ? { writingDirection: 'ltr' } : null) };
   const text = ltr && Platform.OS === 'android' && typeof children === 'string' && children ? ltrIsolate(children) : children;
-  return <Text maxFontSizeMultiplier={maxGrowth[variant]} {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]}>{text}</Text>;
+  // Android's default line breaking ('highQuality') moved the last word of a label sized to its own text onto a hidden second
+  // line ("حيوان آخر" showed "حيوان"). iOS ignores the prop.
+  return <Text textBreakStrategy="simple" maxFontSizeMultiplier={maxGrowth[variant]} {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]}>{text}</Text>;
 }
 
 /**

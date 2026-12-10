@@ -27,3 +27,8 @@ test('without ltr nothing changes', async () => {
   await renderWithProviders(<Txt testID="t">{PHONE}</Txt>);
   expect(screen.getByTestId('t').props.children).toBe(PHONE);
 });
+
+test("a label sized to its own text keeps its last word on Android: the default line breaking moved it to a hidden second line", async () => {
+  await renderWithProviders(<Txt testID="t">تغيير إلى: لم يحضر</Txt>);
+  expect(screen.getByTestId('t').props.textBreakStrategy).toBe('simple');
+});

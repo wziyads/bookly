@@ -1358,10 +1358,16 @@ First run (2026-12-10), the demo build without live keys (`assembleRelease`, arm
 - The keyboard covered the field being typed in, on a page (the booking's notes) and in a dialog (the reason for a rejection): Android 15 and later draw the app
   under the system bars, and the window no longer shrinks for the keyboard. `Screen` and `ConfirmDialog` make room for it themselves on Android
   (`KeyboardAvoidingView` with `padding`). Seen fixed on the emulator.
+- A label sized to its own text could lose its last word: the pet type chip «حيوان آخر» showed «حيوان», the booking's button «تغيير إلى: لم يحضر» showed
+  «تغيير إلى: لم». Android's default line breaking ('highQuality') moved the last word to a second line the label had no room for, when the width was just
+  enough. `Txt` (and the status badge) use `textBreakStrategy="simple"`, which iOS ignores. Seen fixed, and long paragraphs still wrap as before.
+- Also fine: choosing a photo (Android's own picker; the app sees only the picture chosen), registering a business, and business mode's calendar, clients,
+  manage, more and a booking's details.
 - Fine as they were: right to left, the font, the home screen, a business, a hall, the pet clinic, search, sign-in and the profile form, a whole booking,
   my bookings, the profile, the admin panel with its five tabs, and the back button inside a booking (step 2 to step 1, then out).
 
-Left for the first real phone: a photo from the phone's picker, notifications, maps and call links, large text.
+Left for the first real phone: notifications, maps and call links, large text, and the keyboard on Android 14 or older (the review's one open question:
+if the system still shrinks the window there, the room made for the keyboard could be doubled).
 Minors: a text field's own direction on Android (a business phone typed with "+" in the settings) still follows the page; `TextInput` has no `writingDirection` there.
 
 ## App Store check (2026-12-07)

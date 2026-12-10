@@ -39,7 +39,7 @@ never been run on an Android phone**, so the iPhone version should go first.
 - [ ] Set the permanent identifier (`android.package`) once the owner has chosen it; a build needs it. The first test build used a temporary one.
 - [x] Leave out the permissions the app does not use (drawing over other apps, the phone's storage), and keep the sign-in out of phone backups.
 - [x] Run the app on an Android emulator (Android 16, 10 December 2026): the main screens, the back button, the keyboard. Three fixes came from it.
-- [ ] On a real Android phone: choosing a photo, notifications, maps and call links, large text.
+- [ ] On a real Android phone: notifications, maps and call links, large text, and the keyboard on an older Android (14 or earlier).
 - [ ] Take the store pictures from an Android phone or emulator.
 
 ## 4. Answers for Google's "Data safety" form
