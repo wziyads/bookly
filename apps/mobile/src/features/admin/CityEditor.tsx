@@ -60,7 +60,7 @@ function Form({ existing }: { existing: AdminCity | null }) {
         // Fixed once the city exists: shown as text, not as a field that looks locked for now.
         <View accessible accessibilityLabel={`${t('admin.city.slug')}: ${slug}`} style={{ gap: space.xs }}>
           <Txt variant="small" muted>{t('admin.city.slug')}</Txt>
-          <Txt style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{slug}</Txt>
+          <Txt ltr style={{ alignSelf: 'flex-start' }}>{slug}</Txt>
         </View>
       ) : (
         <>

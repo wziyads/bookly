@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   I18nManager,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -22,6 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
 import { PressableScale } from './motion';
+import { ltrIsolate } from '@/lib/digits';
 import type { AppErrorCode } from '@/lib/errors';
 
 import { letterRoom, maxGrowth, minTouch, radius, raised, space, type, useTextGrowth, useTheme, type TypeName } from './tokens';
@@ -36,29 +38,34 @@ export function Screen({ children, scroll = false }: { children: ReactNode; scro
   const { colors } = useTheme();
   const aboveTabs = useContext(AboveTabs);
   const padding = { padding: space.lg, gap: space.lg };
+  const body = scroll ? (
+    <ScrollView
+      contentContainerStyle={padding}
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      keyboardShouldPersistTaps="handled">
+      {children}
+    </ScrollView>
+  ) : (
+    <View style={[{ flex: 1 }, padding]}>{children}</View>
+  );
   return (
     <SafeAreaView edges={aboveTabs ? ['top', 'left', 'right'] : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
-      {scroll ? (
-        <ScrollView
-          contentContainerStyle={padding}
-          automaticallyAdjustKeyboardInsets
-          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-          keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[{ flex: 1 }, padding]}>{children}</View>
-      )}
+      {/* iOS moves the page with the scroll view. Android 15 and later draw the app under the system bars, so the window no
+          longer shrinks for the keyboard: the page makes room for it itself, or a field near the bottom typed blind. */}
+      {Platform.OS === 'android' ? <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>{body}</KeyboardAvoidingView> : body}
     </SafeAreaView>
   );
 }
 
-type TxtProps = TextProps & { variant?: TypeName; muted?: boolean; color?: string; heading?: boolean };
+/** `ltr`: left-to-right text such as a phone number. iOS reads `writingDirection`; Android ignores it, so there the text is isolated. */
+type TxtProps = TextProps & { variant?: TypeName; muted?: boolean; color?: string; heading?: boolean; ltr?: boolean };
 
-export function Txt({ variant = 'body', muted, color, heading, style, ...rest }: TxtProps) {
+export function Txt({ variant = 'body', muted, color, heading, ltr, style, children, ...rest }: TxtProps) {
   const { colors } = useTheme();
-  const base: TextStyle = { ...type[variant], ...letterRoom, color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto' };
-  return <Text maxFontSizeMultiplier={maxGrowth[variant]} {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]} />;
+  const base: TextStyle = { ...type[variant], ...letterRoom, color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto', ...(ltr ? { writingDirection: 'ltr' } : null) };
+  const text = ltr && Platform.OS === 'android' && typeof children === 'string' && children ? ltrIsolate(children) : children;
+  return <Text maxFontSizeMultiplier={maxGrowth[variant]} {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]}>{text}</Text>;
 }
 
 /**

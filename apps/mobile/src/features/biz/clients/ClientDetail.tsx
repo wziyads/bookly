@@ -91,7 +91,7 @@ function Detail({ phone, name, visits, noShows, note: initialNote, visitor, hist
       <Button label={t('bizCal.back')} variant="secondary" onPress={back} />
       <Banner title={name} />
       {visitor ? <Badge icon="pin" label={t('bizClients.visitor')} color={colors.primary} /> : null}
-      <Txt muted style={{ writingDirection: 'ltr', alignSelf: 'flex-start' }}>{phone}</Txt>
+      <Txt muted ltr style={{ alignSelf: 'flex-start' }}>{phone}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
         {/* at a venue «زيارة» is the site visit */}
         <Txt>{countText(venue ? 'bizClients.doneN' : 'bizClients.visitsN', visits)}</Txt>

@@ -1,4 +1,6 @@
 {
-  "NSPhotoLibraryUsageDescription": "The app uses your photos so you can add a picture of your pet, your business or your team.",
-  "NSLocationWhenInUseUsageDescription": "The app uses your location only when you choose a home visit, to check that the business reaches your area and so its team can find you, or when you set your own business's location."
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "The app uses your photos so you can add a picture of your pet, your business or your team.",
+    "NSLocationWhenInUseUsageDescription": "The app uses your location only when you choose a home visit, to check that the business reaches your area and so its team can find you, or when you set your own business's location."
+  }
 }

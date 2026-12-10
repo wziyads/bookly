@@ -36,11 +36,10 @@ never been run on an Android phone**, so the iPhone version should go first.
 
 - [ ] Once the lawyer has approved the terms of use, put them in the app and ask for them at sign-up together with the privacy policy.
 - [ ] Write the website's pages, once the owner has chosen its address.
-- [ ] With the first Android build:
-  - set the permanent identifier (`android.package`); without it there is no build;
-  - leave out the permissions the app does not use. Today it would ask for access to the phone's storage and for drawing over other apps. Remove them with
-    `android.blockedPermissions`, then try choosing a photo on an old and a new Android version;
-  - look at every main screen on a real phone: right to left, large text, the back gesture, notifications, maps and call links.
+- [ ] Set the permanent identifier (`android.package`) once the owner has chosen it; a build needs it. The first test build used a temporary one.
+- [x] Leave out the permissions the app does not use (drawing over other apps, the phone's storage), and keep the sign-in out of phone backups.
+- [x] Run the app on an Android emulator (Android 16, 10 December 2026): the main screens, the back button, the keyboard. Three fixes came from it.
+- [ ] On a real Android phone: choosing a photo, notifications, maps and call links, large text.
 - [ ] Take the store pictures from an Android phone or emulator.
 
 ## 4. Answers for Google's "Data safety" form

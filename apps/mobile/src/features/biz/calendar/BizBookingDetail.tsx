@@ -35,7 +35,7 @@ function Row({ label, value, ltr }: { label: string; value: string; ltr?: boolea
   return (
     <View style={{ gap: 2 }}>
       <Txt variant="small" muted>{label}</Txt>
-      <Txt style={ltr ? { writingDirection: 'ltr' } : undefined}>{value}</Txt>
+      <Txt ltr={ltr}>{value}</Txt>
     </View>
   );
 }

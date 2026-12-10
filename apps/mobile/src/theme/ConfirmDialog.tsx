@@ -44,7 +44,7 @@ export function ConfirmDialog({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={loading ? undefined : onCancel}>
       {/* A text field in the dialog (a reason, say) must not hide the buttons under the keyboard. */}
-      <KeyboardAvoidingView testID="confirm-dialog-keyboard" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView testID="confirm-dialog-keyboard" behavior="padding" style={{ flex: 1 }}>
       <View
         testID="confirm-dialog-scrim"
         accessibilityViewIsModal
