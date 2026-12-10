@@ -28,3 +28,11 @@ test('a screen reader still finds one switch, named by its label, and the label 
   expect(screen.getByRole('switch', { name: 'خدمات' })).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+test('a switch given its own spoken name is read by that name, and its label still turns it', async () => {
+  const onChange = jest.fn();
+  await render(<Toggle label="عدد" a11yLabel="عدد الأشخاص في الحجز" value={false} onChange={onChange} />);
+  expect(screen.getByRole('switch', { name: 'عدد الأشخاص في الحجز' })).toBeTruthy();
+  await fireEvent.press(screen.getByText('عدد'));
+  expect(onChange).toHaveBeenCalledWith(true);
+});
