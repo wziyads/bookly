@@ -85,8 +85,8 @@ export const categoryColors: Record<'light' | 'dark', Record<CategoryKey, Catego
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 8, md: 14, lg: 20, xl: 24 } as const;
-/** Smallest allowed size for anything tappable. */
-export const minTouch = 44;
+/** Smallest allowed size for anything tappable: Apple's 44 points, Android's 48 (Material, and Google Play's accessibility check). */
+export const minTouch = Platform.OS === 'android' ? 48 : 44;
 
 /** Font family names registered by the root layout (IBM Plex Sans Arabic). */
 export const fonts = {
