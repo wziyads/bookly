@@ -1203,7 +1203,7 @@ Built:
 - A card's rating number is in the ordinary text colour (gold on white was 2:1), with the gold star before it in Arabic too.
 
 Minors left:
-- Android right to left is not run on a device (no emulator).
+- ~~Android right to left is not run on a device (no emulator).~~ Run on the Android 16 emulator (2026-12-10): fine.
 - In Expo Go on iPhone the status bar stays black on the green headers: Expo Go's own settings do not let an app change it.
 
 ## Plan 53 (2026-12-06): signed-in-only functions closed to visitors
@@ -1339,7 +1339,7 @@ compared with the version before, pixel by pixel: only the words in the two-way 
 Minors left:
 - The tab bar's labels do not grow. The iPhone's own tab bars do not either: they show a large version while a tab is held.
 - A field's hint text is shrunk by iOS to fit one line, so it is smaller than the text typed into it.
-- Not looked at on Android, whose largest setting is 2 times.
+- ~~Not looked at on Android, whose largest setting is 2 times.~~ Looked at on the emulator (2026-12-11): see "Android, before the first run".
 
 ## Android, before the first run (2026-12-07)
 
@@ -1366,7 +1366,17 @@ First run (2026-12-10), the demo build without live keys (`assembleRelease`, arm
 - Fine as they were: right to left, the font, the home screen, a business, a hall, the pet clinic, search, sign-in and the profile form, a whole booking,
   my bookings, the profile, the admin panel with its five tabs, and the back button inside a booking (step 2 to step 1, then out).
 
-Left for the first real phone: notifications, maps and call links, large text, and the keyboard on Android 14 or older (the review's one open question:
+Large text (2026-12-11), the emulator at its largest setting (2 times; Android 14 and later grow big letters less than small ones, so body text is about 1.76 times):
+- Labels sized to their own text still lost their end: «ذكر» showed «ذك», «حيوان آخر» showed «حيوان». The cause under the line breaking above: apps that
+  target Android 15 or later get TextViews that size text by the ink of its letters (`useBoundsForWidth`), while React Native measures each Text by the
+  letters' spacing. A final «ر» has a tail that reaches past its spacing, so the drawn text did not fit the measured width and its end moved to a hidden line.
+  React Native 0.88 does not set it either way (`TextLayoutManager` has the method but never calls it). The app's config plugin
+  `plugins/withAndroidTextBounds.js` gives the theme a text style with `android:useBoundsForWidth` false, so drawing uses the same widths as measuring;
+  Android 14 and older ignore it. Measured on the emulator: the same widths before and after, now with every letter; the tails are not clipped.
+- Also fine at that size: home, a business, a booking's first step, my bookings, the profile, search, a new pet, the admin panel and its categories,
+  registering a business. At the normal size nothing changed.
+
+Left for the first real phone: notifications, maps and call links, and the keyboard on Android 14 or older (the review's one open question:
 if the system still shrinks the window there, the room made for the keyboard could be doubled).
 Minors: a text field's own direction on Android (a business phone typed with "+" in the settings) still follows the page; `TextInput` has no `writingDirection` there.
 

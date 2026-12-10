@@ -72,7 +72,8 @@
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
         }
-      ]
+      ],
+      "./plugins/withAndroidTextBounds"
     ],
     "experiments": {
       "typedRoutes": true

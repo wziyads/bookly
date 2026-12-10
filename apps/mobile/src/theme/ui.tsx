@@ -66,7 +66,8 @@ export function Txt({ variant = 'body', muted, color, heading, ltr, style, child
   const base: TextStyle = { ...type[variant], ...letterRoom, color: color ?? (muted ? colors.muted : colors.text), textAlign: 'auto', ...(ltr ? { writingDirection: 'ltr' } : null) };
   const text = ltr && Platform.OS === 'android' && typeof children === 'string' && children ? ltrIsolate(children) : children;
   // Android's default line breaking ('highQuality') moved the last word of a label sized to its own text onto a hidden second
-  // line ("حيوان آخر" showed "حيوان"). iOS ignores the prop.
+  // line ("حيوان آخر" showed "حيوان"). iOS ignores the prop. The deeper cause, which still cut large text, was Android 15+
+  // sizing text by its ink: plugins/withAndroidTextBounds.js.
   return <Text textBreakStrategy="simple" maxFontSizeMultiplier={maxGrowth[variant]} {...(heading ? { accessibilityRole: 'header' as const } : null)} {...rest} style={[base, style]}>{text}</Text>;
 }
 
