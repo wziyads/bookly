@@ -5,6 +5,8 @@ import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const VET_OWNER = uid(40);
 const NEW_OWNER = uid(41);
@@ -423,7 +425,7 @@ test("a pet booking messages the booker as their own booking (no 'booked for you
   assert.ok(push.some(p => p.kind === 'new_booking' && p.user_id === VET_OWNER));
   // the business is told by the pet's name only
   const nb = (await one(`select id from notifications where booking_id = $1 and kind = 'new_booking'`, [id])).id;
-  assert.match((await one('select body from _notif_text($1, now())', [nb])).body, /^Misho: /);
+  assert.match(bare((await one('select body from _notif_text($1, now())', [nb])).body), /^Misho: /);
   await as(db, VET_OWNER, `select set_booking_status($1, 'cancelled_by_business')`, [id]);
   assert.deepEqual((await db.query(`select user_id, phone from notifications where booking_id = $1 and kind = 'cancelled_by_business'
     and channel = 'sms'`, [id])).rows, [{ user_id: F.CUST_M, phone: '+966500000044' }]);

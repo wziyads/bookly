@@ -8,6 +8,8 @@ import { seedFixture } from './fixture.mjs';
 // business and opens the admin screen; the push carries no business key (the app would enter business mode).
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 const NEW_OWNER = '00000000-0000-0000-0000-000000000049';
 const ADMIN2 = '00000000-0000-0000-0000-000000000149';
 const OTHER_OWNER = '00000000-0000-0000-0000-000000000249';
@@ -33,7 +35,7 @@ const status = async id => (await one('select status::text s from businesses whe
 const pendingPushes = async id => (await db.query(
   `select user_id, channel, phone, booking_id, data from notifications
     where kind = 'business_pending' and business_id = $1 order by created_at, user_id`, [id])).rows;
-const text = async nid => (await db.query('select title, body, open from _notif_text($1, now())', [nid])).rows;
+const text = async nid => (await db.query('select title, body, open from _notif_text($1, now())', [nid])).rows.map(r => ({ ...r, body: bare(r.body) }));
 
 beforeEach(async () => {
   await db.exec('delete from push_messages; delete from notifications; delete from push_tokens; delete from fake_requests;');

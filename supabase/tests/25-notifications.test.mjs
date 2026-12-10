@@ -5,6 +5,8 @@ import { seedFixture } from './fixture.mjs';
 
 const db = await makeDb();
 const F = await seedFixture(db);
+// Plan 58 (0070): a text may carry U+200E, U+200F, U+2068 and U+2069 for the phone's reading order; this test is about the words.
+const bare = (s) => s.replace(/[\u200E\u200F\u2068\u2069]/g, '');
 
 // Fakes for the two HTTP wrappers: requests are recorded, replies are set per test.
 await db.exec(`
@@ -100,12 +102,12 @@ test('dispatch: one Expo request, one message per token, Arabic or English text;
   assert.equal(reqs[0].url, 'https://exp.host/--/api/v2/push/send');
   assert.deepEqual(reqs[0].body.map((m) => m.to).sort(), [TOKEN_A, TOKEN_B].sort());
   // 2030 is not this year: the date carries the year and, in Arabic, the Hijri date (0042)
-  assert.equal(reqs[0].body[0].body, 'تم تأكيد حجزك: Haircut لدى Barber، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص.');
+  assert.equal(bare(reqs[0].body[0].body), 'تم تأكيد حجزك: Haircut لدى Barber، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص.');
   assert.equal(reqs[0].body[0].title, 'تم تأكيد حجزك');
   assert.deepEqual(reqs[0].body[0].data, { open: `/booking/${id}` });
   const sms = (await db.query(`select status, body from notifications where booking_id = $1 and channel = 'sms' and kind = 'booking_confirmed'`, [id])).rows[0];
   // the SMS leaves the service name out (0042)
-  assert.deepEqual(sms, { status: 'recorded', body: 'تم تأكيد حجزك لدى Barber، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص.' });
+  assert.deepEqual({ ...sms, body: bare(sms.body) }, { status: 'recorded', body: 'تم تأكيد حجزك لدى Barber، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص.' });
 
   await db.query('select dispatch_notifications()');
   assert.equal((await db.query('select count(*)::int n from fake_requests')).rows[0].n, 1, 'nothing is sent twice');
@@ -186,7 +188,7 @@ test("an admin's decision is pushed to the owner, with the reason", async () => 
   assert.deepEqual(n, [{ kind: 'business_rejected', user_id: F.OWNER2 }]);
   await db.query('select dispatch_notifications()');
   const msg = (await db.query('select body from fake_requests order by id desc limit 1')).rows[0].body[0];
-  assert.equal(msg.body, 'لم يتم اعتماد Pending. السبب: السجل التجاري غير صحيح');
+  assert.equal(bare(msg.body), 'لم يتم اعتماد Pending. السبب: السجل التجاري غير صحيح');
   assert.deepEqual(msg.data, { open: '/profile' });
   await db.query(`update businesses set status = 'pending', status_note = '' where id = $1`, [F.PENDING_BIZ]);
 });
@@ -205,7 +207,7 @@ test('the daily agenda: one push per person with bookings that day, once', async
   await db.query(`update notifications set data = data || jsonb_build_object('day', ((now() at time zone 'Asia/Riyadh')::date)::text) where kind = 'daily_agenda'`);
   await db.query('select dispatch_notifications()');
   const msg = (await db.query('select body from fake_requests order by id desc limit 1')).rows[0].body[0];
-  assert.equal(msg.body, 'لديك موعدان اليوم في Barber.');
+  assert.equal(bare(msg.body), 'لديك موعدان اليوم في Barber.');
 });
 
 test('privacy: nobody reads notifications or tokens; tokens belong to whoever registered them last', async () => {
@@ -243,7 +245,7 @@ test('business pushes carry the business, so the app can open business mode', as
   await db.query('select dispatch_notifications()');
   const msg = (await db.query('select body from fake_requests order by id desc limit 1')).rows[0].body[0];
   assert.deepEqual(msg.data, { open: `/biz/booking/${id}`, business: F.BARBER });
-  assert.equal(msg.body, 'Customer M: Haircut، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص.');
+  assert.equal(bare(msg.body), 'Customer M: Haircut، الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص.');
 });
 
 test('each notification is its own Expo request; one Expo refuses fails only itself', async () => {
@@ -310,7 +312,7 @@ test('Arabic texts read right for any business name', async () => {
   await db.query(`update notifications set status = 'skipped' where booking_id = $1 and not (kind = 'cancelled_by_business' and channel = 'push')`, [id]);
   await as(db, F.ADMIN, `select admin_set_business_status($1, 'approved')`, [F.PENDING_BIZ]);
   await db.query('select dispatch_notifications()');
-  const bodies = (await db.query('select body from fake_requests order by id')).rows.map((r) => r.body[0].body);
+  const bodies = (await db.query('select body from fake_requests order by id')).rows.map((r) => bare(r.body[0].body));
   assert.ok(bodies.includes('أُلغي حجزك لدى Barber الأحد ٦ يناير ٢٠٣٠ (٢ رمضان ١٤٥١ هـ) ٩:٠٠ ص (Haircut). نعتذر عن ذلك.'), bodies.join(' | '));
   assert.ok(bodies.includes('تم اعتماد Pending، ويمكن للعملاء الآن الحجز لديك.'), bodies.join(' | '));
   await db.query(`update businesses set status = 'pending', status_note = '' where id = $1`, [F.PENDING_BIZ]);

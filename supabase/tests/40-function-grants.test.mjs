@@ -62,6 +62,16 @@ test('the lists name real functions and do not overlap', async () => {
   assert.equal(new Set([...OPEN_TO_VISITORS, ...SIGNED_IN_ONLY]).size, OPEN_TO_VISITORS.length + SIGNED_IN_ONLY.length);
 });
 
+// The text writers are internal: only the database's own jobs call them (0027, 0035, 0070).
+test('the notification text functions are closed to clients', async () => {
+  for (const n of ['_notif_text', '_notif_words', '_bidi_iso', '_bidi_line']) {
+    const r = (await db.query(`select has_function_privilege('anon', p.oid, 'execute') a, has_function_privilege('authenticated', p.oid, 'execute') u
+      from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = $1`, [n])).rows;
+    assert.ok(r.length >= 1, n);
+    for (const x of r) assert.deepEqual(x, { a: false, u: false }, n);
+  }
+});
+
 test('a visitor is refused at the door; a signed-in user still gets through', async () => {
   await raises(as(db, null, 'select * from my_bookings()'));
   await raises(as(db, null, 'select * from admin_businesses(null)'));
