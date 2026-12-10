@@ -1,4 +1,4 @@
-import { Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 
 import { minTouch, space, useTheme } from './tokens';
 import { Txt } from './ui';
@@ -11,7 +11,11 @@ export function Toggle({ label, value, onChange, disabled = false, hint, a11yLab
   return (
     <View style={{ gap: space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: minTouch }}>
-        <Txt style={{ flex: 1 }}>{label}</Txt>
+        {/* The label turns the switch too: the switch alone is a small target (27 points tall on Android). A screen reader still
+            meets the label as text and the switch as the one control, as before. */}
+        <Pressable accessible={false} disabled={disabled} onPress={() => onChange(!value)} style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }}>
+          <Txt>{label}</Txt>
+        </Pressable>
         <Switch
           accessibilityLabel={a11yLabel ?? label}
           accessibilityRole="switch"
