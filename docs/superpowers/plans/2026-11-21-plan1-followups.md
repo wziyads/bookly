@@ -1423,8 +1423,8 @@ Built:
   alone on booking cards. Only up to 1.5 times the normal text size: in larger text a whole date can be wider than its card.
 
 Minors left:
-- A push is written by the database and starts with the client's name for a new booking. In English with an Arabic name iOS may draw it in the wrong order
-  (`_notif_text`, `new_booking`). Not looked at on a real phone.
+- ~~A push is written by the database and starts with the client's name for a new booking. In English with an Arabic name iOS may draw it in the wrong order
+  (`_notif_text`, `new_booking`). Not looked at on a real phone.~~ Done in Plan 58 (0070).
 
 ## A business's location (2026-12-07)
 
@@ -1489,3 +1489,22 @@ Minors left:
 - The live contract cases for waiting are not switched on in `live.contract.test.ts` yet.
 
 Needs the 0069 live push after 0068, then `WAITING_LIVE = true`.
+
+## Plan 58 — push and SMS texts in the right order (2026-12-11)
+
+Built:
+- Database (`0070_notif_direction.sql`, tests in `64-notif-direction.test.mjs`): a phone takes a text's direction from its first letter, so an English
+  owner's "New booking" for سارة was drawn as "Haircut, today 9:00 AM. :سارة", and an Arabic owner's for John Smith put the name at the left and the full
+  stop at the right. Now a name or free text with letters of the other language (a business, service or session name, a person's, booker's, pet's or
+  record's name, an admin's reason) is wrapped in U+2068 ... U+2069, and a text whose first letter is not the reader's language gets U+200E (English
+  reader) or U+200F (Arabic reader) first. SMS follow the same rule. A text in the reader's own language is exactly as before; with those four characters
+  taken out, every text and every case with no text is the same as 0069's (the test runs both over about 160,000 cases, every kind). `_notif_text` is
+  now thin (0069's function is `_notif_words`, with the wraps; `_bidi_iso` and `_bidi_line` are the helpers); a new text is added to `_notif_words`.
+- Checked on the Android emulator (2026-12-11) with test notifications: one mark at the start puts both cases right; iOS takes the direction the same way.
+- No app change: only phones show these texts.
+
+Minors left:
+- Not looked at on a real iPhone.
+- The marks are invisible: a log or a support screen that shows a text shows them as nothing, and copying a text copies them.
+
+Needs the 0070 live push after 0069, with the owner's yes (own live step). It needs no app build and no gate: the texts change as soon as it is live.
