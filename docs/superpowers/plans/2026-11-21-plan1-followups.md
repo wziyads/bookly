@@ -1285,7 +1285,8 @@ Minors left:
   the staff link is cleared and it leaves their list.
 - The live contract case for closing is not run (see above); after the push, close one throwaway business once by hand.
 - The five admin tabs were measured, not seen on a device: IBM Plex Sans Arabic 16pt puts «Suspended» at 81pt and «Approved»
-  at 70pt against about 68pt a tab on a 390pt-wide phone, so the labels shrink (down to 75%).
+  at 70pt against about 68pt a tab on a 390pt-wide phone, so the labels shrink (down to 75%). Seen on the Android emulator (2026-12-10/11): in Arabic
+  they fit; in English they shrink as measured and stay readable; at the largest text they wrap to two rows.
 
 Needs the 0065 and 0066 live push, then `CLOSE_BUSINESS_LIVE = true` and regenerated types.
 
@@ -1382,7 +1383,9 @@ Large text (2026-12-11), the emulator at its largest setting (2 times; Android 1
 
 Left for the first real phone: notifications, maps and call links, and the keyboard on Android 14 or older (the review's one open question:
 if the system still shrinks the window there, the room made for the keyboard could be doubled).
-Minors: a text field's own direction on Android (a business phone typed with "+" in the settings) still follows the page; `TextInput` has no `writingDirection` there.
+Minors: ~~a text field's own direction on Android (a business phone typed with "+" in the settings) still follows the page; `TextInput` has no `writingDirection` there.~~
+Tried 2026-12-11 on the emulator: «+966500000101» typed into the business phone shows in order, focused or not. React Native's Android `TextInput` indeed reads
+no `writingDirection`, but Android lays the field out right; nothing to fix. Check it again on the first real phone.
 
 ## App Store check (2026-12-07)
 
