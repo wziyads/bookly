@@ -1339,7 +1339,8 @@ compared with the version before, pixel by pixel: only the words in the two-way 
 
 Minors left:
 - The tab bar's labels do not grow. The iPhone's own tab bars do not either: they show a large version while a tab is held.
-- A field's hint text is shrunk by iOS to fit one line, so it is smaller than the text typed into it.
+- A field's hint text is shrunk by iOS to fit one line, so it is smaller than the text typed into it. Android cuts it with «…» instead
+  (the search box in English at the largest text: «Type a salon, spa or busin…»). The field's label above it says what to type.
 - ~~Not looked at on Android, whose largest setting is 2 times.~~ Looked at on the emulator (2026-12-11): see "Android, before the first run".
 
 ## Android, before the first run (2026-12-07)
@@ -1379,7 +1380,7 @@ Large text (2026-12-11), the emulator at its largest setting (2 times; Android 1
 - An amount could break across lines, «٣٠» at the end of one and «ر.س» on the next: `formatSar` joins them with a no-break space.
 - Also fine at that size: home, a business, a booking's first step, my bookings, the profile, search, a new pet, the admin panel and its categories,
   registering a business, and business mode's calendar, clients, manage, more, walk-in, settings, closures, reviews and photos. At the normal size
-  nothing changed.
+  nothing changed. The customer screens in English at that size were fine too.
 
 Left for the first real phone: notifications, maps and call links, and the keyboard on Android 14 or older (the review's one open question:
 if the system still shrinks the window there, the room made for the keyboard could be doubled).
