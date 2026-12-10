@@ -1382,6 +1382,9 @@ Large text (2026-12-11), the emulator at its largest setting (2 times; Android 1
   registering a business, and business mode's calendar, clients, manage, more, walk-in, settings, closures, reviews and photos. At the normal size
   nothing changed. The customer screens in English at that size were fine too.
 
+Names for TalkBack (2026-12-11): on 24 screens (customer, admin and business, with a booking's, a client's and a service's details) every element
+that can be pressed has a name, its own or its text's (read from the screen's accessibility tree with uiautomator).
+
 Left for the first real phone: notifications, maps and call links, and the keyboard on Android 14 or older (the review's one open question:
 if the system still shrinks the window there, the room made for the keyboard could be doubled).
 Minors: ~~a text field's own direction on Android (a business phone typed with "+" in the settings) still follows the page; `TextInput` has no `writingDirection` there.~~
