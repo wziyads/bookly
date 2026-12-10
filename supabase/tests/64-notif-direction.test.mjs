@@ -9,7 +9,7 @@ import { seedFixture } from './fixture.mjs';
 // (U+200E for English, U+200F for Arabic), and a name or free text with letters of the other language is wrapped in
 // U+2068 ... U+2069. Nothing else changes: with those four characters taken out, every text and every case where no text
 // is sent is byte-identical to 0069's, which is loaded here under another name and compared over a large matrix of rows.
-const LRM = '‎', RLM = '‏', FSI = '⁨', PDI = '⁩';
+const LRM = '\u200E', RLM = '\u200F', FSI = '\u2068', PDI = '\u2069';
 const MARKS = LRM + RLM + FSI + PDI;
 const db = await makeDb();
 const F = await seedFixture(db);
