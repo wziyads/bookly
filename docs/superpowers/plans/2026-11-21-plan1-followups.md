@@ -1373,8 +1373,12 @@ Large text (2026-12-11), the emulator at its largest setting (2 times; Android 1
   React Native 0.88 does not set it either way (`TextLayoutManager` has the method but never calls it). The app's config plugin
   `plugins/withAndroidTextBounds.js` gives the theme a text style with `android:useBoundsForWidth` false, so drawing uses the same widths as measuring;
   Android 14 and older ignore it. Measured on the emulator: the same widths before and after, now with every letter; the tails are not clipped.
+- The tab names ran into the phone's gesture bar: Android grows them with the text size (iOS keeps them one size and shows them magnified on a
+  long press), but React Navigation keeps the bar 49 points tall. `useTabBarStyle` (`src/theme/tabBar.ts`) grows both tab bars with the names on Android.
+- An amount could break across lines, «٣٠» at the end of one and «ر.س» on the next: `formatSar` joins them with a no-break space.
 - Also fine at that size: home, a business, a booking's first step, my bookings, the profile, search, a new pet, the admin panel and its categories,
-  registering a business. At the normal size nothing changed.
+  registering a business, and business mode's calendar, clients, manage, more, walk-in, settings, closures, reviews and photos. At the normal size
+  nothing changed.
 
 Left for the first real phone: notifications, maps and call links, and the keyboard on Android 14 or older (the review's one open question:
 if the system still shrinks the window there, the room made for the keyboard could be doubled).

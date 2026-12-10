@@ -47,7 +47,7 @@ test('the accessible label carries every fact on the card', async () => {
   await renderWithProviders(<BusinessCard business={base} onPress={jest.fn()} />);
   await screen.findByText('حلاق');
   const label = screen.getByRole('button').props.accessibilityLabel as string;
-  for (const part of ['صالون الأناقة', 'حلاق', 'حي الصفراء', ar.serves.both, ar.card.femaleStaff, '٢٠٠ ر.س', ar.card.vat]) expect(label).toContain(part);
+  for (const part of ['صالون الأناقة', 'حلاق', 'حي الصفراء', ar.serves.both, ar.card.femaleStaff, '٢٠٠\u00a0ر.س', ar.card.vat]) expect(label).toContain(part);
 });
 
 test('the earliest free time is named in the accessible label', async () => {
