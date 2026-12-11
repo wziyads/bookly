@@ -50,8 +50,8 @@ export const BUSINESSES: BusinessDetail[] = [
       { id: ids.barberFull, sectionId: ids.barberSection, gender: 'male', nameAr: 'قص شعر وحلاقة لحية', nameEn: 'Haircut and beard', durationMin: 60, price: 60, sameGenderStaff: false, homeVisit: true },
     ],
     staff: [
-      { id: ids.barberStaff1, sectionId: ids.barberSection, name: 'خالد العتيبي', title: 'حلاق أول', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.barberHaircut, ids.barberBeard, ids.barberFull] },
-      { id: ids.barberStaff2, sectionId: ids.barberSection, name: 'محمد الحربي', title: 'حلاق', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.barberHaircut, ids.barberBeard] },
+      { id: ids.barberStaff1, sectionId: ids.barberSection, name: 'خالد العتيبي', title: 'حلاق أول', titleEn: 'Senior barber', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.barberHaircut, ids.barberBeard, ids.barberFull] },
+      { id: ids.barberStaff2, sectionId: ids.barberSection, name: 'محمد الحربي', title: 'حلاق', titleEn: 'Barber', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.barberHaircut, ids.barberBeard] },
     ],
   },
   {
@@ -64,8 +64,8 @@ export const BUSINESSES: BusinessDetail[] = [
       { id: ids.spaWomen, sectionId: ids.spaWomenSection, gender: 'female', nameAr: 'مساج استرخاء للنساء', nameEn: 'Relaxation massage (women)', durationMin: 60, price: 200, sameGenderStaff: true, homeVisit: false },
     ],
     staff: [
-      { id: ids.spaStaffMan, sectionId: ids.spaMenSection, name: 'سعد القحطاني', title: 'أخصائي مساج', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.spaMen] },
-      { id: ids.spaStaffWoman, sectionId: ids.spaWomenSection, name: 'نورة الدوسري', title: 'أخصائية مساج', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.spaWomen] },
+      { id: ids.spaStaffMan, sectionId: ids.spaMenSection, name: 'سعد القحطاني', title: 'أخصائي مساج', titleEn: 'Massage therapist', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.spaMen] },
+      { id: ids.spaStaffWoman, sectionId: ids.spaWomenSection, name: 'نورة الدوسري', title: 'أخصائية مساج', titleEn: 'Massage therapist', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.spaWomen] },
     ],
   },
   {
@@ -80,8 +80,8 @@ export const BUSINESSES: BusinessDetail[] = [
       { id: ids.evening, sectionId: ids.eventsSection, gender: 'female', nameAr: 'مكياج سهرة', nameEn: 'Evening makeup', durationMin: 90, price: 400, sameGenderStaff: false, homeVisit: false },
     ],
     staff: [
-      { id: ids.eventsStaff, sectionId: ids.eventsSection, name: 'ريم الشمري', title: 'خبيرة مكياج', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.bridal, ids.evening] },
-      { id: ids.eventsStaff2, sectionId: ids.eventsSection, name: 'لمى العنزي', title: 'خبيرة مكياج', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.bridal, ids.evening] },
+      { id: ids.eventsStaff, sectionId: ids.eventsSection, name: 'ريم الشمري', title: 'خبيرة مكياج', titleEn: 'Makeup artist', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.bridal, ids.evening] },
+      { id: ids.eventsStaff2, sectionId: ids.eventsSection, name: 'لمى العنزي', title: 'خبيرة مكياج', titleEn: 'Makeup artist', gender: 'female', sectionGender: 'female', photoPath: null, serviceIds: [ids.bridal, ids.evening] },
     ],
   },
   {
@@ -96,8 +96,8 @@ export const BUSINESSES: BusinessDetail[] = [
         sizePrices: { small: 80, medium: 120, large: 180 } },
     ],
     staff: [
-      { id: ids.petVet, sectionId: ids.petSection, name: 'د. فهد السبيعي', title: 'طبيب بيطري', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.petCheckup, ids.petGrooming] },
-      { id: ids.petGroomer, sectionId: ids.petSection, name: 'سلمان الرشيدي', title: 'مختص تجميل حيوانات', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.petGrooming] },
+      { id: ids.petVet, sectionId: ids.petSection, name: 'د. فهد السبيعي', title: 'طبيب بيطري', titleEn: 'Veterinarian', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.petCheckup, ids.petGrooming] },
+      { id: ids.petGroomer, sectionId: ids.petSection, name: 'سلمان الرشيدي', title: 'مختص تجميل حيوانات', titleEn: 'Pet groomer', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.petGrooming] },
     ],
   },
   {
@@ -110,7 +110,7 @@ export const BUSINESSES: BusinessDetail[] = [
     description: 'قاعة أفراح ومناسبات بقسمين منفصلين للرجال والنساء، بمواقف واسعة ومسرح وصوتيات.', descriptionEn: 'A wedding and events hall with separate men\'s and women\'s sections, wide parking, a stage and a sound system.', address: 'طريق الملك عبدالله، بريدة',
     phone: '+966551110005', lat: 26.3550, lng: 43.9450, services: [],
     staff: [
-      { id: ids.venueSupervisor, sectionId: ids.venueMen, name: 'سعد القحطاني', title: 'مشرف القاعة', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.venueVisit] },
+      { id: ids.venueSupervisor, sectionId: ids.venueMen, name: 'سعد القحطاني', title: 'مشرف القاعة', titleEn: 'Hall supervisor', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [ids.venueVisit] },
     ],
     siteVisits: [
       { id: ids.venueVisit, sectionId: ids.venueMen, gender: 'male', nameAr: 'زيارة معاينة', nameEn: 'Site visit', durationMin: 30, price: 0, sameGenderStaff: false, homeVisit: false },

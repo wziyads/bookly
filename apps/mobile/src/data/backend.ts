@@ -20,8 +20,9 @@ export interface Backend {
    * show the report button on the business page and the admin's reported list, card and "see its page" button.
    * `waiting`: a customer can ask to be told when a time opens on a full day (0069; WAITING_LIVE); only then does the app show the
    * button on the time step and the waiting days in My bookings.
+   * `staffTitleEn`: a team member's job title in English (0071; STAFF_TITLE_EN_LIVE); only then does the staff editor show the field.
    */
-  readonly capabilities: { readonly enText: boolean; readonly closeBusiness: boolean; readonly reviewReports: boolean; readonly businessReports: boolean; readonly waiting: boolean };
+  readonly capabilities: { readonly enText: boolean; readonly closeBusiness: boolean; readonly reviewReports: boolean; readonly businessReports: boolean; readonly waiting: boolean; readonly staffTitleEn: boolean };
   /** Business mode (owners and linked staff). */
   readonly biz: BusinessBackend;
   /** Admin mode (admin accounts only). */

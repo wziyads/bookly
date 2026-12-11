@@ -49,7 +49,7 @@ describe('toBusinessDetail', () => {
       lat: 26.3, lng: 43.9, closesForPrayer: true, prayerMinutes: 30, maxDaysAhead: 60, cancelFreeHours: 2,
       homeVisits: true, homeRadiusKm: 15, homeFee: 25, groupBookings: false,
       services: [{ id: SVC, sectionId: SEC, gender: 'male', nameAr: 'قص', nameEn: 'Cut', durationMin: 30, price: 45.5, sameGenderStaff: false, homeVisit: true }],
-      staff: [{ id: STF, sectionId: SEC, name: 'خالد', title: 'حلاق', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [SVC] }],
+      staff: [{ id: STF, sectionId: SEC, name: 'خالد', title: 'حلاق', titleEn: '', gender: 'male', sectionGender: 'male', photoPath: null, serviceIds: [SVC] }],
       shifts: [{ weekday: 0, start: '09:00', end: '23:00', schedule: 'regular' }],
       photos: [],
       coverPath: null,

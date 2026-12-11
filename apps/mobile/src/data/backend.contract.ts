@@ -33,9 +33,11 @@ async function code(p: Promise<unknown>): Promise<string> {
  * the live project once 0068 is there.
  * `waiting`: the backend has waiting for a full day (0069). Its case only reads, and tries what the database refuses, so it is safe on
  * the live project once 0069 is there.
+ * `staffTitleEn`: the backend has a team member's job title in English (0071). Its case only reads, so it is safe on the live
+ * project once 0071 is there.
  */
 export function backendContract(name: string, make: () => Promise<Made>,
-  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; filters?: boolean; reviewReports?: boolean; businessReports?: boolean; waiting?: boolean } = {}): void {
+  opts: { groups?: boolean; pets?: boolean; records?: boolean; venues?: boolean; visits?: boolean; filters?: boolean; reviewReports?: boolean; businessReports?: boolean; waiting?: boolean; staffTitleEn?: boolean } = {}): void {
   const groupTest = opts.groups ? test : test.skip;
   const petTest = opts.pets ? test : test.skip;
   const recordTest = opts.records ? test : test.skip;
@@ -45,6 +47,7 @@ export function backendContract(name: string, make: () => Promise<Made>,
   const reportTest = opts.reviewReports ? test : test.skip;
   const businessReportTest = opts.businessReports ? test : test.skip;
   const waitingTest = opts.waiting ? test : test.skip;
+  const staffTitleTest = opts.staffTitleEn ? test : test.skip;
   describe(`${name} backend contract`, () => {
     test('signed out: search works, myBookings needs a session', async () => {
       const { backend } = await make();
@@ -344,6 +347,16 @@ export function backendContract(name: string, make: () => Promise<Made>,
       expect(await code(backend.waitForDay({ ...q, staffId: none, forSelf: true }))).toBe('invalid');
       expect(await code(backend.stopWaiting(none))).toBe('resolved'); // a request that is not there: nothing
       expect(Array.isArray(await backend.myWaiting())).toBe(true);
+    });
+
+    staffTitleTest("a team member's job title comes with an English one (empty when the business gave none)", async () => {
+      const { backend } = await make();
+      expect(backend.capabilities.staffTitleEn).toBe(true);
+      const [first] = await backend.searchBusinesses({ limit: 1 });
+      for (const m of (await backend.getBusiness(first.id)).staff) {
+        expect(typeof m.title).toBe('string');
+        expect(typeof m.titleEn).toBe('string');
+      }
     });
 
     filterTest('district, home-visit and rating filters keep only what they promise', async () => {

@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { isPetClinic, type BusinessDetail, type Gender, type Service } from '@/data/types';
-import { t } from '@/i18n';
+import { currentLang, t } from '@/i18n';
+import { localName } from '@/lib/names';
 import { Icon } from '@/theme/Icon';
 import { minTouch, radius, space, useTheme } from '@/theme/tokens';
 import { Button, Txt } from '@/theme/ui';
@@ -54,7 +55,7 @@ export function StaffStep({ business, service, personGender, staffId, onChange, 
       <View style={{ gap: space.md }} accessibilityRole="radiogroup" accessibilityLabel={t(clinic ? 'booking.steps.staffClinic' : 'booking.steps.staff')}>
         <Option title={t(clinic ? 'booking.anyStaffClinic' : 'booking.anyStaff')} hint={t(clinic ? 'booking.anyStaffClinicHint' : 'booking.anyStaffHint')} selected={staffId === 'any'} onPress={() => onChange('any')} />
         {staff.map((p) => (
-          <Option key={p.id} title={p.name} hint={p.title} selected={staffId === p.id} onPress={() => onChange(p.id)} />
+          <Option key={p.id} title={p.name} hint={localName(p.title, p.titleEn, currentLang())} selected={staffId === p.id} onPress={() => onChange(p.id)} />
         ))}
       </View>
       <Button label={t('booking.continue')} onPress={onContinue} />

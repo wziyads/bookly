@@ -1382,6 +1382,7 @@ export type Database = {
           section_id: string
           show_photo: boolean
           title: string
+          title_en: string
         }
         ComputedFields: never
         Insert: {
@@ -1397,6 +1398,7 @@ export type Database = {
           section_id: string
           show_photo?: boolean
           title?: string
+          title_en?: string
         }
         Update: {
           active?: boolean
@@ -1411,6 +1413,7 @@ export type Database = {
           section_id?: string
           show_photo?: boolean
           title?: string
+          title_en?: string
         }
         Relationships: [
           {
@@ -2060,6 +2063,7 @@ export type Database = {
           photo_path: string | null
           section_id: string | null
           title: string | null
+          title_en: string | null
         }
         ComputedFields: never
         Relationships: [

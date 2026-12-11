@@ -50,7 +50,7 @@ export interface PetRecordInput { id?: string; kind: PetRecordKind; name: string
  * price per pet size (present only when set; `price` is then the lowest of them).
  */
 export interface Service { id: string; sectionId: string; gender: Gender; nameAr: string; nameEn: string; durationMin: number; price: number; sameGenderStaff: boolean; homeVisit: boolean; sizePrices?: SizePrices | null }
-export interface PublicStaff { id: string; sectionId: string; name: string; title: string; gender: Gender; sectionGender: Gender; photoPath: string | null; serviceIds: string[] }
+export interface PublicStaff { id: string; sectionId: string; name: string; title: string; titleEn: string; gender: Gender; sectionGender: Gender; photoPath: string | null; serviceIds: string[] }
 export interface BusinessDetail extends BusinessSummary { description: string; descriptionEn: string; address: string; phone: string | null; lat: number | null; lng: number | null; closesForPrayer: boolean; prayerMinutes: number; maxDaysAhead: number; cancelFreeHours: number; services: Service[]; staff: PublicStaff[]; shifts: { weekday: number; start: string; end: string; schedule: 'regular' | 'ramadan' }[]; photos: string[];
   /** Home visits on, the travel fee (SAR) added to a home visit, and how far from the business (km, straight line) they go. */
   homeVisits: boolean; homeFee: number; homeRadiusKm: number;

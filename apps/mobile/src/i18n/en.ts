@@ -498,6 +498,7 @@ separator: '·', from: 'From {{price}}', vat: 'VAT included', femaleStaff: 'Fema
     noStaffInSection: 'Add a team member to this section first.',
     staffName: 'Name',
     staffTitle: 'Job title (optional)',
+    staffTitleEn: 'Job title in English (optional)',
     staffPhone: 'Mobile (optional)',
     staffPhoneHint: 'If they sign in with this number, they can link their account and see their own calendar.',
     staffGender: 'Gender: {{gender}}',

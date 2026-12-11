@@ -219,7 +219,7 @@ export function createDemoBackend(opts: { now?: () => Date; storage?: Storage; a
 
   const api: Backend = {
     mode: 'demo',
-    capabilities: { enText: true, closeBusiness: true, reviewReports: true, businessReports: true, waiting: true },
+    capabilities: { enText: true, closeBusiness: true, reviewReports: true, businessReports: true, waiting: true, staffTitleEn: true },
     biz,
     admin,
     getSession: async () => (await load()).session,

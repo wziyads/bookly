@@ -76,11 +76,11 @@ export interface BizService {
 export type ServiceInput = Omit<BizService, 'id' | 'active' | 'homeVisit' | 'sizePrices'> & { id?: string; homeVisit?: boolean; sizePrices?: SizePrices | null };
 
 export interface BizStaff {
-  id: string; sectionId: string; name: string; title: string; phone: string | null; gender: Gender;
+  id: string; sectionId: string; name: string; title: string; titleEn: string; phone: string | null; gender: Gender;
   showPhoto: boolean; photoPath: string | null; active: boolean; linked: boolean; serviceIds: string[];
 }
-/** `gender`: at a pet clinic the one chosen (kept by the database); elsewhere a staff member's gender is their section's. */
-export type StaffInput = Pick<BizStaff, 'sectionId' | 'name' | 'title' | 'phone' | 'showPhoto' | 'serviceIds'> & { id?: string; gender?: Gender };
+/** `titleEn` (0071): left out keeps what is saved (empty for a new member); the backend ignores it when it cannot store it. `gender`: at a pet clinic the one chosen (kept by the database); elsewhere a staff member's gender is their section's. */
+export type StaffInput = Pick<BizStaff, 'sectionId' | 'name' | 'title' | 'phone' | 'showPhoto' | 'serviceIds'> & { id?: string; gender?: Gender; titleEn?: string };
 
 export interface BizRoom { id: string; sectionId: string; name: string; active: boolean }
 export interface RoomInput { id?: string; sectionId: string; name: string }

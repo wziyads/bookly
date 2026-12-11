@@ -50,7 +50,7 @@ test('staff are listed under the section they work in, not by their own gender',
   setMockParams({ id: ids.spa });
   const backend = backendWith(ids.spa, (b) => ({
     ...b,
-    staff: [...b.staff, { id: 'w-in-men', sectionId: ids.spaMenSection, sectionGender: 'male', name: 'هند السبيعي', title: 'مدلكة', gender: 'female', photoPath: null, serviceIds: [] }],
+    staff: [...b.staff, { id: 'w-in-men', sectionId: ids.spaMenSection, sectionGender: 'male', name: 'هند السبيعي', title: 'مدلكة', titleEn: '', gender: 'female', photoPath: null, serviceIds: [] }],
   }));
   await renderWithProviders(<BusinessPage />, { backend });
   await fireEvent.press(await screen.findByRole('radio', { name: ar.gender.men }));
@@ -454,6 +454,30 @@ describe('the district and description in English', () => {
     await render('en');
     expect(await screen.findByText('Al Safra')).toBeTruthy();
     expect(screen.queryByText(AR_DISTRICT)).toBeNull();
+  });
+});
+
+// Plan 59 (0071): a team member's job title in English where the business gave one.
+describe("a team member's job title", () => {
+  const render = async (lang: 'ar' | 'en', titleEn?: string) => {
+    setMockParams({ id: ids.barber });
+    return renderWithProviders(<BusinessPage />, {
+      backend: backendWith(ids.barber, (b) => (titleEn === undefined ? b : { ...b, staff: b.staff.map((m) => ({ ...m, titleEn })) })), lang,
+    });
+  };
+  test('in English the team list shows the English title', async () => {
+    await render('en');
+    expect(await screen.findByText('Senior barber')).toBeTruthy();
+    expect(screen.queryByText('حلاق أول')).toBeNull();
+  });
+  test('in English with no English title it shows the Arabic one', async () => {
+    await render('en', '');
+    expect(await screen.findByText('حلاق أول')).toBeTruthy();
+  });
+  test('in Arabic the Arabic shows even when English exists', async () => {
+    await render('ar');
+    expect(await screen.findByText('حلاق أول')).toBeTruthy();
+    expect(screen.queryByText('Senior barber')).toBeNull();
   });
 });
 

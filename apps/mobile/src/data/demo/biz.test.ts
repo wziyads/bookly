@@ -224,3 +224,14 @@ test('a walk-in on a size-priced service records the size price', async () => {
   const rows = await backend.biz.bookings(businessId, '2026-11-22T21:00:00.000Z', '2026-11-24T21:00:00.000Z');
   expect(rows.find((b) => b.id === id)!.price).toBe(180);
 });
+
+// Plan 59 (0071): a demo saved before the English job title has none on its team members: they read as '' (the Arabic shows).
+test('team members saved before the English job title read back with an empty one, not undefined', async () => {
+  const { backend, businessId, storage } = await owner();
+  expect((await backend.biz.listStaff(businessId)).length).toBeGreaterThan(0);
+  const raw = JSON.parse((await storage.getItem('demo-state'))!);
+  for (const m of raw.biz.staff) delete m.titleEn;
+  await storage.setItem('demo-state', JSON.stringify(raw));
+  const old = createDemoBackend({ now: () => NOW, storage });
+  for (const m of await old.biz.listStaff(businessId)) expect(m.titleEn).toBe('');
+});

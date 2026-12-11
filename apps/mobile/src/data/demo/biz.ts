@@ -246,7 +246,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     };
   };
   const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy({ ...s, homeVisit: s.homeVisit ?? false, sizePrices: s.sizePrices ?? null });
-  const publicStaff = ({ businessId: _b, profileId, declined: _d, ...s }: Stf): BizStaff => copy({ ...s, linked: profileId !== null });
+  // State saved before the English job title (0071) has none: '' (the Arabic shows).
+  const publicStaff = ({ businessId: _b, profileId, declined: _d, ...s }: Stf): BizStaff => copy({ ...s, titleEn: s.titleEn ?? '', linked: profileId !== null });
   const publicRoom = ({ businessId: _b, ...r }: Rm): BizRoom => copy(r);
   // State saved before pet clinics has no licence: none; before the English text (0063), none.
   const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy({ ...HOME_DEFAULTS, ...GROUP_DEFAULTS, ...s, vetLicence: s.vetLicence ?? null, districtEn: s.districtEn ?? '', descriptionEn: s.descriptionEn ?? '' });
@@ -375,7 +376,7 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         (b.venueBookings ??= []).push(...sample.bookings);
         const supervisors: Stf[] = sections.map((sec) => ({
           id: newId(b)('e'), businessId: id, sectionId: sec.id, name: sec.gender === 'male' ? 'سعد القحطاني' : 'نورة الدوسري',
-          title: sec.gender === 'male' ? 'مشرف القاعة' : 'مشرفة القاعة', phone: null, gender: sec.gender, showPhoto: false, photoPath: null,
+          title: sec.gender === 'male' ? 'مشرف القاعة' : 'مشرفة القاعة', titleEn: 'Hall supervisor', phone: null, gender: sec.gender, showPhoto: false, photoPath: null,
           active: true, linked: false, serviceIds: [], profileId: null, declined: false,
         }));
         b.staff.push(...supervisors);
@@ -565,12 +566,12 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
         if (m.sectionId !== input.sectionId) fail('forbidden');
         if (input.showPhoto && !m.showPhoto && m.profileId !== null && m.profileId !== uid) fail('photo_consent');
         if (phone !== m.phone) m.declined = false;
-        Object.assign(m, { name, title: (input.title ?? '').trim(), phone, showPhoto: input.showPhoto, serviceIds: [...asked, ...m.serviceIds.filter(isVisit)] });
+        Object.assign(m, { name, title: (input.title ?? '').trim(), ...(input.titleEn === undefined ? null : { titleEn: input.titleEn.trim() }), phone, showPhoto: input.showPhoto, serviceIds: [...asked, ...m.serviceIds.filter(isVisit)] });
         if (clinicGender) m.gender = clinicGender;
       } else {
         refuseClosed(biz);
         m = {
-          id: newId(b)('e'), businessId, sectionId: input.sectionId, name, title: (input.title ?? '').trim(), phone, gender: clinicGender ?? section.gender,
+          id: newId(b)('e'), businessId, sectionId: input.sectionId, name, title: (input.title ?? '').trim(), titleEn: (input.titleEn ?? '').trim(), phone, gender: clinicGender ?? section.gender,
           showPhoto: input.showPhoto, photoPath: null, active: true, linked: false, serviceIds: asked,
           profileId: null, declined: false,
         };

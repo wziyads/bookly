@@ -91,7 +91,7 @@ test('staff table is not public; staff_public has no phone', async () => {
   const r = await as(db, null, 'select * from staff_public where id = $1', [F.S1]);
   assert.equal(r.rows.length, 1);
   assert.deepEqual(r.fields.map(f => f.name).sort(),
-    ['business_id', 'gender', 'id', 'name', 'photo_path', 'section_id', 'title']);
+    ['business_id', 'gender', 'id', 'name', 'photo_path', 'section_id', 'title', 'title_en']);
   await assert.rejects(as(db, null, 'select phone from staff_public'));
   await assert.rejects(as(db, null, 'select profile_id from staff_public'));
   await rejectsOrZero(as(db, F.CUST_M, `insert into staff_public (id) values (gen_random_uuid())`));

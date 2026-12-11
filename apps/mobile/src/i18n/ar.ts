@@ -498,6 +498,7 @@ separator: '·', from: 'من {{price}}', vat: 'شامل ضريبة القيمة 
     noStaffInSection: 'أضف موظفًا لهذا القسم أولًا.',
     staffName: 'الاسم',
     staffTitle: 'المسمى الوظيفي (اختياري)',
+    staffTitleEn: 'المسمى الوظيفي بالإنجليزية (اختياري)',
     staffPhone: 'الجوال (اختياري)',
     staffPhoneHint: 'إذا سجّل الدخول بهذا الرقم يمكنه ربط حسابه ورؤية مواعيده.',
     staffGender: 'الجنس: {{gender}}',

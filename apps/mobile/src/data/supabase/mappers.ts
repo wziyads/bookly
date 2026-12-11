@@ -42,7 +42,7 @@ export interface BusinessParts {
   /** `size_prices` (0037) is read for pet clinics only. */
   services: { id: string; section_id: string; name_ar: string; name_en: string; duration_min: number; price: Num; same_gender_staff: boolean; home_visit: boolean;
     size_prices?: unknown }[];
-  staff: { id: string; section_id: string; name: string; title: string; gender: Gender; photo_path: string | null }[];
+  staff: { id: string; section_id: string; name: string; title: string; title_en?: string | null; gender: Gender; photo_path: string | null }[];
   staffServices: { staff_id: string; service_id: string }[];
   photos?: { path: string; sort_order: number }[];
   shifts: { staff_id: string; weekday: number; start_time: string; end_time: string; schedule: 'regular' | 'ramadan' }[];
@@ -68,7 +68,7 @@ export function toBusinessDetail(p: BusinessParts): BusinessDetail {
   const staff = p.staff.flatMap((m) => {
     const section = sectionGender.get(m.section_id);
     return section === undefined ? [] : [{
-      id: m.id, sectionId: m.section_id, name: m.name, title: m.title, gender: m.gender, sectionGender: section,
+      id: m.id, sectionId: m.section_id, name: m.name, title: m.title, titleEn: m.title_en ?? '', gender: m.gender, sectionGender: section,
       photoPath: m.photo_path,
       serviceIds: p.staffServices.filter((x) => x.staff_id === m.id).map((x) => x.service_id),
     }];
