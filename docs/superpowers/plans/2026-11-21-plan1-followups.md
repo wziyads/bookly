@@ -1321,6 +1321,7 @@ Minors left:
 - The report dialog has no copy for "choose a reason", so the send button stays off until one is chosen.
 - The word list is data (`review_words`); changing it is one SQL statement, and the demo list in `reviewWords.ts` is a copy to keep in step.
 - The live contract cases for reports and the admin tools only read and try what the server refuses; they run once the gate is on.
+  (On since #91; the admin ones run only with `LIVE_ADMIN=1`, which needs a live admin test number.)
 - ~~Seen on the simulator with the largest text sizes: Home's category names are cut («خدما / ت ال…») and «عرض الكل» touches its section's title.~~ Fixed ("Large text" below).
 
 Needs the 0067 live push, then `REVIEW_REPORTS_LIVE = true`; the owner decides which contact to publish (`CONTACT` in `src/lib/contact.ts`).
@@ -1472,7 +1473,7 @@ Minors left:
 - The app hides the report button from an owner or linked staff only when their businesses were already loaded for business mode (no new request);
   otherwise the server's `forbidden` is shown as «لا يمكنك الإبلاغ عن منشأتك.».
 - The admin's «عرض صفحتها للعملاء» button is shown only while the gate is on, so the live app looks as today until 0068 is live.
-- The live contract cases for business reports only read and try what the server refuses; they run once the gate is on (they are not switched on in `live.contract.test.ts` and `admin.live.test.ts` yet).
+- The live contract cases for business reports only read and try what the server refuses; they run once the gate is on (switched on in `live.contract.test.ts` and `admin.live.test.ts` in #91; the admin ones run only with `LIVE_ADMIN=1`).
 - A report has no text of its own (four reasons), so the admins judge from the page; there is no way to ask the reporter anything.
 
 Needs the 0068 live push after 0067, then `BUSINESS_REPORTS_LIVE = true` (and the two live contract cases switched on).
@@ -1496,7 +1497,7 @@ Minors left:
 - The push says a time opened, not which one; another person may take it first.
 - A person with notifications off still has the request; the app says so and does not tell them by other means.
 - The group flow and halls have no waiting.
-- The live contract cases for waiting are not switched on in `live.contract.test.ts` yet.
+- ~~The live contract cases for waiting are not switched on in `live.contract.test.ts` yet.~~ On since #91, and they pass.
 
 Needs the 0069 live push after 0068, then `WAITING_LIVE = true`.
 
