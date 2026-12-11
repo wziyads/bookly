@@ -1,5 +1,6 @@
 import type { Client } from './client';
 import { toBusinessDetail, toMyBooking, toPet } from './mappers';
+import { requestLog } from './requestLog';
 import { createSupabaseBackend } from './supabaseBackend';
 
 const UID = '00000000-0000-4000-8000-0000000000aa';
@@ -162,5 +163,93 @@ describe('live pet clinic reads', () => {
     };
     expect(toMyBooking({ ...row, pet_id: PET }).petId).toBe(PET);
     expect(toMyBooking(row).petId).toBeNull();
+  });
+});
+
+// Plan 60: every request the pet and pet-record methods make, in order and exactly as sent. The same on main, before
+// these calls moved to the typed client.
+describe('every pet request, exactly', () => {
+  const COLS = 'id, name, species, breed, birth_date, sex, weight_kg, size, photo_path';
+  const REC = '00000000-0000-4000-8000-0000000000cc';
+  const photo = `u/${PET}.jpg`;
+
+  test('listing, with and without a photo', async () => {
+    const f = requestLog(() => [ROW, { ...ROW, id: 'p2', photo_path: 'u/p2.jpg' }]);
+    await f.b.listPets();
+    expect(f.log).toEqual([
+      ['pets', 'select', COLS], ['pets', 'order', 'created_at'], ['pets', 'order', 'id'],
+      ['storage', 'pets', 'createSignedUrls', ['u/p2.jpg'], 3600],
+    ]);
+    const none = requestLog(() => [ROW]);
+    await none.b.listPets();
+    expect(none.log).toEqual([['pets', 'select', COLS], ['pets', 'order', 'created_at'], ['pets', 'order', 'id']]);
+  });
+
+  test('saving a new pet and a changed one, with and without a photo', async () => {
+    const f = requestLog(() => [ROW]);
+    await f.b.savePet({ name: ' لولو ', species: 'cat', breed: ' ', size: 'small', weightKg: 4.2 });
+    expect(f.log).toEqual([
+      ['pets', 'insert', '{"name":"لولو","species":"cat","breed":null,"birth_date":null,"sex":"unknown","weight_kg":4.2,"size":"small"}'],
+      ['pets', 'select', COLS], ['pets', 'single'],
+    ]);
+    const g = requestLog(() => [{ ...ROW, photo_path: photo }]);
+    await g.b.savePet({ id: PET, name: 'لولو', species: 'dog', breed: 'سلوقي', birthDate: '2023-03-10', sex: 'female', weightKg: 20, size: 'large' });
+    expect(g.log).toEqual([
+      ['pets', 'update', '{"name":"لولو","species":"dog","breed":"سلوقي","birth_date":"2023-03-10","sex":"female","weight_kg":20,"size":"large"}'],
+      ['pets', 'eq', 'id', PET], ['pets', 'select', COLS],
+      ['storage', 'pets', 'createSignedUrls', [photo], 3600],
+    ]);
+  });
+
+  test('deleting, with and without a photo', async () => {
+    const f = requestLog(() => [{ photo_path: photo }]);
+    await f.b.deletePet(PET);
+    expect(f.log).toEqual([['pets', 'delete'], ['pets', 'eq', 'id', PET], ['pets', 'select', 'photo_path'], ['storage', 'pets', 'remove', [photo]]]);
+    const g = requestLog(() => [{ photo_path: null }]);
+    await g.b.deletePet(PET);
+    expect(g.log).toEqual([['pets', 'delete'], ['pets', 'eq', 'id', PET], ['pets', 'select', 'photo_path']]);
+  });
+
+  test('setting and removing a photo', async () => {
+    const f = requestLog(() => [{ id: PET }]);
+    global.fetch = jest.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(4) })) as unknown as typeof fetch;
+    await f.b.uploadPetPhoto(PET, 'file:///lulu.jpg');
+    await f.b.uploadPetPhoto(PET, null);
+    expect(f.log).toEqual([
+      ['storage', 'pets', 'upload', photo, expect.any(ArrayBuffer), { contentType: 'image/jpeg', upsert: true }],
+      ['pets', 'update', `{"photo_path":"${photo}"}`], ['pets', 'eq', 'id', PET], ['pets', 'select', 'id'],
+      ['pets', 'update', '{"photo_path":null}'], ['pets', 'eq', 'id', PET], ['pets', 'select', 'id'],
+      ['storage', 'pets', 'remove', [photo]],
+    ]);
+  });
+
+  test('a booking with and without a pet', async () => {
+    const f = requestLog(undefined, () => 'booking-1');
+    await f.b.createBooking({ serviceId: 's', start: '2026-11-23T10:00:00.000Z' });
+    await f.b.createBooking({ serviceId: 's', start: '2026-11-23T10:00:00.000Z', staffId: 'st', notes: 'هادئ', petId: PET });
+    await f.b.createBooking({
+      serviceId: 's', start: '2026-11-23T10:00:00.000Z', guest: { name: 'سارة', gender: 'female', phone: '+966500000000' },
+      home: { lat: 24.7, lng: 46.6, address: ' حي النخيل ' },
+    });
+    expect(f.log).toEqual([
+      ['rpc', 'create_booking', '{"p_service_id":"s","p_start":"2026-11-23T10:00:00.000Z","p_notes":""}'],
+      ['rpc', 'create_booking', `{"p_service_id":"s","p_start":"2026-11-23T10:00:00.000Z","p_staff_id":"st","p_notes":"هادئ","p_pet_id":"${PET}"}`],
+      ['rpc', 'create_booking', '{"p_service_id":"s","p_start":"2026-11-23T10:00:00.000Z","p_person_name":"سارة","p_person_phone":"+966500000000",'
+        + '"p_person_gender":"female","p_notes":"","p_at_home":true,"p_home_lat":24.7,"p_home_lng":46.6,"p_home_address":"حي النخيل"}'],
+    ]);
+  });
+
+  test("a pet's records: listing, saving a new one and a changed one, deleting", async () => {
+    const f = requestLog(undefined, (fn) => (fn === 'my_pet_records' ? [] : REC));
+    await f.b.petRecords(PET);
+    await f.b.savePetRecord(PET, { kind: 'vaccine', name: ' داء الكلب ', givenOn: '2026-01-26' });
+    await f.b.savePetRecord(PET, { id: REC, kind: 'checkup', name: 'فحص', givenOn: '2026-01-26', nextDue: '2026-07-26', note: ' x ' });
+    await f.b.deletePetRecord(REC);
+    expect(f.log).toEqual([
+      ['rpc', 'my_pet_records', `{"p_pet_id":"${PET}"}`],
+      ['rpc', 'save_pet_record', `{"p_pet_id":"${PET}","p_kind":"vaccine","p_name":"داء الكلب","p_given_on":"2026-01-26","p_next_due":null,"p_note":"","p_id":null}`],
+      ['rpc', 'save_pet_record', `{"p_pet_id":"${PET}","p_kind":"checkup","p_name":"فحص","p_given_on":"2026-01-26","p_next_due":"2026-07-26","p_note":"x","p_id":"${REC}"}`],
+      ['rpc', 'delete_pet_record', `{"p_id":"${REC}"}`],
+    ]);
   });
 });

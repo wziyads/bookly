@@ -18,7 +18,7 @@ import { REVIEW_REPORTS_LIVE } from './reviewReports';
 import { WAITING_LIVE } from './waiting';
 import { toMyReview, toReview, type MyReviewRow, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
-import type { Database } from './database.types';
+import type { Database, TablesInsert, TablesUpdate } from './database.types';
 import { orNull } from './rpcArgs';
 import {
   sortSections, toAmenities, toVenueAddon, toVenueAvailability, toVenueBooking, toVenueSection, toVenueSessions, toVenueTerms, VENUE_ADDON_COLS,
@@ -48,7 +48,7 @@ function ok<T>(r: Reply<T>): T {
 }
 
 /** Like ok, for the untyped calls (pets, venues: see raw below): a check failure is 'invalid'. */
-function okPg<T>(r: { data: unknown; error: unknown; status?: number }): T {
+function okPg<T>(r: { data: T | null; error: unknown; status?: number }): T {
   if (r.error) {
     if (r.status === 401) throw new AppError('auth_required');
     throw pgError(r.error);
@@ -61,6 +61,18 @@ function okPg<T>(r: { data: unknown; error: unknown; status?: number }): T {
  * `satisfies Args<...>`: an argument the database renames or drops then fails the build too.
  */
 type Args<F extends keyof Database['public']['Functions']> = Database['public']['Functions'][F]['Args'];
+/**
+ * A table's column. order() also takes any string (for a referenced table's column), so a misspelled order column would
+ * still build: each one says `satisfies Col<...>`.
+ */
+type Col<T extends keyof Database['public']['Tables']> = keyof Database['public']['Tables'][T]['Row'];
+/**
+ * A query's rows, for a select whose rows okPg's row type would otherwise set. The typed client infers a call's result
+ * from where its reply goes, so a select that ends the query, or a single() or maybeSingle(), would take okPg's row type
+ * and a misspelled column would still build. Such a select names its columns as its type argument too
+ * (`.select<typeof COLS>(COLS)`), and the query before single() or maybeSingle() says `satisfies Selected<Row>`.
+ */
+type Selected<T> = PromiseLike<{ data: T[] | null }>;
 
 /** An update or delete that matched no row: the row is gone or not the caller's. */
 function one<T>(rows: T[]): T {
@@ -98,7 +110,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
   /** Signed URLs for pet photos in the private pets bucket; a failure leaves them out (the pets still show). */
   const petUrls = async (paths: string[]): Promise<Record<string, string>> => {
     if (paths.length === 0) return {};
-    const { data, error } = await raw.storage.from(PETS).createSignedUrls(paths, 3600);
+    const { data, error } = await db.storage.from(PETS).createSignedUrls(paths, 3600);
     if (error) return {};
     return Object.fromEntries((data ?? []).filter((r) => r.path && r.signedUrl && !r.error).map((r) => [r.path as string, r.signedUrl as string]));
   };
@@ -328,13 +340,13 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
         p_person_phone: input.guest?.phone,
         p_person_gender: input.guest?.gender,
         p_notes: input.notes ?? '',
-        ...(input.home ? {
+        ...((input.home ? {
           p_at_home: true, p_home_lat: input.home.lat, p_home_lng: input.home.lng, p_home_address: input.home.address.trim(),
-        } : null),
-      };
+        } : null) satisfies Partial<Args<'create_booking'>> | null),
+      } satisfies Args<'create_booking'>;
       // p_pet_id (0037) only for a pet, so every other booking sends exactly what it always did.
       const id = ok((input.petId
-        ? await raw.rpc('create_booking', { ...args, p_pet_id: input.petId })
+        ? await db.rpc('create_booking', { ...args, p_pet_id: input.petId } satisfies Args<'create_booking'>)
         : await db.rpc('create_booking', args)) as Reply<unknown>);
       if (typeof id !== 'string') throw new AppError('unknown');
       return id;
@@ -466,7 +478,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
 
     listPets: () => guard(async () => {
       await userId();
-      const rows = okPg<PetRow[]>(await raw.from(PETS).select(PET_COLS).order('created_at').order('id'));
+      const rows = okPg<PetRow[]>(await db.from(PETS).select(PET_COLS).order('created_at' satisfies Col<'pets'>).order('id' satisfies Col<'pets'>));
       const urls = await petUrls(rows.flatMap((r) => (r.photo_path ? [r.photo_path] : [])));
       return rows.map((r) => toPet(r, r.photo_path ? urls[r.photo_path] ?? null : null));
     }, pgError),
@@ -476,18 +488,20 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       const problem = petProblem(input, riyadhDay(new Date()));
       if (problem) throw new AppError(problem);
       const p = cleanPet(input);
-      const values = { name: p.name, species: p.species, breed: p.breed || null, birth_date: p.birthDate, sex: p.sex, weight_kg: p.weightKg, size: p.size };
+      const values = {
+        name: p.name, species: p.species, breed: p.breed || null, birth_date: p.birthDate, sex: p.sex, weight_kg: p.weightKg, size: p.size,
+      } satisfies TablesInsert<'pets'>;
       const row = input.id
-        ? one(okPg<PetRow[]>(await raw.from(PETS).update(values).eq('id', input.id).select(PET_COLS)))
-        : okPg<PetRow>(await raw.from(PETS).insert(values).select(PET_COLS).single());
+        ? one(okPg<PetRow[]>(await db.from(PETS).update(values).eq('id', input.id).select<typeof PET_COLS>(PET_COLS)))
+        : okPg<PetRow>(await (db.from(PETS).insert(values).select<typeof PET_COLS>(PET_COLS) satisfies Selected<PetRow>).single());
       return withUrl(row);
     }, pgError),
 
     deletePet: (id) => guard(async () => {
       await userId();
-      const row = one(okPg<{ photo_path: string | null }[]>(await raw.from(PETS).delete().eq('id', id).select('photo_path')));
+      const row = one(okPg<{ photo_path: string | null }[]>(await db.from(PETS).delete().eq('id', id).select<'photo_path'>('photo_path')));
       // Best effort: the row is what the app shows, and a file left behind is queued for clean-up by the database.
-      if (row.photo_path) { try { await raw.storage.from(PETS).remove([row.photo_path]); } catch { /* queued */ } }
+      if (row.photo_path) { try { await db.storage.from(PETS).remove([row.photo_path]); } catch { /* queued */ } }
     }, pgError),
 
     // The photo lives at <owner>/<pet>.jpg, written once the pet exists (the storage policy checks the pet is theirs).
@@ -495,20 +509,19 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       const path = `${await userId()}/${petId}.jpg`;
       if (localUri) {
         const body = await (await fetch(localUri)).arrayBuffer();
-        const { error } = await raw.storage.from(PETS).upload(path, body, { contentType: 'image/jpeg', upsert: true });
+        const { error } = await db.storage.from(PETS).upload(path, body, { contentType: 'image/jpeg', upsert: true });
         if (error) throw error;
-        one(okPg<{ id: string }[]>(await raw.from(PETS).update({ photo_path: path }).eq('id', petId).select('id')));
+        one(okPg<{ id: string }[]>(await db.from(PETS).update({ photo_path: path } satisfies TablesUpdate<'pets'>).eq('id', petId).select<'id'>('id')));
       } else {
-        one(okPg<{ id: string }[]>(await raw.from(PETS).update({ photo_path: null }).eq('id', petId).select('id')));
-        try { await raw.storage.from(PETS).remove([path]); } catch { /* best effort */ }
+        one(okPg<{ id: string }[]>(await db.from(PETS).update({ photo_path: null } satisfies TablesUpdate<'pets'>).eq('id', petId).select<'id'>('id')));
+        try { await db.storage.from(PETS).remove([path]); } catch { /* best effort */ }
       }
     }, pgError),
 
-    // Pet records (0039): through the untyped client until the generated types have them; checked here first, as the
-    // database does.
+    // Pet records (0039), checked here first, as the database does.
     petRecords: (petId) => guard(async () => {
       await userId();
-      return okPg<PetRecordRow[]>(await raw.rpc('my_pet_records', { p_pet_id: petId })).map(toPetRecord);
+      return okPg<PetRecordRow[]>(await db.rpc('my_pet_records', { p_pet_id: petId } satisfies Args<'my_pet_records'>)).map(toPetRecord);
     }, pgError),
 
     savePetRecord: (petId, input) => guard(async () => {
@@ -516,14 +529,14 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       const problem = recordProblem(input, riyadhDay(new Date()));
       if (problem) throw new AppError(problem);
       const r = cleanRecord(input);
-      return okPg<string>(await raw.rpc('save_pet_record', {
-        p_pet_id: petId, p_kind: r.kind, p_name: r.name, p_given_on: r.givenOn, p_next_due: r.nextDue, p_note: r.note, p_id: input.id ?? null,
-      }));
+      return okPg<string>(await db.rpc('save_pet_record', {
+        p_pet_id: petId, p_kind: r.kind, p_name: r.name, p_given_on: r.givenOn, p_next_due: orNull(r.nextDue), p_note: r.note, p_id: orNull(input.id),
+      } satisfies Args<'save_pet_record'>));
     }, pgError),
 
     deletePetRecord: (id) => guard(async () => {
       await userId();
-      okPg(await raw.rpc('delete_pet_record', { p_id: id }));
+      okPg(await db.rpc('delete_pet_record', { p_id: id } satisfies Args<'delete_pet_record'>));
     }, pgError),
 
     // Venues (0041): read and written through the untyped client until the generated types have them. Only a venue's page
