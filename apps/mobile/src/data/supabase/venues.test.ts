@@ -1,8 +1,9 @@
 import type { Client } from './client';
+import { requestLog } from './requestLog';
 import { createSupabaseBackend } from './supabaseBackend';
 import { toBizVenueBooking, toPriceLines, toVenueAvailability, toVenueBooking } from './venueRows';
 
-// Plan 17: the live venue methods call 0041's functions and read its tables through the untyped client.
+// Plan 17: the live venue methods call 0041's functions and read its tables.
 const BIZ = '00000000-0000-4000-8000-0000000000dd';
 const MEN = '00000000-0000-4000-8000-0000000000a1';
 const WOMEN = '00000000-0000-4000-8000-0000000000a2';
@@ -229,5 +230,78 @@ describe('accepted terms by id', () => {
     expect(f.calls.venue_terms).toEqual([['select', 'id, version, body, created_at'], ['eq', 'id', TERMS]]);
     const none = fake({ tables: { venue_terms: [] } });
     expect(await none.b.venueTerms(TERMS)).toBeNull();
+  });
+});
+
+// Plan 60: every request the venue and business-page methods make, in order and exactly as sent. The same on main, before
+// these calls moved to the typed client.
+describe('every venue request, exactly', () => {
+  const READS = [
+    ['sections', 'select', 'id, gender, capacity'], ['sections', 'eq', 'business_id', BIZ],
+    ['venue_sessions', 'select', 'id, name_ar, name_en, start_time, end_time, active'], ['venue_sessions', 'eq', 'business_id', BIZ],
+    ['venue_sessions', 'eq', 'active', true],
+    ['venue_prices', 'select', 'session_id, section_id, weekday_price, weekend_price'], ['venue_prices', 'eq', 'business_id', BIZ],
+    ['venue_addons', 'select', 'id, name_ar, name_en, price, per_guest, active'], ['venue_addons', 'eq', 'business_id', BIZ],
+    ['venue_addons', 'eq', 'active', true], ['venue_addons', 'order', 'name_ar'], ['venue_addons', 'order', 'id'],
+    ['venue_terms', 'select', 'id, version, body, created_at'], ['venue_terms', 'eq', 'business_id', BIZ],
+    ['venue_terms', 'order', 'version', { ascending: false }], ['venue_terms', 'limit', 1],
+  ];
+
+  test("a venue's page, with terms and without; a terms version by its id", async () => {
+    const terms = [{ id: TERMS, version: 2, body: 'الشروط', created_at: '2026-11-01T00:00:00+00:00' }];
+    const f = requestLog((t) => (t === 'venue_terms' ? terms : []));
+    expect((await f.b.getVenue(BIZ)).terms).not.toBeNull();
+    expect(f.log).toEqual(READS);
+    const none = requestLog();
+    expect((await none.b.getVenue(BIZ)).terms).toBeNull();
+    expect(none.log).toEqual(READS);
+    const one = requestLog((t) => (t === 'venue_terms' ? terms : []));
+    await one.b.venueTerms(TERMS);
+    expect(one.log).toEqual([['venue_terms', 'select', 'id, version, body, created_at'], ['venue_terms', 'eq', 'id', TERMS], ['venue_terms', 'maybeSingle']]);
+  });
+
+  test('availability, a booking with terms and notes and one without, my bookings, cancelling', async () => {
+    const f = requestLog(undefined, (fn) => (fn === 'create_venue_booking' ? 'k1' : fn === 'set_venue_booking_status' ? null : []));
+    await f.b.venueAvailability(BIZ, '2026-11-26');
+    await f.b.createVenueBooking({
+      businessId: BIZ, day: '2026-11-26', sessionId: EVE, sectionIds: [MEN, WOMEN], guests: 120, addonIds: [SOUND], termsId: TERMS, notes: ' زفاف ', expectedTotal: 8500,
+    });
+    await f.b.createVenueBooking({ businessId: BIZ, day: '2026-11-27', sessionId: EVE, sectionIds: [MEN], guests: 1, addonIds: [], termsId: null, expectedTotal: 0 });
+    await f.b.myVenueBookings(false);
+    await f.b.myVenueBookings(false, 100);
+    await f.b.myVenueBookings(true);
+    await f.b.cancelVenueBooking('k1');
+    expect(f.log).toEqual([
+      ['rpc', 'venue_availability', `{"p_business_id":"${BIZ}","p_date":"2026-11-26"}`],
+      ['rpc', 'create_venue_booking', `{"p_business_id":"${BIZ}","p_date":"2026-11-26","p_session_id":"${EVE}","p_section_ids":["${MEN}","${WOMEN}"],`
+        + `"p_guests":120,"p_addons":["${SOUND}"],"p_terms_id":"${TERMS}","p_notes":"زفاف","p_expected_total":8500}`],
+      ['rpc', 'create_venue_booking', `{"p_business_id":"${BIZ}","p_date":"2026-11-27","p_session_id":"${EVE}","p_section_ids":["${MEN}"],`
+        + '"p_guests":1,"p_addons":[],"p_terms_id":null,"p_notes":"","p_expected_total":0}'],
+      ['rpc', 'my_venue_bookings', '{"p_upcoming":false,"p_limit":50,"p_offset":0}'],
+      ['rpc', 'my_venue_bookings', '{"p_upcoming":false,"p_limit":50,"p_offset":100}'],
+      ['rpc', 'my_venue_bookings', '{"p_upcoming":true,"p_limit":50,"p_offset":0}'],
+      ['rpc', 'set_venue_booking_status', '{"p_id":"k1","p_status":"cancelled_by_customer"}'],
+    ]);
+  });
+
+  test("the business page: a pet clinic adds its size prices, a venue its type, amenities and site visits, nothing else", async () => {
+    const business = { id: BIZ, name_ar: 'قاعة', name_en: '', city_id: 'c', district: '', serves: 'both', description: '', address: '', phone: null,
+      lat: null, lng: null, closes_for_prayer: false, prayer_minutes: 0, max_days_ahead: 365, cancel_free_hours: 48, home_visits: false, home_fee: 0,
+      home_radius_km: 10, group_bookings: false, venue_type: 'hall', amenities: ['wifi'] };
+    const service = { id: 'sv', section_id: MEN, name_ar: 'خدمة', name_en: '', duration_min: 60, price: '80.00', same_gender_staff: false, home_visit: false,
+      size_prices: null };
+    const page = async (category: string) => {
+      const f = requestLog((t) => (t === 'businesses' ? [{ ...business, category_slug: category }]
+        : t === 'sections' ? [{ id: MEN, gender: 'male' }] : t === 'services' ? [service] : []));
+      await f.b.getBusiness(BIZ);
+      return f.log;
+    };
+    const plain = await page('barber');
+    expect(plain.some((c) => String(c[2]).includes('size_prices') || String(c[2]).includes('venue_type') || c[2] === 'kind')).toBe(false);
+    expect(await page('pet_clinic')).toEqual([...plain, ['services', 'select', 'id, size_prices'], ['services', 'eq', 'business_id', BIZ], ['services', 'eq', 'active', true]]);
+    expect(await page('venue')).toEqual([
+      ...plain, ['businesses', 'select', 'venue_type, amenities'], ['businesses', 'eq', 'id', BIZ], ['businesses', 'maybeSingle'],
+      ['services', 'select', 'id'], ['services', 'eq', 'business_id', BIZ], ['services', 'eq', 'kind', 'site_visit'],
+    ]);
   });
 });

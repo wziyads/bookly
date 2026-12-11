@@ -121,7 +121,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
    */
   const siteVisitIds = async (businessId: string): Promise<string[]> => {
     try {
-      const r = await raw.from('services').select('id').eq('business_id', businessId).eq('kind', 'site_visit');
+      const r = await db.from('services').select('id').eq('business_id', businessId).eq('kind', 'site_visit');
       return r.error ? [] : ((r.data ?? []) as { id: string }[]).map((x) => x.id);
     } catch {
       return [];
@@ -244,6 +244,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
         .map((r) => ({ district: r.district, districtEn: r.district_en ?? '' }))),
 
     getBusiness: (id) => guard(async () => {
+      type VenueTypeRow = { venue_type: string | null; amenities: unknown };
       const [business, sections, services, staff, staffServices, photos] = await Promise.all([
         db.from('businesses').select(enText ? `${BUSINESS_COLS}, district_en, description_en` : BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
         db.from('sections').select('id, gender').eq('business_id', id),
@@ -258,13 +259,13 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       let serviceRows = ok(services as Reply<BusinessParts['services']>);
       // Size prices (0037) for a pet clinic only, so every other business asks exactly what it did before.
       if (isPetClinic({ categorySlug: biz.category_slug }) && serviceRows.length > 0) {
-        const sized = okPg<{ id: string; size_prices: unknown }[]>(await raw.from('services').select('id, size_prices').eq('business_id', id).eq('active', true));
+        const sized = okPg<{ id: string; size_prices: unknown }[]>(await db.from('services').select('id, size_prices').eq('business_id', id).eq('active', true));
         const byId = new Map(sized.map((r) => [r.id, r.size_prices]));
         serviceRows = serviceRows.map((s) => ({ ...s, size_prices: byId.get(s.id) ?? null }));
       }
       // A venue's type and amenities (0041) for a venue only, so every other business asks exactly what it did before.
       const venue = isVenue({ categorySlug: biz.category_slug })
-        ? okPg<{ venue_type: string | null; amenities: unknown } | null>(await raw.from('businesses').select('venue_type, amenities').eq('id', id).maybeSingle())
+        ? okPg<VenueTypeRow | null>(await (db.from('businesses').select('venue_type, amenities').eq('id', id) satisfies Selected<VenueTypeRow>).maybeSingle())
         : null;
       // Its site visits (0043), for a venue only: listed apart, never among its services.
       const visits = venue ? await siteVisitIds(id) : undefined;
@@ -539,15 +540,15 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       okPg(await db.rpc('delete_pet_record', { p_id: id } satisfies Args<'delete_pet_record'>));
     }, pgError),
 
-    // Venues (0041): read and written through the untyped client until the generated types have them. Only a venue's page
-    // and the venue flow call these, so nothing else depends on 0041.
+    // Venues (0041). Only a venue's page and the venue flow call these, so nothing else depends on 0041.
     getVenue: (businessId) => guard(async () => {
       const [sections, sessions, prices, addons, terms] = await Promise.all([
-        raw.from('sections').select(VENUE_SECTION_COLS).eq('business_id', businessId),
-        raw.from('venue_sessions').select(VENUE_SESSION_COLS).eq('business_id', businessId).eq('active', true),
-        raw.from('venue_prices').select(VENUE_PRICE_COLS).eq('business_id', businessId),
-        raw.from('venue_addons').select(VENUE_ADDON_COLS).eq('business_id', businessId).eq('active', true).order('name_ar').order('id'),
-        raw.from('venue_terms').select(VENUE_TERMS_COLS).eq('business_id', businessId).order('version', { ascending: false }).limit(1),
+        db.from('sections').select(VENUE_SECTION_COLS).eq('business_id', businessId),
+        db.from('venue_sessions').select(VENUE_SESSION_COLS).eq('business_id', businessId).eq('active', true),
+        db.from('venue_prices').select(VENUE_PRICE_COLS).eq('business_id', businessId),
+        db.from('venue_addons').select(VENUE_ADDON_COLS).eq('business_id', businessId).eq('active', true)
+          .order('name_ar' satisfies Col<'venue_addons'>).order('id' satisfies Col<'venue_addons'>),
+        db.from('venue_terms').select(VENUE_TERMS_COLS).eq('business_id', businessId).order('version' satisfies Col<'venue_terms'>, { ascending: false }).limit(1),
       ]);
       const sectionRows = sortSections(okPg<VenueSectionRow[]>(sections).map(toVenueSection));
       const current = okPg<VenueTermsRow[]>(terms)[0];
@@ -561,32 +562,36 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
 
     venueAvailability: (businessId, day) => guard(async () => {
       if (!isVenueDay(day)) throw new AppError('invalid');
-      return okPg<VenueAvailabilityDbRow[]>(await raw.rpc('venue_availability', { p_business_id: businessId, p_date: day })).map(toVenueAvailability);
+      return okPg<VenueAvailabilityDbRow[]>(await db.rpc('venue_availability', { p_business_id: businessId, p_date: day } satisfies Args<'venue_availability'>))
+        .map(toVenueAvailability);
     }, pgError),
 
     createVenueBooking: (input) => guard(async () => {
       await userId();
-      const id = okPg<unknown>(await raw.rpc('create_venue_booking', {
+      const id = okPg<unknown>(await db.rpc('create_venue_booking', {
         p_business_id: input.businessId, p_date: input.day, p_session_id: input.sessionId, p_section_ids: input.sectionIds, p_guests: input.guests,
-        p_addons: input.addonIds, p_terms_id: input.termsId, p_notes: (input.notes ?? '').trim(), p_expected_total: input.expectedTotal,
-      }));
+        p_addons: input.addonIds, p_terms_id: orNull(input.termsId) /* null when the venue has no terms */, p_notes: (input.notes ?? '').trim(),
+        p_expected_total: input.expectedTotal,
+      } satisfies Args<'create_venue_booking'>));
       if (typeof id !== 'string') throw new AppError('unknown');
       return id;
     }, pgError),
 
     myVenueBookings: (upcoming, offset = 0) => guard(async () => {
       await userId();
-      return okPg<MyVenueBookingRow[]>(await raw.rpc('my_venue_bookings', { p_upcoming: upcoming, p_limit: MY_BOOKINGS_PAGE, p_offset: offset })).map(toVenueBooking);
+      return okPg<MyVenueBookingRow[]>(await db.rpc('my_venue_bookings', {
+        p_upcoming: upcoming, p_limit: MY_BOOKINGS_PAGE, p_offset: offset,
+      } satisfies Args<'my_venue_bookings'>)).map(toVenueBooking);
     }, pgError),
 
     cancelVenueBooking: (id) => guard(async () => {
       await userId();
-      okPg(await raw.rpc('set_venue_booking_status', { p_id: id, p_status: 'cancelled_by_customer' }));
+      okPg(await db.rpc('set_venue_booking_status', { p_id: id, p_status: 'cancelled_by_customer' } satisfies Args<'set_venue_booking_status'>));
     }, pgError),
 
     // A version by its id: the RLS policy lets anyone read it while the venue is visible (0041); otherwise no row.
     venueTerms: (id) => guard(async () => {
-      const row = okPg<VenueTermsRow | null>(await raw.from('venue_terms').select(VENUE_TERMS_COLS).eq('id', id).maybeSingle());
+      const row = okPg<VenueTermsRow | null>(await (db.from('venue_terms').select(VENUE_TERMS_COLS).eq('id', id) satisfies Selected<VenueTermsRow>).maybeSingle());
       return row ? toVenueTerms(row) : null;
     }, pgError),
 
