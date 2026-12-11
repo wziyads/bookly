@@ -114,13 +114,15 @@ export const toServiceRow = (s: ServiceInput) => ({
   ...(s.sizePrices === undefined ? null : { size_prices: s.sizePrices }),
 });
 
-export const STAFF_COLS = 'id, section_id, name, title, phone, gender, show_photo, photo_path, active, profile_id, staff_services(service_id)';
+const STAFF_COLS = 'id, section_id, name, title, phone, gender, show_photo, photo_path, active, profile_id, staff_services(service_id)';
+/** 0071's title_en is selected only when the database has it (STAFF_TITLE_EN_LIVE). */
+export const staffCols = (titleEn: boolean): string => (titleEn ? STAFF_COLS.replace('title, ', 'title, title_en, ') : STAFF_COLS);
 export interface StaffRow {
-  id: string; section_id: string; name: string; title: string; phone: string | null; gender: string; show_photo: boolean;
+  id: string; section_id: string; name: string; title: string; title_en?: string | null; phone: string | null; gender: string; show_photo: boolean;
   photo_path: string | null; active: boolean; profile_id: string | null; staff_services: { service_id: string }[];
 }
 export const toBizStaff = (r: StaffRow): BizStaff => ({
-  id: r.id, sectionId: r.section_id, name: r.name, title: r.title, phone: r.phone, gender: r.gender as Gender, showPhoto: r.show_photo,
+  id: r.id, sectionId: r.section_id, name: r.name, title: r.title, titleEn: r.title_en ?? '', phone: r.phone, gender: r.gender as Gender, showPhoto: r.show_photo,
   photoPath: r.photo_path, active: r.active, linked: r.profile_id !== null, serviceIds: (r.staff_services ?? []).map((x) => x.service_id),
 });
 

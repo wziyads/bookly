@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 
 import { ar } from '@/i18n/ar';
 import { businessSetup, renderInBusiness } from '@/test/biz';
-import { mockRouter } from '@/test/render';
+import { mockRouter, renderWithProviders } from '@/test/render';
 
 import { BizGate } from '../BizGate';
 import { Manage } from './Manage';
@@ -44,4 +44,26 @@ test('a closed venue has no venue setup to open', async () => {
   expect(await screen.findByText(ar.biz.closed)).toBeTruthy();
   expect(screen.queryByRole('button', { name: ar.bizVenue.settingsRow })).toBeNull();
   expect(screen.queryByText(ar.bizVenue.section)).toBeNull();
+});
+
+// Plan 59 (0071): the owner's team list shows a member's job title in the app's language.
+test("the team list shows a member's job title in the app's language", async () => {
+  const { backend, businessId, render } = await businessSetup();
+  const [m] = await backend.biz.listStaff(businessId);
+  await backend.biz.saveStaff(businessId, { ...m, titleEn: 'Senior barber' });
+  await render(<BizGate><Manage /></BizGate>);
+  expect(await screen.findByRole('button', { name: m.name })).toBeTruthy();
+  expect(screen.getByText(new RegExp(m.title))).toBeTruthy();
+  expect(screen.queryByText(/Senior barber/)).toBeNull();
+});
+
+test("in English the team list shows the English job title, or the Arabic one where there is none", async () => {
+  const { backend, businessId } = await businessSetup();
+  const [first, second] = await backend.biz.listStaff(businessId);
+  await backend.biz.saveStaff(businessId, { ...first, titleEn: 'Senior barber' });
+  await backend.biz.saveStaff(businessId, { ...second, titleEn: '' });
+  await renderWithProviders(<BizGate><Manage /></BizGate>, { backend, lang: 'en' });
+  expect(await screen.findByText(/Senior barber/)).toBeTruthy();
+  expect(screen.queryByText(new RegExp(first.title))).toBeNull();
+  expect(screen.getByText(new RegExp(second.title))).toBeTruthy();
 });

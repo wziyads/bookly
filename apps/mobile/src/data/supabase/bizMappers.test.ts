@@ -68,7 +68,7 @@ test('service rows: numeric price as text, staff from the join', () => {
 test('staff rows say whether an account is linked, never which', () => {
   const m = toBizStaff({ id: 'm', section_id: 's', name: 'خالد', title: '', phone: '+966500000001', gender: 'male', show_photo: false,
     photo_path: null, active: true, profile_id: 'user-1', staff_services: [{ service_id: 'v' }] });
-  expect(m).toEqual({ id: 'm', sectionId: 's', name: 'خالد', title: '', phone: '+966500000001', gender: 'male', showPhoto: false,
+  expect(m).toEqual({ id: 'm', sectionId: 's', name: 'خالد', title: '', titleEn: '', phone: '+966500000001', gender: 'male', showPhoto: false,
     photoPath: null, active: true, linked: true, serviceIds: ['v'] });
   expect(Object.values(m)).not.toContain('user-1');
 });

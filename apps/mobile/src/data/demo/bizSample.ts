@@ -15,13 +15,13 @@ type NewId = (kind: string) => string;
 const at = (day: string, hhmm: string) => Date.parse(`${day}T${hhmm}:00+03:00`);
 const floorTo = (ms: number, minutes: number) => Math.floor(ms / (minutes * MIN)) * minutes * MIN;
 
-const NAMES: Record<Gender, { staff: [string, string][]; clients: [string, string, string] }> = {
-  male: { staff: [['خالد العتيبي', 'حلاق أول'], ['سعد القحطاني', 'حلاق']], clients: ['فهد السبيعي', 'سلمان العنزي', 'زائر'] },
-  female: { staff: [['نورة الدوسري', 'أخصائية'], ['ريم الشمري', 'أخصائية']], clients: ['هيا السبيعي', 'العنود العنزي', 'زائرة'] },
+const NAMES: Record<Gender, { staff: [string, string, string][]; clients: [string, string, string] }> = {
+  male: { staff: [['خالد العتيبي', 'حلاق أول', 'Senior barber'], ['سعد القحطاني', 'حلاق', 'Barber']], clients: ['فهد السبيعي', 'سلمان العنزي', 'زائر'] },
+  female: { staff: [['نورة الدوسري', 'أخصائية', 'Specialist'], ['ريم الشمري', 'أخصائية', 'Specialist']], clients: ['هيا السبيعي', 'العنود العنزي', 'زائرة'] },
 };
 
 /** A pet clinic's sample team and the pets of its two sample clients (the bookings carry the owner's number). */
-const PET_STAFF: [string, string][] = [['د. فهد السبيعي', 'طبيب بيطري'], ['سلمان الرشيدي', 'مختص تجميل حيوانات']];
+const PET_STAFF: [string, string, string][] = [['د. فهد السبيعي', 'طبيب بيطري', 'Veterinarian'], ['سلمان الرشيدي', 'مختص تجميل حيوانات', 'Pet groomer']];
 const PET_CLIENTS: { owner: string; phone: string; name: string; pet: BizPet }[] = [
   { owner: 'عبدالله المطيري', phone: '+966500000201', name: 'لولو', pet: { species: 'cat', breed: 'شيرازي', size: 'small', sex: 'female', birthDate: '2023-03-10' } },
   { owner: 'منيرة الحربي', phone: '+966500000202', name: 'رعد', pet: { species: 'dog', breed: 'جيرمن شيبرد', size: 'large', sex: 'male', birthDate: '2021-06-01' } },
@@ -55,8 +55,8 @@ export function buildSample(category: string, businessId: string, sections: Sect
   // A pet clinic keeps its team and services in one section (the booker's gender plays no part there).
   for (const section of petClinic ? sections.slice(0, 1) : sections) {
     const people = petClinic ? PET_STAFF : category === 'barber' ? NAMES[section.gender].staff : NAMES[section.gender].staff.slice(0, 1);
-    const sectionStaff = people.map(([name, title]) => ({
-      id: newId('e'), businessId, sectionId: section.id, name, title, phone: null, gender: section.gender, showPhoto: false,
+    const sectionStaff = people.map(([name, title, titleEn]) => ({
+      id: newId('e'), businessId, sectionId: section.id, name, title, titleEn, phone: null, gender: section.gender, showPhoto: false,
       photoPath: null, active: true, linked: false, serviceIds: [] as string[], profileId: null, declined: false,
     }));
     for (const s of servicesFor(category, section)) {

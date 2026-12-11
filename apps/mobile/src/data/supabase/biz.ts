@@ -17,7 +17,7 @@ import {
   type VenueTermsRow,
 } from './venueRows';
 import {
-  pgError, SERVICE_COLS, settingsCols, STAFF_COLS, toBizBooking, toBizClient, toBizRoom, toBizService, toBizStaff, toInvite,
+  pgError, SERVICE_COLS, settingsCols, staffCols, toBizBooking, toBizClient, toBizRoom, toBizService, toBizStaff, toInvite,
   toMyBusiness, toOverride, toServiceRow, toSettings, toSettingsRow, toShiftRow, toTimeOff,
   type BizBookingRow, type ClientRow, type InviteRow, type MyBusinessRow, type ServiceRow, type SettingsRow, type StaffRow,
 } from './bizMappers';
@@ -50,7 +50,7 @@ function one<T>(rows: T[]): T {
  * description in English (0063). `closing`: it has close_business and closing_summary (0066); without them those two methods
  * refuse (`unavailable`) and never reach the server.
  */
-export function createSupabaseBusinessBackend(client: Client, userId: () => Promise<string>, enText = false, closing = false): BusinessBackend {
+export function createSupabaseBusinessBackend(client: Client, userId: () => Promise<string>, enText = false, closing = false, staffTitleEn = false): BusinessBackend {
   const db = client as unknown as SupabaseClient;
   const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
     await userId(); // signed out → auth_required, before the server answers with a permission error
@@ -99,7 +99,7 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
     const { error } = await db.storage.from('photos').upload(path, body, { contentType: 'image/jpeg', upsert: false });
     if (error) throw error;
   };
-  const getStaff = async (id: string) => toBizStaff(one(ok<StaffRow[]>(await db.from('staff').select(STAFF_COLS).eq('id', id))));
+  const getStaff = async (id: string) => toBizStaff(one(ok<StaffRow[]>(await db.from('staff').select(staffCols(staffTitleEn)).eq('id', id))));
 
   const api: BusinessBackend = {
     // Venues (0041): only a venue's screens call these, so no other business depends on 0041.
@@ -321,12 +321,14 @@ export function createSupabaseBusinessBackend(client: Client, userId: () => Prom
 
     async listStaff(id) {
       await userId();
-      return ok<StaffRow[]>(await db.from('staff').select(STAFF_COLS).eq('business_id', id).order('name')).map(toBizStaff);
+      return ok<StaffRow[]>(await db.from('staff').select(staffCols(staffTitleEn)).eq('business_id', id).order('name')).map(toBizStaff);
     },
 
     async saveStaff(businessId, input) {
       await userId();
-      const values = { name: (input.name ?? '').trim(), title: (input.title ?? '').trim(), phone: (input.phone ?? '').trim() || null, show_photo: input.showPhoto };
+      const values = { name: (input.name ?? '').trim(), title: (input.title ?? '').trim(), phone: (input.phone ?? '').trim() || null, show_photo: input.showPhoto,
+        // 0071: written only when the database has it, and only when given (left out keeps what is saved).
+        ...(staffTitleEn && input.titleEn !== undefined ? { title_en: input.titleEn.trim() } : null) };
       if (!values.name) throw new AppError('name_required');
       if (values.name.length > 80) throw new AppError('too_long');
       // A pet clinic keeps the gender it gives a staff member (0037); elsewhere it is the section's, as before.

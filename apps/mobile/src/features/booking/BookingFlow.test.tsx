@@ -408,7 +408,7 @@ describe('staff step', () => {
       params: { serviceId: ids.spaMen, businessId: ids.spa },
       patch: (b) => ({
         ...b,
-        staff: [...b.staff, { id: 'extra-woman', sectionId: ids.spaMenSection, sectionGender: 'male', name: 'هند السبيعي', title: 'مدلكة', gender: 'female', photoPath: null, serviceIds: [ids.spaMen] }],
+        staff: [...b.staff, { id: 'extra-woman', sectionId: ids.spaMenSection, sectionGender: 'male', name: 'هند السبيعي', title: 'مدلكة', titleEn: '', gender: 'female', photoPath: null, serviceIds: [ids.spaMen] }],
       }),
     });
     await whoAsMe();

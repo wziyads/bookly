@@ -1532,3 +1532,23 @@ Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; the t
   words say (#92).
 - Minor (found while taking the English store pictures): a team member's job title exists in one language only, so English users see
   «حلاق أول». Owner's yes to an English title (2026-12-11): Plan 59.
+
+## Plan 59 (2026-12-11): a team member's job title in English too
+
+Built:
+- Database (`0071_staff_title_en.sql`, tests in `65-staff-title-en.test.mjs`): `staff.title_en text not null default ''` and `staff_public` is 0011's view plus
+  `title_en` as its last column (`security_barrier`, the photo rule, the join and the `where` unchanged; grants kept). Owners write it like `title`; nothing
+  else returns a staff title. `08-security` lists the view's columns, so `title_en` was added there.
+- App: `titleEn` on `PublicStaff`, `BizStaff` and `StaffInput`; the team step, the business page's team list and the owner's team list show
+  `localName(title, titleEn, lang)` (English when there is one, otherwise the Arabic). The staff editor has an optional English title right after the
+  Arabic one, with `bizSet.enTextHint` under it. The demo seed and the sample businesses have English titles.
+- Gate: `STAFF_TITLE_EN_LIVE = false` (`staffTitleEn.ts`), `opts.staffTitleEn` and `capabilities.staffTitleEn`. While it is false, the Supabase backend neither
+  selects nor writes `title_en`, maps `titleEn` to `''`, and the editor hides the field. `database.types.ts` is edited by hand to match what the generator makes.
+
+Minors left:
+- Existing team members show the Arabic title until their owner adds English.
+- The admin cannot see or edit a team member's English title.
+- A staff member's own staff-mode screens do not show their title, so they are unchanged.
+- The sample business's «أخصائية» (no English title in the plan's list) has "Specialist".
+
+Needs the 0071 live push (with the owner's yes), then `STAFF_TITLE_EN_LIVE = true`, the types regenerated from live, and the live contract test passing `{ staffTitleEn: true }`.

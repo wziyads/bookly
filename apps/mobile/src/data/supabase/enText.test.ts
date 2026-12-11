@@ -49,7 +49,7 @@ const cols = (s: string) => s.split(',').map((x) => x.trim());
 
 test('the gates are open: 0063 to 0069 are live (2026-12-11)', () => {
   expect(EN_TEXT_LIVE).toBe(true);
-  expect(createSupabaseBackend('http://x', 'k', fake().client).capabilities).toEqual({ enText: true, closeBusiness: true, reviewReports: true, businessReports: true, waiting: true });
+  expect(createSupabaseBackend('http://x', 'k', fake().client).capabilities).toEqual({ enText: true, closeBusiness: true, reviewReports: true, businessReports: true, waiting: true, staffTitleEn: false });
 });
 
 describe('with the gate closed (a database without 0063)', () => {

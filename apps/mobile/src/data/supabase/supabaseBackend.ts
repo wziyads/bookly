@@ -10,6 +10,7 @@ import { isVenueDay } from '../venue';
 import { createSupabaseBusinessBackend } from './biz';
 import { CLOSE_BUSINESS_LIVE } from './closeBusiness';
 import { EN_TEXT_LIVE } from './enText';
+import { STAFF_TITLE_EN_LIVE } from './staffTitleEn';
 import { pgError } from './bizMappers';
 import { createSupabaseAdminBackend } from './admin';
 import { BUSINESS_REPORTS_LIVE } from './businessReports';
@@ -72,9 +73,10 @@ const toSession = (u: { id: string; phone?: string | null }): Session => ({
   phone: u.phone ? (u.phone.startsWith('+') ? u.phone : `+${u.phone}`) : '',
 });
 
-/** `client` and `opts` are for tests only: they replace the real client and the gates (0063: EN_TEXT_LIVE; 0066: CLOSE_BUSINESS_LIVE; 0067: REVIEW_REPORTS_LIVE; 0068: BUSINESS_REPORTS_LIVE; 0069: WAITING_LIVE). */
-export function createSupabaseBackend(url: string, key: string, client?: Client, opts: { enText?: boolean; closeBusiness?: boolean; reviewReports?: boolean; businessReports?: boolean; waiting?: boolean } = {}): Backend {
+/** `client` and `opts` are for tests only: they replace the real client and the gates (0063: EN_TEXT_LIVE; 0066: CLOSE_BUSINESS_LIVE; 0067: REVIEW_REPORTS_LIVE; 0068: BUSINESS_REPORTS_LIVE; 0069: WAITING_LIVE; 0071: STAFF_TITLE_EN_LIVE). */
+export function createSupabaseBackend(url: string, key: string, client?: Client, opts: { enText?: boolean; closeBusiness?: boolean; reviewReports?: boolean; businessReports?: boolean; waiting?: boolean; staffTitleEn?: boolean } = {}): Backend {
   const enText = opts.enText ?? EN_TEXT_LIVE;
+  const staffTitleEn = opts.staffTitleEn ?? STAFF_TITLE_EN_LIVE;
   const closeBusiness = opts.closeBusiness ?? CLOSE_BUSINESS_LIVE;
   const reviewReports = opts.reviewReports ?? REVIEW_REPORTS_LIVE;
   const businessReports = opts.businessReports ?? BUSINESS_REPORTS_LIVE;
@@ -118,8 +120,8 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
 
   const api: Backend = {
     mode: 'live',
-    capabilities: { enText, closeBusiness, reviewReports, businessReports, waiting },
-    biz: createSupabaseBusinessBackend(db, userId, enText, closeBusiness),
+    capabilities: { enText, closeBusiness, reviewReports, businessReports, waiting, staffTitleEn },
+    biz: createSupabaseBusinessBackend(db, userId, enText, closeBusiness, staffTitleEn),
     admin: createSupabaseAdminBackend(db, userId, undefined, reviewReports, businessReports),
 
     getSession: () => guard(async () => {
@@ -225,7 +227,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
         db.from('sections').select('id, gender').eq('business_id', id),
         db.from('services').select('id, section_id, name_ar, name_en, duration_min, price, same_gender_staff, home_visit')
           .eq('business_id', id).eq('active', true).order('price'),
-        db.from('staff_public').select('id, section_id, name, title, gender, photo_path').eq('business_id', id),
+        db.from('staff_public').select(staffTitleEn ? 'id, section_id, name, title, title_en, gender, photo_path' : 'id, section_id, name, title, gender, photo_path').eq('business_id', id),
         db.from('staff_services').select('staff_id, service_id, services!inner(business_id)').eq('services.business_id', id),
         db.from('business_photos').select('path, sort_order').eq('business_id', id),
       ]);

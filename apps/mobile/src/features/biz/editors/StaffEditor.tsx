@@ -47,6 +47,8 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
   const router = useRouter();
   const { colors } = useTheme();
   const backend = useBackend();
+  // A team member's English job title (0071), only where the backend can store it.
+  const titleEnOk = backend.capabilities.staffTitleEn;
   const clock = useClock();
   const lang = currentLang();
   const { business } = useBiz();
@@ -56,6 +58,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
   const [chosenGender, setChosenGender] = useState<Gender | null>(existing?.gender ?? null);
   const [name, setName] = useState(existing?.name ?? '');
   const [title, setTitle] = useState(existing?.title ?? '');
+  const [titleEn, setTitleEn] = useState(existing?.titleEn ?? '');
   const [phone, setPhone] = useState(localPhone(existing?.phone ?? null));
   const [serviceIds, setServiceIds] = useState<string[]>(existing?.serviceIds ?? []);
   const [showPhoto, setShowPhoto] = useState(existing?.showPhoto ?? false);
@@ -95,7 +98,7 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
     saving.current = true;
     try {
       await save.mutateAsync({
-        id: existing?.id, sectionId, name: name.trim(), title: title.trim(), phone: phone.trim() ? normalizeSaPhone(phone) : null,
+        id: existing?.id, sectionId, name: name.trim(), title: title.trim(), ...(titleEnOk ? { titleEn: titleEn.trim() } : null), phone: phone.trim() ? normalizeSaPhone(phone) : null,
         showPhoto: photoLocked ? false : showPhoto, serviceIds: serviceIds.filter((s) => sectionServices.some((x) => x.id === s)),
         ...(petClinic && chosenGender ? { gender: chosenGender } : null),
       });
@@ -129,6 +132,12 @@ function StaffForm({ settings, services, existing }: { settings: BizSettings; se
       )}
       <Field label={t('bizEd.staffName')} value={name} onChangeText={edit(setName, 'name')} noAutocorrect maxLength={NAME_MAX} error={errors.name} />
       <Field label={t('bizEd.staffTitle')} value={title} onChangeText={setTitle} maxLength={NAME_MAX} />
+      {titleEnOk ? (
+        <View style={{ gap: space.xs }}>
+          <Field label={t('bizEd.staffTitleEn')} value={titleEn} onChangeText={setTitleEn} maxLength={NAME_MAX} noAutocorrect />
+          <Txt variant="small" muted>{t('bizSet.enTextHint')}</Txt>
+        </View>
+      ) : null}
       <Field label={t('bizEd.staffPhone')} value={phone} onChangeText={edit(setPhone, 'phone')} keyboardType="phone-pad" style={{ writingDirection: 'ltr' }} error={errors.phone} />
       <Txt variant="small" muted>{t('bizEd.staffPhoneHint')}</Txt>
       <Txt variant="small" muted>{t('bizEd.staffServices')}</Txt>

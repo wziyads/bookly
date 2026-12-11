@@ -94,7 +94,7 @@ export function Manage() {
       <Section title={t('bizEd.staff')} onAdd={add('/biz/staff/[id]')}>
         {(staff.data ?? []).length === 0 ? <Txt muted>{t('bizEd.empty')}</Txt> : null}
         {(staff.data ?? []).map((m) => (
-          <Row key={m.id} title={m.name} inactive={!m.active} detail={joinList([m.title, sectionOf(m.sectionId)].filter((x): x is string => Boolean(x)), lang)}
+          <Row key={m.id} title={m.name} inactive={!m.active} detail={joinList([localName(m.title, m.titleEn, lang), sectionOf(m.sectionId)].filter((x): x is string => Boolean(x)), lang)}
             onPress={() => go('/biz/staff/[id]', m.id)} />
         ))}
       </Section>

@@ -88,3 +88,45 @@ test('a refused save says right above the button to check the fields above, unti
   await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffName), 'عبدالله');
   expect(screen.queryByText(ar.common.checkAbove)).toBeNull();
 });
+
+// Plan 59 (0071): a team member's job title in English, shown only where the backend can store it.
+describe("a team member's English job title", () => {
+  test('is saved with the member (demo backend), after the Arabic title and with the hint', async () => {
+    const { backend, businessId, render } = await businessSetup();
+    setMockParams({ id: 'new' });
+    const save = jest.spyOn(backend.biz, 'saveStaff');
+    await render(<BizGate><StaffEditor /></BizGate>);
+    await fireEvent.changeText(await screen.findByLabelText(ar.bizEd.staffName), 'عبدالله');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffTitle), 'حلاق');
+    await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffTitleEn), '  Barber ');
+    expect(screen.getByText(ar.bizSet.enTextHint)).toBeTruthy();
+    await press(ar.bizEd.save);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(save).toHaveBeenCalledWith(businessId, expect.objectContaining({ title: 'حلاق', titleEn: 'Barber' }));
+    expect((await backend.biz.listStaff(businessId)).find((m) => m.name === 'عبدالله')).toMatchObject({ title: 'حلاق', titleEn: 'Barber' });
+  });
+
+  test('shows what is saved when editing a member', async () => {
+    const { backend, businessId, render } = await businessSetup();
+    const [m] = await backend.biz.listStaff(businessId);
+    await backend.biz.saveStaff(businessId, { ...m, titleEn: 'Senior barber' });
+    setMockParams({ id: m.id });
+    await render(<BizGate><StaffEditor /></BizGate>);
+    expect((await screen.findByLabelText(ar.bizEd.staffTitleEn)).props.value).toBe('Senior barber');
+  });
+
+  test('is hidden, and not sent, when the backend cannot store it', async () => {
+    const { backend, businessId, render } = await businessSetup();
+    (backend as { capabilities: unknown }).capabilities = { ...backend.capabilities, staffTitleEn: false };
+    setMockParams({ id: 'new' });
+    const save = jest.spyOn(backend.biz, 'saveStaff');
+    await render(<BizGate><StaffEditor /></BizGate>);
+    await fireEvent.changeText(await screen.findByLabelText(ar.bizEd.staffName), 'عبدالله');
+    expect(screen.queryByLabelText(ar.bizEd.staffTitleEn)).toBeNull();
+    expect(screen.queryByText(ar.bizSet.enTextHint)).toBeNull();
+    await press(ar.bizEd.save);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(save.mock.calls[0][1]).not.toHaveProperty('titleEn');
+    expect(businessId).toBeTruthy();
+  });
+});

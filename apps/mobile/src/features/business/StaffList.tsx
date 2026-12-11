@@ -1,8 +1,8 @@
 import { Image, View } from 'react-native';
 
 import type { PublicStaff } from '@/data/types';
-import { t } from '@/i18n';
-import { initials } from '@/lib/names';
+import { currentLang, t } from '@/i18n';
+import { initials, localName } from '@/lib/names';
 import { Icon } from '@/theme/Icon';
 import { space, useTheme } from '@/theme/tokens';
 import { Txt } from '@/theme/ui';
@@ -31,17 +31,21 @@ function Avatar({ person, url }: { person: PublicStaff; url?: string }) {
 /** Public staff of the section in view. */
 export function StaffList({ staff, photoUrls = {} }: { staff: PublicStaff[]; photoUrls?: Record<string, string> }) {
   if (staff.length === 0) return <Txt muted>{t('business.noStaff')}</Txt>;
+  const lang = currentLang();
   return (
     <View style={{ gap: space.md }}>
-      {staff.map((p) => (
-        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Avatar person={p} url={p.photoPath ? photoUrls[p.photoPath] : undefined} />
-          <View style={{ flex: 1 }}>
-            <Txt variant="heading">{p.name}</Txt>
-            {p.title ? <Txt muted>{p.title}</Txt> : null}
+      {staff.map((p) => {
+        const title = localName(p.title, p.titleEn, lang);
+        return (
+          <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <Avatar person={p} url={p.photoPath ? photoUrls[p.photoPath] : undefined} />
+            <View style={{ flex: 1 }}>
+              <Txt variant="heading">{p.name}</Txt>
+              {title ? <Txt muted>{title}</Txt> : null}
+            </View>
           </View>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
