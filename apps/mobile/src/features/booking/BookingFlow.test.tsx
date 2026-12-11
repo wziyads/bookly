@@ -565,7 +565,7 @@ describe('navigation', () => {
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
   });
 
-  test('Done has no way back to Confirm and opens the booking', async () => {
+  test('Done has no way back to Confirm, and its button opens My bookings as it says', async () => {
     await renderFlow();
     await toConfirm();
     await press(ar.booking.confirm);
@@ -573,7 +573,7 @@ describe('navigation', () => {
     expect(screen.queryByRole('button', { name: ar.booking.back })).toBeNull();
     expect(screen.queryByRole('button', { name: ar.booking.confirm })).toBeNull();
     await press(ar.booking.viewBookings);
-    expect(mockRouter.replace).toHaveBeenCalledWith(expect.stringMatching(/^\/booking\/10000000-0000-4000-8000-\d{12}$/));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/bookings');
   });
 });
 
