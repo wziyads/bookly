@@ -15,14 +15,14 @@ function fake(rpc: (fn: string, args: Record<string, unknown>) => { data: unknow
 }
 const none = () => ({ data: null, error: null });
 
-test('the gate ships closed', () => {
-  expect(BUSINESS_REPORTS_LIVE).toBe(false);
-  expect(createSupabaseBackend('http://x', 'k', fake(none).client).capabilities.businessReports).toBe(false);
+test('the gate is open: 0068 is live (2026-12-11)', () => {
+  expect(BUSINESS_REPORTS_LIVE).toBe(true);
+  expect(createSupabaseBackend('http://x', 'k', fake(none).client).capabilities.businessReports).toBe(true);
 });
 
 test('with the gate closed, none of the new functions reaches the server', async () => {
   const f = fake(none);
-  const b = createSupabaseBackend('http://x', 'k', f.client);
+  const b = createSupabaseBackend('http://x', 'k', f.client, { businessReports: false });
   await expect(b.reportBusiness('b', 'other')).rejects.toMatchObject({ code: 'unavailable' });
   await expect(b.admin.listBusinessReports()).rejects.toMatchObject({ code: 'unavailable' });
   await expect(b.admin.keepBusiness('b')).rejects.toMatchObject({ code: 'unavailable' });

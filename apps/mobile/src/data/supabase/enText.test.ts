@@ -47,15 +47,16 @@ function fake(extra: Record<string, unknown> = {}) {
 }
 const cols = (s: string) => s.split(',').map((x) => x.trim());
 
-test('the gate ships closed', () => {
-  expect(EN_TEXT_LIVE).toBe(false);
-  expect(createSupabaseBackend('http://x', 'k', fake().client).capabilities).toEqual({ enText: false, closeBusiness: false, reviewReports: false, businessReports: false, waiting: false });
+test('the gates are open: 0063 to 0069 are live (2026-12-11)', () => {
+  expect(EN_TEXT_LIVE).toBe(true);
+  expect(createSupabaseBackend('http://x', 'k', fake().client).capabilities).toEqual({ enText: true, closeBusiness: true, reviewReports: true, businessReports: true, waiting: true });
 });
 
-describe('with the gate closed (0063 not live)', () => {
+describe('with the gate closed (a database without 0063)', () => {
+  const closed = { enText: false };
   test('the business page and the settings never select the English columns', async () => {
     const f = fake();
-    const b = createSupabaseBackend('http://x', 'k', f.client);
+    const b = createSupabaseBackend('http://x', 'k', f.client, closed);
     const detail = await b.getBusiness('b');
     await b.biz.getSettings('b');
     expect(f.selects.length).toBeGreaterThanOrEqual(2);
@@ -65,7 +66,7 @@ describe('with the gate closed (0063 not live)', () => {
 
   test('an update never sends them, even if the patch has them', async () => {
     const f = fake();
-    const b = createSupabaseBackend('http://x', 'k', f.client);
+    const b = createSupabaseBackend('http://x', 'k', f.client, closed);
     await b.biz.updateSettings('b', { districtEn: 'Al Safra', descriptionEn: 'Fast', description: 'وصف جديد' });
     expect(f.updates).toEqual([{ description: 'وصف جديد' }]);
     await b.biz.updateSettings('b', { districtEn: 'Al Safra' });
@@ -73,7 +74,7 @@ describe('with the gate closed (0063 not live)', () => {
   });
 
   test('a settings row reads as empty English text', async () => {
-    const b = createSupabaseBackend('http://x', 'k', fake().client);
+    const b = createSupabaseBackend('http://x', 'k', fake().client, closed);
     expect(await b.biz.getSettings('b')).toMatchObject({ districtEn: '', descriptionEn: '' });
   });
 });
@@ -85,7 +86,7 @@ describe('with the gate open (0063 live)', () => {
   };
   test('capabilities say so, the columns are selected and mapped', async () => {
     const { f, b } = open({ district_en: 'Al Safra', description_en: 'Fast service' });
-    expect(b.capabilities).toEqual({ enText: true, closeBusiness: false, reviewReports: false, businessReports: false, waiting: false });
+    expect(b.capabilities.enText).toBe(true);
     const detail = await b.getBusiness('b');
     const settings = await b.biz.getSettings('b');
     for (const s of f.selects) expect(cols(s)).toEqual(expect.arrayContaining(['district_en', 'description_en']));

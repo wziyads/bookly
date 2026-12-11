@@ -15,14 +15,14 @@ function fake(rpc: (fn: string, args: Record<string, unknown>) => { data: unknow
 const none = () => ({ data: null, error: null });
 const Q = { serviceId: 's', day: '2026-11-23', gender: 'male' as const };
 
-test('the gate ships closed', () => {
-  expect(WAITING_LIVE).toBe(false);
-  expect(createSupabaseBackend('http://x', 'k', fake(none).client).capabilities.waiting).toBe(false);
+test('the gate is open: 0069 is live (2026-12-11)', () => {
+  expect(WAITING_LIVE).toBe(true);
+  expect(createSupabaseBackend('http://x', 'k', fake(none).client).capabilities.waiting).toBe(true);
 });
 
 test('with the gate closed, none of the new functions reaches the server', async () => {
   const f = fake(none);
-  const b = createSupabaseBackend('http://x', 'k', f.client);
+  const b = createSupabaseBackend('http://x', 'k', f.client, { waiting: false });
   await expect(b.dayIsFull(Q)).rejects.toMatchObject({ code: 'unavailable' });
   await expect(b.waitForDay({ ...Q, forSelf: true })).rejects.toMatchObject({ code: 'unavailable' });
   await expect(b.stopWaiting('w')).rejects.toMatchObject({ code: 'unavailable' });

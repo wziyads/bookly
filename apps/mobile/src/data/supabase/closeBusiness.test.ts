@@ -13,14 +13,14 @@ function fake(rpc: (fn: string, args: Record<string, unknown>) => { data: unknow
   return { client, rpc: rpcMock };
 }
 
-test('the gate ships closed', () => {
-  expect(CLOSE_BUSINESS_LIVE).toBe(false);
-  expect(createSupabaseBackend('http://x', 'k', fake(() => ({ data: null, error: null })).client).capabilities.closeBusiness).toBe(false);
+test('the gate is open: 0065 and 0066 are live (2026-12-11)', () => {
+  expect(CLOSE_BUSINESS_LIVE).toBe(true);
+  expect(createSupabaseBackend('http://x', 'k', fake(() => ({ data: null, error: null })).client).capabilities.closeBusiness).toBe(true);
 });
 
 test('with the gate closed, neither method reaches the server', async () => {
   const f = fake(() => ({ data: null, error: null }));
-  const b = createSupabaseBackend('http://x', 'k', f.client);
+  const b = createSupabaseBackend('http://x', 'k', f.client, { closeBusiness: false });
   await expect(b.biz.closingSummary('b')).rejects.toMatchObject({ code: 'unavailable' });
   await expect(b.biz.closeBusiness('b')).rejects.toMatchObject({ code: 'unavailable' });
   expect(f.rpc).not.toHaveBeenCalled();
