@@ -39,7 +39,7 @@ if (process.env.LIVE_CONTRACT === '1') {
     return { backend, businessId: TEST_BARBER, signOut: () => backend.signOut() };
   // 0034, 0037, 0039, 0041 and 0043 are live; the group, pet, venue and site-visit cases only check that the barber
   // refuses them. The `closing` case (0066) is not run here: it registers a business of its own, and a live registration
-  // cannot be deleted. After the live push of 0065 and 0066, close one throwaway business by hand once.
+  // cannot be deleted. 0065 and 0066 are live (2026-12-11): close one throwaway business by hand once, with the owner's yes.
   }, { groups: true, pets: true, records: true, venues: true, visits: true });
 
   afterAll(async () => {

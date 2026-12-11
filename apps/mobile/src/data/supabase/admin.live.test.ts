@@ -41,7 +41,8 @@ if (process.env.LIVE_CONTRACT === '1' && process.env.LIVE_ADMIN === '1') {
       if (!(await admin.getProfile()).isAdmin) throw new Error(`${ADMIN_PHONE} is not an admin on the live project`);
     }
     return { backend: admin, nonAdmin: async () => (customer ??= await signIn(CUSTOMER_PHONE)) };
-  });
+  // 0067 and 0068 are live: the review and business report cases only read, and try what the database refuses.
+  }, { reviewReports: true, businessReports: true });
 } else {
   test.skip('live admin contract (set LIVE_CONTRACT=1 and LIVE_ADMIN=1)', () => {});
 }

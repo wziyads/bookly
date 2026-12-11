@@ -47,6 +47,7 @@ export type Database = {
           created_at: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           arrangement: string
           booked_by?: string | null
@@ -110,6 +111,7 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"]
           travel_fee: number
         }
+        ComputedFields: never
         Insert: {
           at_home?: boolean
           booked_by?: string | null
@@ -246,6 +248,7 @@ export type Database = {
           path: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           business_id: string
           created_at?: string
@@ -266,6 +269,49 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      business_reports: {
+        Row: {
+          business_id: string
+          created_at: string
+          handled_at: string | null
+          id: string
+          reason: string
+          reporter_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          created_at?: string
+          handled_at?: string | null
+          id?: string
+          reason: string
+          reporter_id?: string | null
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          handled_at?: string | null
+          id?: string
+          reason?: string
+          reporter_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_reports_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -298,7 +344,7 @@ export type Database = {
           min_notice_min: number
           name_ar: string
           name_en: string
-          owner_id: string
+          owner_id: string | null
           phone: string | null
           prayer_minutes: number
           serves: Database["public"]["Enums"]["serves"]
@@ -309,6 +355,7 @@ export type Database = {
           venue_type: string | null
           vet_licence: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string
           amenities?: string[]
@@ -336,7 +383,7 @@ export type Database = {
           min_notice_min?: number
           name_ar: string
           name_en?: string
-          owner_id: string
+          owner_id?: string | null
           phone?: string | null
           prayer_minutes?: number
           serves: Database["public"]["Enums"]["serves"]
@@ -374,7 +421,7 @@ export type Database = {
           min_notice_min?: number
           name_ar?: string
           name_en?: string
-          owner_id?: string
+          owner_id?: string | null
           phone?: string | null
           prayer_minutes?: number
           serves?: Database["public"]["Enums"]["serves"]
@@ -411,6 +458,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["period_kind"]
           starts_on: string
         }
+        ComputedFields: never
         Insert: {
           adjusted?: boolean
           ends_on: string
@@ -436,6 +484,7 @@ export type Database = {
           slug: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           name_ar: string
           name_en: string
@@ -459,6 +508,7 @@ export type Database = {
           name_en: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           lat: number
@@ -484,6 +534,7 @@ export type Database = {
           phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           business_id: string
           note?: string
@@ -515,7 +566,7 @@ export type Database = {
           channel: string
           claimed_at: string | null
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           id: string
           kind: Database["public"]["Enums"]["notification_kind"]
           last_error: string | null
@@ -529,6 +580,7 @@ export type Database = {
           user_id: string | null
           venue_booking_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           body?: string | null
@@ -537,7 +589,7 @@ export type Database = {
           channel: string
           claimed_at?: string | null
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           kind: Database["public"]["Enums"]["notification_kind"]
           last_error?: string | null
@@ -559,7 +611,7 @@ export type Database = {
           channel?: string
           claimed_at?: string | null
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           kind?: Database["public"]["Enums"]["notification_kind"]
           last_error?: string | null
@@ -618,6 +670,7 @@ export type Database = {
           package_id: string
           used_at: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           id?: string
@@ -661,6 +714,7 @@ export type Database = {
           sessions_total: number
           sessions_used: number
         }
+        ComputedFields: never
         Insert: {
           business_id: string
           closed_at?: string | null
@@ -717,6 +771,7 @@ export type Database = {
           pet_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           business_id?: string | null
           created_at?: string
@@ -772,6 +827,7 @@ export type Database = {
           species: string
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           birth_date?: string | null
           breed?: string | null
@@ -818,6 +874,7 @@ export type Database = {
           isha: string
           maghrib: string
         }
+        ComputedFields: never
         Insert: {
           asr: string
           city_id: string
@@ -858,6 +915,7 @@ export type Database = {
           locale: string
           phone: string | null
         }
+        ComputedFields: never
         Insert: {
           consented_at?: string | null
           created_at?: string
@@ -889,6 +947,7 @@ export type Database = {
           request_id: number
           token: string
         }
+        ComputedFields: never
         Insert: {
           idx: number
           notification_id: string
@@ -918,6 +977,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           platform: string
           token: string
@@ -940,6 +1000,86 @@ export type Database = {
           },
         ]
       }
+      review_blocks: {
+        Row: {
+          created_at: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          profile_id: string
+        }
+        Update: {
+          created_at?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_blocks_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      review_reports: {
+        Row: {
+          created_at: string
+          handled_at: string | null
+          id: string
+          reason: string
+          reporter_id: string | null
+          review_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          handled_at?: string | null
+          id?: string
+          reason: string
+          reporter_id?: string | null
+          review_id: string
+        }
+        Update: {
+          created_at?: string
+          handled_at?: string | null
+          id?: string
+          reason?: string
+          reporter_id?: string | null
+          review_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_reports_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      review_words: {
+        Row: {
+          word: string
+        }
+        ComputedFields: never
+        Insert: {
+          word: string
+        }
+        Update: {
+          word?: string
+        }
+        Relationships: []
+      }
       reviews: {
         Row: {
           author_id: string
@@ -952,7 +1092,9 @@ export type Database = {
           rating: number
           replied_at: string | null
           reply: string | null
+          reply_locked: boolean
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body?: string
@@ -964,6 +1106,7 @@ export type Database = {
           rating: number
           replied_at?: string | null
           reply?: string | null
+          reply_locked?: boolean
         }
         Update: {
           author_id?: string
@@ -976,6 +1119,7 @@ export type Database = {
           rating?: number
           replied_at?: string | null
           reply?: string | null
+          reply_locked?: boolean
         }
         Relationships: [
           {
@@ -1009,6 +1153,7 @@ export type Database = {
           name: string
           section_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           business_id: string
@@ -1047,6 +1192,7 @@ export type Database = {
           gender: Database["public"]["Enums"]["gender"]
           id: string
         }
+        ComputedFields: never
         Insert: {
           business_id: string
           capacity?: number | null
@@ -1087,6 +1233,7 @@ export type Database = {
           size_prices: Json | null
           through_prayer: boolean
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           buffer_min?: number
@@ -1146,6 +1293,7 @@ export type Database = {
           staff_id: string
           start_time: string
         }
+        ComputedFields: never
         Insert: {
           day: string
           end_time: string
@@ -1186,6 +1334,7 @@ export type Database = {
           start_time: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           end_time: string
           id?: string
@@ -1234,6 +1383,7 @@ export type Database = {
           show_photo: boolean
           title: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           business_id: string
@@ -1291,6 +1441,7 @@ export type Database = {
           service_id: string
           staff_id: string
         }
+        ComputedFields: never
         Insert: {
           service_id: string
           staff_id: string
@@ -1331,6 +1482,7 @@ export type Database = {
           path: string
           queued_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           bucket?: string
@@ -1356,6 +1508,7 @@ export type Database = {
           staff_id: string | null
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           business_id: string
           ends_at: string
@@ -1407,6 +1560,7 @@ export type Database = {
           per_guest: boolean
           price: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           business_id: string
@@ -1448,6 +1602,7 @@ export type Database = {
           quantity: number
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           addon_id: string
           amount: number
@@ -1495,6 +1650,7 @@ export type Database = {
           starts_at: string
           status: Database["public"]["Enums"]["booking_status"]
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           business_id: string
@@ -1556,7 +1712,7 @@ export type Database = {
           notes: string
           person_name: string
           person_phone: string | null
-          price_lines: Json
+          price_lines: NonNullable<Json>
           session_id: string
           session_name_ar: string
           session_name_en: string
@@ -1566,6 +1722,7 @@ export type Database = {
           terms_id: string | null
           total: number
         }
+        ComputedFields: never
         Insert: {
           booked_by?: string | null
           business_id: string
@@ -1579,7 +1736,7 @@ export type Database = {
           notes?: string
           person_name: string
           person_phone?: string | null
-          price_lines?: Json
+          price_lines?: NonNullable<Json>
           session_id: string
           session_name_ar: string
           session_name_en?: string
@@ -1602,7 +1759,7 @@ export type Database = {
           notes?: string
           person_name?: string
           person_phone?: string | null
-          price_lines?: Json
+          price_lines?: NonNullable<Json>
           session_id?: string
           session_name_ar?: string
           session_name_en?: string
@@ -1656,6 +1813,7 @@ export type Database = {
           session_id: string | null
           starts_on: string
         }
+        ComputedFields: never
         Insert: {
           business_id: string
           closed?: boolean
@@ -1712,6 +1870,7 @@ export type Database = {
           weekday_price: number
           weekend_price: number
         }
+        ComputedFields: never
         Insert: {
           business_id: string
           section_id: string
@@ -1754,6 +1913,7 @@ export type Database = {
           name_en: string
           start_time: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           business_id: string
@@ -1792,6 +1952,7 @@ export type Database = {
           id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           body: string
           business_id: string
@@ -1816,6 +1977,78 @@ export type Database = {
           },
         ]
       }
+      waiting_days: {
+        Row: {
+          at_home: boolean
+          checked_at: string | null
+          created_at: string
+          day: string
+          for_self: boolean
+          id: string
+          person_gender: Database["public"]["Enums"]["gender"]
+          service_id: string
+          staff_id: string | null
+          told_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at_home?: boolean
+          checked_at?: string | null
+          created_at?: string
+          day: string
+          for_self?: boolean
+          id?: string
+          person_gender: Database["public"]["Enums"]["gender"]
+          service_id: string
+          staff_id?: string | null
+          told_at?: string | null
+          user_id: string
+        }
+        Update: {
+          at_home?: boolean
+          checked_at?: string | null
+          created_at?: string
+          day?: string
+          for_self?: boolean
+          id?: string
+          person_gender?: Database["public"]["Enums"]["gender"]
+          service_id?: string
+          staff_id?: string | null
+          told_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "waiting_days_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiting_days_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiting_days_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiting_days_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       staff_public: {
@@ -1828,6 +2061,7 @@ export type Database = {
           section_id: string | null
           title: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "staff_business_id_fkey"
@@ -1849,6 +2083,8 @@ export type Database = {
     Functions: {
       _ar_appointments: { Args: { n: number }; Returns: string }
       _ar_norm: { Args: { p: string }; Returns: string }
+      _bidi_iso: { Args: { p_en: boolean; p_text: string }; Returns: string }
+      _bidi_line: { Args: { p_en: boolean; p_text: string }; Returns: string }
       _booking_conflict: {
         Args: {
           p_business_id: string
@@ -1865,12 +2101,22 @@ export type Database = {
         Args: { p_service_id: string; p_start: string }
         Returns: string
       }
-      _cleanup_post: { Args: never; Returns: number }
+      _cleanup_post: { Args: Record<PropertyKey, never>; Returns: number }
       _cleanup_settle: {
         Args: { p_bucket: string; p_done: string[]; p_failed?: Json }
         Returns: number
       }
       _client_phone: { Args: { p: string }; Returns: string }
+      _day_state: {
+        Args: {
+          p_at_home: boolean
+          p_day: string
+          p_person_gender: Database["public"]["Enums"]["gender"]
+          p_service_id: string
+          p_staff_id: string
+        }
+        Returns: string
+      }
       _distance_km: {
         Args: { p_lat1: number; p_lat2: number; p_lng1: number; p_lng2: number }
         Returns: number
@@ -1939,6 +2185,10 @@ export type Database = {
           status_code: number
         }[]
       }
+      _notif_day: {
+        Args: { p_day: string; p_locale: string; p_now: string }
+        Returns: string
+      }
       _notif_text: {
         Args: { p_id: string; p_now: string }
         Returns: {
@@ -1950,6 +2200,14 @@ export type Database = {
       _notif_when: {
         Args: { p_at: string; p_locale: string; p_now: string }
         Returns: string
+      }
+      _notif_words: {
+        Args: { p_id: string; p_now: string }
+        Returns: {
+          body: string
+          open: string
+          title: string
+        }[]
       }
       _on_grid: {
         Args: { p_interval_min: number; p_staff_id: string; p_start: string }
@@ -1971,7 +2229,7 @@ export type Database = {
           win_start: string
         }[]
       }
-      _project_url: { Args: never; Returns: string }
+      _project_url: { Args: Record<PropertyKey, never>; Returns: string }
       _queue: {
         Args: {
           p_after: string
@@ -2005,6 +2263,7 @@ export type Database = {
         Args: { p_error: string; p_id: string }
         Returns: undefined
       }
+      _review_text_ok: { Args: { p: string }; Returns: boolean }
       _secret: { Args: { p_name: string }; Returns: string }
       _secret_since: { Args: { p_name: string }; Returns: string }
       _slot_check: {
@@ -2048,6 +2307,25 @@ export type Database = {
         Args: { p_business_id: string; p_end: string; p_start: string }
         Returns: boolean
       }
+      _waiting_booked: {
+        Args: {
+          p_day: string
+          p_for_self: boolean
+          p_service_id: string
+          p_user: string
+        }
+        Returns: boolean
+      }
+      admin_business_reports: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          business_id: string
+          name_ar: string
+          name_en: string
+          reasons: string[]
+          reports: number
+        }[]
+      }
       admin_businesses: {
         Args: { p_status?: Database["public"]["Enums"]["business_status"] }
         Returns: {
@@ -2075,10 +2353,22 @@ export type Database = {
           vet_licence: string
         }[]
       }
+      admin_keep_business: {
+        Args: { p_business_id: string }
+        Returns: undefined
+      }
+      admin_keep_review: { Args: { p_review_id: string }; Returns: undefined }
+      admin_remove_reply: { Args: { p_review_id: string }; Returns: undefined }
       admin_reviews: {
-        Args: { p_hidden?: boolean; p_limit?: number; p_offset?: number }
+        Args: {
+          p_hidden?: boolean
+          p_limit?: number
+          p_offset?: number
+          p_reported?: boolean
+        }
         Returns: {
           author: string
+          author_blocked: boolean
           body: string
           business_id: string
           business_name_ar: string
@@ -2086,7 +2376,9 @@ export type Database = {
           created_at: string
           hidden: boolean
           rating: number
+          reasons: string[]
           reply: string
+          reports: number
           review_id: string
           service_name_ar: string
           service_name_en: string
@@ -2125,6 +2417,10 @@ export type Database = {
       }
       admin_set_review_hidden: {
         Args: { p_hidden: boolean; p_review_id: string }
+        Returns: undefined
+      }
+      admin_set_reviewer_blocked: {
+        Args: { p_blocked: boolean; p_review_id: string }
         Returns: undefined
       }
       answer_staff_invite: {
@@ -2271,7 +2567,10 @@ export type Database = {
           total: number
         }[]
       }
-      cleanup_notifications: { Args: never; Returns: number }
+      cleanup_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       client_history: {
         Args: { p_business_id: string; p_phone: string }
         Returns: {
@@ -2349,9 +2648,20 @@ export type Database = {
           updated_at: string
         }[]
       }
+      close_business: { Args: { p_business_id: string }; Returns: number }
       close_package: { Args: { p_id: string }; Returns: undefined }
-      collect_push_results: { Args: never; Returns: number }
-      collect_sms_results: { Args: never; Returns: number }
+      closing_summary: {
+        Args: { p_business_id: string }
+        Returns: {
+          packages: number
+          upcoming: number
+        }[]
+      }
+      collect_push_results: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      collect_sms_results: { Args: Record<PropertyKey, never>; Returns: number }
       create_booking: {
         Args: {
           p_at_home?: boolean
@@ -2404,7 +2714,21 @@ export type Database = {
         }
         Returns: string
       }
-      delete_my_account: { Args: never; Returns: undefined }
+      day_is_full: {
+        Args: {
+          p_at_home?: boolean
+          p_day: string
+          p_person_gender: Database["public"]["Enums"]["gender"]
+          p_service_id: string
+          p_staff_id?: string
+        }
+        Returns: boolean
+      }
+      delete_my_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      delete_my_review: { Args: { p_review_id: string }; Returns: undefined }
       delete_pet_record: { Args: { p_id: string }; Returns: undefined }
       delete_venue_override: { Args: { p_id: string }; Returns: undefined }
       dispatch_notifications: { Args: { p_limit?: number }; Returns: number }
@@ -2421,7 +2745,7 @@ export type Database = {
           start_at: string
         }[]
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }
       is_business_staff: { Args: { p_business_id: string }; Returns: boolean }
       is_business_visible: { Args: { p_business_id: string }; Returns: boolean }
@@ -2462,7 +2786,7 @@ export type Database = {
         }[]
       }
       my_businesses: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           business_id: string
           name_ar: string
@@ -2474,7 +2798,7 @@ export type Database = {
         }[]
       }
       my_packages: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           business_id: string
           business_name_ar: string
@@ -2506,9 +2830,24 @@ export type Database = {
           updated_at: string
         }[]
       }
-      my_reviewable_bookings: { Args: never; Returns: string[] }
+      my_review: {
+        Args: { p_booking_id: string }
+        Returns: {
+          body: string
+          created_at: string
+          hidden: boolean
+          rating: number
+          replied_at: string
+          reply: string
+          review_id: string
+        }[]
+      }
+      my_reviewable_bookings: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       my_staff_invites: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           business_id: string
           business_name_ar: string
@@ -2546,6 +2885,25 @@ export type Database = {
           terms_version: number
           total: number
           venue_type: string
+        }[]
+      }
+      my_waiting: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          at_home: boolean
+          business_id: string
+          business_name_ar: string
+          business_name_en: string
+          day: string
+          for_self: boolean
+          id: string
+          person_gender: Database["public"]["Enums"]["gender"]
+          service_id: string
+          service_name_ar: string
+          service_name_en: string
+          staff_id: string
+          staff_name: string
+          told: boolean
         }[]
       }
       next_free_slots: {
@@ -2589,6 +2947,14 @@ export type Database = {
       }
       reply_to_review: {
         Args: { p_reply: string; p_review_id: string }
+        Returns: undefined
+      }
+      report_business: {
+        Args: { p_business_id: string; p_reason: string }
+        Returns: undefined
+      }
+      report_review: {
+        Args: { p_reason: string; p_review_id: string }
         Returns: undefined
       }
       resubmit_business: { Args: { p_business_id: string }; Returns: undefined }
@@ -2786,10 +3152,12 @@ export type Database = {
         }[]
       }
       staff_business_id: { Args: { p_staff_id: string }; Returns: string }
+      stop_waiting: { Args: { p_id: string }; Returns: undefined }
       submit_review: {
         Args: { p_body?: string; p_booking_id: string; p_rating: number }
         Returns: string
       }
+      tell_waiting: { Args: { p_limit?: number }; Returns: number }
       unregister_push_token: { Args: { p_token: string }; Returns: undefined }
       venue_availability: {
         Args: { p_business_id: string; p_date: string }
@@ -2810,6 +3178,17 @@ export type Database = {
           starts_at: string
         }[]
       }
+      wait_for_day: {
+        Args: {
+          p_at_home: boolean
+          p_day: string
+          p_for_self: boolean
+          p_person_gender: Database["public"]["Enums"]["gender"]
+          p_service_id: string
+          p_staff_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       booking_source: "app" | "walk_in"
@@ -2820,7 +3199,12 @@ export type Database = {
         | "no_show"
         | "cancelled_by_customer"
         | "cancelled_by_business"
-      business_status: "pending" | "approved" | "rejected" | "suspended"
+      business_status:
+        | "pending"
+        | "approved"
+        | "rejected"
+        | "suspended"
+        | "closed"
       gender: "male" | "female"
       notification_kind:
         | "booking_confirmed"
@@ -2838,6 +3222,9 @@ export type Database = {
         | "pet_due_7d"
         | "pet_due_today"
         | "business_pending"
+        | "review_reported"
+        | "business_reported"
+        | "waiting_open"
       period_kind: "ramadan" | "eid_fitr" | "eid_adha"
       schedule_kind: "regular" | "ramadan"
       serves: "men" | "women" | "both"
@@ -2980,7 +3367,13 @@ export const Constants = {
         "cancelled_by_customer",
         "cancelled_by_business",
       ],
-      business_status: ["pending", "approved", "rejected", "suspended"],
+      business_status: [
+        "pending",
+        "approved",
+        "rejected",
+        "suspended",
+        "closed",
+      ],
       gender: ["male", "female"],
       notification_kind: [
         "booking_confirmed",
@@ -2998,6 +3391,9 @@ export const Constants = {
         "pet_due_7d",
         "pet_due_today",
         "business_pending",
+        "review_reported",
+        "business_reported",
+        "waiting_open",
       ],
       period_kind: ["ramadan", "eid_fitr", "eid_adha"],
       schedule_kind: ["regular", "ramadan"],

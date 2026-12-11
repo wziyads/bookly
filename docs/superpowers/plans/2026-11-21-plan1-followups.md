@@ -1170,6 +1170,8 @@ Minors left:
 
 Needs the 0063 live push, then `EN_TEXT_LIVE = true` and regenerated types.
 
+Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; types regenerated; `EN_TEXT_LIVE = true`.
+
 ## Arabic letters cut at the edge of a text (2026-12-06)
 
 Built:
@@ -1241,6 +1243,8 @@ Minors left:
 
 Needs the 0064 live push (the owner's yes).
 
+Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; the smoke check's signed-out calls now answer `permission denied`.
+
 ## Plan 54 (2026-12-06): an owner can close their business, then delete their account
 
 Built:
@@ -1290,6 +1294,8 @@ Minors left:
 
 Needs the 0065 and 0066 live push, then `CLOSE_BUSINESS_LIVE = true` and regenerated types.
 
+Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; types regenerated; `CLOSE_BUSINESS_LIVE = true`. The live `closing` case stays off (a live registration cannot be deleted): close one throwaway business by hand once, with the owner's yes.
+
 ## Plan 55 — reporting reviews, and a say over one's own (2026-12-06)
 
 Built:
@@ -1318,6 +1324,8 @@ Minors left:
 - ~~Seen on the simulator with the largest text sizes: Home's category names are cut («خدما / ت ال…») and «عرض الكل» touches its section's title.~~ Fixed ("Large text" below).
 
 Needs the 0067 live push, then `REVIEW_REPORTS_LIVE = true`; the owner decides which contact to publish (`CONTACT` in `src/lib/contact.ts`).
+
+Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; types regenerated; `REVIEW_REPORTS_LIVE = true`; the live review-report cases are on. `CONTACT` is still empty: the store review asks for published contact details.
 
 ## Large text (2026-12-06)
 
@@ -1469,6 +1477,8 @@ Minors left:
 
 Needs the 0068 live push after 0067, then `BUSINESS_REPORTS_LIVE = true` (and the two live contract cases switched on).
 
+Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; types regenerated; `BUSINESS_REPORTS_LIVE = true`; the two live contract cases are on.
+
 ## Plan 57 — waiting for a full day (2026-12-07)
 
 Built:
@@ -1490,6 +1500,8 @@ Minors left:
 
 Needs the 0069 live push after 0068, then `WAITING_LIVE = true`.
 
+Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; `WAITING_LIVE = true`; the live waiting case is on.
+
 ## Plan 58 — push and SMS texts in the right order (2026-12-11)
 
 Built:
@@ -1508,3 +1520,5 @@ Minors left:
 - The marks are invisible: a log or a support screen that shows a text shows them as nothing, and copying a text copies them.
 
 Needs the 0070 live push after 0069, with the owner's yes (own live step). It needs no app build and no gate: the texts change as soon as it is live.
+
+Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; the texts changed with it. Still not seen on a real phone.
