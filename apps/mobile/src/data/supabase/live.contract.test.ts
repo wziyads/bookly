@@ -45,9 +45,10 @@ if (process.env.LIVE_CONTRACT === '1') {
         await backend.updateProfile({ fullName: '', gender: null });
       },
     };
-  // 0034, 0037, 0039, 0041, 0043, 0045 and 0063 to 0070 are live; the group case reads, and books only signed out (auth_required);
-  // the filters, review-report, business-report and waiting cases only read, and try what the database refuses.
-  }, { groups: true, pets: true, records: true, venues: true, visits: true, filters: true, reviewReports: true, businessReports: true, waiting: true });
+  // 0034, 0037, 0039, 0041, 0043, 0045 and 0063 to 0071 are live; the group case reads, and books only signed out (auth_required);
+  // the filters, review-report, business-report and waiting cases only read, and try what the database refuses; the job title
+  // case only reads.
+  }, { groups: true, pets: true, records: true, venues: true, visits: true, filters: true, reviewReports: true, businessReports: true, waiting: true, staffTitleEn: true });
 
   afterAll(async () => {
     for (const b of used) {

@@ -51,8 +51,8 @@ const cols = (s: string) => s.split(',').map((x) => x.trim());
 const staffSelects = (f: ReturnType<typeof fake>) => f.selects.filter((s) => s.table === 'staff' || s.table === 'staff_public');
 const save = { sectionId: 's1', name: 'خالد', title: 'حلاق أول', titleEn: 'Senior barber', phone: null, showPhoto: false, serviceIds: [] };
 
-test('the gate is closed until 0071 is live; capabilities follow the constant, or the option when given', () => {
-  expect(STAFF_TITLE_EN_LIVE).toBe(false);
+test('the gate is open: 0071 is live (2026-12-11); capabilities follow the constant, or the option when given', () => {
+  expect(STAFF_TITLE_EN_LIVE).toBe(true);
   expect(createSupabaseBackend('http://x', 'k', fake().client).capabilities.staffTitleEn).toBe(STAFF_TITLE_EN_LIVE);
   expect(createSupabaseBackend('http://x', 'k', fake().client, { staffTitleEn: true }).capabilities.staffTitleEn).toBe(true);
   expect(createSupabaseBackend('http://x', 'k', fake().client, { staffTitleEn: false }).capabilities.staffTitleEn).toBe(false);

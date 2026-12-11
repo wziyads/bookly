@@ -1552,3 +1552,8 @@ Minors left:
 - The sample business's «أخصائية» (no English title in the plan's list) has "Specialist".
 
 Needs the 0071 live push (with the owner's yes), then `STAFF_TITLE_EN_LIVE = true`, the types regenerated from live, and the live contract test passing `{ staffTitleEn: true }`.
+
+Live (2026-12-11, owner's yes): `0071_staff_title_en.sql` pushed after PR #93 merged; `STAFF_TITLE_EN_LIVE = true`; the types regenerated from live
+(no change: the hand edit matched); the live contract passes `{ staffTitleEn: true }` and its job-title case passed; live tests 36 passed, 2 skipped.
+A first run had its first 7 cases fail on the live server (an unknown error from search, then 120 s timeouts) and the rest pass; the database
+answered normally right after, and the rerun passed in full.
