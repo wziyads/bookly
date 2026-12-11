@@ -847,10 +847,15 @@ test('together: the most constrained people are matched first, so an impossible 
       await db.query('insert into staff_services (staff_id, service_id) values ($1, $2)', [id, F.MAKEUP]);
     }
     const mk = P(F.MAKEUP, 'female'), so = P(solo, 'female');
-    const t0 = Date.now();
-    assert.deepEqual(await slots([mk, mk, mk, mk, so, so]), []);
-    const took = Date.now() - t0;
-    t.diagnostic(`impossible group of six: ${took} ms`);
+    // the fastest of three runs, so a moment when the machine is busy (other test files run alongside) does not decide it
+    const runs = [];
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      assert.deepEqual(await slots([mk, mk, mk, mk, so, so]), []);
+      runs.push(performance.now() - t0);
+    }
+    const took = Math.round(Math.min(...runs));
+    t.diagnostic(`impossible group of six: fastest ${took} ms of ${runs.map(Math.round).join(', ')}`);
     // about 2.2 s before this fix and 0.15 s after (PGlite, alone); the bound leaves room for a busy machine
     assert.ok(took < 1000, `took ${took} ms`);
     // still a real answer when it fits: one of them for the solo service, five others for make-up

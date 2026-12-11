@@ -176,7 +176,7 @@ test('earliest free times are fetched per page, so loading more does not refetch
   await waitFor(() => expect(screen.getAllByText('اليوم ٤:٠٠ م')).toHaveLength(70));
   expect(Math.max(...free.mock.calls.map(([ids]) => ids.length))).toBeLessThanOrEqual(20);
   expect(free.mock.calls.filter(([ids]) => ids.includes('b0'))).toHaveLength(1);
-});
+}, 20_000); // 70 rows over four pages: about 0.5 s alone, but it has passed the 5 s default when the whole suite runs on a busy machine
 
 test('while a new name search loads, the current results stay on screen', async () => {
   const backend = createDemoBackend();
