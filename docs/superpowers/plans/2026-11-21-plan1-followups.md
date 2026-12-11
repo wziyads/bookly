@@ -1528,5 +1528,7 @@ Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; the t
 - Minor: the calls added by 0065 to 0069 (`report_review`, `report_business`, `my_review`, `delete_my_review`, `day_is_full`, `wait_for_day`,
   `stop_waiting`, `my_waiting`, the admin ones in `admin.ts`) still go through the untyped client, and their comments in `supabaseBackend.ts`
   still say the types lack them. The types have them now: moving them to the typed client would catch a future change of arguments at build time.
-- Minor: after a booking, «عرض حجوزاتي» / "View my bookings" opens that booking's page, not the list (as tested in `BookingFlow.test.tsx`).
-  The words could say "View booking", or the button could open the list.
+- ~~Minor: after a booking, «عرض حجوزاتي» / "View my bookings" opens that booking's page, not the list~~: it opens My bookings, as its
+  words say (#92).
+- Minor (found while taking the English store pictures): a team member's job title exists in one language only, so English users see
+  «حلاق أول». Owner's yes to an English title (2026-12-11): Plan 59.
