@@ -1529,8 +1529,8 @@ Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; the t
 - ~~Minor: the calls added by 0065 to 0069 (`report_review`, `report_business`, `my_review`, `delete_my_review`, `day_is_full`, `wait_for_day`,
   `stop_waiting`, `my_waiting`, the admin ones in `admin.ts`) still go through the untyped client, and their comments in `supabaseBackend.ts`
   still say the types lack them. The types have them now: moving them to the typed client would catch a future change of arguments at build time.~~
-  Done: the eight go through the typed client, each with `satisfies Args<...>` (the typed client alone lets an unknown or misspelled key
-  through), and the admin helper is typed by function name, so every admin function call's name and arguments are checked at build time
+  Done: the eight go through the typed client, and the seven with arguments say `satisfies Args<...>` (the typed client alone lets an unknown
+  or misspelled key through), and the admin helper is typed by function name, so every admin function call's name and arguments are checked at build time
   (arguments added only sometimes say `satisfies Partial<...>`). A null argument the generated types cannot express ("any team member", a
   new city) goes through `orNull` in `rpcArgs.ts`, so what is sent is unchanged. Rows are still read as the hand-written row types, which say
   which columns can be null; a column a function stopped returning would not fail the build (as before).

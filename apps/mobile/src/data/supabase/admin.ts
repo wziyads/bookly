@@ -83,8 +83,9 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
   const db = client as unknown as SupabaseClient;
   // Each function's name and arguments are checked against the generated types at build time: a wrong name, a missing or
   // unknown argument or a wrong type fails it. Arguments added only sometimes (a conditional spread) are not checked by
-  // that, so each such object says `satisfies Partial<...>`. The rows are read as the row types above (AdminBusinessRow and
-  // so on), which say which columns can be null; the generated types do not, for a function's columns.
+  // that, so each such conditional, both of its sides, says `satisfies Partial<...>`. The rows are read as the row types
+  // above (AdminBusinessRow and so on), which say which columns can be null; the generated types do not, for a function's
+  // columns.
   const rpc = async <F extends keyof Fns>(fn: F, args: Fns[F]['Args']): Promise<Fns[F]['Returns']> => {
     await userId();
     return ok<Fns[F]['Returns']>(await db.rpc(fn, args));
@@ -101,7 +102,7 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
       // The details shown go only when given (0052); without them, the call is the three-argument one old builds make.
       await rpc('admin_set_business_status', {
         p_business_id: id, p_status: status, p_note: note,
-        ...(seen ? { p_name_ar: seen.nameAr, p_cr_number: seen.crNumber, p_vet_licence: seen.vetLicence } satisfies Partial<Fns['admin_set_business_status']['Args']> : {}),
+        ...((seen ? { p_name_ar: seen.nameAr, p_cr_number: seen.crNumber, p_vet_licence: seen.vetLicence } : {}) satisfies Partial<Fns['admin_set_business_status']['Args']>),
       });
     },
     async listPeriods() {
@@ -138,8 +139,8 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
     async listReviews(hidden, offset = 0, reported) {
       if (reported && !reports) throw new AppError('unavailable');
       const rows = (await rpc('admin_reviews', {
-        ...(hidden === undefined ? {} : { p_hidden: hidden } satisfies Partial<Fns['admin_reviews']['Args']>), p_limit: 50, p_offset: offset,
-        ...(reported ? { p_reported: true } satisfies Partial<Fns['admin_reviews']['Args']> : {}),
+        ...((hidden === undefined ? {} : { p_hidden: hidden }) satisfies Partial<Fns['admin_reviews']['Args']>), p_limit: 50, p_offset: offset,
+        ...((reported ? { p_reported: true } : {}) satisfies Partial<Fns['admin_reviews']['Args']>),
       })) as AdminReviewRow[];
       return rows.map(toAdminReview);
     },

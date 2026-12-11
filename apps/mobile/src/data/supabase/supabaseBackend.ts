@@ -47,7 +47,7 @@ function ok<T>(r: Reply<T>): T {
   return r.data as T;
 }
 
-/** Like ok, for the tables the generated types do not know yet (0037): a check failure is 'invalid'. */
+/** Like ok, for the untyped calls (pets, venues: see raw below): a check failure is 'invalid'. */
 function okPg<T>(r: { data: unknown; error: unknown; status?: number }): T {
   if (r.error) {
     if (r.status === 401) throw new AppError('auth_required');
@@ -55,14 +55,14 @@ function okPg<T>(r: { data: unknown; error: unknown; status?: number }): T {
   }
   return r.data as T;
 }
-/** An update or delete that matched no row: the row is gone or not the caller's. */
 /**
  * A function's arguments as the generated types have them. The typed client checks a call's name, its required arguments and
- * their types, but not an unknown or misspelled key (it infers the arguments), so the calls typed later (0065 to 0069) say
+ * their types, but not an unknown or misspelled key (it infers the arguments), so the calls typed later (0067 to 0069) say
  * `satisfies Args<...>`: an argument the database renames or drops then fails the build too.
  */
 type Args<F extends keyof Database['public']['Functions']> = Database['public']['Functions'][F]['Args'];
 
+/** An update or delete that matched no row: the row is gone or not the caller's. */
 function one<T>(rows: T[]): T {
   if (rows.length === 0) throw new AppError('not_found');
   return rows[0];
