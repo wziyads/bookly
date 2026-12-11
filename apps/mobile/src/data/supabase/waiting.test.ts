@@ -51,6 +51,15 @@ describe('with the gate open (0069 live)', () => {
     ]);
   });
 
+  test('waiting for any team member sends p_staff_id as null: wait_for_day has no default for it', async () => {
+    const f = fake(() => ({ data: 'w2', error: null }));
+    const b = createSupabaseBackend('http://x', 'k', f.client, { waiting: true });
+    expect(await b.waitForDay({ ...Q, forSelf: true })).toBe('w2');
+    expect(f.rpc.mock.calls).toEqual([
+      ['wait_for_day', { p_service_id: 's', p_day: '2026-11-23', p_person_gender: 'male', p_staff_id: null, p_at_home: false, p_for_self: true }],
+    ]);
+  });
+
   test('the database\'s refusals come out as app errors', async () => {
     for (const code of ['invalid', 'times_open', 'not_full', 'too_many_waiting', 'auth_required'] as const) {
       const f = fake(() => ({ data: null, error: { message: `APP:${code}`, code: 'P0001' } }));

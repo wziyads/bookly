@@ -36,3 +36,13 @@ test('the status call sends the details shown only when given (Plan 28: an old b
   await admin.setBusinessStatus('b', 'rejected', 'ناقص');
   expect(rpc).toHaveBeenLastCalledWith('admin_set_business_status', { p_business_id: 'b', p_status: 'rejected', p_note: 'ناقص' });
 });
+
+test('a new city is sent with a null id, and a city that did not move with null prayer times (the calls are typed now)', async () => {
+  const rpc = jest.fn(async () => ({ data: 'c1', error: null }));
+  const from = () => ({ select: () => ({ eq: async () => ({ data: [{ id: 'c1', slug: 'unaizah', name_ar: 'عنيزة', name_en: 'Unaizah', lat: 26.08, lng: 43.99 }], error: null }) }) });
+  const admin = createSupabaseAdminBackend({ rpc, from } as unknown as Client, async () => 'u', () => new Date('2026-12-11T06:00:00Z'));
+  expect(await admin.saveCity({ slug: 'al-bukayriyah', nameAr: 'البكيرية', nameEn: 'Al Bukayriyah', lat: 26.14, lng: 43.66 })).toBe('c1');
+  expect(rpc).toHaveBeenLastCalledWith('admin_save_city', expect.objectContaining({ p_id: null, p_slug: 'al-bukayriyah', p_prayer: expect.any(Array) }));
+  await admin.saveCity({ id: 'c1', slug: 'unaizah', nameAr: 'عنيزة', nameEn: 'Unaizah', lat: 26.08, lng: 43.99 });
+  expect(rpc).toHaveBeenLastCalledWith('admin_save_city', expect.objectContaining({ p_id: 'c1', p_prayer: null }));
+});

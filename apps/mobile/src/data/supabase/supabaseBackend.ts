@@ -18,6 +18,7 @@ import { REVIEW_REPORTS_LIVE } from './reviewReports';
 import { WAITING_LIVE } from './waiting';
 import { toMyReview, toReview, type MyReviewRow, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
+import { orNull } from './rpcArgs';
 import {
   sortSections, toAmenities, toVenueAddon, toVenueAvailability, toVenueBooking, toVenueSection, toVenueSessions, toVenueTerms, VENUE_ADDON_COLS,
   VENUE_PRICE_COLS, VENUE_SECTION_COLS, VENUE_SESSION_COLS, VENUE_TERMS_COLS,
@@ -272,32 +273,36 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       return rows.map(toSlot);
     }),
 
-    // 0069: untyped like the reports above; refused before the server while it is not live. day_is_full is open to visitors.
+    // 0069: refused before the server when the gate says it is not live. day_is_full is open to visitors.
     dayIsFull: (q) => guard(async () => {
       if (!waiting) throw new AppError('unavailable');
       if (!isDay(q.day)) throw new AppError('invalid');
-      return ok(await raw.rpc('day_is_full', { p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: q.staffId ?? null, p_at_home: q.atHome ?? false })) === true;
+      return ok(await db.rpc('day_is_full', {
+        p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: orNull(q.staffId) /* any team member */, p_at_home: q.atHome ?? false,
+      })) === true;
     }),
 
     waitForDay: (q) => guard(async () => {
       if (!waiting) throw new AppError('unavailable');
       await userId();
       if (!isDay(q.day)) throw new AppError('invalid');
-      return ok(await raw.rpc('wait_for_day', {
-        p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: q.staffId ?? null, p_at_home: q.atHome ?? false, p_for_self: q.forSelf,
-      })) as string;
+      return ok(await db.rpc('wait_for_day', {
+        p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: orNull(q.staffId) /* any team member */,
+        p_at_home: q.atHome ?? false, p_for_self: q.forSelf,
+      }));
     }),
 
     stopWaiting: (id) => guard(async () => {
       if (!waiting) throw new AppError('unavailable');
       await userId();
-      ok(await raw.rpc('stop_waiting', { p_id: id }));
+      ok(await db.rpc('stop_waiting', { p_id: id }));
     }),
 
     myWaiting: () => guard(async () => {
       if (!waiting) throw new AppError('unavailable');
       await userId();
-      const rows = (ok(await raw.rpc('my_waiting')) ?? []) as { id: string; business_id: string; business_name_ar: string; business_name_en: string | null;
+      // The row type says which columns can be null (the generated types do not, for a function's columns).
+      const rows = (ok(await db.rpc('my_waiting')) ?? []) as { id: string; business_id: string; business_name_ar: string; business_name_en: string | null;
         service_id: string; service_name_ar: string; service_name_en: string | null; staff_id: string | null; staff_name: string | null; day: string;
         person_gender: Gender; at_home: boolean; for_self: boolean; told: boolean }[];
       return rows.map((r) => ({ id: r.id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en ?? '',
@@ -405,31 +410,31 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       ok(await db.rpc('submit_review', { p_booking_id: bookingId, p_rating: rating, p_body: body }));
     }),
 
-    // 0067: untyped (the generated types do not have these functions until it is live); refused before the server while it is not.
+    // 0067: refused before the server when the gate says it is not live.
     reportReview: (reviewId, reason) => guard(async () => {
       if (!reviewReports) throw new AppError('unavailable');
       await userId();
-      ok(await raw.rpc('report_review', { p_review_id: reviewId, p_reason: reason }));
+      ok(await db.rpc('report_review', { p_review_id: reviewId, p_reason: reason }));
     }),
 
-    // 0068: untyped like the review ones above; refused before the server while it is not live.
+    // 0068: refused before the server when the gate says it is not live.
     reportBusiness: (businessId, reason) => guard(async () => {
       if (!businessReports) throw new AppError('unavailable');
       await userId();
-      ok(await raw.rpc('report_business', { p_business_id: businessId, p_reason: reason }));
+      ok(await db.rpc('report_business', { p_business_id: businessId, p_reason: reason }));
     }),
 
     myReview: (bookingId) => guard(async () => {
       if (!reviewReports) throw new AppError('unavailable');
       await userId();
-      const rows = (ok(await raw.rpc('my_review', { p_booking_id: bookingId })) as MyReviewRow[] | null) ?? [];
+      const rows = (ok(await db.rpc('my_review', { p_booking_id: bookingId })) as MyReviewRow[] | null) ?? []; // reply can be null
       return rows[0] ? toMyReview(rows[0]) : null;
     }),
 
     deleteMyReview: (reviewId) => guard(async () => {
       if (!reviewReports) throw new AppError('unavailable');
       await userId();
-      ok(await raw.rpc('delete_my_review', { p_review_id: reviewId }));
+      ok(await db.rpc('delete_my_review', { p_review_id: reviewId }));
     }),
 
     myPackages: () => guard(async () => {
