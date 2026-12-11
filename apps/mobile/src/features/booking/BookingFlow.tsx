@@ -133,7 +133,7 @@ function Flow({ business, service, openOnConfirm, visit }: { business: BusinessD
   if (done) {
     return (
       <Screen key="done" scroll>
-        <Done bookingId={done.id} summary={done.summary} earlier={done.earlier} />
+        <Done summary={done.summary} earlier={done.earlier} />
       </Screen>
     );
   }

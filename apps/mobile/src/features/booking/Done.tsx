@@ -9,8 +9,9 @@ import { Button, Txt } from '@/theme/ui';
 import { Notice } from './parts';
 import { Summary, type SummaryData } from './Summary';
 
-/** Shown in place of the steps once booked, so nothing leads back to Confirm. */
-export function Done({ bookingId, summary, earlier }: { bookingId: string; summary: SummaryData; earlier: boolean }) {
+/** Shown in place of the steps once booked, so nothing leads back to Confirm. Its button opens My bookings, as its words and the
+ *  line above say, and as after a group or a venue booking. */
+export function Done({ summary, earlier }: { summary: SummaryData; earlier: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={{ gap: space.lg }}>
@@ -23,7 +24,7 @@ export function Done({ bookingId, summary, earlier }: { bookingId: string; summa
       </View>
       {earlier ? <Notice tone="info" text={t('booking.earlierBooked')} /> : null}
       <Summary data={summary} />
-      <Button label={t('booking.viewBookings')} onPress={() => router.replace(`/booking/${bookingId}`)} />
+      <Button label={t('booking.viewBookings')} onPress={() => router.replace('/bookings')} />
       <Button label={t('booking.backHome')} variant="secondary" onPress={() => router.replace('/')} />
     </View>
   );
