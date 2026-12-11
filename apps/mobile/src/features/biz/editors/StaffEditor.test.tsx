@@ -100,6 +100,11 @@ describe("a team member's English job title", () => {
     await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffTitle), 'حلاق');
     await fireEvent.changeText(screen.getByLabelText(ar.bizEd.staffTitleEn), '  Barber ');
     expect(screen.getByText(ar.bizSet.enTextHint)).toBeTruthy();
+    // In this order: the job title, the English one, its hint, then the mobile number.
+    const page = JSON.stringify(screen.toJSON());
+    const at = [ar.bizEd.staffTitle, ar.bizEd.staffTitleEn, ar.bizSet.enTextHint, ar.bizEd.staffPhone].map((s) => page.indexOf(s));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
     await press(ar.bizEd.save);
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(save).toHaveBeenCalledWith(businessId, expect.objectContaining({ title: 'حلاق', titleEn: 'Barber' }));

@@ -246,7 +246,8 @@ export function createDemoBiz(ctx: DemoBizContext): BusinessBackend {
     };
   };
   const publicService = ({ businessId: _b, ...s }: Svc): BizService => copy({ ...s, homeVisit: s.homeVisit ?? false, sizePrices: s.sizePrices ?? null });
-  const publicStaff = ({ businessId: _b, profileId, declined: _d, ...s }: Stf): BizStaff => copy({ ...s, linked: profileId !== null });
+  // State saved before the English job title (0071) has none: '' (the Arabic shows).
+  const publicStaff = ({ businessId: _b, profileId, declined: _d, ...s }: Stf): BizStaff => copy({ ...s, titleEn: s.titleEn ?? '', linked: profileId !== null });
   const publicRoom = ({ businessId: _b, ...r }: Rm): BizRoom => copy(r);
   // State saved before pet clinics has no licence: none; before the English text (0063), none.
   const publicSettings = ({ ownerId: _o, ...s }: Biz): BizSettings => copy({ ...HOME_DEFAULTS, ...GROUP_DEFAULTS, ...s, vetLicence: s.vetLicence ?? null, districtEn: s.districtEn ?? '', descriptionEn: s.descriptionEn ?? '' });
