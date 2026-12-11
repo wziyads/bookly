@@ -1,5 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-
 import { riyadhDay } from '@/lib/dates';
 import { AppError, toAppError } from '@/lib/errors';
 
@@ -47,7 +45,10 @@ function ok<T>(r: Reply<T>): T {
   return r.data as T;
 }
 
-/** Like ok, for the untyped calls (pets, venues: see raw below): a check failure is 'invalid'. */
+/**
+ * Like ok, but through pgError (a check failure is 'invalid'): the pet, pet-record and venue calls. As with ok, a reply's
+ * rows must fit the row type they are read as, so a renamed or dropped column fails the build (see Selected).
+ */
 function okPg<T>(r: { data: T | null; error: unknown; status?: number }): T {
   if (r.error) {
     if (r.status === 401) throw new AppError('auth_required');
@@ -57,8 +58,8 @@ function okPg<T>(r: { data: T | null; error: unknown; status?: number }): T {
 }
 /**
  * A function's arguments as the generated types have them. The typed client checks a call's name, its required arguments and
- * their types, but not an unknown or misspelled key (it infers the arguments), so the calls typed later (0067 to 0069) say
- * `satisfies Args<...>`: an argument the database renames or drops then fails the build too.
+ * their types, but not an unknown or misspelled key (it infers the arguments), so the calls typed later (0037 to 0041, 0067
+ * to 0069) say `satisfies Args<...>`: an argument the database renames or drops then fails the build too.
  */
 type Args<F extends keyof Database['public']['Functions']> = Database['public']['Functions'][F]['Args'];
 /**
@@ -103,9 +104,6 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
   const businessReports = opts.businessReports ?? BUSINESS_REPORTS_LIVE;
   const waiting = opts.waiting ?? WAITING_LIVE;
   const db = client ?? createSupabaseClient(url, key);
-  // Untyped: the pets, pet-record, venue and size-price calls were written before the generated types had them (they have
-  // them now; moving them is a follow-up).
-  const raw = db as unknown as SupabaseClient;
   const PETS = 'pets';
   /** Signed URLs for pet photos in the private pets bucket; a failure leaves them out (the pets still show). */
   const petUrls = async (paths: string[]): Promise<Record<string, string>> => {
