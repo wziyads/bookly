@@ -18,6 +18,8 @@ import { REVIEW_REPORTS_LIVE } from './reviewReports';
 import { WAITING_LIVE } from './waiting';
 import { toMyReview, toReview, type MyReviewRow, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
+import type { Database } from './database.types';
+import { orNull } from './rpcArgs';
 import {
   sortSections, toAmenities, toVenueAddon, toVenueAvailability, toVenueBooking, toVenueSection, toVenueSessions, toVenueTerms, VENUE_ADDON_COLS,
   VENUE_PRICE_COLS, VENUE_SECTION_COLS, VENUE_SESSION_COLS, VENUE_TERMS_COLS,
@@ -45,7 +47,7 @@ function ok<T>(r: Reply<T>): T {
   return r.data as T;
 }
 
-/** Like ok, for the tables the generated types do not know yet (0037): a check failure is 'invalid'. */
+/** Like ok, for the untyped calls (pets, venues: see raw below): a check failure is 'invalid'. */
 function okPg<T>(r: { data: unknown; error: unknown; status?: number }): T {
   if (r.error) {
     if (r.status === 401) throw new AppError('auth_required');
@@ -53,6 +55,13 @@ function okPg<T>(r: { data: unknown; error: unknown; status?: number }): T {
   }
   return r.data as T;
 }
+/**
+ * A function's arguments as the generated types have them. The typed client checks a call's name, its required arguments and
+ * their types, but not an unknown or misspelled key (it infers the arguments), so the calls typed later (0067 to 0069) say
+ * `satisfies Args<...>`: an argument the database renames or drops then fails the build too.
+ */
+type Args<F extends keyof Database['public']['Functions']> = Database['public']['Functions'][F]['Args'];
+
 /** An update or delete that matched no row: the row is gone or not the caller's. */
 function one<T>(rows: T[]): T {
   if (rows.length === 0) throw new AppError('not_found');
@@ -82,7 +91,8 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
   const businessReports = opts.businessReports ?? BUSINESS_REPORTS_LIVE;
   const waiting = opts.waiting ?? WAITING_LIVE;
   const db = client ?? createSupabaseClient(url, key);
-  // Untyped, for what the generated types do not have until 0037 is live: pets, size prices, p_pet_id.
+  // Untyped: the pets, pet-record, venue and size-price calls were written before the generated types had them (they have
+  // them now; moving them is a follow-up).
   const raw = db as unknown as SupabaseClient;
   const PETS = 'pets';
   /** Signed URLs for pet photos in the private pets bucket; a failure leaves them out (the pets still show). */
@@ -272,32 +282,36 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       return rows.map(toSlot);
     }),
 
-    // 0069: untyped like the reports above; refused before the server while it is not live. day_is_full is open to visitors.
+    // 0069: refused before the server when the gate says it is not live. day_is_full is open to visitors.
     dayIsFull: (q) => guard(async () => {
       if (!waiting) throw new AppError('unavailable');
       if (!isDay(q.day)) throw new AppError('invalid');
-      return ok(await raw.rpc('day_is_full', { p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: q.staffId ?? null, p_at_home: q.atHome ?? false })) === true;
+      return ok(await db.rpc('day_is_full', {
+        p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: orNull(q.staffId) /* any team member */, p_at_home: q.atHome ?? false,
+      } satisfies Args<'day_is_full'>)) === true;
     }),
 
     waitForDay: (q) => guard(async () => {
       if (!waiting) throw new AppError('unavailable');
       await userId();
       if (!isDay(q.day)) throw new AppError('invalid');
-      return ok(await raw.rpc('wait_for_day', {
-        p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: q.staffId ?? null, p_at_home: q.atHome ?? false, p_for_self: q.forSelf,
-      })) as string;
+      return ok(await db.rpc('wait_for_day', {
+        p_service_id: q.serviceId, p_day: q.day, p_person_gender: q.gender, p_staff_id: orNull(q.staffId) /* any team member */,
+        p_at_home: q.atHome ?? false, p_for_self: q.forSelf,
+      } satisfies Args<'wait_for_day'>));
     }),
 
     stopWaiting: (id) => guard(async () => {
       if (!waiting) throw new AppError('unavailable');
       await userId();
-      ok(await raw.rpc('stop_waiting', { p_id: id }));
+      ok(await db.rpc('stop_waiting', { p_id: id } satisfies Args<'stop_waiting'>));
     }),
 
     myWaiting: () => guard(async () => {
       if (!waiting) throw new AppError('unavailable');
       await userId();
-      const rows = (ok(await raw.rpc('my_waiting')) ?? []) as { id: string; business_id: string; business_name_ar: string; business_name_en: string | null;
+      // The row type says which columns can be null (the generated types do not, for a function's columns).
+      const rows = (ok(await db.rpc('my_waiting')) ?? []) as { id: string; business_id: string; business_name_ar: string; business_name_en: string | null;
         service_id: string; service_name_ar: string; service_name_en: string | null; staff_id: string | null; staff_name: string | null; day: string;
         person_gender: Gender; at_home: boolean; for_self: boolean; told: boolean }[];
       return rows.map((r) => ({ id: r.id, businessId: r.business_id, businessNameAr: r.business_name_ar, businessNameEn: r.business_name_en ?? '',
@@ -405,31 +419,32 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       ok(await db.rpc('submit_review', { p_booking_id: bookingId, p_rating: rating, p_body: body }));
     }),
 
-    // 0067: untyped (the generated types do not have these functions until it is live); refused before the server while it is not.
+    // 0067: refused before the server when the gate says it is not live.
     reportReview: (reviewId, reason) => guard(async () => {
       if (!reviewReports) throw new AppError('unavailable');
       await userId();
-      ok(await raw.rpc('report_review', { p_review_id: reviewId, p_reason: reason }));
+      ok(await db.rpc('report_review', { p_review_id: reviewId, p_reason: reason } satisfies Args<'report_review'>));
     }),
 
-    // 0068: untyped like the review ones above; refused before the server while it is not live.
+    // 0068: refused before the server when the gate says it is not live.
     reportBusiness: (businessId, reason) => guard(async () => {
       if (!businessReports) throw new AppError('unavailable');
       await userId();
-      ok(await raw.rpc('report_business', { p_business_id: businessId, p_reason: reason }));
+      ok(await db.rpc('report_business', { p_business_id: businessId, p_reason: reason } satisfies Args<'report_business'>));
     }),
 
     myReview: (bookingId) => guard(async () => {
       if (!reviewReports) throw new AppError('unavailable');
       await userId();
-      const rows = (ok(await raw.rpc('my_review', { p_booking_id: bookingId })) as MyReviewRow[] | null) ?? [];
+      // The row type says which columns can be null (reply, replied_at); the generated types do not, for a function's columns.
+      const rows = (ok(await db.rpc('my_review', { p_booking_id: bookingId } satisfies Args<'my_review'>)) as MyReviewRow[] | null) ?? [];
       return rows[0] ? toMyReview(rows[0]) : null;
     }),
 
     deleteMyReview: (reviewId) => guard(async () => {
       if (!reviewReports) throw new AppError('unavailable');
       await userId();
-      ok(await raw.rpc('delete_my_review', { p_review_id: reviewId }));
+      ok(await db.rpc('delete_my_review', { p_review_id: reviewId } satisfies Args<'delete_my_review'>));
     }),
 
     myPackages: () => guard(async () => {

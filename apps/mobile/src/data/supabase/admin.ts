@@ -10,6 +10,8 @@ import type { BusinessStatus } from '../bizTypes';
 import { BUSINESS_REPORT_REASONS, REVIEW_REPORT_REASONS, type BusinessReportReason, type ReviewReportReason, type Serves, type VenueType } from '../types';
 import { pgError } from './bizMappers';
 import type { Client } from './client';
+import type { Database } from './database.types';
+import { orNull } from './rpcArgs';
 
 interface Reply { data: unknown; error: unknown; status?: number }
 function ok<T>(r: Reply): T {
@@ -70,6 +72,8 @@ export const toAdminPeriod = (r: PeriodRow): AdminPeriod => ({
 interface CityRow { id: string; slug: string; name_ar: string; name_en: string; lat: number; lng: number }
 const toAdminCity = (r: CityRow): AdminCity => ({ id: r.id, slug: r.slug, nameAr: r.name_ar, nameEn: r.name_en, lat: r.lat, lng: r.lng });
 
+type Fns = Database['public']['Functions'];
+
 /**
  * The live admin backend: admin_* database functions; plain reads check is_admin() first so non-admins get 'forbidden'.
  * `reports`: the database has 0067; without it the three report tools refuse (`unavailable`) and p_reported is never sent.
@@ -77,23 +81,28 @@ const toAdminCity = (r: CityRow): AdminCity => ({ id: r.id, slug: r.slug, nameAr
  */
 export function createSupabaseAdminBackend(client: Client, userId: () => Promise<string>, now: () => Date = () => new Date(), reports = false, businessReports = false): AdminBackend {
   const db = client as unknown as SupabaseClient;
-  const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
+  // Each function's name and arguments are checked against the generated types at build time: a wrong name, a missing or
+  // unknown argument or a wrong type fails it. Arguments added only sometimes (a conditional spread) are not checked by
+  // that, so each such conditional, both of its sides, says `satisfies Partial<...>`. The rows are read as the row types
+  // above (AdminBusinessRow and so on), which say which columns can be null; the generated types do not, for a function's
+  // columns.
+  const rpc = async <F extends keyof Fns>(fn: F, args: Fns[F]['Args']): Promise<Fns[F]['Returns']> => {
     await userId();
-    return ok<T>(await db.rpc(fn, args));
+    return ok<Fns[F]['Returns']>(await db.rpc(fn, args));
   };
   const mustBeAdmin = async () => {
-    if (!(await rpc<boolean>('is_admin', {}))) throw new AppError('forbidden');
+    if (!(await rpc('is_admin', {}))) throw new AppError('forbidden');
   };
 
   return {
     async listBusinesses(status) {
-      return (await rpc<AdminBusinessRow[]>('admin_businesses', status ? { p_status: status } : {})).map(toAdminBusiness);
+      return ((await rpc('admin_businesses', status ? { p_status: status } : {})) as AdminBusinessRow[]).map(toAdminBusiness);
     },
     async setBusinessStatus(id, status, note = '', seen) {
       // The details shown go only when given (0052); without them, the call is the three-argument one old builds make.
       await rpc('admin_set_business_status', {
         p_business_id: id, p_status: status, p_note: note,
-        ...(seen ? { p_name_ar: seen.nameAr, p_cr_number: seen.crNumber, p_vet_licence: seen.vetLicence } : {}),
+        ...((seen ? { p_name_ar: seen.nameAr, p_cr_number: seen.crNumber, p_vet_licence: seen.vetLicence } : {}) satisfies Partial<Fns['admin_set_business_status']['Args']>),
       });
     },
     async listPeriods() {
@@ -119,9 +128,9 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
       // Only computed when the database will accept the city (coordinates in range), to keep a bad entry cheap.
       const inSaudi = input.lat >= 16 && input.lat <= 33 && input.lng >= 34 && input.lng <= 56;
       const prayer = moved && inSaudi ? prayerRows({ lat: input.lat, lng: input.lng }, riyadhDay(now()), CITY_PRAYER_DAYS) : null;
-      return rpc<string>('admin_save_city', {
-        p_id: input.id ?? null, p_slug: input.slug, p_name_ar: input.nameAr, p_name_en: input.nameEn, p_lat: input.lat, p_lng: input.lng,
-        p_prayer: prayer,
+      return rpc('admin_save_city', {
+        p_id: orNull(input.id), p_slug: input.slug, p_name_ar: input.nameAr, p_name_en: input.nameEn, p_lat: input.lat, p_lng: input.lng,
+        p_prayer: prayer, // null when the city did not move (its prayer times stay) or is outside Saudi Arabia (refused)
       });
     },
     async saveCategory(slug, nameAr, nameEn) {
@@ -129,9 +138,10 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
     },
     async listReviews(hidden, offset = 0, reported) {
       if (reported && !reports) throw new AppError('unavailable');
-      const rows = await rpc<AdminReviewRow[]>('admin_reviews', {
-        ...(hidden === undefined ? {} : { p_hidden: hidden }), p_limit: 50, p_offset: offset, ...(reported ? { p_reported: true } : {}),
-      });
+      const rows = (await rpc('admin_reviews', {
+        ...((hidden === undefined ? {} : { p_hidden: hidden }) satisfies Partial<Fns['admin_reviews']['Args']>), p_limit: 50, p_offset: offset,
+        ...((reported ? { p_reported: true } : {}) satisfies Partial<Fns['admin_reviews']['Args']>),
+      })) as AdminReviewRow[];
       return rows.map(toAdminReview);
     },
     async setReviewHidden(id, hidden) {
@@ -151,7 +161,7 @@ export function createSupabaseAdminBackend(client: Client, userId: () => Promise
     },
     async listBusinessReports() {
       if (!businessReports) throw new AppError('unavailable');
-      return (await rpc<AdminBusinessReportRow[]>('admin_business_reports', {})).map(toAdminBusinessReport);
+      return ((await rpc('admin_business_reports', {})) as AdminBusinessReportRow[]).map(toAdminBusinessReport);
     },
     async keepBusiness(id) {
       if (!businessReports) throw new AppError('unavailable');

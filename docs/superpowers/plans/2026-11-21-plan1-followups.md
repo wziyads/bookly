@@ -1321,6 +1321,7 @@ Minors left:
 - The report dialog has no copy for "choose a reason", so the send button stays off until one is chosen.
 - The word list is data (`review_words`); changing it is one SQL statement, and the demo list in `reviewWords.ts` is a copy to keep in step.
 - The live contract cases for reports and the admin tools only read and try what the server refuses; they run once the gate is on.
+  (On since #91; the admin ones run only with `LIVE_ADMIN=1`, which needs a live admin test number.)
 - ~~Seen on the simulator with the largest text sizes: Home's category names are cut («خدما / ت ال…») and «عرض الكل» touches its section's title.~~ Fixed ("Large text" below).
 
 Needs the 0067 live push, then `REVIEW_REPORTS_LIVE = true`; the owner decides which contact to publish (`CONTACT` in `src/lib/contact.ts`).
@@ -1472,7 +1473,7 @@ Minors left:
 - The app hides the report button from an owner or linked staff only when their businesses were already loaded for business mode (no new request);
   otherwise the server's `forbidden` is shown as «لا يمكنك الإبلاغ عن منشأتك.».
 - The admin's «عرض صفحتها للعملاء» button is shown only while the gate is on, so the live app looks as today until 0068 is live.
-- The live contract cases for business reports only read and try what the server refuses; they run once the gate is on (they are not switched on in `live.contract.test.ts` and `admin.live.test.ts` yet).
+- The live contract cases for business reports only read and try what the server refuses; they run once the gate is on (switched on in `live.contract.test.ts` and `admin.live.test.ts` in #91; the admin ones run only with `LIVE_ADMIN=1`).
 - A report has no text of its own (four reasons), so the admins judge from the page; there is no way to ask the reporter anything.
 
 Needs the 0068 live push after 0067, then `BUSINESS_REPORTS_LIVE = true` (and the two live contract cases switched on).
@@ -1496,7 +1497,7 @@ Minors left:
 - The push says a time opened, not which one; another person may take it first.
 - A person with notifications off still has the request; the app says so and does not tell them by other means.
 - The group flow and halls have no waiting.
-- The live contract cases for waiting are not switched on in `live.contract.test.ts` yet.
+- ~~The live contract cases for waiting are not switched on in `live.contract.test.ts` yet.~~ On since #91, and they pass.
 
 Needs the 0069 live push after 0068, then `WAITING_LIVE = true`.
 
@@ -1525,9 +1526,16 @@ Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; the t
 
 ## After the live switch-on (2026-12-11)
 
-- Minor: the calls added by 0065 to 0069 (`report_review`, `report_business`, `my_review`, `delete_my_review`, `day_is_full`, `wait_for_day`,
+- ~~Minor: the calls added by 0065 to 0069 (`report_review`, `report_business`, `my_review`, `delete_my_review`, `day_is_full`, `wait_for_day`,
   `stop_waiting`, `my_waiting`, the admin ones in `admin.ts`) still go through the untyped client, and their comments in `supabaseBackend.ts`
-  still say the types lack them. The types have them now: moving them to the typed client would catch a future change of arguments at build time.
+  still say the types lack them. The types have them now: moving them to the typed client would catch a future change of arguments at build time.~~
+  Done: the eight go through the typed client, and the seven with arguments say `satisfies Args<...>` (the typed client alone lets an unknown
+  or misspelled key through), and the admin helper is typed by function name, so every admin function call's name and arguments are checked at build time
+  (arguments added only sometimes say `satisfies Partial<...>`). A null argument the generated types cannot express ("any team member", a
+  new city) goes through `orNull` in `rpcArgs.ts`, so what is sent is unchanged. Rows are still read as the hand-written row types, which say
+  which columns can be null; a column a function stopped returning would not fail the build (as before).
+  Still untyped, as before and out of this item: the business backend (`biz.ts`, including 0066's `close_business` and `closing_summary`),
+  the three admin table reads (`calendar_periods`, `cities`), and the pets, pet records and venue calls in `supabaseBackend.ts`.
 - ~~Minor: after a booking, «عرض حجوزاتي» / "View my bookings" opens that booking's page, not the list~~: it opens My bookings, as its
   words say (#92).
 - Minor (found while taking the English store pictures): a team member's job title exists in one language only, so English users see
