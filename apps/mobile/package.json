@@ -56,7 +56,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "TZ=America/New_York jest",
+    "test": "jest",
     "typecheck": "tsc --noEmit",
     "publish:demo": "node scripts/publish-demo.mjs",
     "test:live": "LIVE_CONTRACT=1 TZ=America/New_York jest --runInBand src/data/supabase/live.contract.test.ts src/data/supabase/biz.live.test.ts src/data/supabase/admin.live.test.ts",
