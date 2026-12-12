@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { checkMigrationNames, migrationFiles } from './helpers.mjs';
 
 test('every migration file has a CLI-compatible name and a unique prefix', () => {
@@ -18,7 +19,7 @@ test('the name check rejects suffixed, non-sql and duplicate names', () => {
 });
 
 test('hidden files in the migrations folder are ignored', () => {
-  const stray = new URL('../migrations/.DS_Store', import.meta.url).pathname;
+  const stray = fileURLToPath(new URL('../migrations/.DS_Store', import.meta.url));
   writeFileSync(stray, '');
   try {
     assert.ok(!migrationFiles().includes('.DS_Store'));

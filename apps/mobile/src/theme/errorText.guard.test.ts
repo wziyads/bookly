@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 // An error line in the danger colour must be an ErrorText, so screen readers announce it when it appears.
 // A bare danger Txt is allowed only here, one line per file, with the reason it is not a reaction to something.
@@ -24,7 +24,7 @@ function sources(dir: string): string[] {
 
 test('no screen shows an error as a bare danger Txt outside the allowlist', () => {
   const offenders = sources(root)
-    .map((path) => relative(root, path))
+    .map((path) => relative(root, path).split(sep).join('/')) // '/' on Windows too, to match the allowlist
     .filter((file) => file !== 'theme/ui.tsx')
     .filter((file) => bareDanger(file) > (file in ALLOWED ? 1 : 0));
   expect(offenders).toEqual([]);

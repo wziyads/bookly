@@ -1,6 +1,9 @@
 // Checks an `expo export` folder for live Supabase values before it is published as the demo.
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
+
+// Reported paths use '/' on every system (Windows' relative() gives '\').
+const shown = (dir, file) => relative(dir, file).split(sep).join('/');
 
 // Matches real values only: the Supabase library itself contains the bare words "sb_publishable" and "supabase.co".
 // Hermes stores strings back to back, so library text can run into the next string ("sb_publishable__extend…"):
@@ -31,10 +34,10 @@ export function findLiveValues(dir, known = []) {
     // Hermes bytecode keeps strings as plain bytes, so latin1 text search works on .hbc and .js alike.
     const text = readFileSync(file).toString('latin1');
     for (const [kind, pattern] of LIVE) {
-      if (pattern.test(text)) found.push(`${relative(dir, file)}: ${kind}`);
+      if (pattern.test(text)) found.push(`${shown(dir, file)}: ${kind}`);
     }
     for (const { name, value } of exact) {
-      if (text.includes(value)) found.push(`${relative(dir, file)}: ${name}`);
+      if (text.includes(value)) found.push(`${shown(dir, file)}: ${name}`);
     }
   }
   return { bundles: all.filter((f) => BUNDLE.test(f)).length, found };

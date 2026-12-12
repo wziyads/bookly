@@ -2,8 +2,10 @@ import { PGlite } from '@electric-sql/pglite';
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 
-const dir = new URL('../migrations/', import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: on Windows pathname gives '/C:/...', which fs reads as 'C:\C:\...'.
+const dir = fileURLToPath(new URL('../migrations/', import.meta.url));
 
 // The Supabase CLI applies only files named <digits>_<name>.sql and skips the rest, so the
 // harness refuses to run unless every migration has that shape and a unique numeric prefix.
