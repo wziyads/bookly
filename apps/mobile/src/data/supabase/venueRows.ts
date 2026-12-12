@@ -5,7 +5,8 @@ import type {
 } from '../types';
 import { fromPrice, type VenueOverride } from '../venue';
 
-// Rows of 0041's tables and functions, read through the untyped client until the generated types have them.
+// Rows of 0041's tables and functions. The customer backend reads them through the typed client, as these row types (each
+// reply is checked against its row type when the app is built); the business backend (biz.ts) through the untyped one.
 
 const num = (v: number | string | null | undefined): number => Number(v ?? 0);
 const numOrNull = (v: number | string | null | undefined): number | null => (v === null || v === undefined ? null : Number(v));

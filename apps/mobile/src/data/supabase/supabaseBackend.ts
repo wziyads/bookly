@@ -1,5 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-
 import { riyadhDay } from '@/lib/dates';
 import { AppError, toAppError } from '@/lib/errors';
 
@@ -18,7 +16,7 @@ import { REVIEW_REPORTS_LIVE } from './reviewReports';
 import { WAITING_LIVE } from './waiting';
 import { toMyReview, toReview, type MyReviewRow, type ReviewRow } from './reviewRows';
 import { createSupabaseClient, type Client } from './client';
-import type { Database } from './database.types';
+import type { Database, TablesInsert, TablesUpdate } from './database.types';
 import { orNull } from './rpcArgs';
 import {
   sortSections, toAmenities, toVenueAddon, toVenueAvailability, toVenueBooking, toVenueSection, toVenueSessions, toVenueTerms, VENUE_ADDON_COLS,
@@ -47,8 +45,11 @@ function ok<T>(r: Reply<T>): T {
   return r.data as T;
 }
 
-/** Like ok, for the untyped calls (pets, venues: see raw below): a check failure is 'invalid'. */
-function okPg<T>(r: { data: unknown; error: unknown; status?: number }): T {
+/**
+ * Like ok, but through pgError (a check failure is 'invalid'): the pet, pet-record and venue calls. As with ok, a reply's
+ * rows must fit the row type they are read as, so a renamed or dropped column fails the build (see Selected).
+ */
+function okPg<T>(r: { data: T | null; error: unknown; status?: number }): T {
   if (r.error) {
     if (r.status === 401) throw new AppError('auth_required');
     throw pgError(r.error);
@@ -57,10 +58,24 @@ function okPg<T>(r: { data: unknown; error: unknown; status?: number }): T {
 }
 /**
  * A function's arguments as the generated types have them. The typed client checks a call's name, its required arguments and
- * their types, but not an unknown or misspelled key (it infers the arguments), so the calls typed later (0067 to 0069) say
- * `satisfies Args<...>`: an argument the database renames or drops then fails the build too.
+ * their types, but not an unknown or misspelled key (it infers the arguments), so the calls typed later (0037 to 0041, 0067
+ * to 0069) say `satisfies Args<...>`: an argument the database renames or drops then fails the build too.
  */
 type Args<F extends keyof Database['public']['Functions']> = Database['public']['Functions'][F]['Args'];
+/**
+ * A table's column. order() also takes any string (for a referenced table's column), so a misspelled order column would
+ * still build: each pet and venue order column says `satisfies Col<...>` (the older cities, categories and services ones
+ * do not yet: see the follow-ups doc).
+ */
+type Col<T extends keyof Database['public']['Tables']> = keyof Database['public']['Tables'][T]['Row'];
+/**
+ * A query's rows, for a select whose rows okPg's row type would otherwise set. The typed client infers a call's result
+ * from where its reply goes, so a select that ends the query, or a single() or maybeSingle(), would take okPg's row type
+ * and a misspelled column would still build. A select that ends the query names its columns as its type argument
+ * (`.select<typeof COLS>(COLS)`); a query before single() or maybeSingle() says `satisfies Selected<Row>`; the pets insert,
+ * which is both, has both.
+ */
+type Selected<T> = PromiseLike<{ data: T[] | null }>;
 
 /** An update or delete that matched no row: the row is gone or not the caller's. */
 function one<T>(rows: T[]): T {
@@ -91,14 +106,11 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
   const businessReports = opts.businessReports ?? BUSINESS_REPORTS_LIVE;
   const waiting = opts.waiting ?? WAITING_LIVE;
   const db = client ?? createSupabaseClient(url, key);
-  // Untyped: the pets, pet-record, venue and size-price calls were written before the generated types had them (they have
-  // them now; moving them is a follow-up).
-  const raw = db as unknown as SupabaseClient;
   const PETS = 'pets';
   /** Signed URLs for pet photos in the private pets bucket; a failure leaves them out (the pets still show). */
   const petUrls = async (paths: string[]): Promise<Record<string, string>> => {
     if (paths.length === 0) return {};
-    const { data, error } = await raw.storage.from(PETS).createSignedUrls(paths, 3600);
+    const { data, error } = await db.storage.from(PETS).createSignedUrls(paths, 3600);
     if (error) return {};
     return Object.fromEntries((data ?? []).filter((r) => r.path && r.signedUrl && !r.error).map((r) => [r.path as string, r.signedUrl as string]));
   };
@@ -109,7 +121,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
    */
   const siteVisitIds = async (businessId: string): Promise<string[]> => {
     try {
-      const r = await raw.from('services').select('id').eq('business_id', businessId).eq('kind', 'site_visit');
+      const r = await db.from('services').select('id').eq('business_id', businessId).eq('kind', 'site_visit');
       return r.error ? [] : ((r.data ?? []) as { id: string }[]).map((x) => x.id);
     } catch {
       return [];
@@ -232,6 +244,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
         .map((r) => ({ district: r.district, districtEn: r.district_en ?? '' }))),
 
     getBusiness: (id) => guard(async () => {
+      type VenueTypeRow = { venue_type: string | null; amenities: unknown };
       const [business, sections, services, staff, staffServices, photos] = await Promise.all([
         db.from('businesses').select(enText ? `${BUSINESS_COLS}, district_en, description_en` : BUSINESS_COLS).eq('id', id).eq('status', 'approved').maybeSingle(),
         db.from('sections').select('id, gender').eq('business_id', id),
@@ -246,13 +259,13 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       let serviceRows = ok(services as Reply<BusinessParts['services']>);
       // Size prices (0037) for a pet clinic only, so every other business asks exactly what it did before.
       if (isPetClinic({ categorySlug: biz.category_slug }) && serviceRows.length > 0) {
-        const sized = okPg<{ id: string; size_prices: unknown }[]>(await raw.from('services').select('id, size_prices').eq('business_id', id).eq('active', true));
+        const sized = okPg<{ id: string; size_prices: unknown }[]>(await db.from('services').select('id, size_prices').eq('business_id', id).eq('active', true));
         const byId = new Map(sized.map((r) => [r.id, r.size_prices]));
         serviceRows = serviceRows.map((s) => ({ ...s, size_prices: byId.get(s.id) ?? null }));
       }
       // A venue's type and amenities (0041) for a venue only, so every other business asks exactly what it did before.
       const venue = isVenue({ categorySlug: biz.category_slug })
-        ? okPg<{ venue_type: string | null; amenities: unknown } | null>(await raw.from('businesses').select('venue_type, amenities').eq('id', id).maybeSingle())
+        ? okPg<VenueTypeRow | null>(await (db.from('businesses').select('venue_type, amenities').eq('id', id) satisfies Selected<VenueTypeRow>).maybeSingle())
         : null;
       // Its site visits (0043), for a venue only: listed apart, never among its services.
       const visits = venue ? await siteVisitIds(id) : undefined;
@@ -328,13 +341,13 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
         p_person_phone: input.guest?.phone,
         p_person_gender: input.guest?.gender,
         p_notes: input.notes ?? '',
-        ...(input.home ? {
+        ...((input.home ? {
           p_at_home: true, p_home_lat: input.home.lat, p_home_lng: input.home.lng, p_home_address: input.home.address.trim(),
-        } : null),
-      };
+        } : null) satisfies Partial<Args<'create_booking'>> | null),
+      } satisfies Args<'create_booking'>;
       // p_pet_id (0037) only for a pet, so every other booking sends exactly what it always did.
       const id = ok((input.petId
-        ? await raw.rpc('create_booking', { ...args, p_pet_id: input.petId })
+        ? await db.rpc('create_booking', { ...args, p_pet_id: input.petId } satisfies Args<'create_booking'>)
         : await db.rpc('create_booking', args)) as Reply<unknown>);
       if (typeof id !== 'string') throw new AppError('unknown');
       return id;
@@ -466,7 +479,7 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
 
     listPets: () => guard(async () => {
       await userId();
-      const rows = okPg<PetRow[]>(await raw.from(PETS).select(PET_COLS).order('created_at').order('id'));
+      const rows = okPg<PetRow[]>(await db.from(PETS).select(PET_COLS).order('created_at' satisfies Col<'pets'>).order('id' satisfies Col<'pets'>));
       const urls = await petUrls(rows.flatMap((r) => (r.photo_path ? [r.photo_path] : [])));
       return rows.map((r) => toPet(r, r.photo_path ? urls[r.photo_path] ?? null : null));
     }, pgError),
@@ -476,18 +489,20 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       const problem = petProblem(input, riyadhDay(new Date()));
       if (problem) throw new AppError(problem);
       const p = cleanPet(input);
-      const values = { name: p.name, species: p.species, breed: p.breed || null, birth_date: p.birthDate, sex: p.sex, weight_kg: p.weightKg, size: p.size };
+      const values = {
+        name: p.name, species: p.species, breed: p.breed || null, birth_date: p.birthDate, sex: p.sex, weight_kg: p.weightKg, size: p.size,
+      } satisfies TablesInsert<'pets'>;
       const row = input.id
-        ? one(okPg<PetRow[]>(await raw.from(PETS).update(values).eq('id', input.id).select(PET_COLS)))
-        : okPg<PetRow>(await raw.from(PETS).insert(values).select(PET_COLS).single());
+        ? one(okPg<PetRow[]>(await db.from(PETS).update(values).eq('id', input.id).select<typeof PET_COLS>(PET_COLS)))
+        : okPg<PetRow>(await (db.from(PETS).insert(values).select<typeof PET_COLS>(PET_COLS) satisfies Selected<PetRow>).single());
       return withUrl(row);
     }, pgError),
 
     deletePet: (id) => guard(async () => {
       await userId();
-      const row = one(okPg<{ photo_path: string | null }[]>(await raw.from(PETS).delete().eq('id', id).select('photo_path')));
+      const row = one(okPg<{ photo_path: string | null }[]>(await db.from(PETS).delete().eq('id', id).select<'photo_path'>('photo_path')));
       // Best effort: the row is what the app shows, and a file left behind is queued for clean-up by the database.
-      if (row.photo_path) { try { await raw.storage.from(PETS).remove([row.photo_path]); } catch { /* queued */ } }
+      if (row.photo_path) { try { await db.storage.from(PETS).remove([row.photo_path]); } catch { /* queued */ } }
     }, pgError),
 
     // The photo lives at <owner>/<pet>.jpg, written once the pet exists (the storage policy checks the pet is theirs).
@@ -495,20 +510,19 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       const path = `${await userId()}/${petId}.jpg`;
       if (localUri) {
         const body = await (await fetch(localUri)).arrayBuffer();
-        const { error } = await raw.storage.from(PETS).upload(path, body, { contentType: 'image/jpeg', upsert: true });
+        const { error } = await db.storage.from(PETS).upload(path, body, { contentType: 'image/jpeg', upsert: true });
         if (error) throw error;
-        one(okPg<{ id: string }[]>(await raw.from(PETS).update({ photo_path: path }).eq('id', petId).select('id')));
+        one(okPg<{ id: string }[]>(await db.from(PETS).update({ photo_path: path } satisfies TablesUpdate<'pets'>).eq('id', petId).select<'id'>('id')));
       } else {
-        one(okPg<{ id: string }[]>(await raw.from(PETS).update({ photo_path: null }).eq('id', petId).select('id')));
-        try { await raw.storage.from(PETS).remove([path]); } catch { /* best effort */ }
+        one(okPg<{ id: string }[]>(await db.from(PETS).update({ photo_path: null } satisfies TablesUpdate<'pets'>).eq('id', petId).select<'id'>('id')));
+        try { await db.storage.from(PETS).remove([path]); } catch { /* best effort */ }
       }
     }, pgError),
 
-    // Pet records (0039): through the untyped client until the generated types have them; checked here first, as the
-    // database does.
+    // Pet records (0039), checked here first, as the database does.
     petRecords: (petId) => guard(async () => {
       await userId();
-      return okPg<PetRecordRow[]>(await raw.rpc('my_pet_records', { p_pet_id: petId })).map(toPetRecord);
+      return okPg<PetRecordRow[]>(await db.rpc('my_pet_records', { p_pet_id: petId } satisfies Args<'my_pet_records'>)).map(toPetRecord);
     }, pgError),
 
     savePetRecord: (petId, input) => guard(async () => {
@@ -516,25 +530,25 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
       const problem = recordProblem(input, riyadhDay(new Date()));
       if (problem) throw new AppError(problem);
       const r = cleanRecord(input);
-      return okPg<string>(await raw.rpc('save_pet_record', {
-        p_pet_id: petId, p_kind: r.kind, p_name: r.name, p_given_on: r.givenOn, p_next_due: r.nextDue, p_note: r.note, p_id: input.id ?? null,
-      }));
+      return okPg<string>(await db.rpc('save_pet_record', {
+        p_pet_id: petId, p_kind: r.kind, p_name: r.name, p_given_on: r.givenOn, p_next_due: orNull(r.nextDue), p_note: r.note, p_id: orNull(input.id),
+      } satisfies Args<'save_pet_record'>));
     }, pgError),
 
     deletePetRecord: (id) => guard(async () => {
       await userId();
-      okPg(await raw.rpc('delete_pet_record', { p_id: id }));
+      okPg(await db.rpc('delete_pet_record', { p_id: id } satisfies Args<'delete_pet_record'>));
     }, pgError),
 
-    // Venues (0041): read and written through the untyped client until the generated types have them. Only a venue's page
-    // and the venue flow call these, so nothing else depends on 0041.
+    // Venues (0041). Only a venue's page and the venue flow call these, so nothing else depends on 0041.
     getVenue: (businessId) => guard(async () => {
       const [sections, sessions, prices, addons, terms] = await Promise.all([
-        raw.from('sections').select(VENUE_SECTION_COLS).eq('business_id', businessId),
-        raw.from('venue_sessions').select(VENUE_SESSION_COLS).eq('business_id', businessId).eq('active', true),
-        raw.from('venue_prices').select(VENUE_PRICE_COLS).eq('business_id', businessId),
-        raw.from('venue_addons').select(VENUE_ADDON_COLS).eq('business_id', businessId).eq('active', true).order('name_ar').order('id'),
-        raw.from('venue_terms').select(VENUE_TERMS_COLS).eq('business_id', businessId).order('version', { ascending: false }).limit(1),
+        db.from('sections').select(VENUE_SECTION_COLS).eq('business_id', businessId),
+        db.from('venue_sessions').select(VENUE_SESSION_COLS).eq('business_id', businessId).eq('active', true),
+        db.from('venue_prices').select(VENUE_PRICE_COLS).eq('business_id', businessId),
+        db.from('venue_addons').select(VENUE_ADDON_COLS).eq('business_id', businessId).eq('active', true)
+          .order('name_ar' satisfies Col<'venue_addons'>).order('id' satisfies Col<'venue_addons'>),
+        db.from('venue_terms').select(VENUE_TERMS_COLS).eq('business_id', businessId).order('version' satisfies Col<'venue_terms'>, { ascending: false }).limit(1),
       ]);
       const sectionRows = sortSections(okPg<VenueSectionRow[]>(sections).map(toVenueSection));
       const current = okPg<VenueTermsRow[]>(terms)[0];
@@ -548,32 +562,36 @@ export function createSupabaseBackend(url: string, key: string, client?: Client,
 
     venueAvailability: (businessId, day) => guard(async () => {
       if (!isVenueDay(day)) throw new AppError('invalid');
-      return okPg<VenueAvailabilityDbRow[]>(await raw.rpc('venue_availability', { p_business_id: businessId, p_date: day })).map(toVenueAvailability);
+      return okPg<VenueAvailabilityDbRow[]>(await db.rpc('venue_availability', { p_business_id: businessId, p_date: day } satisfies Args<'venue_availability'>))
+        .map(toVenueAvailability);
     }, pgError),
 
     createVenueBooking: (input) => guard(async () => {
       await userId();
-      const id = okPg<unknown>(await raw.rpc('create_venue_booking', {
+      const id = okPg<unknown>(await db.rpc('create_venue_booking', {
         p_business_id: input.businessId, p_date: input.day, p_session_id: input.sessionId, p_section_ids: input.sectionIds, p_guests: input.guests,
-        p_addons: input.addonIds, p_terms_id: input.termsId, p_notes: (input.notes ?? '').trim(), p_expected_total: input.expectedTotal,
-      }));
+        p_addons: input.addonIds, p_terms_id: orNull(input.termsId) /* null when the venue has no terms */, p_notes: (input.notes ?? '').trim(),
+        p_expected_total: input.expectedTotal,
+      } satisfies Args<'create_venue_booking'>));
       if (typeof id !== 'string') throw new AppError('unknown');
       return id;
     }, pgError),
 
     myVenueBookings: (upcoming, offset = 0) => guard(async () => {
       await userId();
-      return okPg<MyVenueBookingRow[]>(await raw.rpc('my_venue_bookings', { p_upcoming: upcoming, p_limit: MY_BOOKINGS_PAGE, p_offset: offset })).map(toVenueBooking);
+      return okPg<MyVenueBookingRow[]>(await db.rpc('my_venue_bookings', {
+        p_upcoming: upcoming, p_limit: MY_BOOKINGS_PAGE, p_offset: offset,
+      } satisfies Args<'my_venue_bookings'>)).map(toVenueBooking);
     }, pgError),
 
     cancelVenueBooking: (id) => guard(async () => {
       await userId();
-      okPg(await raw.rpc('set_venue_booking_status', { p_id: id, p_status: 'cancelled_by_customer' }));
+      okPg(await db.rpc('set_venue_booking_status', { p_id: id, p_status: 'cancelled_by_customer' } satisfies Args<'set_venue_booking_status'>));
     }, pgError),
 
     // A version by its id: the RLS policy lets anyone read it while the venue is visible (0041); otherwise no row.
     venueTerms: (id) => guard(async () => {
-      const row = okPg<VenueTermsRow | null>(await raw.from('venue_terms').select(VENUE_TERMS_COLS).eq('id', id).maybeSingle());
+      const row = okPg<VenueTermsRow | null>(await (db.from('venue_terms').select(VENUE_TERMS_COLS).eq('id', id) satisfies Selected<VenueTermsRow>).maybeSingle());
       return row ? toVenueTerms(row) : null;
     }, pgError),
 

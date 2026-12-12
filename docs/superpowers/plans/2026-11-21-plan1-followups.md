@@ -1540,6 +1540,33 @@ Live (2026-12-11, owner's yes): 0063 to 0070 pushed in one step, in order; the t
   words say (#92).
 - Minor (found while taking the English store pictures): a team member's job title exists in one language only, so English users see
   «حلاق أول». Owner's yes to an English title (2026-12-11): Plan 59.
+- ~~Minor: the pets (0037), pet records (0039), venue (0041) and site-visit (0043) calls in `supabaseBackend.ts`, with the business page's
+  size-price and venue-type reads, still go through the untyped client `raw`.~~ Done (Plan 60): they go through the typed client and `raw` is
+  gone, so in these calls a renamed or dropped table, column or function argument fails the build. Function arguments say
+  `satisfies Args<...>` (a venue booking's null terms, a record's next due day and a new record's id go through `orNull`); the pets insert and
+  update values say `satisfies TablesInsert<'pets'>` / `TablesUpdate<'pets'>`; order columns say `satisfies Col<...>` (`order()` also takes any
+  string). Rows are still read as the hand-written row types and `okPg` stays where it was, but it now checks that a reply's rows fit the row
+  type they are read as (as `ok` does), so a misspelled select column, or a column a function stopped returning, fails the build too (an
+  optional one such as `district_en` excepted). The typed client takes a query's rows from where its reply goes when the select ends the query
+  or is followed by `single()`/`maybeSingle()`: a select that ends the query names its columns as its type argument, a query before
+  `single()`/`maybeSingle()` says `satisfies Selected<...>`, and the pets insert (both) has both.
+  Over 100 planted mistakes (a table; a select, `eq` or `order` column, in the call or in a `*_COLS` constant; an insert or update key or value;
+  a function name, argument or value; a column or argument dropped from the generated types) each failed the build. No request the app can
+  make changed: new tests (`requestLog.ts`) log every request these methods make, bodies as JSON, and pass unchanged on main; a review
+  recorded 531 runs (every reply also replaced by four kinds of error) on main and on the branch, identical but for a venue booking with
+  `termsId` left undefined, which its type does not allow and no caller does (now `null`, before left out).
+  Not checked: the `pets` storage bucket, its paths and options (the database types do not describe storage); the site-visit read only
+  through its `as { id: string }[]` cast (a select of unrelated columns fails, a wider one builds); a filter value on a text column (such as
+  `kind = 'site_visit'`: values on enum and boolean columns are checked).
+  Still untyped, as before: the business backend (`biz.ts`) and the three admin table reads in `admin.ts`.
+- Minor (found in Plan 60): the older typed calls in `supabaseBackend.ts` (before 0037) are checked less than Plan 60's, and these still build
+  (each tried):
+  - a misspelled select column, as their rows are read through casts (`as ProfileRow`, `as Reply<...>`): `PROFILE_COLS`, the photos read;
+  - a misspelled `order()` column: cities `name_en`, categories `sort_order`, services `price` (no `satisfies Col<...>`);
+  - an unknown or renamed optional function argument, as they have no `satisfies Args<...>`: `my_bookings`, `slots_on_date`, `group_slots`,
+    `create_group_booking`, `search_businesses`, `set_booking_status`, `submit_review` and others (`my_bookings` with an extra key, or its
+    `p_offset` renamed in the generated types, builds).
+  Plan 60's pattern (no cast; a select type argument or `satisfies Selected<...>`; `satisfies Col<...>` and `Args<...>`) would catch them.
 
 ## Plan 59 (2026-12-11): a team member's job title in English too
 
