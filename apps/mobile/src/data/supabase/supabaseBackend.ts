@@ -64,14 +64,16 @@ function okPg<T>(r: { data: T | null; error: unknown; status?: number }): T {
 type Args<F extends keyof Database['public']['Functions']> = Database['public']['Functions'][F]['Args'];
 /**
  * A table's column. order() also takes any string (for a referenced table's column), so a misspelled order column would
- * still build: each one says `satisfies Col<...>`.
+ * still build: each pet and venue order column says `satisfies Col<...>` (the older cities, categories and services ones
+ * do not yet: see the follow-ups doc).
  */
 type Col<T extends keyof Database['public']['Tables']> = keyof Database['public']['Tables'][T]['Row'];
 /**
  * A query's rows, for a select whose rows okPg's row type would otherwise set. The typed client infers a call's result
  * from where its reply goes, so a select that ends the query, or a single() or maybeSingle(), would take okPg's row type
- * and a misspelled column would still build. Such a select names its columns as its type argument too
- * (`.select<typeof COLS>(COLS)`), and the query before single() or maybeSingle() says `satisfies Selected<Row>`.
+ * and a misspelled column would still build. A select that ends the query names its columns as its type argument
+ * (`.select<typeof COLS>(COLS)`); a query before single() or maybeSingle() says `satisfies Selected<Row>`; the pets insert,
+ * which is both, has both.
  */
 type Selected<T> = PromiseLike<{ data: T[] | null }>;
 
